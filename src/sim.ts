@@ -190,14 +190,9 @@ export class Game {
   cigarette?: Cigarette;
   smoke() {
     if (this.phase !== "fight" || this.t - this.wetAt < 0.6) return;
-    if (this.night) {
-      if (this.night.light(this)) return;
-      this.event("lighter");
-    } else {
-      if (this.slots.spin || this.slots.result?.type === "heal") return;
-      if (this.cigarette) return this.cigarette.draw();
-      this.cigarette = new Cigarette();
-    }
+    if (this.slots.spin || this.slots.result?.type === "heal") return;
+    if (this.cigarette) return this.cigarette.draw();
+    this.cigarette = new Cigarette(!!this.night);
     this.litAt = this.t;
   }
   impact: { time: number; distance: number } | null = null;
@@ -625,11 +620,15 @@ export class Game {
     this.advanceTimers(dt);
     const cigarette = this.cigarette;
     if (cigarette) {
-      if (!Number.isFinite(this.litAt)) {
+      if (!cigarette.released && !Number.isFinite(this.litAt)) {
         if (this.t - this.wetAt >= 0.6) this.cigarette = undefined;
-      } else if (cigarette.tick(dt, c.smoke, this.event)) {
-        this.cigarette = undefined;
-        this.litAt = -Infinity;
+      } else {
+        const done = cigarette.tick(dt, c.smoke, this.event);
+        if (cigarette.released && Number.isFinite(this.litAt)) {
+          this.litAt = -Infinity;
+          this.night?.flick(this);
+        }
+        if (done) this.cigarette = undefined;
       }
     }
     if (!reloading) {
@@ -903,7 +902,7 @@ export class Game {
         p,
         (rear) => {
           // Contact matters even while the player's damage cooldown is active.
-          if (Number.isFinite(this.litAt) && !this.cigarette?.released) {
+          if (Number.isFinite(this.litAt)) {
             this.litAt = -Infinity;
             this.wetAt = this.t;
             this.event("hiss");

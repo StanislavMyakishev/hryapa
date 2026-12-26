@@ -4,7 +4,7 @@
 
 **Inside the barn** — The doors slide open after the third pig in Classic or after Santa in Winter Edition. When the camera returns, follow the gold arrow inside. Walk around the vehicle to find a family photo on the workbench. Take it along to see it again on the results screen. Board the motorcycle in Classic or the sleigh in Winter Edition to ride through the farm gates and finish level 1. The results show fight time, shots fired and coins collected. Each character prints with a short grunt.
 
-**Revolver and left hand** — In both editions each shot leaves an empty chamber in the cylinder. Watch it swing out and refill on reload. In Classic, press C or tap the cigarette to light it. The player takes an initial draw, exhales and returns the cigarette to the left hand. Hold the same control to take each of three more draws. Release to exhale. The player flicks the butt away after the last one.
+**Revolver and left hand** — In both editions each shot leaves an empty chamber in the cylinder. Watch it swing out and refill on reload. Press C or tap the cigarette to light it. The player takes an initial draw, exhales and returns the cigarette to the left hand. Hold the same control to take each of three more draws. Release to exhale. The player flicks the butt away after the last one. In Winter a quick second tap throws it early, and either throw can ignite fuel.
 
 **Silent Night, Violent Night · v4.0** — Choose Winter Edition for five extra weapons, destructible presents, frozen ponds and a fourth boss outside the barn. [Winter weapons and survival guide](docs/violent-night.md)
 
@@ -34,8 +34,8 @@ A single-player WebGL 2 shooter for desktop and landscape phones. Contains graph
 | Switch weapon in Winter | Q or 1–6 | Tap the weapon name |
 | Reload | R | Reload |
 | Light cigarette | C or cigarette button | Cigarette button |
-| Draw in Classic | Hold C, release to exhale | Hold the cigarette button, then release |
-| Flick in Winter | Press C again | Tap the cigarette again |
+| Draw | Hold C, release to exhale | Hold the cigarette button, then release |
+| Flick early in Winter | Tap C again | Tap the cigarette again |
 | Jump | Space | Jump |
 | Spin at the machine | E | SPIN |
 | Pick up the photo | E at the workbench | TAKE PHOTO |

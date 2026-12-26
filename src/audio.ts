@@ -326,10 +326,6 @@ export function sound(
   if (type === "hiss") {
     cue(noise, 0, 0.54, 0.42, 10500, 1800);
     cue(noise, 0.055, 0.17, 0.22, 3500, 400);
-  } else if (type === "lighter") {
-    cue(noise, 0, 0.052, 0.39, 7500, 500);
-    cue(noise, 0.08, 0.096, 0.32, 9200, 1700);
-    cue(noise, 0.13, 0.54, 0.14, 2200, 640);
   } else if (type === "lighter-open" || type === "lighter-close") {
     const open = type === "lighter-open";
     pan.pan.value = -0.24;

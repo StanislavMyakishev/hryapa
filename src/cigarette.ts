@@ -20,6 +20,8 @@ type Phase = "lighting" | "hold" | "puff" | "lower" | "toss";
 type Emit = (name: string) => void;
 
 export class Cigarette {
+  constructor(private readonly tapToFlick = false) {}
+  private flickEarly = false;
   phase: Phase = "lighting";
   age = 0;
   left = smoking.puffs;
@@ -61,8 +63,10 @@ export class Cigarette {
         if (this.age >= smoking.ready) this.enter("hold");
         break;
       case "puff": {
-        // Releasing before the filter reaches the lips cancels the gesture.
+        // A short second tap is Winter's manual throw. Lower the hand
+        // smoothly first, without shortening the unspent cigarette.
         if (!held && before < smoking.lift) {
+          this.flickEarly = this.tapToFlick;
           this.enter("lower");
           this.age = smoking.lower * (1 - before / smoking.lift);
           break;
@@ -80,7 +84,8 @@ export class Cigarette {
         break;
       }
       case "lower":
-        if (this.age >= smoking.lower) this.enter(this.left ? "hold" : "toss");
+        if (this.age >= smoking.lower)
+          this.enter(this.flickEarly || !this.left ? "toss" : "hold");
         break;
       case "toss":
         if (crossed(smoking.release)) emit("flick");

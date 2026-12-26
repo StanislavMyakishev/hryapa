@@ -584,8 +584,8 @@ test("debris bounces off rotated barn walls and roof", () => {
   expect(v.y).toBeGreaterThan(0);
 });
 
-function sprayFixture(rear = false) {
-  const g = new Game(),
+function sprayFixture(rear = false, edition: Edition = "classic") {
+  const g = new Game(edition),
     b = g.bs[1];
   g.opening = false;
   g.next = g.trio = g.nextJump = g.nextRoll = 100;
@@ -794,12 +794,10 @@ test("Classic lights once, draws on hold and flicks after three manual draws", (
   expect(g.cigarette?.left).toBe(3);
 });
 
-for (const rear of [false, true])
-  test(
-    (rear ? "rear jet" : "vomit") +
-      " puts out a cigarette once during damage immunity",
-    () => {
-      const { g, b, step } = sprayFixture(rear);
+for (const edition of ["classic", "winter"] as const)
+  for (const rear of [false, true])
+    test(`${edition} ${rear ? "rear jet" : "vomit"} puts out a cigarette once during damage immunity`, () => {
+      const { g, b, step } = sprayFixture(rear, edition);
       const events: string[] = [];
       g.event = (name) => events.push(name);
       // Start the jet once the player has finished lighting up.
@@ -816,11 +814,13 @@ for (const rear of [false, true])
       expect(g.p.hp).toBe(100);
       step(45);
       expect(g.cigarette).toBeUndefined();
+      expect(
+        g.night?.shots.filter((s) => s.kind === "ember") ?? [],
+      ).toHaveLength(0);
       g.smoke();
       expect(g.litAt).toBe(g.t);
       expect(g.cigarette?.left).toBe(3);
-    },
-  );
+    });
 
 function winterFixture() {
   const g = new Game("winter");
@@ -867,16 +867,70 @@ for (const gun of [1, 2, 3, 4, 5])
     if (gun === 3) expect(n.meat).toBe(0);
     if (gun === 5) expect(g.bs[1].z).toBeLessThan(-2);
   });
-test("Winter props, burning fuel and cover", () => {
+for (const quick of [true, false])
+  test(`Winter lights fuel on landing after ${quick ? "a quick tap" : "three held draws"}`, () => {
+    const { g, n, step } = winterFixture();
+    const fuel = n.props.find((o) => o.kind === "fuel")!;
+    const embers = () => n.shots.filter((s) => s.kind === "ember");
+    // Keep pigs out of the flight path while the player takes three draws.
+    for (const b of g.bs) b.z = -18;
+    Object.assign(g.p, { x: fuel.x, z: fuel.z + 5 });
+    g.smoke();
+    expect(g.cigarette?.phase).toBe("lighting");
+    step(164);
+    expect(g.cigarette?.phase).toBe("lighting");
+    step(2);
+    const c = g.cigarette!;
+    expect(c.phase).toBe("hold");
+    expect(c.left).toBe(3);
+    if (quick) {
+      g.smoke();
+    } else {
+      for (let left = 2; left >= 0; left--) {
+        g.smoke();
+        g.input.smoke = true;
+        step(50);
+        expect(c.phase).toBe("puff");
+        expect(c.left).toBe(left);
+        expect(embers()).toHaveLength(0);
+        expect(g.litAt).toBe(0);
+        expect(fuel.fire).toBe(0);
+        g.input.smoke = false;
+        if (left) {
+          step(40);
+          expect(c.phase).toBe("hold");
+        }
+      }
+    }
+
+    for (let i = 0; i < 40 && c.phase !== "toss"; i++) step(1);
+    expect(c.phase).toBe("toss");
+    // The butt stays in the fingers until the 0.3 s release cue.
+    step(17);
+    expect(c.released).toBe(false);
+    expect(g.litAt).toBe(0);
+    expect(embers()).toHaveLength(0);
+    expect(fuel.fire).toBe(0);
+    step(1);
+    expect(c.released).toBe(true);
+    expect(g.litAt).toBe(-Infinity);
+    expect(embers()).toHaveLength(1);
+    const [ember] = embers();
+    for (let i = 0; i < 60 && ember.y > 0; i++) {
+      expect(embers()).toEqual([ember]);
+      expect(fuel.fire).toBe(0);
+      step(1);
+    }
+    expect(ember.y).toBeLessThanOrEqual(0);
+    expect(embers()).toHaveLength(0);
+    expect(fuel.fire).toBeGreaterThan(0);
+    step(60);
+    expect(g.cigarette).toBeUndefined();
+    expect(embers()).toHaveLength(0);
+  });
+
+test("Winter props and cover", () => {
   const { g, n, step } = winterFixture();
-  const fuel = n.props.find((o) => o.kind === "fuel")!;
-  Object.assign(g.p, { x: fuel.x, z: fuel.z + 5 });
-  g.smoke();
-  expect(g.cigarette).toBeUndefined();
-  step(50);
-  g.smoke();
-  step(42);
-  expect(fuel.fire).toBeGreaterThan(0);
   const tree = n.props[0];
   Object.assign(g.bs[0], { x: tree.x + 5, z: tree.z });
   n.break(g, tree);

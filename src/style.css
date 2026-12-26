@@ -746,14 +746,14 @@ h2 {
     top: calc(max(3.3vh, env(safe-area-inset-top)) + 87px);
   }
 }
-[data-edition="classic"] .violent {
+body:not([data-edition="winter"]) .violent {
   display: none;
 }
 .violent {
   color: #ffcb6e;
 }
 @media (max-aspect-ratio: 17/10) {
-  .eyebrow:has(.violent) {
+  .eyebrow {
     font-size: min(3.9vh, 2.1vw);
     letter-spacing: 0.13em;
   }

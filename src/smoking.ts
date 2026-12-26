@@ -224,12 +224,25 @@ export function smokingHand(camera: T.Camera) {
     );
     wrist.scale.setScalar(mix(0.94, 0.64, raised));
     fingers(g.p.hp, Math.max(1 - reach, flick));
+    roll.visible = true;
     if (c.released) {
-      // The wrist stops. The butt keeps its forward velocity and tumbles out of frame.
       const u = age - cue.release;
-      roll.position.x -= u * 1.18;
-      roll.position.y += u * (1.44 - 4.9 * u);
-      roll.position.z -= u * 1.87;
+      if (g.night && g.night.stage !== "quiet") {
+        // Blend out of the fingers onto the physical throw. Turning away
+        // must leave the ember in the yard, and impact ends the flight.
+        const ember = g.night.shots.find((s) => s.kind === "ember");
+        if (ember) {
+          contact.set(ember.x, ember.y, ember.z);
+          roll.position.lerp(
+            camera.worldToLocal(contact),
+            ease(u, 0.045, 0.16),
+          );
+        } else roll.visible = false;
+      } else {
+        roll.position.x -= u * 1.18;
+        roll.position.y += u * (1.44 - 4.9 * u);
+        roll.position.z -= u * 1.87;
+      }
       roll.rotateX(-16 * u);
       roll.rotateZ(-9 * u);
     }
@@ -246,7 +259,7 @@ export function smokingHand(camera: T.Camera) {
     light.position.copy(end);
     light.position.y -= 0.018;
     light.intensity =
-      reduced || damp
+      reduced || damp || !roll.visible
         ? 0
         : start && age > cue.strike + 0.06 && age < cue.close
           ? 0.011

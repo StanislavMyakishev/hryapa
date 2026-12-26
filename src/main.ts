@@ -205,8 +205,8 @@ function mode(s: Screen) {
     ? "Left pad to move · Drag right to aim · Hold FIRE and drag to shoot"
     : "WASD to move · Mouse or arrows to aim · Hold left click to fire<br>Space to jump · R to reload · Esc to pause";
   const cigarette = touch ? "the cigarette button" : "C";
-  const help = `<p>${guide} · ${touch ? "Tap" : "Press"} ${cigarette} to light up.${edition === "classic" ? " Hold for each of three draws. Release to exhale." : ""}</p>
-    ${edition === "winter" ? "<p><strong>VIOLENT NIGHT</strong> · Q / 1–6 or tap the weapon to switch. Collect meat after kills. Shoot presents, tanks and the tree trunk. Press C or tap again to flick a lit cigarette into fuel. Watch the barn after the third kill.</p>" : ""}
+  const help = `<p>${guide} · ${touch ? "Tap" : "Press"} ${cigarette} to light up. Hold for each of three draws. Release to exhale.</p>
+    ${edition === "winter" ? "<p><strong>VIOLENT NIGHT</strong> · Q / 1–6 or tap the weapon to switch. Collect meat after kills. Shoot presents, tanks and the tree trunk. Tap C or the cigarette again to flick it into fuel early. Watch the barn after the third kill.</p>" : ""}
     <p><strong>Break the gold spots</strong> within ${range} m for extra damage. Hit the final red target to win.</p>
     <p>Back away from rolls, jump waves and dodge rear blasts. The barn blocks lasers and spray. Acid can clear its roof.</p>
     <p><strong>HOG SPIN</strong> · Collect ${slotRules.cost} coins. Jump for raised coins. Follow the arrow to the machine left of the barn doors.
@@ -271,7 +271,6 @@ function pause() {
 }
 function selectEdition(next: Edition) {
   edition = next;
-  document.body.dataset.edition = next;
   setEdition(next);
 }
 setupFullscreen();
