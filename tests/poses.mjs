@@ -53,6 +53,16 @@ try {
     });
     await p.evaluate(() => window.advance(46));
     assert.match(await p.locator("#warning").textContent(), /Ground wave/);
+    const warning = await p.locator("#warning").boundingBox();
+    const meters = await p.locator("#meters").boundingBox();
+    assert(warning.y > p.viewportSize().height * 0.7);
+    assert(warning.y + warning.height < meters.y);
+    if (phone) {
+      const stick = await p.locator("#stick").boundingBox();
+      const reload = await p.locator("#reload").boundingBox();
+      assert(warning.x > stick.x + stick.width);
+      assert(warning.x + warning.width < reload.x);
+    }
     await p.screenshot({
       path: phone ? "/tmp/wave-mobile.png" : "/tmp/wave.png",
     });

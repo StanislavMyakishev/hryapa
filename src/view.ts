@@ -8,7 +8,7 @@ import { holiday } from "./holiday";
 import { snowfall } from "./winter";
 import { remains } from "./remains";
 import { barn, flight, width, depth } from "./yard";
-import { raster, surface } from "./retro";
+import { headDetail, raster, Resolution, surface } from "./retro";
 import * as T from "three";
 import { farm, pig } from "./art";
 import { barnInterior, revealBarn, rideCamera } from "./barn";
@@ -40,6 +40,7 @@ export const render = new T.WebGLRenderer({
   powerPreference: "high-performance",
 });
 document.body.prepend(render.domElement);
+const mobile = matchMedia("(pointer: coarse)").matches;
 const {
   rotor,
   cover,
@@ -49,7 +50,7 @@ const {
   setGate,
   setExit,
   boards,
-} = farm(scene);
+} = farm(scene, mobile);
 let workshop: ReturnType<typeof barnInterior> | undefined;
 const snapshot = photoTexture(
   document.querySelector<HTMLImageElement>("#snapshot")!,
@@ -524,17 +525,27 @@ export function burst(
     });
   }
 }
-let scale = 1,
-  avg = 0.017;
-export function resize() {
-  const w = innerWidth,
-    h = innerHeight;
-  cam.aspect = w / h;
-  raster(render, w, h, scale);
-  cam.updateProjectionMatrix();
+// The canvas may change size independently of window.innerHeight in Safari.
+// Apply any pending change just before drawing, so a resize can't clear an
+// already painted frame. The camera and drawing buffer use the same CSS box.
+const resolution = new Resolution();
+let resizePending = true,
+  scale = 1;
+const requestResize = () => {
+  resizePending = true;
+};
+new ResizeObserver(requestResize).observe(render.domElement);
+addEventListener("resize", requestResize);
+function updateViewport(dt: number, menu: boolean) {
+  const next = resolution.sample(dt, menu);
+  if (!resizePending && scale === next) return;
+  const { width, height } = render.domElement.getBoundingClientRect();
+  if (!width || !height) return;
+  resizePending = false;
+  scale = next;
+  cam.aspect = width / height;
+  raster(render, width, height, scale);
 }
-resize();
-addEventListener("resize", resize);
 function chargedTrace(
   muzzle: T.Vector3,
   shot: NonNullable<Game["powerShot"]>,
@@ -573,17 +584,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
     t = g.t + g.outro + g.barnTime;
   setGate(g.gateOpening);
   setExit(g.ride?.opening ?? 0);
-  avg += 0.04 * (dt - avg);
-  if (!menu && avg > 0.038 && scale > 0.68) {
-    scale -= 0.1;
-    resize();
-    avg = 0.02;
-  }
-  if (menu && scale < 1) {
-    scale = 1;
-    resize();
-    avg = 0.017;
-  }
+  updateViewport(dt, menu);
   if (g !== lastGame) {
     actors.forEach(({ mesh }, id) => {
       const attr = mesh.geometry.attributes.color;
@@ -716,6 +717,8 @@ export function draw(g: Game, menu: boolean, dt: number) {
       burst(x, 3 + b.lift, z, "gib", p);
     }
     if (!root.visible) continue;
+    if (mobile)
+      headDetail(mesh.geometry, menu ? 0 : (x - p.x) ** 2 + (z - p.z) ** 2);
     const motion = rollPose(b);
     pivot.rotation.z = motion.angle;
     pivot.position.set(motion.side, 3.37 - motion.drop, 0);

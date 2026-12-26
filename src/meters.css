@@ -78,12 +78,14 @@
   border-color: #806955;
 }
 
-#spin-btn,
 #interact {
   position: absolute;
   left: 50%;
   bottom: max(15.7vh, calc(48px + env(safe-area-inset-bottom)));
   transform: translateX(-50%);
+}
+#spin-btn,
+#interact {
   white-space: nowrap;
   line-height: 1;
   background: #b41912;
@@ -117,12 +119,14 @@
   #slot-line {
     width: 72px;
   }
-  #spin-btn,
   #interact {
     bottom: max(
       13.6vh,
       calc(env(safe-area-inset-bottom) + min(7vh, 4.7vw) + 6px)
     );
+  }
+  #spin-btn,
+  #interact {
     min-height: 40px;
   }
   #spin-btn:disabled {
@@ -133,9 +137,6 @@
 @media (max-height: 280px) {
   #distance {
     font-size: 14px;
-    padding-block: 1px;
-  }
-  #warning {
     padding-block: 1px;
   }
   #slot-hud {

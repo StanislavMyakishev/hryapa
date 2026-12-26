@@ -132,7 +132,62 @@ export function pig(parent: T.Object3D, i: number) {
   bake(wound);
   return { root, pivot, head, mesh, rig, rear, wound, cap, tilt, setWinter };
 }
-export function farm(scene: T.Scene) {
+
+function mudPlane(mobile: boolean) {
+  // Keep the original grid in the yard. South of z=40 the ground stretches
+  // towards the horizon, so z=50 on this grid covers the whole ride to z=68.
+  const axis = Array.from({ length: 241 }, (_, i) => (i - 120) * 0.625);
+  const samples = (min: number, max: number) =>
+    new Set(
+      axis.filter((v, i) => !mobile || i % 8 === 0 || (v >= min && v <= max)),
+    );
+  const columns = samples(-width - 2, width + 2);
+  const rows = samples(-depth - 2, 50);
+  const terrain = new T.PlaneGeometry(
+    150,
+    150,
+    columns.size - 1,
+    rows.size - 1,
+  );
+  const { position, uv } = terrain.attributes;
+  const lane = new T.BufferAttribute(new Float32Array(position.count * 2), 2);
+  const color = new T.BufferAttribute(new Float32Array(position.count * 3), 3);
+  terrain.setAttribute("lane", lane);
+  terrain.setAttribute("color", color);
+  let n = 0;
+  for (const row of axis) {
+    const z = row > 40 ? row + (row - 40) * 1.8 : row;
+    for (const x of axis) {
+      // Advance the seed even for omitted samples so the yard and all
+      // subsequent scenery are identical on desktop and mobile.
+      const path = Math.abs(Math.abs(z + 2 * Math.cos(x * 0.17)) - 1.3) < 0.45;
+      const noise = rnd();
+      const dirt = path ? 0.46 : 0.84 + rnd() * 0.23;
+      if (!rows.has(row) || !columns.has(x)) continue;
+      position.setXY(n, x, -z);
+      uv.setXY(n, 0.5 + x / 150, 0.5 - z / 150);
+      const q = local({ x, z });
+      lane.setXY(n, q.x - roadOffset(q.z), q.z - shed.h);
+      const moss = T.MathUtils.clamp(
+        0.26 +
+          0.36 * Math.sin(x * 0.52 + z * 0.13) +
+          0.29 * Math.sin(z * 0.66) +
+          0.2 * noise,
+        0,
+        1,
+      );
+      color.setXYZ(
+        n++,
+        dirt * (1 - moss * 0.54),
+        dirt * (1 - moss * 0.19),
+        dirt * (1 - moss * 0.65),
+      );
+    }
+  }
+  return terrain;
+}
+
+export function farm(scene: T.Scene, mobile = false) {
   const g = group(scene),
     cover = group(scene),
     snowCover = group(scene),
@@ -177,43 +232,7 @@ export function farm(scene: T.Scene) {
   }
   tex.repeat.set(28, 28);
   boards.repeat.set(3, 1);
-  const terrain = new T.PlaneGeometry(150, 150, 240, 240);
-  const lane = new T.Float32BufferAttribute(
-    new Float32Array(terrain.attributes.position.count * 2),
-    2,
-  );
-  terrain.setAttribute("lane", lane);
-  const coords = terrain.attributes.position,
-    tones = [];
-  for (let n = 0; n < coords.count; n++) {
-    const x = coords.getX(n);
-    let z = -coords.getY(n);
-    if (z > 40) {
-      z += (z - 40) * 1.8;
-      coords.setY(n, -z);
-      terrain.attributes.uv.setY(n, 0.5 - z / 150);
-    }
-    const q = local({ x, z });
-    lane.setXY(n, q.x - roadOffset(q.z), q.z - shed.h);
-    const path = Math.abs(Math.abs(z + 2 * Math.cos(x * 0.17)) - 1.3) < 0.45;
-    const moss = Math.min(
-      1,
-      Math.max(
-        0,
-        0.26 +
-          0.36 * Math.sin(x * 0.52 + z * 0.13) +
-          0.29 * Math.sin(z * 0.66) +
-          0.2 * rnd(),
-      ),
-    );
-    const dirt = path ? 0.46 : 0.84 + rnd() * 0.23;
-    tones.push(
-      dirt * (1 - moss * 0.54),
-      dirt * (1 - moss * 0.19),
-      dirt * (1 - moss * 0.65),
-    );
-  }
-  terrain.setAttribute("color", new T.Float32BufferAttribute(tones, 3));
+  const terrain = mudPlane(mobile);
   const ground = new T.Mesh(
     terrain,
     grade(
