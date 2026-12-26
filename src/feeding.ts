@@ -1,4 +1,5 @@
 import type { Game } from "./sim";
+import { Arrival } from "./arrival";
 import {
   appleSpot,
   barn,
@@ -27,6 +28,10 @@ function facing(p: Game["p"], q: Pt) {
 }
 
 export class Feeding {
+  arrival?: Arrival;
+  constructor(start: "car" | "farm") {
+    if (start === "car") this.arrival = new Arrival();
+  }
   stage: "fetch" | "carry" | "wake" = "fetch";
   age = 0;
   time = 0;
@@ -40,6 +45,7 @@ export class Feeding {
 
   canTake(p: Game["p"]) {
     return (
+      !this.arrival &&
       this.stage === "fetch" &&
       !p.y &&
       local(p).z < barn.h &&
@@ -71,6 +77,13 @@ export class Feeding {
   }
 
   step(game: Game, dt: number) {
+    if (this.arrival) {
+      if (this.arrival.step(dt)) {
+        this.arrival = undefined;
+        game.event("farm");
+      }
+      return;
+    }
     this.age += dt;
     this.time += dt;
     const { p, bs } = game;

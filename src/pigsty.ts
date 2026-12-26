@@ -2,10 +2,9 @@ import * as T from "three";
 import { group } from "./shapes";
 import { surface } from "./retro";
 import { feedingTrough } from "./trough";
-import { pigBeds } from "./yard";
+import { pigBeds, trough } from "./yard";
 import type { Game } from "./sim";
 
-const trough = { x: -4.7, z: 7.3, yaw: -0.14 };
 const straw = ["#6e411c", "#d39941", "#b57b34", "#f0c666", "#945e26"];
 const turn = Math.PI * 2;
 
@@ -70,7 +69,14 @@ function bedding(parent: T.Group, random: () => number) {
       }
     }
   }
-  oval(trough.x, trough.z, 2.7, 0.92, -trough.yaw, "#180e0a96");
+  oval(
+    trough.x,
+    trough.z,
+    trough.length / 2 + 0.55,
+    trough.width / 2 + 0.345,
+    -trough.yaw,
+    "#180e0a96",
+  );
   const map = surface(new T.CanvasTexture(ground));
   map.colorSpace = T.SRGBColorSpace;
   const pad = new T.Mesh(

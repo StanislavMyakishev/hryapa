@@ -3,14 +3,18 @@ import type { Game } from "./sim";
 
 const morning = new URL("./assets/audio/feeding.mp3", import.meta.url);
 const snore = new URL("./assets/audio/snore.mp3", import.meta.url);
+const drive = new URL("./assets/audio/arrival.mp3", import.meta.url);
 
-export function feedingAudio(ctx: AudioContext, output: AudioNode) {
+export function feedingAudio(ctx: AudioContext, output: AudioNode, game: Game) {
   const mix = ctx.createGain();
   mix.connect(output);
   const playing = new Set<AudioBufferSourceNode>();
   let closed = false;
   let breath: AudioBuffer | undefined;
   let last = -Infinity;
+  let theme: AudioBuffer | undefined;
+  let road: AudioBufferSourceNode | undefined;
+  const trip = game.feeding?.arrival;
 
   async function load(url: URL, ready: (data: AudioBuffer) => void) {
     try {
@@ -39,15 +43,29 @@ export function feedingAudio(ctx: AudioContext, output: AudioNode) {
     return node;
   }
 
-  void load(morning, (clip) => {
-    const music = source(clip, 0.46);
-    music.loop = true;
-    music.start();
-  });
+  if (trip)
+    void load(drive, (clip) => {
+      if (!trip.inCar) return;
+      road = source(clip, 1);
+      road.start(0, trip.time);
+    });
+  void load(morning, (clip) => (theme = clip));
   void load(snore, (clip) => (breath = clip));
 
   return {
     update({ feeding, bs, p }: Game) {
+      if (trip?.inCar) return;
+      if (road && trip?.skipped) {
+        road.stop();
+        road = undefined;
+      }
+      if (theme) {
+        const music = source(theme, 0.46);
+        music.loop = true;
+        music.start();
+        theme = undefined;
+      }
+      if (feeding?.arrival) return;
       if (!breath || !feeding || feeding.time - last < 2.45) return;
       // One audible snore at a time, starting as a pig draws breath.
       for (const pig of bs) {

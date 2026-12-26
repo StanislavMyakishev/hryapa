@@ -104,6 +104,10 @@ function message(s: string) {
   notice = g.t + 1.45;
 }
 function event(name: string, x = 0, y = 0, z = 0, id = -1) {
+  if (name === "farm") {
+    clear();
+    return;
+  }
   if (name === "wake" && !mute) playAudio(edition, g, false);
   if (g.night) {
     if (name === "SANTA HRYAPA") {
@@ -255,7 +259,7 @@ function play(fresh = state !== "pause") {
     g = new Game(edition);
     if (edition === "classic") {
       if (state === "lost" || state === "pause") g.startAmbush();
-      else g.beginFeeding();
+      else g.beginFeeding("car");
     }
     g.event = event;
     g.slotSound = (kind, index) => {
@@ -344,6 +348,12 @@ $("restart").onclick = () => play(true);
 $("back").onclick = () => mode("menu");
 $("how").onclick = () => mode("how");
 $("pause").onclick = pause;
+$("skip-trip").onpointerdown = (e) => {
+  if (state !== "play" || e.button !== 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  g.feeding?.arrival?.skip();
+};
 $("sound").onclick = () => {
   mute = !mute;
   if (mute) stopEffects();
@@ -376,6 +386,10 @@ document.onkeydown = (e) => {
   }
   if (state !== "play") return;
   e.preventDefault();
+  if (g.feeding?.arrival) {
+    if (!e.repeat && e.code === "Space") g.feeding.arrival.skip();
+    return;
+  }
   if (!e.repeat && e.code === "KeyE") return interact();
   if (!g.canMove && !g.feeding) return;
   keys.add(e.code);
@@ -401,7 +415,7 @@ document.onmousemove = (e) => {
     look(e.movementX, e.movementY, 0.0024);
 };
 document.onpointerdown = (e) => {
-  if (state !== "play") return;
+  if (state !== "play" || g.feeding?.arrival) return;
   const target = e.target as HTMLElement;
   if (g.phase === "photo" && e.button === 0 && !target.closest("#pause")) {
     e.preventDefault();

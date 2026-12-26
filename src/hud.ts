@@ -192,11 +192,24 @@ function barnHud(g: Game, touch: boolean) {
 }
 export function hud(g: Game, touch: boolean, hit: number, notice: number) {
   const panel = $("hud");
-  if (panel.dataset.phase !== g.phase) panel.dataset.phase = g.phase;
+  const trip = g.feeding?.arrival;
+  const phase = trip ? "arrival" : g.phase;
+  if (panel.dataset.phase !== phase) panel.dataset.phase = phase;
+  panel.toggleAttribute(
+    "data-drawing",
+    !g.feeding && g.drawTime < feedingTiming.draw,
+  );
+  if (trip) {
+    const line = trip.dialogue;
+    label("speaker", line?.speaker ?? "");
+    label("dialogue", line?.line ?? "");
+    $("trip-fade").style.opacity = String(trip.blackout);
+    $("skip-trip").hidden = !trip.inCar;
+    return;
+  }
   if (g.feeding) return feedingHud(g, touch);
   $("objective").hidden = true;
   if (g.afterFight) return barnHud(g, touch);
-  panel.toggleAttribute("data-drawing", g.drawTime < feedingTiming.draw);
   $("interact").hidden = true;
   $("barn-guide").hidden = true;
   meters(g);

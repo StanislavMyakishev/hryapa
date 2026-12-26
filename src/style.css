@@ -268,10 +268,12 @@ small {
   pointer-events: auto;
 }
 #hud[data-phase="reveal"] > :not(#pause),
+#hud[data-phase="arrival"] > :not(#pause, #arrival),
+#hud:not([data-phase="arrival"]) #arrival,
 #hud[data-phase="keep"] > :not(#pause),
 #hud[data-phase="explore"] > :not(#touch, #pause, #barn-guide, #interact),
 #hud[data-phase="feeding"]
-  > :not(#touch, #pause, #barn-guide, #interact, #captions),
+  > :not(#touch, #pause, #barn-guide, #interact, #captions, #smoke),
 #hud[data-phase="photo"] > :not(#pause, #keepsake),
 #hud[data-phase="ride"] > :not(#pause, #cockpit, #ride-fade),
 #hud:is([data-phase="explore"], [data-phase="feeding"])
@@ -287,6 +289,57 @@ small {
     transparent 92%,
     #0b0806 92%
   );
+}
+#arrival,
+#trip-fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    black 5%,
+    transparent 5%,
+    transparent 84%,
+    #09060480 95%,
+    black 95%
+  );
+}
+#trip-fade {
+  background: black;
+  pointer-events: none;
+}
+#subtitles {
+  position: absolute;
+  left: 50%;
+  bottom: max(8%, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: 75%;
+  font-size: clamp(18px, 4.7vh, 40px);
+  text-align: center;
+  text-shadow: var(--cast);
+  line-height: 1.02;
+  white-space: pre-line;
+}
+#speaker {
+  color: var(--gold);
+  text-transform: uppercase;
+  font-size: 0.8em;
+  letter-spacing: 0.08em;
+  font-weight: normal;
+}
+#skip-trip {
+  position: absolute;
+  right: max(2.4vw, env(safe-area-inset-right));
+  bottom: max(7%, env(safe-area-inset-bottom));
+  font-size: clamp(17px, 3.2vh, 26px);
+  text-shadow: var(--cast);
+}
+#skip-trip kbd {
+  font: inherit;
+  color: var(--gold);
+}
+@media (pointer: coarse) {
+  #skip-trip kbd {
+    display: none;
+  }
 }
 @media (pointer: fine) {
   #hud:is([data-phase="reveal"], [data-phase="ride"], [data-phase="keep"])

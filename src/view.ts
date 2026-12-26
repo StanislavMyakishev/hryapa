@@ -20,6 +20,7 @@ import { smokingHand } from "./smoking";
 import { carryApples } from "./apples";
 import { restingBody, restingFace, sleepMarks } from "./sleep";
 import { pigsty } from "./pigsty";
+import { arrivalView } from "./arrival-view";
 import {
   landingKick,
   waveSpeed,
@@ -68,6 +69,7 @@ const weapon = revolver(cam);
 let smoke: ReturnType<typeof smokingHand> | undefined;
 let basket: ReturnType<typeof carryApples> | undefined;
 let updatePigsty: ReturnType<typeof pigsty> | undefined;
+let drawArrival: ReturnType<typeof arrivalView> | undefined;
 const snow = snowfall(snowCover);
 const updateCabinet = makeHogCabinet(scene);
 const flare = new T.PointLight(0xffac59, 0, 4);
@@ -449,6 +451,7 @@ const dirt = new T.Mesh(
 );
 dirt.rotation.x = -Math.PI / 2;
 dirt.position.y = 0.009;
+dirt.name = "Ground stains";
 scene.add(dirt);
 let lastGame: Game,
   dirty = false;
@@ -592,6 +595,11 @@ export function draw(g: Game, menu: boolean, dt: number) {
   setGate(g.gateOpening);
   setExit(g.ride?.opening ?? 0);
   updateViewport(dt, menu);
+  if (feeding?.arrival?.inCar) {
+    drawArrival ??= arrivalView();
+    drawArrival(render, cam.aspect, feeding.arrival.progress, reduced.matches);
+    return;
+  }
   if (g !== lastGame) {
     actors.forEach(({ mesh }, id) => {
       const attr = mesh.geometry.attributes.color;
@@ -615,7 +623,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
     map.needsUpdate = true;
     dirty = false;
   }
-  dirt.visible = !menu && g.phase !== "reveal" && !g.ride;
+  dirt.visible = !menu;
   count = 0;
   earth(g, menu);
   updateCabinet(g, menu);
@@ -1003,7 +1011,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
     holes.instanceMatrix.needsUpdate = true;
   }
   drawLiquid(g, scale < 0.9 || render.domElement.height < 340);
-  meat.draw(dt, g.phase !== "reveal" && !g.ride);
+  meat.draw(dt);
   if (g.afterFight) debris.length = 0;
   drops.count = 0;
   for (let i = debris.length - 1; i >= 0; i--) {
@@ -1076,7 +1084,11 @@ export function draw(g: Game, menu: boolean, dt: number) {
     }
     render.autoClear = true;
   }
-  if (!menu && !g.afterFight && (!feeding || feeding.stage !== "fetch")) {
+  if (
+    !menu &&
+    !g.afterFight &&
+    (!feeding || feeding.stage !== "fetch" || g.cigarette)
+  ) {
     render.autoClear = false;
     render.clearDepth();
     render.render(foreground, cam);

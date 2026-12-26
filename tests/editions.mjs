@@ -43,6 +43,7 @@ try {
       window.lines = [];
       window.mornings = [];
       window.snores = [];
+      window.rides = [];
       // Identify the clips through decoding, independently of MP3 padding.
       const bytes = Response.prototype.arrayBuffer;
       const decode = AudioContext.prototype.decodeAudioData;
@@ -57,12 +58,14 @@ try {
         const url = clips.get(data) ?? "";
         clips.set(clip, url);
         if (url.includes("hryapa-cry")) window.voiceClip = clip;
+        if (url.includes("snore.mp3")) window.snoreClip = clip;
         return clip;
       };
       const start = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function (...args) {
         const url = clips.get(this.buffer) ?? "";
-        if (url.includes("feeding.mp3")) {
+        if (url.includes("arrival.mp3")) rides.push(this);
+        else if (url.includes("feeding.mp3")) {
           mornings.push(this);
           this.addEventListener("ended", () => (window.morningEnded = true));
         } else if (url.includes("snore.mp3")) snores.push(this);
@@ -127,6 +130,35 @@ try {
       advance();
       startEdition("classic");
     });
+    await wait(() => rides.length === 1);
+    assert(await page.locator("#arrival").isVisible());
+    assert(await page.locator("#smoke").isHidden());
+    await page.evaluate(() => advance(16));
+    assert.match(
+      await page.locator("#dialogue").textContent(),
+      /Taking care of those pigs/,
+    );
+    await capture("driver");
+    const time = await page.evaluate(() => game.feeding.arrival.time);
+    await page.keyboard.press("p");
+    await wait(() => rides[0].context.state === "suspended");
+    await page.evaluate(() => advance(3));
+    assert.equal(await page.evaluate(() => game.feeding.arrival.time), time);
+    await page.evaluate(() => document.getElementById("ok").click());
+    await wait(() => rides[0].context.state === "running");
+    await page.evaluate(() => advance(40));
+    assert.match(
+      await page.locator("#dialogue").textContent(),
+      /My little pigs/,
+    );
+    assert.equal(await page.evaluate(() => mornings.length), 0);
+    await capture("passenger");
+    await page.evaluate(() => advance(45));
+    assert.equal(
+      await page.locator("#trip-fade").evaluate((el) => el.style.opacity),
+      "1",
+    );
+    await page.evaluate(() => advance(16));
     assert.equal(await page.evaluate(() => snowVisible()), false);
     assert.equal(
       await page.locator("#hud").getAttribute("data-phase"),
@@ -134,7 +166,12 @@ try {
     );
     assert(await page.locator("#bosses").isHidden());
     assert(await page.locator("#ammo").isHidden());
-    await wait(() => mornings.length === 1 && mornings[0].loop);
+    await wait(
+      () =>
+        typeof window.snoreClip !== "undefined" &&
+        mornings.length === 1 &&
+        mornings[0].loop,
+    );
     await page.keyboard.press("p");
     await wait(() => mornings[0].context.state === "suspended");
     await page.evaluate(() => document.getElementById("ok").click());
@@ -153,6 +190,10 @@ try {
     );
     assert.equal(await page.evaluate(() => songs.length), 0);
     await capture("asleep");
+    if (mobile) await page.locator("#smoke").tap();
+    else await page.keyboard.press("c");
+    await page.evaluate(() => advance(32));
+    assert.equal(await page.locator("#smoke").getAttribute("data-lit"), "true");
     await page.evaluate(() => {
       atApples();
       advance();
@@ -168,6 +209,7 @@ try {
       advance(5);
     });
     assert.equal(await page.evaluate(() => game.feeding.stage), "carry");
+    assert.equal(await page.locator("#smoke").getAttribute("data-left"), "3");
     assert(await apples.isHidden());
     assert.match(
       await page.locator("#notice").textContent(),
@@ -295,6 +337,7 @@ try {
     });
     await wait(() => songs.some((s) => s.loop));
     assert.equal(await page.evaluate(() => mornings.length), 1);
+    assert.equal(await page.evaluate(() => rides.length), 1);
     assert.deepEqual(await page.evaluate(() => sleepFrames()), []);
     assert.equal(await page.evaluate(() => pigsty()), false);
     assert.equal(await page.evaluate(() => snowVisible()), true);

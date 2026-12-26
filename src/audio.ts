@@ -169,7 +169,7 @@ export function playAudio(edition: Edition, game: Game, fresh: boolean) {
   void ctx.resume();
   if (game.afterFight) return;
   if (game.feeding && game.feeding.stage !== "wake") {
-    feeding ??= feedingAudio(ctx, effects);
+    feeding ??= feedingAudio(ctx, effects, game);
     return;
   }
   stopFeeding();
@@ -206,7 +206,10 @@ export function sound(
   const impact = ["hit", "crit", "gib", "far", "dust"].includes(type);
   const breath = type === "puff" || type === "exhale";
   // The key may be released, or the ember soaked, mid-draw.
-  if (inhale && (breath || type === "hiss" || g.phase !== "fight")) {
+  if (
+    inhale &&
+    (breath || type === "hiss" || (g.phase !== "fight" && !g.feeding))
+  ) {
     const volume = inhale.value;
     inhale.cancelScheduledValues(now);
     inhale.setValueAtTime(volume, now);

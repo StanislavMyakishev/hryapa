@@ -14,6 +14,9 @@ import {
   local,
   barn,
   pigBeds,
+  trough,
+  slideTrough,
+  overTrough,
   photoSpot,
   world,
   width,
@@ -163,10 +166,18 @@ export class Game {
   }
   travel(o: Pt, x: number, z: number, r: number, dt: number) {
     const intro = this.feeding;
+    const fromX = o.x,
+      fromZ = o.z;
     if (intro) move(o, x, z, r, this.edition, (p) => intro.blocks(p, this.bs));
     else if (this.phase === "explore") move(o, x, z, r, this.edition);
     else if (this.night && dt > 0) this.night.motion(o, x, z, dt, r);
     else move(o, x, z, r);
+    if (o !== this.p || this.night || this.p.y >= trough.height) return;
+    const slid = slideTrough(fromX, fromZ, o, r);
+    if (slid && intro?.blocks(o, this.bs)) {
+      o.x = fromX;
+      o.z = fromZ;
+    }
   }
   spray = new Spray();
   slots = new HogSlots();
@@ -197,16 +208,28 @@ export class Game {
   wetAt = -Infinity;
   cigarette?: Cigarette;
   smoke() {
-    if (
-      this.phase !== "fight" ||
-      this.drawTime < feedingTiming.draw ||
-      this.t - this.wetAt < 0.6
-    )
-      return;
+    const available = this.feeding
+      ? this.canMove
+      : this.phase === "fight" && this.drawTime >= feedingTiming.draw;
+    if (!available || this.t - this.wetAt < 0.6) return;
     if (this.slots.spin || this.slots.result?.type === "heal") return;
     if (this.cigarette) return this.cigarette.draw();
     this.cigarette = new Cigarette(!!this.night);
     this.litAt = this.t;
+  }
+  private advanceCigarette(dt: number) {
+    const cigarette = this.cigarette;
+    if (!cigarette) return;
+    if (!cigarette.released && !Number.isFinite(this.litAt)) {
+      if (this.t - this.wetAt >= 0.6) this.cigarette = undefined;
+      return;
+    }
+    const done = cigarette.tick(dt, this.input.smoke, this.event);
+    if (cigarette.released && Number.isFinite(this.litAt)) {
+      this.litAt = -Infinity;
+      this.night?.flick(this);
+    }
+    if (done) this.cigarette = undefined;
   }
   impact: { time: number; distance: number } | null = null;
   trio = 3.9;
@@ -223,10 +246,10 @@ export class Game {
   get drawTime() {
     return this.feeding ? -Infinity : this.t - this.drawAt;
   }
-  beginFeeding() {
+  beginFeeding(start: "car" | "farm" = "farm") {
     if (this.night || this.phase !== "fight" || this.t > 0) return;
     this.phase = "feeding";
-    this.feeding = new Feeding();
+    this.feeding = new Feeding(start);
     Object.assign(this.p, { x: 6, z: 29, yaw: 0.1, pitch: 0 });
   }
   get canTakeApples() {
@@ -253,9 +276,9 @@ export class Game {
     const pig = this.bs[this.feeding?.target ?? 1];
     this.phase = "fight";
     this.feeding = undefined;
-    // Keep a held direction through the wake-up, but discard queued actions.
-    const { x, z } = this.input;
-    this.input = { ...controls(), x, z };
+    // Keep held movement and a draw in progress, but discard queued actions.
+    const { x, z, smoke } = this.input;
+    this.input = { ...controls(), x, z, smoke };
     this.opening = false;
     this.drawAt = feedingTiming.windup;
     pig.face = Math.atan2(this.p.x - pig.x, this.p.z - pig.z) + Math.PI;
@@ -269,7 +292,9 @@ export class Game {
     return (
       this.phase === "fight" ||
       this.phase === "explore" ||
-      (this.phase === "feeding" && this.feeding?.stage !== "wake")
+      (this.phase === "feeding" &&
+        !this.feeding?.arrival &&
+        this.feeding?.stage !== "wake")
     );
   }
   get afterFight() {
@@ -619,10 +644,15 @@ export class Game {
     }
     const v = (speed * dt) / Math.max(1, Math.hypot(c.x, c.z));
     this.travel(p, (f * c.x + s * c.z) * v, (s * c.x - f * c.z) * v, 0.38, dt);
-    if (c.jump && !p.y) p.vy = 9;
+    const floor =
+      !this.night && p.y >= trough.height && overTrough(p, 0.38)
+        ? trough.height
+        : 0;
+    if (c.jump && p.y === floor) p.vy = 9;
     c.jump = false;
     p.vy -= 22 * dt;
-    p.y = Math.max(0, p.y + p.vy * dt);
+    p.y = Math.max(floor, p.y + p.vy * dt);
+    if (floor && p.y === floor) p.vy = 0;
   }
   // Keep the explosion, reload and any paid spin moving after the last hit.
   // No input, pickups or AI run while the score clock is frozen.
@@ -677,6 +707,7 @@ export class Game {
     }
     if (this.feeding) {
       if (this.canMove) this.walk(dt);
+      this.advanceCigarette(dt);
       this.feeding.step(this, dt);
       return;
     }
@@ -694,19 +725,7 @@ export class Game {
       c = this.input;
     const reloading = p.reload > 0;
     this.advanceTimers(dt);
-    const cigarette = this.cigarette;
-    if (cigarette) {
-      if (!cigarette.released && !Number.isFinite(this.litAt)) {
-        if (this.t - this.wetAt >= 0.6) this.cigarette = undefined;
-      } else {
-        const done = cigarette.tick(dt, c.smoke, this.event);
-        if (cigarette.released && Number.isFinite(this.litAt)) {
-          this.litAt = -Infinity;
-          this.night?.flick(this);
-        }
-        if (done) this.cigarette = undefined;
-      }
-    }
+    this.advanceCigarette(dt);
     if (!reloading) {
       if (
         this.night?.gun === 2
@@ -794,10 +813,17 @@ export class Game {
             this.hurt(16);
             b.crushed = true;
           }
-        } else move(p, -pull * Math.sin(a), -pull * Math.cos(a), 0.38);
+        } else
+          this.travel(p, -pull * Math.sin(a), -pull * Math.cos(a), 0.38, 0);
       }
       if (d < 4.8 && b.lift < 2.1 && !blocked(b, p))
-        move(p, Math.sin(a) * (4.8 - d), Math.cos(a) * (4.8 - d), 0.38);
+        this.travel(
+          p,
+          Math.sin(a) * (4.8 - d),
+          Math.cos(a) * (4.8 - d),
+          0.38,
+          0,
+        );
       const hidden = blocked(b, p),
         goal = waypoint(b, p);
       const idle = b.act === "Idle" || b.act === "Finish",

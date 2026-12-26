@@ -1,7 +1,15 @@
 import { rollPose, rollTime, contacts } from "../src/roll";
 import { deflect } from "../src/remains";
 import { Vector3 } from "three";
-import { world, local, barn, inside, blocked, acidPath } from "../src/yard";
+import {
+  world,
+  local,
+  barn,
+  inside,
+  blocked,
+  acidPath,
+  trough,
+} from "../src/yard";
 import { farmExit, roadSide } from "../src/departure";
 import type { Edition } from "../src/edition";
 import { test, expect } from "@playwright/test";
@@ -197,7 +205,6 @@ test("Classic · no combat, pickups or timer while the pigs sleep", () => {
   g.slots.coins[0] = { x: g.p.x, z: g.p.z, high: false, cool: 0 };
   g.damage(pig, 50);
   g.hurt(25);
-  g.smoke();
   g.shot();
   expect(g.trySpin()).toBe(false);
   expect(g.takePhoto()).toBe(false);
@@ -210,10 +217,44 @@ test("Classic · no combat, pickups or timer while the pigs sleep", () => {
   expect(g.t).toBe(0);
   expect(g.p.hp).toBe(100);
   expect(g.shotsFired).toBe(0);
-  expect(g.cigarette).toBeUndefined();
   expect(g.slots.wallet).toBe(0);
   for (const b of g.bs)
     expect(b).toMatchObject({ act: "Idle", hp: 160, time: 0 });
+});
+
+test("Classic · keep a cigarette through apple pickup until the opening jet puts it out", () => {
+  const g = new Game("classic");
+  g.beginFeeding();
+  const events: string[] = [];
+  g.event = (type) => events.push(type);
+  const advance = (n: number) => {
+    for (let i = 0; i < n; i++) g.step(1 / 60);
+  };
+  g.smoke();
+  advance(170);
+  const cigarette = g.cigarette;
+  expect(cigarette).toMatchObject({ phase: "hold", left: 3 });
+  Object.assign(g.p, world(0, 5.05), { yaw: -barn.yaw });
+  expect(g.takeApples()).toBe(true);
+  g.smoke();
+  g.input.smoke = true;
+  advance(50);
+  g.input.smoke = false;
+  advance(40);
+  expect(cigarette).toMatchObject({ phase: "hold", left: 2 });
+  expect(g.t).toBe(0);
+  Object.assign(g.p, { x: 0, z: 8.9, yaw: 0 });
+  advance(1);
+  expect(g.feeding?.stage).toBe("wake");
+  g.smoke();
+  expect(cigarette?.phase).toBe("hold");
+  advance(90);
+  expect(g.phase).toBe("fight");
+  expect(g.cigarette).toBe(cigarette);
+  expect(cigarette?.left).toBe(2);
+  advance(100);
+  expect(events.filter((type) => type === "hiss")).toHaveLength(1);
+  expect(g.cigarette).toBeUndefined();
 });
 
 test("Classic · the first jet precedes the draw and hits a stationary player", () => {
@@ -1111,4 +1152,77 @@ test("winter lasso pulls, indigestion bursts and hiccups emit liquid", () => {
   n.wind = 0.01;
   step(1);
   expect(g.spray.packets.length).toBeGreaterThan(0);
+});
+
+function atTrough(x: number, z: number) {
+  const c = Math.cos(trough.yaw),
+    s = Math.sin(trough.yaw);
+  return { x: trough.x + x * c + z * s, z: trough.z - x * s + z * c };
+}
+
+test("Classic trough blocks all four faces and lets diagonal motion slide", () => {
+  const g = new Game("classic");
+  const w = trough.length / 2 + 0.38,
+    d = trough.width / 2 + 0.38;
+  for (const [x, z] of [
+    [w, 0],
+    [-w, 0],
+    [0, d],
+    [0, -d],
+  ]) {
+    Object.assign(g.p, atTrough(x * 2, z * 2));
+    const goal = atTrough(-x * 2, -z * 2);
+    g.travel(g.p, goal.x - g.p.x, goal.z - g.p.z, 0.38, 0);
+    const hit = atTrough(x, z);
+    expect(g.p.x).toBeCloseTo(hit.x);
+    expect(g.p.z).toBeCloseTo(hit.z);
+  }
+  Object.assign(g.p, atTrough(0, d), { yaw: -trough.yaw });
+  Object.assign(g.input, { x: 1, z: 1 });
+  for (let i = 0; i < 15; i++) g.step(1 / 60);
+  const slide = atTrough(8.8 / Math.SQRT2 / 4, d);
+  expect(g.p.x).toBeCloseTo(slide.x);
+  expect(g.p.z).toBeCloseTo(slide.z);
+});
+
+test("Classic trough stays solid before and after combat and supports a jump", () => {
+  const feeding = new Game("classic"),
+    explore = winAtBarn("classic");
+  feeding.beginFeeding();
+  waitForExplore(explore);
+  for (const g of [feeding, explore]) {
+    Object.assign(g.p, atTrough(0, 2), { yaw: -trough.yaw });
+    g.input.z = 1;
+    for (let i = 0; i < 45; i++) g.step(1 / 60);
+    const edge = atTrough(0, trough.width / 2 + 0.38);
+    expect(g.p.x).toBeCloseTo(edge.x);
+    expect(g.p.z).toBeCloseTo(edge.z);
+    g.input.jump = true;
+    for (let i = 0; i < 15; i++) g.step(1 / 60);
+    g.input.z = 0;
+    for (let i = 0; i < 45; i++) g.step(1 / 60);
+    expect(g.p.y).toBeCloseTo(trough.height);
+    g.input.z = 1;
+    for (let i = 0; i < 35; i++) g.step(1 / 60);
+    expect(g.p.y).toBe(0);
+    expect(g.p.z).toBeLessThan(trough.z - 1);
+  }
+});
+
+test("Classic roll suction stops at the trough but Winter has no invisible obstacle", () => {
+  const g = new Game("classic");
+  Object.assign(g.p, atTrough(0, 2));
+  const pig = g.bs[1];
+  Object.assign(pig, atTrough(0, -7));
+  g.start(pig, "Roll");
+  pig.time = 0;
+  for (let i = 0; i < 20; i++) g.step(1 / 60);
+  const edge = atTrough(0, trough.width / 2 + 0.38);
+  expect(g.p.x).toBeCloseTo(edge.x);
+  expect(g.p.z).toBeCloseTo(edge.z);
+  const winter = new Game("winter");
+  Object.assign(winter.p, atTrough(0, 2), { yaw: -trough.yaw });
+  winter.input.z = 1;
+  for (let i = 0; i < 23; i++) winter.step(1 / 60);
+  expect(winter.p.z).toBeLessThan(trough.z - 1);
 });

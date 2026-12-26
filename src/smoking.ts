@@ -169,10 +169,10 @@ export function smokingHand(camera: T.Camera) {
     const wet = g.t - g.wetAt;
     const damp = wet < 0.6;
     const heal = g.slots.result?.type === "heal";
-    root.visible = !!c && g.phase === "fight" && !heal;
+    root.visible = !!c && (g.phase === "fight" || !!g.feeding) && !heal;
     if (!c || !root.visible) return;
     const { phase, age, left } = c;
-    const t = g.t;
+    const t = c.elapsed + (damp ? wet : 0);
     const start = phase === "lighting";
     const puff = phase === "puff";
     const toss = phase === "toss";

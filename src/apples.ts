@@ -108,7 +108,9 @@ export function appleCrate(root: T.Group) {
 
 export function carryApples(cam: T.Camera) {
   const load = group(cam);
-  load.scale.setScalar(0.8);
+  load.name = "Apple basket";
+  // Mirror the full grip and basket so the left hand stays free.
+  load.scale.set(-0.8, 0.8, 0.8);
   load.add((model ??= basket()).clone());
   // Turn the same left-hand grasp used for the bottle onto the crossbar.
   const hold = group(load, -0.129, 0.179, -0.04);
@@ -134,10 +136,10 @@ export function carryApples(cam: T.Camera) {
       : Math.sin(f.time * 9) * Math.min(1, Math.hypot(g.input.x, g.input.z));
     const down = reduced ? 0 : 1 - lift + drop * drop;
     load.position.set(
-      -0.312 + 0.005 * sway,
+      0.312 - 0.005 * sway,
       -0.352 + 0.008 * bob - down * 0.62,
       -0.7,
     );
-    load.rotation.set(0.055 - down * 0.44, 0.27, -0.096 + 0.016 * sway);
+    load.rotation.set(0.055 - down * 0.44, -0.27, 0.096 - 0.016 * sway);
   };
 }
