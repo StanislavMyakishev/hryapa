@@ -18,8 +18,8 @@ assert.deepEqual(
 );
 
 const matrix = groups.map(({ name, files }) => {
-  // Hash paths, modes and Git object IDs. New files and shared helpers
-  // invalidate every suite. Only docs and other suites' entry points differ.
+  // Keep unknown files and shared helpers in the key. Unit tests run in
+  // every build and the browser runner never imports the profiler.
   const exclude = entries.filter((file) => !files.includes(file));
   const inputs = execFileSync("git", [
     "ls-files",
@@ -28,7 +28,14 @@ const matrix = groups.map(({ name, files }) => {
     "--",
     ".",
     ":!README.md",
+    ":!AGENTS.md",
+    ":!previews/**",
     ":!docs/*.md",
+    ":!scripts/profile.mjs",
+    ":!scripts/ci-reuse.test.mjs",
+    ...["sim", "weapon", "display", "music", "slots"].map(
+      (spec) => `:!tests/${spec}.spec.ts`,
+    ),
     ...exclude.map((file) => ":!tests/" + file),
   ]);
   return {
