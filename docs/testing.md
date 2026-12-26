@@ -8,28 +8,29 @@ npx playwright install chromium webkit
 npm run test:all
 ```
 
-On Linux machines missing browser libraries, use `npx playwright install --with-deps chromium webkit`. The full runner needs WebGL 2, local loopback ports and a writable `/tmp`. It builds the game, runs the simulation, starts a Vite preview for the production tests and finally starts a dev server for the instrumented death sequence. It closes the servers when the tests finish. Screenshots and recordings go to `/tmp` and can be overwritten by the next run.
+On Linux machines missing browser libraries, use `npx playwright install --with-deps chromium webkit`. The full runner needs WebGL 2, local loopback ports and a writable `/tmp`. It builds the game, runs the simulation, starts a Vite preview for the production tests and finally starts a dev server for the instrumented sequences. It closes the servers when the tests finish. Screenshots and recordings go to `/tmp` and can be overwritten by the next run.
 
 ## Run one check
 
-Run `npm run build` first for the offline and production tests. For checks marked preview, start `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort` in another terminal. For the liquid, roll and death sequences, use `npm run dev -- --host 127.0.0.1 --port 5181 --strictPort`.
+Run `npm run build` first for the offline and production tests. For checks marked preview, start `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort` in another terminal. For the editions, liquid, roll and death sequences, use `npm run dev -- --host 127.0.0.1 --port 5181 --strictPort`.
 
 | Command | Target | What to check |
 | --- | --- | --- |
 | `npm run typecheck` | TypeScript | Source types and module paths |
-| `npm test` | [Simulation](../tests/sim.spec.ts) | All six kill orders, armor, range, reload, ordinary play, defeat, reset, jumping, turning, suction, acid, cover and debris collisions |
-| `npm run test:e2e` | [Offline desktop and touch preview](../tests/browser.spec.ts) | Start, move, fire, zoom, pause, resume and return to menu |
+| `npm test` | [Simulation](../tests/sim.spec.ts), [slots](../tests/slots.spec.ts), [weapon](../tests/weapon.spec.ts) and [music](../tests/music.spec.ts) | Coin routes, payouts, hand stages, sight clearance, music transitions and cleanup. All six kill orders, armor, range, reload, ordinary play, defeat, reset, jumping, turning, suction, acid, cover and debris collisions |
+| `npm run test:e2e` | [Offline desktop and touch preview](../tests/browser.spec.ts) | Title, fullscreen by icon, mobile manifest and icons, start, move, fire, zoom, pause, resume and return to menu |
 | `node tests/sky.mjs` | Offline | Count black pixels in the sky near the fence. Inspect `sky.png` on failure. |
 | `node tests/webkit.mjs` | Preview | Rapid taps, firing, viewport scale and pause in mobile WebKit |
 | `node tests/shooting.mjs` | Preview | One click spends one round and plays the revolver sample. Review `shot.webm`, `shot.png`, `impact33.png` and `drip.png`. |
 | `node tests/poses.mjs` | Preview | Jump, landing, roll and shockwave cues. Inspect `jump.png`, `impact.png`, `roll.png`, `wave.png` and their mobile counterparts. |
 | `node tests/check.mjs` | Preview | Capture `title.png` and `fight.png` for visual review. This is a capture tool. |
 | `node tests/christmas.mjs` | Preview | Check the seasonal title capture and one 32-second pig-honk music loop. |
+| `node tests/editions.mjs` | Dev only | Desktop and touch Classic launch, music and snow isolation, coin pickup, E and SPIN controls, pause, healing, lightning, a single voice line for simultaneous kills and silence from that voice after restarting in Winter. Inspect `/tmp/hryapa-*.png`. |
 | `node tests/roll.mjs` | Dev only | Measure hoof and body clearance, knee movement and reset. Inspect front and side captures in `/tmp/roll37-*.png`. |
 | `node tests/liquid.mjs` | Dev only | Capture the triple spray and compare jet speed at full pressure and cutoff. Inspect `spray-front.png`, `spray-side.png`, `spray-floor.png`, `rear-pressure.png`, `rear-tail.png` and `rear-runoff.png`. |
 | `node tests/death.mjs` | Dev only | Three cries, 36 pieces per kill, delayed victory, clean replay and one music loop. Inspect `burst34.png`, `settled34.png` and `death34.webm`. |
 
-For a deployed site, use the [production checks](../README.md#deploy). Setting `GAME_URL` on an individual browser test overrides its default target. The death, roll and liquid tests import development modules and need the dev server.
+For a deployed site, use the [production checks](../README.md#deploy). Setting `GAME_URL` on an individual browser test overrides its default target. The editions, death, roll and liquid tests import development modules and need the dev server.
 
 ## Manual release checks
 

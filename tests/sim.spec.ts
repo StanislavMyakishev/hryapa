@@ -9,7 +9,10 @@ for (const order of ["012", "021", "102", "120", "201", "210"])
     const g = new Game();
     const deaths: number[] = [];
     g.event = (name, x, y, z, id) => {
-      if (name === "gib") deaths.push(id);
+      if (name === "gib") {
+        deaths.push(id);
+        expect(g.bs.filter((b) => b.dead)).toHaveLength(deaths.length);
+      }
     };
     for (let n = 0; n < 3; n++) {
       const b = g.bs[+order[n]];
@@ -218,20 +221,23 @@ test("jump clears a traveling wave", () => {
     expect(g.p.hp).toBe(y ? 100 : 87);
   }
 });
-test("range applies to armor and the finisher", () => {
-  for (const z of [9.99, 10, 10.01]) {
+test("14 m range applies to aim feedback, damage, armor and the finisher", () => {
+  for (const z of [13.99, 14, 14.01]) {
     const g = new Game(),
       b = g.bs[1];
     g.p.z = z;
+    expect(g.p.pitch).toBe(0.178);
     g.p.pitch = 0.055;
+    expect(g.shot(true)).toBe(z > 14);
     g.shot();
-    expect(b.armor).toBe(z <= 10 ? 2 : 3);
+    expect(b.hp).toBe(z <= 14 ? 150 : 160);
+    expect(b.armor).toBe(z <= 14 ? 2 : 3);
     expect(g.p.ammo).toBe(5);
     b.act = "Finish";
     b.time = 1;
     g.p.pitch = Math.atan2(1.4, z - 3.92);
     g.shot();
-    expect(g.phase).toBe(z <= 10 ? "won" : "fight");
+    expect(g.phase).toBe(z <= 14 ? "won" : "fight");
   }
 });
 test("roll contact, retreat and cover", () => {

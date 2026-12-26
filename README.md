@@ -2,6 +2,8 @@
 
 [**Play on Cloudflare Pages**](https://triple-trouble-piglets.pages.dev/) · [Game concept](docs/concept.md) · [Assets and credits](src/assets/README.md) · [Testing](docs/testing.md)
 
+**Classic and Winter Edition · v3.8** — Start on the original farm with three adaptive Jungle DnB tracks, or play in the snow with Pig Bells. Both editions share HOG SPIN and a revolver hand that changes as health falls. [Сравнение версий и управление автоматом](docs/editions.md)
+
 **Roll & Pull · v3.7** — Watch for the crouch. The pig shifts its weight, folds its legs, rolls shoulder to shoulder and rocks back onto its hooves. Aim at the moving mouth during the pull. [Watch the roll](previews/roll.mp4)
 
 **Liquid attacks · v3.6** — Dodge the three arcing bursts. The rear jet starts at full pressure, then sputters and falls short. [Mechanics and screenshots](docs/liquid-spray.md)
@@ -23,9 +25,15 @@ A single-player WebGL 2 shooter for desktop and landscape phones. Contains graph
 | Shoot | Left click or hold | Press Fire and drag to track |
 | Reload | R | Reload |
 | Jump | Space | Jump |
+| Spin at the machine | E | SPIN |
 | Pause | P or Escape | Pause button |
+| Fullscreen | Click the icon in the menu or on pause | Tap the same icon |
 
-Black blood means you are outside damage range. Get within ten units of a boss's center. Back away when a pig starts rolling. Use the barn against lasers and spray. Jump over the rising dirt when Nastya lands.
+For landscape play from the home screen, add **Triple Trouble** from your phone’s browser. On iPhone, use **Share → Add to Home Screen** in Safari and launch the game from the pig icon.
+
+Collect three coins and face the machine left of the barn doors. Jump for coins with blue arrows. Hearts restore up to 40 HP, lightning doubles damage for 10 seconds, and a mixed row pays nothing. The fight continues while the reels turn.
+
+Black blood means you are outside damage range. Move within 14 m of the boss’s center. Back away when a pig starts rolling. Use the barn against lasers and spray. Jump over the rising dirt when Nastya lands.
 
 [Open the phone QR code](previews/play-qr.png) · [Mobile screenshot](previews/christmas-mobile.png)
 
@@ -49,17 +57,19 @@ npx playwright install chromium webkit
 npm run test:all
 ```
 
-The runner builds both versions, runs 36 simulation and physics cases, opens the game in browsers and checks controls, attacks, audio playback and replay. It starts and closes its own local servers. See [the test guide](docs/testing.md) for individual commands, capture paths and physical phone checks.
+The runner builds both versions, checks combat, physics, the slot machine, weapon and music, opens the game in browsers and checks controls, attacks, audio playback and replay. It starts and closes its own local servers. See [the test guide](docs/testing.md) for individual commands, capture paths and physical phone checks.
 
 ## Project map
 
 | Location | Responsibility |
 | --- | --- |
 | [sim.ts](src/sim.ts) and [yard.ts](src/yard.ts) | Fixed-step combat, damage, pathfinding and barn cover |
-| [main.ts](src/main.ts) and [style.css](src/style.css) | Input, HUD, pause, replay and victory timing |
-| [art.ts](src/art.ts), [retro.ts](src/retro.ts) and [rig.ts](src/rig.ts) | Farm, revolver, face meshes, rendering and skeletal poses |
+| [main.ts](src/main.ts), [hud.ts](src/hud.ts) and [style.css](src/style.css) | Edition selection, input, HUD, pause and replay |
+| [slots.ts](src/slots.ts), [cabinet.ts](src/cabinet.ts) and [slot-art.ts](src/slot-art.ts) | Coins, payouts, 3D cabinet, reel textures and symbols |
+| [weapon.ts](src/weapon.ts), [grip.ts](src/grip.ts) and [rewards.ts](src/rewards.ts) | Revolver, changing hands, healing and electricity |
+| [art.ts](src/art.ts), [retro.ts](src/retro.ts) and [rig.ts](src/rig.ts) | Farm, face meshes, rendering and skeletal poses |
 | [view.ts](src/view.ts) and [remains.ts](src/remains.ts) | Camera, ground waves, wounds, debris and collisions |
-| [audio.ts](src/audio.ts) | Web Audio playback, spatial effects and music levels |
+| [audio.ts](src/audio.ts) and [music.ts](src/music.ts) | Web Audio effects, the winter loop and Classic playlist |
 | [src/assets](src/assets/) and [scripts](scripts/) | Runtime media, asset preparation and test runner |
 | [tests](tests/) and [previews](previews/) | Automated checks and gameplay stills |
 

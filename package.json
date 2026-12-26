@@ -1,9 +1,9 @@
 {
   "name": "hryapa",
-  "version": "3.7.0",
+  "version": "3.8.0",
   "description": "Triple Trouble · Three Piglets, a single-player WebGL boss fight",
   "scripts": {
-    "test": "playwright test tests/sim.spec.ts",
+    "test": "playwright test tests/sim.spec.ts tests/slots.spec.ts tests/weapon.spec.ts tests/music.spec.ts",
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build --base=./ && node package-game.mjs",

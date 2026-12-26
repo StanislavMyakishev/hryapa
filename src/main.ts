@@ -1,18 +1,31 @@
 import "./style.css";
-import { unlock, silence, sound, score } from "./audio";
-import { Game, clamp, controls, names, waveSpeed, waveLags } from "./sim";
-import { ready, draw, burst, render, mark } from "./view";
-const $ = (s: string) => document.querySelector<HTMLElement>("#" + s)!;
+import {
+  endAudio,
+  pauseAudio,
+  playAudio,
+  slotSound,
+  stopEffects,
+  sound,
+} from "./audio";
+import { hud } from "./hud";
+import { setupFullscreen } from "./fullscreen";
+import type { Edition } from "./edition";
+import { slotRules } from "./slots";
+import { Game, clamp, controls, range } from "./sim";
+import { ready, draw, burst, render, mark, setEdition } from "./view";
+const $ = (id: string) => document.getElementById(id)!;
 const touch = matchMedia("(pointer:coarse)").matches;
+type Screen = "menu" | "play" | "how" | "pause" | "won" | "lost";
+let state: Screen = "menu";
+let edition: Edition = "winter";
 let g = new Game(),
-  state = "menu",
   mute = false,
   notice = 0,
   hit = 0,
   tap = false,
   mouse = false,
   locked = false;
-let keys = new Set<string>(),
+const keys = new Set<string>(),
   pointers = new Map<number, { id: string; x: number; y: number }>();
 const el = render.domElement;
 const smear = document.createElement("canvas");
@@ -76,6 +89,7 @@ function event(name: string, x = 0, y = 0, z = 0, id = -1) {
       x = impact.x;
       y = impact.y;
       z = impact.z;
+      if (g.powerShot?.hit) Object.assign(g.powerShot, { x, y, z });
       hit = g.t + 0.14;
       if (Math.hypot(x - g.p.x, z - g.p.z) < (name === "crit" ? 6 : 3.2))
         splat("#670301ac", true);
@@ -107,14 +121,15 @@ function clear() {
   mouse = false;
   $("stick").firstElementChild!.removeAttribute("style");
 }
-function mode(s: string) {
+function mode(s: Screen) {
   if (s !== "play") {
-    score(false);
-    if (s !== "won" && s !== "lost") silence();
+    if (s === "pause") pauseAudio();
+    else endAudio(s === "menu" || s === "how");
     smear.getAnimations().forEach((a) => a.cancel());
   }
   state = s;
   document.body.dataset.state = s;
+  $("screen-note").hidden = true;
   clear();
   $("shade").style.boxShadow = "";
   $("panel").hidden = s === "menu" || s === "play";
@@ -122,45 +137,45 @@ function mode(s: string) {
   if (document.pointerLockElement) document.exitPointerLock();
   locked = false;
   if (s === "menu") {
+    setEdition(edition);
     g = new Game();
     return;
   }
-  $("panel").querySelector("h2")!.textContent = (
-    {
-      pause: "PAUSED",
-      how: "HOW TO PLAY",
-      won: "FARM CLEARED",
-      lost: "YOU DIED",
-    } as Record<string, string>
-  )[s];
+  $("panel").querySelector("h2")!.textContent = {
+    pause: "PAUSED",
+    how: "HOW TO PLAY",
+    won: "FARM CLEARED",
+    lost: "YOU DIED",
+  }[s];
   const guide = touch
     ? "Left pad to move · Drag right to aim · Hold FIRE and drag to shoot"
-    : "WASD to move · Mouse to aim · Hold left click to fire<br>Space to jump · R to reload · Esc to pause<br>Arrow keys also aim if mouse capture is blocked";
+    : "WASD to move · Mouse or arrows to aim · Hold left click to fire<br>Space to jump · R to reload · Esc to pause";
+  const help = `<p>${guide}</p>
+    <p><strong>Break the gold spots</strong> within ${range} m for extra damage. Hit the final red target to win.</p>
+    <p>Back away from rolls, jump waves and dodge rear blasts. The barn blocks lasers and spray. Acid can clear its roof.</p>
+    <p><strong>HOG SPIN</strong> · Collect ${slotRules.cost} coins. Jump for raised coins. Follow the arrow to the machine left of the barn doors.
+    Face it and ${touch ? "tap SPIN" : "press E"} for a chance at +${slotRules.heal} HP or 2× damage for ${slotRules.boost}s.</p>`;
   $("info").innerHTML =
     s === "how" || s === "pause"
-      ? "<p>" +
-        guide +
-        "</p><p><strong>Break the gold spots</strong> for extra damage. Each survivor gets angrier. Hit the final red target to win.</p><p>Black blood means move closer. Back away from rolls, jump waves and sidestep rear blasts. Use the barn against lasers and spray. Acid can clear its roof.</p>"
-      : "<p>" +
-        g.bs.filter((b) => b.dead).length +
-        " / 3 bosses down &nbsp; · &nbsp; " +
-        Math.floor(g.t) +
-        " seconds</p>";
+      ? help
+      : `<p>${g.bs.filter((b) => b.dead).length} / 3 bosses down &nbsp; · &nbsp; ${Math.floor(g.t)} seconds</p>`;
+  const editionTitle = edition === "winter" ? "WINTER EDITION" : "CLASSIC";
   $("ok").textContent =
-    s === "pause" ? "RESUME" : s === "how" ? "START FIGHT" : "FIGHT AGAIN";
+    s === "pause" ? "RESUME" : s === "how" ? editionTitle : "FIGHT AGAIN";
 }
 function play() {
-  if (state !== "pause") {
+  const fresh = state !== "pause";
+  if (fresh) {
     g = new Game();
     g.event = event;
-    notice = hit = 0;
+    g.slotSound = (kind, index) => {
+      if (!mute) slotSound(kind, index);
+    };
+    acc = notice = hit = 0;
     message("Break the gold spots");
   }
   mode("play");
-  if (!mute && window.AudioContext) {
-    unlock();
-    score(true);
-  }
+  if (!mute) playAudio(edition, g, fresh);
   if (!touch)
     try {
       el.requestPointerLock()?.catch(() =>
@@ -173,18 +188,47 @@ function play() {
 function pause() {
   if (state === "play") mode("pause");
 }
-$("start").onclick = play;
+function selectEdition(next: Edition) {
+  edition = next;
+  document.body.dataset.edition = next;
+  setEdition(next);
+}
+setupFullscreen();
+selectEdition(edition);
+for (const [id, next] of [
+  ["start", "winter"],
+  ["classic", "classic"],
+] as const) {
+  const button = $(id);
+  button.onclick = () => {
+    selectEdition(next);
+    play();
+  };
+  button.onpointerenter = (e) => {
+    if (state === "menu" && e.pointerType === "mouse") setEdition(next);
+  };
+  button.onfocus = () => setEdition(next);
+  button.onpointerleave = button.onblur = () => setEdition(edition);
+}
+function spin() {
+  if (state === "play") g.trySpin();
+}
+$("spin-btn").onpointerdown = (e) => {
+  if (e.button !== 0) return;
+  e.stopPropagation();
+  e.preventDefault();
+  spin();
+};
+$("spin-btn").onclick = (e) => {
+  if (e.detail === 0) spin();
+};
 $("ok").onclick = play;
 $("back").onclick = () => mode("menu");
 $("how").onclick = () => mode("how");
 $("pause").onclick = pause;
 $("sound").onclick = () => {
   mute = !mute;
-  if (mute) silence();
-  else {
-    unlock();
-    score(state === "play");
-  }
+  if (mute) stopEffects();
   $("wav").setAttribute(
     "d",
     mute ? "M15 9l6 6M15 15l6-6" : "M15 8q4 4 0 8M18 5q7 7 0 14",
@@ -217,6 +261,7 @@ document.onkeydown = (e) => {
   keys.add(e.code);
   if (!e.repeat && e.code === "Space") g.input.jump = true;
   if (e.code === "KeyR") g.input.reload = true;
+  if (!e.repeat && e.code === "KeyE") spin();
 };
 document.onkeyup = (e) => keys.delete(e.code);
 document.onmousedown = (e) => {
@@ -235,7 +280,7 @@ document.onpointerdown = (e) => {
   if (state !== "play" || e.pointerType === "mouse") return;
   const target = e.target as HTMLElement;
   const id = target.closest("button,#stick")?.id || "look";
-  if (id === "pause") return;
+  if (id === "pause" || id === "spin-btn") return;
   target.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { id, x: e.clientX, y: e.clientY });
   if (id === "fire") tap = true;
@@ -271,74 +316,10 @@ document.onlostpointercapture =
       }
       pointers.delete(e.pointerId);
     };
-$("bosses").innerHTML = names
-  .map(
-    (n) =>
-      '<div class="boss"><span>' +
-      n +
-      '</span><div class="bar"><i></i></div></div>',
-  )
-  .join("");
-function hud() {
-  const p = g.p;
-  $("leftAlive").textContent = "PIGS " + g.bs.filter((b) => !b.dead).length;
-  $("health").style.setProperty("--hp", p.hp + "%");
-  $("hp").textContent = String(p.hp);
-  $("ammo").textContent = p.reload ? "RELOADING" : p.ammo + " / 6";
-  $("shade").style.boxShadow =
-    p.ifr > 0 ? "inset 0 0 15vh rgba(255,0,0," + p.ifr + ")" : "";
-  $("distance").hidden = !g.shot(true);
-  $("cross").textContent = hit > g.t ? "×" : "+";
-  if (g.t > notice) $("notice").textContent = "";
-  let danger = "";
-  for (const b of g.bs) {
-    const item = $("bosses").children[b.i] as HTMLElement;
-    const bar = item.querySelector("i")!;
-    item.style.opacity = b.dead ? ".38" : "1";
-    bar.style.width = b.hp / 1.6 + "%";
-    bar.style.background = b.level ? "#ff5337" : "";
-    item.firstElementChild!.textContent =
-      names[b.i] + (b.dead ? " ×" : b.level ? " ⚡" : "");
-    if (
-      !b.dead &&
-      b.act !== "Idle" &&
-      (b.time < 0 || b.act === "Roll" || b.act === "Shockwave")
-    ) {
-      const angle = Math.atan2(b.x - p.x, p.z - b.z) - p.yaw;
-      const dir =
-        Math.cos(angle) < 0.6 ? (Math.sin(angle) < 0 ? "◀ " : "▶ ") : "";
-      const arrival =
-        b.act === "Shockwave"
-          ? waveLags(b.level)
-              .map(
-                (lag) =>
-                  Math.hypot(p.x - b.x, p.z - b.z) / waveSpeed + lag - b.time,
-              )
-              .find((t) => t >= -0.05)
-          : null;
-      if (arrival === undefined) continue;
-      danger =
-        dir +
-        (b.act === "Slam"
-          ? b.landing === b.takeoff
-            ? "High jump"
-            : "Leap · Move away"
-          : b.act === "Roll"
-            ? names[b.i] + " · Roll & pull · Back away"
-            : b.act === "Shockwave"
-              ? arrival !== null && arrival < 0.56
-                ? "Ground wave · Jump"
-                : "Ground wave"
-              : b.act);
-    }
-    if (!b.dead && b.act === "Finish") danger = "Hit the red target";
-  }
-  $("warning").textContent = danger;
-}
 let last = performance.now(),
   acc = 0;
 function frame(now: number) {
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const dt = clamp((now - last) / 1000, 0, 0.1);
   last = now;
   if (state === "play") {
     if (!touch && g.phase === "fight") {
@@ -354,17 +335,14 @@ function frame(now: number) {
       tap || mouse || [...pointers.values()].some((p) => p.id === "fire");
     acc += dt;
     while (acc >= 1 / 60) {
-      g.step(1 / 60);
+      if (g.phase === "won") g.stepVictory(1 / 60);
+      else g.step(1 / 60);
       tap = false;
       acc -= 1 / 60;
     }
-    hud();
-    if (g.phase === "won") {
-      // Hold the view on the last explosion with combat and inputs stopped.
-      g.p.cd -= dt;
-      for (const b of g.bs) b.dead += dt;
-      if (g.bs.every((b) => b.dead >= 2.8)) mode("won");
-    } else if (g.phase === "lost") mode("lost");
+    hud(g, touch, hit, notice);
+    if (g.victoryComplete) mode("won");
+    else if (g.phase === "lost") mode("lost");
   } else if (state === "menu" || state === "how") g.t += dt;
   if (state === "menu" || state === "play" || state === "how")
     draw(g, state !== "play", dt);

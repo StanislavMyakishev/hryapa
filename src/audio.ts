@@ -1,3 +1,6 @@
+import type { Edition } from "./edition";
+import { BattleMusic } from "./music";
+import type { SlotSound } from "./slots";
 import { contacts } from "./roll";
 import { pressure } from "./spray";
 import type { Game } from "./sim";
@@ -6,35 +9,92 @@ let ctx: AudioContext | undefined,
   hog: AudioBuffer | undefined,
   report: AudioBuffer | undefined,
   noise: AudioBuffer;
-let music: AudioBuffer | undefined,
+let music: BattleMusic | undefined,
   howl: AudioBuffer | undefined,
-  theme: AudioBufferSourceNode | undefined,
-  level: GainNode | undefined,
-  wanted = false;
-export function score(play: boolean) {
-  wanted = play;
-  if (!play) {
-    theme?.stop();
-    theme = undefined;
-    level = undefined;
-    return;
-  }
-  if (!ctx || !music || theme) return;
-  theme = ctx.createBufferSource();
-  theme.buffer = music;
-  theme.loop = true;
-  level = ctx.createGain();
-  level.gain.value = 0.29;
-  theme.connect(level).connect(bus);
-  theme.start();
-}
+  effects: GainNode,
+  level: GainNode;
 const active = new Set<AudioScheduledSourceNode>();
-export function silence() {
-  score(false);
+type DeathVoice = {
+  clip?: AudioBuffer;
+  playing?: { source: AudioBufferSourceNode; gain: GainNode; start: number };
+};
+let voice: DeathVoice | undefined;
+
+function loadDeathVoice(c: AudioContext) {
+  // Keep the decode local so a late response can't enable speech in Winter.
+  const line: DeathVoice = {};
+  fetch(new URL("./assets/audio/hryapa-cry.mp3", import.meta.url))
+    .then((r) => {
+      if (!r.ok) throw new Error("Voice HTTP " + r.status);
+      return r.arrayBuffer();
+    })
+    .then((bytes) => c.decodeAudioData(bytes))
+    .then((clip) => (line.clip = clip))
+    .catch(() => console.warn("Death voice unavailable"));
+  return line;
+}
+
+function playDeathVoice(c: AudioContext, now: number) {
+  const line = voice;
+  if (!line?.clip) return false;
+  // The model bursts 115 ms after the hit. Simultaneous kills share a line.
+  const start = now + 0.115;
+  const previous = line.playing;
+  if (previous) {
+    if (start - previous.start < 0.15) return true;
+    previous.gain.gain.setTargetAtTime(0, now, 0.014);
+    previous.source.stop(now + 0.09);
+  }
+  const source = c.createBufferSource();
+  const gain = c.createGain();
+  source.buffer = line.clip;
+  gain.gain.value = 1.12;
+  source.connect(gain).connect(bus);
+  line.playing = { source, gain, start };
+  active.add(source);
+  source.onended = () => {
+    if (line.playing?.source === source) line.playing = undefined;
+    active.delete(source);
+    source.disconnect();
+    gain.disconnect();
+  };
+  source.start(start);
+  const release = start + line.clip.duration - 0.14;
+  for (const [node, quiet, normal] of [
+    [level, 0.076, 0.29],
+    [effects, 0.39, 1],
+  ] as const) {
+    node.gain.cancelScheduledValues(now);
+    node.gain.setTargetAtTime(quiet, now, 0.026);
+    node.gain.setTargetAtTime(normal, release, 0.16);
+  }
+  return true;
+}
+
+// Suspend the audio clock as a unit so even a partial reload, gulp or beat
+// transition resumes at exactly the frame where play stopped.
+export function pauseAudio() {
+  void ctx?.suspend();
+}
+export function stopEffects() {
   for (const n of active) n.stop();
   active.clear();
+  if (voice) voice.playing = undefined;
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  effects.gain.cancelScheduledValues(now);
+  effects.gain.setValueAtTime(1, now);
+  level.gain.cancelScheduledValues(now);
+  level.gain.setValueAtTime(0.29, now);
 }
-export function unlock() {
+export function endAudio(menu: boolean) {
+  music?.stop(menu);
+  if (menu) {
+    stopEffects();
+    voice = undefined;
+  }
+}
+export function playAudio(edition: Edition, game: Game, fresh: boolean) {
   if (!window.AudioContext) return;
   if (!ctx) {
     const c = (ctx = new AudioContext());
@@ -42,6 +102,8 @@ export function unlock() {
     bus.threshold.value = -16;
     bus.ratio.value = 7;
     bus.connect(c.destination);
+    effects = c.createGain();
+    effects.connect(bus);
     noise = c.createBuffer(1, c.sampleRate * 3, c.sampleRate);
     const raw = noise.getChannelData(0);
     for (let j = 0; j < raw.length; j++) raw[j] = Math.random() * 2 - 1;
@@ -50,14 +112,10 @@ export function unlock() {
       .then((a) => c.decodeAudioData(a))
       .then((b) => (howl = b))
       .catch(() => console.warn("Howl unavailable"));
-    fetch(new URL("./assets/audio/pig-bells.mp3", import.meta.url))
-      .then((r) => r.arrayBuffer())
-      .then((a) => c.decodeAudioData(a))
-      .then((b) => {
-        music = b;
-        score(wanted);
-      })
-      .catch(() => console.warn("Music unavailable"));
+    level = c.createGain();
+    level.gain.value = 0.29;
+    level.connect(bus);
+    music = new BattleMusic(c, level);
     fetch(new URL("./assets/audio/revolver.mp3", import.meta.url))
       .then((r) => r.arrayBuffer())
       .then((a) => c.decodeAudioData(a))
@@ -69,7 +127,12 @@ export function unlock() {
       .then((b) => (hog = b))
       .catch(() => console.warn("Animal sample unavailable"));
   }
+  if (fresh) stopEffects();
+  if (edition === "classic") voice ??= loadDeathVoice(ctx);
+  else voice = undefined;
   void ctx.resume();
+  music?.setStage(game.bs.filter((b) => b.dead).length);
+  music?.play(edition);
 }
 export function sound(
   type: string,
@@ -104,7 +167,7 @@ export function sound(
     pan.pan.value = Math.tanh(
       ((x - p.x) * Math.cos(p.yaw) + (z - p.z) * Math.sin(p.yaw)) / 7,
     );
-  pan.connect(bus);
+  pan.connect(effects);
   function cue(
     buffer: AudioBuffer | null,
     at: number,
@@ -184,7 +247,9 @@ export function sound(
       }
     }
   } else if (type === "gib") {
-    if (level) {
+    music?.setStage(g.bs.filter((b) => b.dead).length);
+    const voiced = playDeathVoice(c, now);
+    if (!voiced) {
       level.gain.cancelScheduledValues(now);
       level.gain.setTargetAtTime(0.08, now, 0.04);
       level.gain.setTargetAtTime(0.29, now + 1.38, 0.35);
@@ -195,7 +260,7 @@ export function sound(
         gain = c.createGain();
       source.buffer = cry;
       source.playbackRate.value = [0.95, 0.79, 1.08][id] ?? 1;
-      gain.gain.value = 0.95;
+      gain.gain.value = voiced ? 0.24 : 0.95;
       source.connect(gain).connect(pan);
       active.add(source);
       source.onended = () => active.delete(source);
@@ -214,6 +279,10 @@ export function sound(
     cue(null, 0, 0.21, force, 108, 38);
     if (type === "launch") squeal(1.47, 0.76, 1.18, 0.69);
   } else if (type === "shot") {
+    if (g.slots.power > 0) {
+      cue(noise, 0, 0.068, 0.18, 6600, 1600);
+      cue(null, 0.024, 0.058, 0.092, 1460, 123);
+    }
     if (report) {
       const shot = c.createBufferSource(),
         gain = c.createGain();
@@ -307,5 +376,93 @@ export function sound(
     }
     if (["break", "lose", "finish"].includes(type)) squeal(0.05, 0.58, 2, 0.8);
     if (type === "ouch") squeal(3.55, 0.88, 0.53, 0.47);
+  }
+}
+
+// A coin's metal impact, a spring, reel pawls and the three brakes.
+export function slotSound(kind: SlotSound, index = 0) {
+  if (!ctx) return;
+  const c = ctx;
+  function hit(
+    wave: "noise" | "triangle" | "sine",
+    start: number,
+    hz: number,
+    end: number,
+    life: number,
+    level: number,
+  ) {
+    const t = c.currentTime + start;
+    const amp = c.createGain();
+    let source, pitch;
+    if (wave === "noise") {
+      const filter = c.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.Q.value = 1.35;
+      source = c.createBufferSource();
+      source.buffer = noise;
+      source.connect(filter).connect(amp);
+      pitch = filter.frequency;
+    } else {
+      source = c.createOscillator();
+      source.type = wave;
+      source.connect(amp);
+      pitch = source.frequency;
+    }
+    pitch.setValueAtTime(hz, t);
+    pitch.exponentialRampToValueAtTime(end, t + life);
+    amp.gain.setValueAtTime(0.0001, t);
+    amp.gain.linearRampToValueAtTime(level, t + 0.0025);
+    amp.gain.exponentialRampToValueAtTime(0.0001, t + life);
+    amp.connect(effects);
+    active.add(source);
+    source.onended = () => {
+      active.delete(source);
+      source.disconnect();
+      amp.disconnect();
+    };
+    source.start(t);
+    source.stop(t + life + 0.004);
+  }
+  switch (kind) {
+    case "coin":
+      hit("sine", 0, 1650, 1640, 0.17, 0.092);
+      hit("sine", 0.004, 2620, 2600, 0.22, 0.043);
+      hit("noise", 0, 5700, 3200, 0.05, 0.22);
+      break;
+    case "pull":
+      hit("noise", 0, 2400, 280, 0.29, 0.45);
+      hit("triangle", 0.13, 180, 51, 0.21, 0.23);
+      break;
+    case "ratchet":
+      hit("noise", 0, 2200, 880, 0.048, 0.125);
+      break;
+    case "clack":
+      hit("triangle", 0, 235 + index * 15, 58, 0.17, 0.29);
+      hit("noise", 0.003, 3400, 880, 0.08, 0.51);
+      break;
+    case "miss":
+      hit("triangle", 0.08, 145, 54, 0.36, 0.19);
+      break;
+    case "uncork":
+      hit("triangle", 0, 270, 920, 0.056, 0.18);
+      hit("noise", 0.002, 1800, 3900, 0.045, 0.36);
+      break;
+    case "gulp":
+      hit("sine", 0, index === 1 ? 260 : 224, 96, 0.115, 0.22);
+      hit("sine", 0.051, 145, index === 1 ? 465 : 388, 0.093, 0.13);
+      hit("noise", 0.018, 900, 520, 0.15, 0.23);
+      break;
+    case "heal":
+    case "power":
+      hit("noise", 0.065, 550, 6300, 0.54, 0.31);
+      hit(
+        "sine",
+        0.055,
+        kind === "heal" ? 400 : 170,
+        kind === "heal" ? 1250 : 720,
+        0.36,
+        0.13,
+      );
+      break;
   }
 }

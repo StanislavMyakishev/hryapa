@@ -1,3 +1,5 @@
+import type { Edition } from "./edition";
+import { makeHogCabinet } from "./cabinet";
 import { contacts, rollPose } from "./roll";
 import { liquid } from "./liquid";
 import { spraying } from "./spray";
@@ -6,7 +8,9 @@ import { remains } from "./remains";
 import { flight, width, depth } from "./yard";
 import { raster, surface } from "./retro";
 import * as T from "three";
-import { farm, pig, revolver, V } from "./art";
+import { farm, pig } from "./art";
+import { Vector3 as V } from "three";
+import { revolver } from "./weapon";
 import {
   landingKick,
   waveSpeed,
@@ -30,12 +34,17 @@ export const render = new T.WebGLRenderer({
   powerPreference: "high-performance",
 });
 document.body.prepend(render.domElement);
-scene.add(cam);
-const { rotor, cover, terrain } = farm(scene),
-  { arm, cylinder } = revolver(cam);
-const snow = snowfall(scene);
+const { rotor, cover, terrain, snowCover, setWinter } = farm(scene);
+// Draw camera props after the farm so a fence or gate cannot cut either hand in half.
+const foreground = new T.Scene();
+foreground.add(cam);
+for (const child of scene.children)
+  if (child instanceof T.Light) foreground.add(child.clone());
+const weapon = revolver(cam);
+const snow = snowfall(snowCover);
+const updateCabinet = makeHogCabinet(scene);
 const flare = new T.PointLight(0xffac59, 0, 4);
-arm.add(flare);
+weapon.arm.add(flare);
 flare.position.set(0, 0.01, -0.43);
 
 // Deform the actual mud plane. Restore just the vertices touched on the previous frame.
@@ -166,6 +175,11 @@ function line(a: T.Vector3, b: T.Vector3, c: number, r: number, opacity = 1) {
   m.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
 }
 const actors = [0, 1, 2].map((i) => pig(scene, i));
+export function setEdition(edition: Edition) {
+  const winter = edition === "winter";
+  setWinter(winter);
+  for (const actor of actors) actor.setWinter(winter);
+}
 // Keep wounds on the skin through changes in pose, even when upside down.
 export const ready = Promise.all(actors.map((a) => a.rig.ready));
 const original = actors.map((a) =>
@@ -402,9 +416,42 @@ export function resize() {
 }
 resize();
 addEventListener("resize", resize);
+function chargedTrace(
+  muzzle: T.Vector3,
+  shot: NonNullable<Game["powerShot"]>,
+  age: number,
+  ammo: number,
+) {
+  if (age >= 0.155) return;
+  const impact = new V().copy(shot);
+  if (age < 0.096) {
+    const fade = 1 - age / 0.096;
+    line(muzzle, impact, 0x078aff, 0.022, fade * 0.56);
+    line(muzzle, impact, 0xcfffff, 0.008, fade);
+  }
+  if (!shot.hit || reduced.matches) return;
+  const u = age / 0.155;
+  const radius = Math.min(0.33, 0.041 * impact.distanceTo(cam.position));
+  const start = impact.lerp(cam.position, 0.023);
+  for (let k = 0; k < 4; k++) {
+    const theta = (k * Math.PI) / 2 + 0.24 + ammo * 2.4;
+    const ray = new V(Math.cos(theta), Math.sin(theta), 0.4).applyQuaternion(
+      cam.quaternion,
+    );
+    const tip = start.clone().addScaledVector(ray, radius * (0.5 + u * 0.88));
+    const tail = start.clone().addScaledVector(ray, radius * u * 1.23);
+    line(
+      tail,
+      tip,
+      k % 2 ? 0xd4ffff : 0x45dfff,
+      radius * 0.068 * (1 - u),
+      1 - u,
+    );
+  }
+}
 export function draw(g: Game, menu: boolean, dt: number) {
   const p = g.p,
-    t = g.t;
+    t = g.t + g.outro;
   avg += 0.04 * (dt - avg);
   if (!menu && avg > 0.038 && scale > 0.68) {
     scale -= 0.1;
@@ -423,6 +470,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
       attr.needsUpdate = true;
     });
     lastGame = g;
+    weapon.reset();
     paint.clearRect(0, 0, 1024, 1024);
     dirty = true;
     debris.length = 0;
@@ -440,9 +488,9 @@ export function draw(g: Game, menu: boolean, dt: number) {
   dirt.visible = !menu;
   count = 0;
   earth(g, menu);
+  updateCabinet(g, menu);
   cover.visible = !menu;
   rotor.rotation.z = t * 0.2;
-  arm.visible = !menu;
   if (menu) {
     const dst = Math.max(19, 25 / cam.aspect);
     cam.fov = 52;
@@ -465,31 +513,20 @@ export function draw(g: Game, menu: boolean, dt: number) {
       p.cd > 0
         ? Math.exp(-shotAge * 13) * (1.35 * Math.sin(shotAge * 28) + 0.42)
         : 0;
-    const reload = 1 - p.reload / 1.28,
-      load = Math.sin(reload * Math.PI);
     cam.rotation.set(
       p.pitch + (reduced.matches ? 0 : kick * 0.044),
       -p.yaw,
       0,
       "YXZ",
     );
-    arm.position.set(
-      0.248 - load * 0.075,
-      -0.203 - load * 0.096 + Math.sin(t * 3) * 0.004,
-      -0.534 + kick * 0.069 + load * 0.05,
-    );
-    arm.rotation.set(
-      kick * 0.32 + load * 0.55,
-      -0.165 + load * 0.32,
-      load * 0.86 - kick * 0.077,
-    );
-    cylinder.rotation.z =
-      ((6 - p.ammo - clamp(p.cd / 0.15, 0, 1)) * Math.PI) / 3 + load * 2;
-    cylinder.position.x = -0.136 * clamp(load * 2 - 0.48, 0, 1);
+    weapon.pose(g, t, dt, kick, reduced.matches);
+    const { arm } = weapon;
     const flash = p.cd > 0.244 ? 1 - shotAge / 0.067 : 0;
+    flare.color.setHex(g.powerShot ? 0x4eedff : 0xffac59);
     flare.intensity = reduced.matches ? 0 : flash * 1.9;
     if (p.cd > 0) {
       const f = arm.localToWorld(new V(0, 0.011, -0.37));
+      if (g.powerShot) chargedTrace(f, g.powerShot, shotAge, p.ammo);
       if (flash > 0) {
         for (let j = 0; j < 6; j++) {
           const a = j * 2.4 + t * 63,
@@ -500,7 +537,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
           line(
             f,
             tip,
-            j ? 0xff9030 : 0xfff4bc,
+            g.powerShot ? (j ? 0x38dcff : 0xe9ffff) : j ? 0xff9030 : 0xfff4bc,
             (j ? 0.015 : 0.039) * flash,
             flash,
           );
@@ -510,7 +547,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
       for (let j = 0; j < 4; j++)
         obj(
           sphere,
-          0xbfb5ac,
+          g.powerShot ? 0x2dcdff : 0xbfb5ac,
           f.x + 0.055 * u * Math.sin(j * 4),
           f.y + u * (0.21 + j * 0.024),
           f.z - u * j * 0.055,
@@ -862,5 +899,12 @@ export function draw(g: Game, menu: boolean, dt: number) {
   }
   for (let i = count; i < pool.length; i++) pool[i].visible = false;
   snow(dt, render.domElement.height, reduced.matches);
+  cam.updateMatrixWorld();
   render.render(scene, cam);
+  if (!menu) {
+    render.autoClear = false;
+    render.clearDepth();
+    render.render(foreground, cam);
+    render.autoClear = true;
+  }
 }

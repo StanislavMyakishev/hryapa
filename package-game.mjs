@@ -12,7 +12,14 @@ const bundle = await build({
   },
 });
 const files = bundle.output;
-const html = files.find((f) => f.fileName === "index.html").source;
+// Only the hosted build has an install URL. Keep the offline icons local.
+const html = files
+  .find((f) => f.fileName === "index.html")
+  .source.replace(/<link rel="manifest"[^>]*>/, "")
+  .replace(/href="\.\/(snout\.svg|snout-180\.png)"/g, (_, file) => {
+    const mime = file.endsWith(".svg") ? "image/svg+xml" : "image/png";
+    return `href="data:${mime};base64,${read("public/" + file).toString("base64")}"`;
+  });
 const style = files.find((f) => f.fileName.endsWith(".css")).source;
 const js = files
   .find((f) => f.type === "chunk")
@@ -24,7 +31,10 @@ write(
       /<script.*?<\/script>/,
       () => '<script type="module">' + js + "</script>",
     )
-    .replace(/<link.*?>/, () => "<style>" + style + "</style>")
+    .replace(
+      /<link rel="stylesheet"[^>]*>/,
+      () => "<style>" + style + "</style>",
+    )
     .replace(
       "</body>",
       () =>

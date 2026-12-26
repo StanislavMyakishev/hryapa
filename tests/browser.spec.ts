@@ -21,10 +21,62 @@ for (const touch of [false, true])
             ? (process.env.PREVIEW_URL ?? "http://127.0.0.1:4173")
             : pathToFileURL(process.cwd() + "/Triple Trouble.html").href),
       );
+      await expect(page).toHaveTitle("Triple Trouble");
+      const fullscreen = page.locator("#fullscreen");
+      await expect(fullscreen).toBeVisible();
+      const toggle = () => (touch ? fullscreen.tap() : fullscreen.click());
+      await page.keyboard.press("f");
+      await expect(fullscreen).toHaveAttribute("aria-pressed", "false");
+      await toggle();
+      await expect(fullscreen).toHaveAttribute("aria-pressed", "true");
+      expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(
+        true,
+      );
+      await toggle();
+      await expect(fullscreen).toHaveAttribute("aria-pressed", "false");
+      if (page.url().startsWith("file:")) {
+        await expect(page.locator('link[rel="manifest"]')).toHaveCount(0);
+        await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
+          "href",
+          /^data:image/,
+        );
+      } else {
+        const manifestUrl = await page
+          .locator('link[rel="manifest"]')
+          .evaluate((link: HTMLLinkElement) => link.href);
+        const manifest = await (await page.request.get(manifestUrl)).json();
+        expect(manifest).toMatchObject({
+          name: "Triple Trouble",
+          orientation: "landscape",
+          display: "fullscreen",
+        });
+        for (const icon of manifest.icons) {
+          expect(
+            (await page.request.get(new URL(icon.src, manifestUrl).href)).ok(),
+          ).toBe(true);
+        }
+      }
+      const screenNote = page.locator("#screen-note");
+      await page.evaluate(() =>
+        document.dispatchEvent(new Event("fullscreenerror")),
+      );
+      await expect(screenNote).toBeVisible();
       await page.locator("#how").click();
+      await expect(screenNote).toHaveJSProperty("hidden", true, {
+        timeout: 1000,
+      });
       await expect(page.locator("#info")).toContainText("Break the gold spots");
+      await expect(page.locator("#info")).toContainText("14 m");
+      await expect(page.locator("#info")).toContainText(
+        touch ? "tap SPIN" : "press E",
+      );
       await page.locator("#ok").click();
       await expect(page.locator("#ammo")).toHaveText("6 / 6");
+      await expect(fullscreen).toBeHidden();
+      await page.keyboard.press("f");
+      expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(
+        false,
+      );
       if (touch) {
         await page.screenshot({ path: "/tmp/phone.png" });
         const client = await page.context().newCDPSession(page);
@@ -60,11 +112,23 @@ for (const touch of [false, true])
         await page.keyboard.press("Escape");
       }
       await expect(page.locator("h2")).toHaveText("PAUSED");
+      await expect(fullscreen).toBeVisible();
       await page.locator("#ok").click();
       await expect(page.locator("body")).toHaveAttribute("data-state", "play");
       await page.keyboard.press("KeyP");
       await page.locator("#back").click();
-      await expect(page.locator("#start")).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Winter Edition" }),
+      ).toBeVisible();
+      const classic = page.getByRole("button", { name: "Classic" });
+      if (touch) await classic.tap();
+      else await classic.click();
+      await expect(page.locator("body")).toHaveAttribute(
+        "data-edition",
+        "classic",
+      );
+      await expect(page.locator("#coins")).toHaveText("0 / 3");
+      await expect(page.locator("#ammo")).toHaveText("6 / 6");
       expect(errors).toEqual([]);
       await page.close();
     },
