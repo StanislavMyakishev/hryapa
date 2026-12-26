@@ -10,10 +10,17 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  test:
+  build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 10
+    outputs:
+      suites: ${{ steps.plan.outputs.suites }}
+      bundle: ${{ steps.plan.outputs.bundle }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,15 +30,79 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
-      - run: npm run test:all
+      - run: npm run build
+      - run: npm test
+      - name: Plan browser suites
+        id: plan
+        run: |
+          suites=$(node scripts/ci-matrix.mjs)
+          echo "suites=$suites" >> "$GITHUB_OUTPUT"
+          echo "bundle=${{ hashFiles('dist/**', 'Triple Trouble.html') }}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
-          name: site
-          path: dist/
+          name: game
+          path: |
+            dist/
+            Triple Trouble.html
+          overwrite: true
           if-no-files-found: error
           retention-days: 3
+
+  browser:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.build.outputs.suites) }}
+    name: browser (${{ matrix.name }})
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Identify runtime
+        id: runtime
+        run: echo "version=$ImageVersion-$(node --version)-$(npm --version)" >> "$GITHUB_OUTPUT"
+      - name: Look up a successful run of this suite
+        id: passed
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/suite-passed
+          lookup-only: true
+          key: browser-${{ matrix.name }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.runtime.outputs.version }}-${{ matrix.fingerprint }}-${{ needs.build.outputs.bundle }}
+      - name: Decide whether to reuse the result
+        id: reuse
+        run: echo "hit=${{ github.event_name == 'pull_request' && github.run_attempt == '1' && steps.passed.outputs.cache-hit == 'true' }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.reuse.outputs.hit != 'true'
+        with:
+          name: game
+      - name: Run browser suite
+        if: steps.reuse.outputs.hit != 'true'
+        env:
+          SUITE: ${{ matrix.name }}
+          BROWSERS: ${{ matrix.browsers }}
+        run: |
+          npm ci
+          read -ra browsers <<< "$BROWSERS"
+          npx playwright install --with-deps --only-shell "${browsers[@]}"
+          node scripts/test-all.mjs "$SUITE"
+          touch "$RUNNER_TEMP/suite-passed"
+
+  # Keep a single required check and fail closed if any suite did not run.
+  test:
+    needs: [build, browser]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          test "${{ needs.build.result }}" = success
+          test "${{ needs.browser.result }}" = success
 
   deploy:
     needs: test
@@ -42,8 +113,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: site
-          path: dist
+          name: game
       - uses: actions/setup-node@v4
         with:
           node-version: 22
