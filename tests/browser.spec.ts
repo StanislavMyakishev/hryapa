@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { pathToFileURL } from "node:url";
-test.setTimeout(120_000);
+test.setTimeout(180_000);
 test.use({ launchOptions: { args: ["--enable-unsafe-swiftshader"] } });
 for (const touch of [false, true])
   test(
@@ -216,7 +216,26 @@ for (const touch of [false, true])
       const classic = page.getByRole("button", { name: "Classic" });
       if (touch) await classic.tap();
       else await classic.click();
+      await expect(page.locator("#hud")).toHaveAttribute(
+        "data-phase",
+        "feeding",
+      );
+      await expect(page.locator("#ammo")).toBeHidden();
+      await expect(page.locator("#barn-guide")).toContainText("BARN");
+      if (touch) await page.locator("#pause").tap();
+      else await page.keyboard.press("KeyP");
+      const skip = page.getByRole("button", { name: "SKIP INTRO" });
+      if (touch) await skip.tap();
+      else await skip.click();
+      // Step off the line of the opening jet before lighting up.
+      if (touch) {
+        await send("touchStart", [{ id: 1, x: 110, y: 303 }]);
+        await send("touchMove", [{ id: 1, x: 70, y: 303 }]);
+      } else await page.keyboard.down("KeyA");
       await expectFight("classic");
+      await expect(smoke).toBeVisible({ timeout: 15_000 });
+      if (touch) await send("touchEnd", []);
+      else await page.keyboard.up("KeyA");
       await expect(page.locator("#coins")).toHaveText("0 / 3");
       await checkCigarette("classic");
       await page.keyboard.press("KeyP");

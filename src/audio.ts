@@ -155,7 +155,8 @@ export function playAudio(edition: Edition, game: Game, fresh: boolean) {
   if (edition === "classic") voice ??= loadDeathVoice(ctx);
   else voice = undefined;
   void ctx.resume();
-  if (game.afterFight) return;
+  if (game.afterFight || (game.feeding && game.feeding.stage !== "wake"))
+    return;
   music?.setStage(game.bs.filter((b) => b.dead).length);
   music?.play(edition);
 }
@@ -398,6 +399,14 @@ export function sound(
         );
       }
     }
+  } else if (type === "apples") {
+    cue(noise, 0, 0.32, 0.28, 1800, 420);
+    cue(null, 0.06, 0.14, 0.12, 340, 128);
+    cue(null, 0.16, 0.09, 0.085, 510, 210);
+  } else if (type === "wake") {
+    squeal(1.47, 1.05, 0.86, 0.78);
+    cue(noise, 0.12, 0.64, 0.38, 720, 140);
+    cue(null, 0.52, 0.34, 0.37, 135, 36);
   } else if (type === "exit-gate") {
     cue(noise, 0, 0.17, 0.28, 5240, 730);
     cue(null, 0.04, 0.26, 0.098, 488, 133);

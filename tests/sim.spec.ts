@@ -142,6 +142,115 @@ function followRoute(g: Game, route: [number, number][]) {
   }
 }
 
+function deliverApples() {
+  const g = new Game("classic");
+  g.beginFeeding();
+  const events: string[] = [];
+  g.event = (name) => events.push(name);
+  expect(g.gateOpening).toBe(1);
+  expect(g.afterFight).toBe(false);
+  expect(g.takeApples()).toBe(false);
+  followRoute(g, [
+    [0, 8.5],
+    [0, 5.85],
+  ]);
+  // The basket is in reach, but the player is still outside the doors.
+  expect(g.takeApples()).toBe(false);
+  followRoute(g, [[0, 5.05]]);
+  g.p.yaw = Math.PI - barn.yaw;
+  expect(g.takeApples()).toBe(false);
+  g.p.yaw = -barn.yaw;
+  expect(g.canTakeApples).toBe(true);
+  expect(g.takeApples()).toBe(true);
+  expect(g.takeApples()).toBe(false);
+  expect(g.feeding?.stage).toBe("carry");
+  followRoute(g, [[0, 6.7]]);
+  expect(g.feedTarget).toBe(-1);
+  const pig = g.bs[2];
+  g.p.yaw = Math.atan2(pig.x - g.p.x, g.p.z - pig.z);
+  g.input.z = 1;
+  for (let i = 0; i < 60 && g.feeding?.stage === "carry"; i++) g.step(1 / 60);
+  expect(g.feeding?.stage).toBe("wake");
+  expect(g.feeding?.target).toBe(pig.i);
+  expect(g.canMove).toBe(false);
+  g.input.z = 0;
+  expect(inside(g.p, 1)).toBe(false);
+  const { x, z } = g.p;
+  for (let i = 0; i < 45; i++) g.step(1 / 60);
+  expect(g.gateOpening).toBeCloseTo(0.5);
+  for (let i = 0; i < 45; i++) g.step(1 / 60);
+  expect(g.p).toMatchObject({ x, z, hp: 100, ammo: 6 });
+  expect(g.gateOpening).toBe(0);
+  expect(g.t).toBe(0);
+  expect(g.phase).toBe("fight");
+  expect(g.feeding).toBeUndefined();
+  expect(events).toEqual(["apples", "wake", "Rear blast"]);
+  expect(pig.act).toBe("Rear blast");
+  expect(g.drawTime).toBeLessThan(0);
+  return { g, events };
+}
+
+test("Classic · no combat, pickups or timer while the pigs sleep", () => {
+  const g = new Game();
+  g.beginFeeding();
+  const pig = g.bs[1];
+  g.slots.coins[0] = { x: g.p.x, z: g.p.z, high: false, cool: 0 };
+  g.damage(pig, 50);
+  g.hurt(25);
+  g.smoke();
+  g.shot();
+  expect(g.trySpin()).toBe(false);
+  expect(g.takePhoto()).toBe(false);
+  expect(g.tryRide()).toBe(false);
+  g.p.yaw = Math.atan2(pig.x - g.p.x, g.p.z - pig.z);
+  Object.assign(g.input, { fire: true, z: 1 });
+  for (let i = 0; i < 600; i++) g.step(1 / 60);
+  expect(Math.hypot(g.p.x - pig.x, g.p.z - pig.z)).toBeGreaterThanOrEqual(4.8);
+  expect(g.feeding?.stage).toBe("fetch");
+  expect(g.t).toBe(0);
+  expect(g.p.hp).toBe(100);
+  expect(g.shotsFired).toBe(0);
+  expect(g.cigarette).toBeUndefined();
+  expect(g.slots.wallet).toBe(0);
+  for (const b of g.bs)
+    expect(b).toMatchObject({ act: "Idle", hp: 160, time: 0 });
+});
+
+test("Classic · the first jet precedes the draw and hits a stationary player", () => {
+  const { g, events } = deliverApples();
+  g.input.fire = true;
+  for (let i = 0; i < 45; i++) g.step(1 / 60);
+  expect(events).toContain("release Rear blast");
+  expect(g.p.hp).toBe(85);
+  expect(g.shotsFired).toBe(0);
+  for (let i = 0; i < 20; i++) g.step(1 / 60);
+  expect(g.shotsFired).toBe(1);
+  expect(g.p.ammo).toBe(5);
+  expect(events).not.toContain("Slam");
+});
+
+test("Classic · sidestep the first jet during the windup", () => {
+  const { g, events } = deliverApples();
+  for (let i = 0; i < 15; i++) g.step(1 / 60);
+  g.input.x = 1;
+  for (let i = 0; i < 120; i++) g.step(1 / 60);
+  expect(events).toContain("release Rear blast");
+  expect(g.p.hp).toBe(100);
+});
+
+test("Classic retry skips the errand, Winter retains its original opening", () => {
+  const retry = new Game("classic");
+  retry.startAmbush();
+  expect(retry.phase).toBe("fight");
+  expect(retry.bs[1].act).toBe("Rear blast");
+  const winter = new Game("winter");
+  winter.beginFeeding();
+  winter.startAmbush();
+  expect(winter.drawTime).toBe(Infinity);
+  for (let i = 0; i < 60; i++) winter.step(1 / 60);
+  expect(winter.bs[1].act).toBe("Slam");
+});
+
 for (const edition of ["classic", "winter"] as const) {
   test(`${edition} · walk around the vehicle, keep the photo and leave on foot`, () => {
     const g = winAtBarn(edition);

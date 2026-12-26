@@ -2,7 +2,9 @@
 
 [**Play on Cloudflare Pages**](https://triple-trouble-piglets.pages.dev/) · [Game concept](docs/concept.md) · [Assets and credits](src/assets/README.md) · [Testing](docs/testing.md)
 
-**Inside the barn** — The doors slide open after the third pig in Classic or after Santa in Winter Edition. When the camera returns, follow the gold arrow inside. Walk around the vehicle to find a family photo on the workbench. Take it along to see it again on the results screen. Board the motorcycle in Classic or the sleigh in Winter Edition to ride through the farm gates and finish level 1. The results show fight time, shots fired and coins collected. Each character prints with a short grunt.
+**Feeding time in Classic** — The three pigs are asleep when you arrive. Follow the arrow into the barn, take the basket of apples and carry it back to the pigs. Face one as you approach. When it turns around, sidestep the jet while you draw your revolver. Pause and choose **Skip Intro** to go straight to the ambush. Retrying after a defeat also starts there. Winter Edition goes straight into its usual fight.
+
+**After the fight** — The barn doors slide open after the third pig in Classic or after Santa in Winter Edition. When the camera returns, follow the gold arrow inside. Walk around the vehicle to find a family photo on the workbench. Take it along to see it again on the results screen. Board the motorcycle in Classic or the sleigh in Winter Edition to ride through the farm gates and finish level 1. The results show fight time, shots fired and coins collected. Each character prints with a short grunt.
 
 **Revolver and left hand** — In both editions each shot leaves an empty chamber in the cylinder. Watch it swing out and refill on reload. Press C or tap the cigarette to light it. The player takes an initial draw, exhales and returns the cigarette to the left hand. Hold the same control to take each of three more draws. Release to exhale. The player flicks the butt away after the last one. In Winter a quick second tap throws it early, and either throw can ignite fuel.
 
@@ -18,7 +20,7 @@
 
 **Christmas update · v3.5** — Santa hats, falling snow, a frosted barn and a metal version of Jingle Bells led by pig honks. [Winter rendering](src/winter.ts) slows down snowfall when reduced motion is enabled.
 
-Classic starts with one revolver, three giant pigs and a barn. Close the distance to break the gold targets, then decide which special attack you want to face in the last round. Each kill makes the survivors angrier. The final pig needs a precise shot at the pulsing red target.
+Once the fight starts, close the distance to break the gold targets, then decide which special attack you want to face in the last round. Each kill makes the survivors angrier. The final pig needs a precise shot at the pulsing red target.
 
 A single-player WebGL 2 shooter for desktop and landscape phones. Contains graphic gore, loud gunfire and animal screams.
 
@@ -30,6 +32,7 @@ A single-player WebGL 2 shooter for desktop and landscape phones. Contains graph
 | --- | --- | --- |
 | Move | WASD | Left thumb pad |
 | Aim | Mouse, right drag or arrows | Drag on the right |
+| Take the apples in Classic | E near the basket | TAKE APPLES |
 | Shoot | Left click or hold | Press Fire and drag to track |
 | Switch weapon in Winter | Q or 1–6 | Tap the weapon name |
 | Reload | R | Reload |

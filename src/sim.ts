@@ -1,5 +1,7 @@
 import { Night } from "./night";
 import { Cigarette } from "./cigarette";
+import { Feeding, feedingTiming } from "./feeding";
+export { feedingTiming } from "./feeding";
 import { rollPose, rollTime } from "./roll";
 export { rollTime } from "./roll";
 import { Spray, spraying } from "./spray";
@@ -134,8 +136,11 @@ export function move(
   dz: number,
   r: number,
   exploring?: Edition,
+  obstacle?: (p: Pt) => boolean,
 ) {
-  const ok = () => (exploring ? !barnBlocked(o, r, exploring) : !inside(o, r));
+  const ok = () =>
+    !(exploring ? barnBlocked(o, r, exploring) : inside(o, r)) &&
+    !obstacle?.(o);
   const x = o.x,
     z = o.z;
   o.x = clamp(x + dx, -width + r, width - r);
@@ -157,7 +162,9 @@ export class Game {
     if (edition === "winter") this.night = new Night();
   }
   travel(o: Pt, x: number, z: number, r: number, dt: number) {
-    if (this.phase === "explore") move(o, x, z, r, this.edition);
+    const intro = this.feeding;
+    if (intro) move(o, x, z, r, this.edition, (p) => intro.blocks(p, this.bs));
+    else if (this.phase === "explore") move(o, x, z, r, this.edition);
     else if (this.night && dt > 0) this.night.motion(o, x, z, dt, r);
     else move(o, x, z, r);
   }
@@ -172,6 +179,7 @@ export class Game {
   t = 0;
   outro = 0;
   phase:
+    | "feeding"
     | "fight"
     | "won"
     | "lost"
@@ -189,7 +197,12 @@ export class Game {
   wetAt = -Infinity;
   cigarette?: Cigarette;
   smoke() {
-    if (this.phase !== "fight" || this.t - this.wetAt < 0.6) return;
+    if (
+      this.phase !== "fight" ||
+      this.drawTime < feedingTiming.draw ||
+      this.t - this.wetAt < 0.6
+    )
+      return;
     if (this.slots.spin || this.slots.result?.type === "heal") return;
     if (this.cigarette) return this.cigarette.draw();
     this.cigarette = new Cigarette(!!this.night);
@@ -205,15 +218,66 @@ export class Game {
   pools: { x: number; z: number; life: number; max: number; owner: number }[] =
     [];
   event = (name: string, x = 0, y = 0, z = 0, id = -1) => {};
+  feeding?: Feeding;
+  private drawAt = -Infinity;
+  get drawTime() {
+    return this.feeding ? -Infinity : this.t - this.drawAt;
+  }
+  beginFeeding() {
+    if (this.night || this.phase !== "fight" || this.t > 0) return;
+    this.phase = "feeding";
+    this.feeding = new Feeding();
+    Object.assign(this.p, { x: 6, z: 29, yaw: 0.1, pitch: 0 });
+  }
+  get canTakeApples() {
+    return this.feeding?.canTake(this.p) ?? false;
+  }
+  takeApples() {
+    if (!this.feeding || !this.canTakeApples) return false;
+    this.feeding.stage = "carry";
+    this.feeding.age = 0;
+    this.event("apples");
+    return true;
+  }
+  get feedTarget() {
+    return this.feeding?.nearest(this) ?? -1;
+  }
+  startAmbush() {
+    if (
+      this.night ||
+      Number.isFinite(this.drawAt) ||
+      this.t > 0 ||
+      (this.feeding && this.feeding.stage !== "wake")
+    )
+      return;
+    const pig = this.bs[this.feeding?.target ?? 1];
+    this.phase = "fight";
+    this.feeding = undefined;
+    // Keep a held direction through the wake-up, but discard queued actions.
+    const { x, z } = this.input;
+    this.input = { ...controls(), x, z };
+    this.opening = false;
+    this.drawAt = feedingTiming.windup;
+    pig.face = Math.atan2(this.p.x - pig.x, this.p.z - pig.z) + Math.PI;
+    this.start(pig, "Rear blast");
+    pig.time = -feedingTiming.windup;
+  }
   trySpin() {
     return this.phase === "fight" && this.slots.start(this.p, this.slotSound);
   }
   get canMove() {
-    return this.phase === "fight" || this.phase === "explore";
+    return (
+      this.phase === "fight" ||
+      this.phase === "explore" ||
+      (this.phase === "feeding" && this.feeding?.stage !== "wake")
+    );
   }
   get afterFight() {
     return (
-      this.phase !== "fight" && this.phase !== "won" && this.phase !== "lost"
+      this.phase !== "feeding" &&
+      this.phase !== "fight" &&
+      this.phase !== "won" &&
+      this.phase !== "lost"
     );
   }
   private inReach(target: Pt, range: number) {
@@ -299,6 +363,7 @@ export class Game {
     this.event("rage");
   }
   shot(preview = false) {
+    if (this.drawTime < feedingTiming.draw) return false;
     const p = this.p;
     if (this.night?.gun) return preview ? false : this.night.fire(this);
     if (!preview) {
@@ -542,6 +607,23 @@ export class Game {
     }
     this.slots.tick(dt, p, this.slotSound, this.phase === "fight");
   }
+  private walk(dt: number) {
+    const p = this.p,
+      c = this.input,
+      s = Math.sin(p.yaw),
+      f = Math.cos(p.yaw);
+    let speed = this.phase === "fight" && this.night?.freeze ? 4 : 8.8;
+    if (this.phase !== "fight") {
+      const pos = local(p);
+      if (Math.abs(pos.x) < barn.w && Math.abs(pos.z) < barn.h + 1) speed = 3.9;
+    }
+    const v = (speed * dt) / Math.max(1, Math.hypot(c.x, c.z));
+    this.travel(p, (f * c.x + s * c.z) * v, (s * c.x - f * c.z) * v, 0.38, dt);
+    if (c.jump && !p.y) p.vy = 9;
+    c.jump = false;
+    p.vy -= 22 * dt;
+    p.y = Math.max(0, p.y + p.vy * dt);
+  }
   // Keep the explosion, reload and any paid spin moving after the last hit.
   // No input, pickups or AI run while the score clock is frozen.
   stepVictory(dt: number) {
@@ -559,6 +641,7 @@ export class Game {
     );
   }
   get gateOpening() {
+    if (this.feeding) return this.feeding.gateOpening;
     const u = clamp(
       (this.barnTime - reveal.start) / (reveal.open - reveal.start),
       0,
@@ -592,30 +675,23 @@ export class Game {
       if (this.ride.time >= rideTiming.end) this.phase = "complete";
       return;
     }
-    if (!this.canMove) return;
-    const exploring = this.phase === "explore";
-    if (!exploring) {
-      this.t += dt;
-      this.night?.tick(this, dt);
-      if (this.phase !== "fight") return;
+    if (this.feeding) {
+      if (this.canMove) this.walk(dt);
+      this.feeding.step(this, dt);
+      return;
     }
-    const p = this.p,
-      c = this.input,
-      s = Math.sin(p.yaw),
-      f = Math.cos(p.yaw);
-    let speed = !exploring && this.night?.freeze ? 4 : 8.8;
-    if (exploring) {
+    if (this.phase === "explore") {
       this.barnTime += dt;
-      const pos = local(p);
-      if (Math.abs(pos.x) < barn.w && Math.abs(pos.z) < barn.h + 1) speed = 3.9;
+      this.walk(dt);
+      return;
     }
-    const v = (speed * dt) / Math.max(1, Math.hypot(c.x, c.z));
-    this.travel(p, (f * c.x + s * c.z) * v, (s * c.x - f * c.z) * v, 0.38, dt);
-    if (c.jump && !p.y) p.vy = 9;
-    c.jump = false;
-    p.vy -= 22 * dt;
-    p.y = Math.max(0, p.y + p.vy * dt);
-    if (exploring) return;
+    if (this.phase !== "fight") return;
+    this.t += dt;
+    this.night?.tick(this, dt);
+    if (this.phase !== "fight") return;
+    this.walk(dt);
+    const p = this.p,
+      c = this.input;
     const reloading = p.reload > 0;
     this.advanceTimers(dt);
     const cigarette = this.cigarette;
@@ -732,7 +808,11 @@ export class Game {
       const limit = idle ? 1.12 : b.time < 0 ? (rear ? 1.62 : 0.91) : 0.235;
       const canAim =
         idle ||
-        (!hidden && b.act !== "Roll" && (!jump || b.time < -jumpMotion.air));
+        (!hidden &&
+          b.act !== "Roll" &&
+          // The ambush is already aimed when control returns. Leave a dodge window.
+          !(rear && this.drawTime <= 0) &&
+          (!jump || b.time < -jumpMotion.air));
       const wanted = canAim ? clamp(delta * 4, -limit, limit) : 0;
       b.yawSpeed += clamp(wanted - b.yawSpeed, -dt * 3.1, dt * 3.1);
       if (canAim && !(spraying(b) && b.time >= 0)) b.face += b.yawSpeed * dt;

@@ -33,15 +33,15 @@ Run `npm run build` first for the offline and production tests. For checks marke
 | Command | Target | What to check |
 | --- | --- | --- |
 | `npm run typecheck` | TypeScript | Source types and module paths |
-| `npm test` | [Simulation](../tests/sim.spec.ts), [slots](../tests/slots.spec.ts), [weapon](../tests/weapon.spec.ts) and [music](../tests/music.spec.ts) | Coin routes, payouts, hand stages, sight clearance, music transitions and cleanup. All six kill orders, armor, range, reload, ordinary play, defeat, reset, jumping, turning, suction, acid, cover and debris collisions |
+| `npm test` | [Simulation](../tests/sim.spec.ts), [display](../tests/display.spec.ts), [slots](../tests/slots.spec.ts), [weapon](../tests/weapon.spec.ts) and [music](../tests/music.spec.ts) | Resolution recovery, distant head detail, feeding route, first attack and dodge, coin routes, payouts, hand stages, sight clearance, music transitions and cleanup. All six kill orders, armor, range, reload, ordinary play, defeat, reset, jumping, turning, suction, acid, cover and debris collisions |
 | `npm run test:e2e` | [Offline desktop and touch preview](../tests/browser.spec.ts) | Title, fullscreen by icon, mobile manifest and icons, start, move, fire, zoom, pause, resume and return to menu |
 | `node tests/sky.mjs` | Offline | Count black pixels in the sky near the fence. Inspect `sky.png` on failure. |
-| `node tests/webkit.mjs` | Preview | Rapid taps, firing, viewport scale and pause in mobile WebKit |
+| `node tests/webkit.mjs` | Preview | Rapid taps, firing, viewport scale, canvas resizing without a window resize and pause in mobile WebKit |
 | `node tests/shooting.mjs` | Preview | One click spends one round and plays the revolver sample. Review `shot.webm`, `shot.png`, `impact33.png` and `drip.png`. |
 | `node tests/poses.mjs` | Preview | Jump, landing, roll and shockwave cues. Inspect `jump.png`, `impact.png`, `roll.png`, `wave.png` and their mobile counterparts. |
 | `node tests/check.mjs` | Preview | Capture `title.png` and `fight.png` for visual review. This is a capture tool. |
 | `node tests/christmas.mjs` | Preview | Check the seasonal title capture and one 32-second pig-honk music loop. |
-| `node tests/editions.mjs` | Dev only | Desktop and touch Classic launch, music and snow isolation, coin pickup, E and SPIN controls, pause, healing, lightning, a single voice line for simultaneous kills and silence from that voice after restarting in Winter. Inspect `/tmp/hryapa-*.png`. |
+| `node tests/editions.mjs` | Dev only | Desktop and touch Classic launch, sleeping pigs, apple pickup, ambush, combat music and snow isolation, coin pickup, E and SPIN controls, pause, healing, lightning, a single voice line for simultaneous kills and silence from that voice after restarting in Winter. Inspect `/tmp/hryapa-*.png`. |
 | `node tests/wounds.mjs` | Dev only | Inspect `bleed39.png` and `smoke39.png`. Check jump, roll, persistence and cleanup. |
 | `MOBILE=1 node tests/liquid.mjs` | Dev only | Inspect the liquid captures in landscape with touch controls. |
 | `node tests/roll.mjs` | Dev only | Measure hoof and body clearance, knee movement and reset. Inspect front and side captures in `/tmp/roll37-*.png`. |
@@ -52,7 +52,7 @@ For a deployed site, use the [production checks](../README.md#deploy). Setting `
 
 ## Manual release checks
 
-- [ ] On a physical iPhone in Safari, rotate to landscape and hold movement while aiming, tapping Fire and jumping. Verify that controls remain reachable and page scale stays fixed.
+- [ ] On a physical iPhone in Safari, rotate to landscape and show or hide the browser bars. Check that the view keeps its proportions and attack captions stay above the bottom controls. Hold movement while aiming, tapping Fire and jumping. Verify that controls remain reachable and page scale stays fixed.
 - [ ] On Android, check the same gestures and try a headset. Listen through a full music loop and a kill. Pause, resume, mute and restart.
 - [ ] On desktop, check pointer capture, Escape, fallback arrow aiming and the downloaded offline HTML with networking disabled.
 - [ ] Test reduced motion, a jump near the fence and gunfire from behind the barn. Check close and distant hit feedback.

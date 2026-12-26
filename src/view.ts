@@ -17,6 +17,8 @@ import { photoTexture } from "./photo";
 import { Vector3 as V } from "three";
 import { revolver } from "./weapon";
 import { smokingHand } from "./smoking";
+import { carryApples } from "./apples";
+import { restingBody, restingFace } from "./sleep";
 import {
   landingKick,
   waveSpeed,
@@ -63,6 +65,7 @@ for (const child of scene.children)
   if (child instanceof T.Light) foreground.add(child.clone());
 const weapon = revolver(cam);
 let smoke: ReturnType<typeof smokingHand> | undefined;
+let basket: ReturnType<typeof carryApples> | undefined;
 const snow = snowfall(snowCover);
 const updateCabinet = makeHogCabinet(scene);
 const flare = new T.PointLight(0xffac59, 0, 4);
@@ -581,7 +584,8 @@ function chargedTrace(
 }
 export function draw(g: Game, menu: boolean, dt: number) {
   const p = g.p,
-    t = g.t + g.outro + g.barnTime;
+    feeding = menu ? undefined : g.feeding,
+    t = feeding?.time ?? g.t + g.outro + g.barnTime;
   setGate(g.gateOpening);
   setExit(g.ride?.opening ?? 0);
   updateViewport(dt, menu);
@@ -654,6 +658,8 @@ export function draw(g: Game, menu: boolean, dt: number) {
       cam.rotation.x = T.MathUtils.lerp(p.pitch, -1.53, lookDown(g.keepTime));
     }
     weapon.pose(g, t, dt, kick, reduced.matches);
+    if (feeding?.stage === "carry") basket ??= carryApples(cam);
+    basket?.(g, reduced.matches);
     if (g.cigarette) smoke ??= smokingHand(cam);
     smoke?.(g, reduced.matches);
     const { arm } = weapon;
@@ -719,7 +725,9 @@ export function draw(g: Game, menu: boolean, dt: number) {
     if (!root.visible) continue;
     if (mobile)
       headDetail(mesh.geometry, menu ? 0 : (x - p.x) ** 2 + (z - p.z) ** 2);
-    const motion = rollPose(b);
+    const motion = feeding
+      ? restingBody(i, feeding, reduced.matches)
+      : rollPose(b);
     pivot.rotation.z = motion.angle;
     pivot.position.set(motion.side, 3.37 - motion.drop, 0);
     const inverted = Math.max(0, -Math.cos(motion.turn));
@@ -767,6 +775,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
         : 0;
     head.rotation.z = menu ? 0.052 * Math.sin(t * 1.8 + i) : motion.lag;
     if (!menu) head.rotation.x -= Math.max(0, b.flash) * 1.12;
+    if (feeding) restingFace(actors[i], i, feeding, reduced.matches);
     mesh.material.emissive.setHex(
       b.flash > 0 ? 0x380304 : b.level ? 0x4d0800 : 0,
     );
@@ -790,7 +799,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
       2.1,
       (0.34 + 0.23 * motion.tuck) / (1 + b.lift),
     );
-    if (menu || !alive) continue;
+    if (menu || feeding || !alive) continue;
     const q = zone(b);
     if (finish && h < 0) continue;
     const marker = obj(
@@ -1045,7 +1054,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
   );
   cam.updateMatrixWorld();
   render.render(scene, cam);
-  if (g.afterFight) {
+  if (g.afterFight || feeding) {
     if (g.ride && g.ride.distance > barn.h + 0.5) return;
     workshop ??= barnInterior(boards, snapshot);
     workshop.update(g, reduced.matches);
@@ -1060,7 +1069,8 @@ export function draw(g: Game, menu: boolean, dt: number) {
       render.render(shot.scene, shot.camera);
     }
     render.autoClear = true;
-  } else if (!menu) {
+  }
+  if (!menu && !g.afterFight && (!feeding || feeding.stage !== "fetch")) {
     render.autoClear = false;
     render.clearDepth();
     render.render(foreground, cam);

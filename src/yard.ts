@@ -29,6 +29,8 @@ export const world = (x: number, z: number) => ({
   z: barn.z - s * x + c * z,
 });
 export const photoSpot = { x: -0.35, z: -4.18 };
+export const appleStand = { x: 0, z: 3.8 };
+export const appleSpot = world(appleStand.x, appleStand.z);
 
 // Keep the cabinet flush with the left jamb. Its handle and footrail need
 // more walking clearance than the case that provides cover.

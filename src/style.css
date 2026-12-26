@@ -270,9 +270,14 @@ small {
 #hud[data-phase="reveal"] > :not(#pause),
 #hud[data-phase="keep"] > :not(#pause),
 #hud[data-phase="explore"] > :not(#touch, #pause, #barn-guide, #interact),
+#hud[data-phase="feeding"]
+  > :not(#touch, #pause, #barn-guide, #interact, #captions),
 #hud[data-phase="photo"] > :not(#pause, #keepsake),
 #hud[data-phase="ride"] > :not(#pause, #cockpit, #ride-fade),
-#hud[data-phase="explore"] #touch button:not(#jump) {
+#hud:is([data-phase="explore"], [data-phase="feeding"])
+  #touch
+  button:not(#jump),
+#hud[data-drawing] :is(#cross, #smoke, #fire, #reload, #ammo) {
   display: none !important;
 }
 #hud[data-phase="reveal"] {

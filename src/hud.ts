@@ -1,7 +1,14 @@
 import { guns } from "./night";
-import { type Game, names, reloadTime, waveSpeed, waveLags } from "./sim";
+import {
+  type Game,
+  names,
+  reloadTime,
+  waveSpeed,
+  waveLags,
+  feedingTiming,
+} from "./sim";
 import { slotRules } from "./slots";
-import { barn, local, world } from "./yard";
+import { appleSpot, barn, distance, local, world, type Pt } from "./yard";
 import { makeCockpit } from "./cockpit";
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -107,19 +114,62 @@ $("bosses").innerHTML = names
   )
   .join("");
 const gate = world(0, barn.h + 0.6);
-function barnGuide({ p }: Game) {
+function guideTo(p: Game["p"], goal: Pt, title: string) {
   const guide = $("barn-guide");
-  const q = local(p);
-  const dx = gate.x - p.x,
-    dz = gate.z - p.z;
-  const distance = Math.hypot(dx, dz);
-  guide.hidden =
-    distance < 3 || (Math.abs(q.x) < barn.w && Math.abs(q.z) < barn.h);
-  if (guide.hidden) return;
+  guide.hidden = false;
+  const dx = goal.x - p.x,
+    dz = goal.z - p.z;
   guide.querySelector("span")!.style.transform =
     "rotate(" + (Math.atan2(dx, -dz) - p.yaw) + "rad)";
-  guide.querySelector("b")!.textContent =
-    "BARN · " + Math.round(distance) + "m";
+  const text = title + " · " + Math.round(Math.hypot(dx, dz)) + "m";
+  const caption = guide.querySelector("b")!;
+  if (caption.textContent !== text) caption.textContent = text;
+}
+function barnGuide({ p }: Game) {
+  const q = local(p);
+  if (
+    distance(p, gate) < 3 ||
+    (Math.abs(q.x) < barn.w && Math.abs(q.z) < barn.h)
+  )
+    $("barn-guide").hidden = true;
+  else guideTo(p, gate, "BARN");
+}
+
+function feedingHud(g: Game, touch: boolean) {
+  const { p, bs } = g;
+  const { stage, age } = g.feeding!;
+  const fetch = stage === "fetch";
+  const take = g.canTakeApples;
+  $("interact").hidden = !take;
+  if (take) label("interact", touch ? "TAKE APPLES" : "[E] TAKE APPLES");
+  $("spin-btn").hidden = true;
+  $("distance").hidden = true;
+  label("warning", "");
+  label(
+    "notice",
+    age > 4 || take || stage === "wake"
+      ? ""
+      : fetch
+        ? "Get the apples from the barn"
+        : "Feed the pigs",
+  );
+  const q = local(p);
+  if (take || stage === "wake") $("barn-guide").hidden = true;
+  else if (fetch) {
+    if (
+      distance(p, gate) < 3 ||
+      (Math.abs(q.x) < barn.w && Math.abs(q.z) < barn.h)
+    )
+      guideTo(p, appleSpot, "APPLES");
+    else guideTo(p, gate, "BARN");
+  } else if (Math.abs(q.x) < barn.w && Math.abs(q.z) < barn.h) {
+    guideTo(p, gate, "YARD");
+  } else {
+    const closest = bs.reduce((a, b) =>
+      distance(a, p) < distance(b, p) ? a : b,
+    );
+    guideTo(p, closest, "PIGS");
+  }
 }
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const canvas = $("cockpit") as HTMLCanvasElement;
@@ -141,7 +191,9 @@ function barnHud(g: Game, touch: boolean) {
 export function hud(g: Game, touch: boolean, hit: number, notice: number) {
   const panel = $("hud");
   if (panel.dataset.phase !== g.phase) panel.dataset.phase = g.phase;
+  if (g.feeding) return feedingHud(g, touch);
   if (g.afterFight) return barnHud(g, touch);
+  panel.toggleAttribute("data-drawing", g.drawTime < feedingTiming.draw);
   $("interact").hidden = true;
   $("barn-guide").hidden = true;
   meters(g);
@@ -173,9 +225,11 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
     item.style.opacity = b.dead ? ".38" : "1";
     bar.style.width = b.hp / (santa ? 3.2 : 1.6) + "%";
     bar.style.background = b.level ? "#ff5337" : "";
-    item.firstElementChild!.textContent =
+    const title =
       (santa ? "Santa Hryapa" : names[b.i]) +
       (b.dead ? " ×" : b.level ? " ⚡" : "");
+    if (item.firstElementChild!.textContent !== title)
+      item.firstElementChild!.textContent = title;
     if (
       !b.dead &&
       b.act !== "Idle" &&

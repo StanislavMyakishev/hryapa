@@ -103,6 +103,7 @@ function message(s: string) {
   notice = g.t + 1.45;
 }
 function event(name: string, x = 0, y = 0, z = 0, id = -1) {
+  if (name === "wake" && !mute) playAudio(edition, g, false);
   if (g.night) {
     if (name === "SANTA HRYAPA") {
       const b = g.bs[1];
@@ -182,7 +183,8 @@ function mode(s: Screen) {
   }
   state = s;
   document.body.dataset.state = s;
-  $("restart").hidden = s !== "pause" || g.phase !== "explore";
+  $("restart").hidden = s !== "pause" || (!g.feeding && g.phase !== "explore");
+  $("restart").textContent = g.feeding ? "SKIP INTRO" : "FIGHT AGAIN";
   $("screen-note").hidden = true;
   clear();
   $("shade").style.boxShadow = "";
@@ -227,6 +229,9 @@ function mode(s: Screen) {
       photo.removeAttribute("id");
       info.prepend(photo);
     }
+  } else if (g.feeding) {
+    const pickup = touch ? "Tap TAKE APPLES" : "Press E";
+    info.innerHTML = `<p>${walk}</p><p>Follow the arrow to the barn. ${pickup} by the crate, then carry the basket to the sleeping pigs.</p>`;
   } else if (g.afterFight) {
     const action = touch ? "Tap RIDE" : "Press E";
     info.innerHTML = g.ride
@@ -247,24 +252,30 @@ function mode(s: Screen) {
 function play(fresh = state !== "pause") {
   if (fresh) {
     g = new Game(edition);
+    if (edition === "classic") {
+      if (state === "lost" || state === "pause") g.startAmbush();
+      else g.beginFeeding();
+    }
     g.event = event;
     g.slotSound = (kind, index) => {
       if (!mute) slotSound(kind, index);
     };
     acc = notice = hit = 0;
-    message("Break the gold spots");
+    if (!g.feeding) message("Break the gold spots");
   }
 
   mode("play");
   if (!mute) playAudio(edition, g, fresh);
-  if (!touch)
-    try {
-      el.requestPointerLock()?.catch(() =>
-        message("Right drag to look · Left click to fire"),
-      );
-    } catch {
+  if (touch) return;
+  const hint = () => {
+    if (state === "play" && !g.feeding)
       message("Right drag to look · Left click to fire");
-    }
+  };
+  try {
+    el.requestPointerLock()?.catch(hint);
+  } catch {
+    hint();
+  }
 }
 function pause() {
   if (state === "play") mode("pause");
@@ -311,7 +322,8 @@ $("smoke").onclick = (e) => {
 };
 function interact() {
   if (state !== "play") return;
-  if (g.phase === "fight") g.trySpin();
+  if (g.feeding) g.takeApples();
+  else if (g.phase === "fight") g.trySpin();
   else if (g.phase === "photo") g.keepPhoto();
   else if (g.takePhoto() || g.tryRide()) clear();
 }
@@ -364,8 +376,9 @@ document.onkeydown = (e) => {
   if (state !== "play") return;
   e.preventDefault();
   if (!e.repeat && e.code === "KeyE") return interact();
-  if (!g.canMove) return;
+  if (!g.canMove && !g.feeding) return;
   keys.add(e.code);
+  if (!g.canMove) return;
   if (!e.repeat && e.code === "Space") g.input.jump = true;
   if (e.code === "KeyR") g.input.reload = true;
   if (!e.repeat && e.code === "KeyQ") g.night?.cycle(g);
@@ -393,8 +406,9 @@ document.onpointerdown = (e) => {
     e.preventDefault();
     return interact();
   }
-  if (e.pointerType === "mouse" || !g.canMove) return;
+  if (e.pointerType === "mouse") return;
   const id = target.closest("button,#stick")?.id || "look";
+  if (!g.canMove && !(g.feeding && id === "stick")) return;
   if (id === "pause" || id === "spin-btn") return;
   target.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { id, x: e.clientX, y: e.clientY });
@@ -437,7 +451,7 @@ function frame(now: number) {
   const dt = clamp((now - last) / 1000, 0, 0.1);
   last = now;
   if (state === "play") {
-    if (!touch && g.canMove) {
+    if (!touch && (g.canMove || g.feeding)) {
       look(
         +keys.has("ArrowRight") - +keys.has("ArrowLeft"),
         +keys.has("ArrowDown") - +keys.has("ArrowUp"),

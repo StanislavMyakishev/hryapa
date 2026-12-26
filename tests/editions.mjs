@@ -77,18 +77,21 @@ try {
           .find((e) => new URL(e.name).pathname === path).name;
       const { Game } = await import(loaded("/src/sim.ts"));
       const { scene } = await import(loaded("/src/view.ts"));
+      const { world, barn } = await import(loaded("/src/yard.ts"));
       const { slotRules: rules } = await import(loaded("/src/slots.ts"));
       const step = Game.prototype.step;
       Game.prototype.step = function (dt) {
         window.game = this;
         return step.call(this, dt);
       };
-      window.startFight = (id) => {
+      window.startEdition = (id) => {
         document.getElementById(id).click();
         advance();
         game.opening = false;
         game.next = game.nextJump = game.nextRoll = game.trio = 100;
       };
+      window.atApples = () =>
+        Object.assign(game.p, world(0, 5.35), { yaw: -barn.yaw, pitch: -0.3 });
       window.atMachine = () =>
         Object.assign(game.p, {
           x: rules.x + Math.sin(rules.yaw) * 4.5,
@@ -105,9 +108,76 @@ try {
         return visible;
       };
       advance();
-      startFight("classic");
+      startEdition("classic");
     });
     assert.equal(await page.evaluate(() => snowVisible()), false);
+    assert.equal(
+      await page.locator("#hud").getAttribute("data-phase"),
+      "feeding",
+    );
+    assert(await page.locator("#bosses").isHidden());
+    assert(await page.locator("#ammo").isHidden());
+    assert.equal(await page.evaluate(() => songs.length), 0);
+    await capture("asleep");
+    await page.evaluate(() => {
+      atApples();
+      advance();
+    });
+    const apples = page.locator("#interact");
+    assert(await apples.isVisible());
+    assert.match(await apples.textContent(), /TAKE APPLES/);
+    await capture("apples");
+    if (mobile) await apples.tap();
+    else await page.keyboard.press("e");
+    await page.evaluate(() => {
+      Object.assign(game.p, { x: 0, z: 15, yaw: 0, pitch: 0 });
+      advance(5);
+    });
+    assert.equal(await page.evaluate(() => game.feeding.stage), "carry");
+    assert(await apples.isHidden());
+    await capture("carry");
+    // Keep a thumb on the stick across the wake-up, then dodge without a retap.
+    const cdp = mobile ? await page.context().newCDPSession(page) : null;
+    const stick = await page.locator("#stick").boundingBox();
+    const moveStick = (type, offset = 0) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints:
+          type === "touchEnd"
+            ? []
+            : [
+                {
+                  x: stick.x + stick.width / 2 + offset,
+                  y: stick.y + stick.height / 2,
+                },
+              ],
+      });
+    if (mobile) await moveStick("touchStart");
+    await page.evaluate(() => {
+      game.p.z = 8.9;
+      advance(3);
+    });
+    assert.equal(await page.evaluate(() => game.feeding.stage), "wake");
+    if (mobile) await moveStick("touchMove", -42);
+    else await page.keyboard.down("a");
+    await page.evaluate(() => advance(13));
+    assert.equal(
+      await page.locator("#hud").getAttribute("data-phase"),
+      "fight",
+    );
+    assert.equal(await page.evaluate(() => game.bs[1].act), "Rear blast");
+    assert(await page.locator("#ammo").isHidden());
+    await page.evaluate(() => advance(6));
+    assert(
+      await page.evaluate(() => game.spray.packets.some((drop) => drop.rear)),
+    );
+    assert(await page.evaluate(() => game.p.x < -3));
+    if (mobile) await moveStick("touchEnd");
+    else await page.keyboard.up("a");
+    await capture("ambush");
+    await page.evaluate(() => advance(11));
+    assert.equal(await page.evaluate(() => game.p.hp), 100);
+    assert(await page.locator("#ammo").isVisible());
     await wait(() => songs.length === 4);
     assert.equal(await page.evaluate(() => songs.every((s) => !s.loop)), true);
     const songsLoaded = [...audio].filter((f) => f.startsWith("battle-"));
@@ -180,7 +250,7 @@ try {
     await page.evaluate(() => {
       document.getElementById("back").click();
       advance();
-      startFight("start");
+      startEdition("start");
     });
     await wait(() => songs.some((s) => s.loop));
     assert.equal(await page.evaluate(() => snowVisible()), true);
