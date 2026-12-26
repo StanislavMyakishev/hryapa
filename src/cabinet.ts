@@ -752,7 +752,7 @@ export function makeHogCabinet(scene: T.Scene) {
   lamp.position.set(0, 2.2, 1.74);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
-  return function update(game: Game, inMenu: boolean) {
+  function update(game: Game, inMenu: boolean) {
     world.visible = !inMenu;
     if (inMenu) return;
     const q = game.slots,
@@ -793,5 +793,6 @@ export function makeHogCabinet(scene: T.Scene) {
 
     lamp.color.setHex(q.result?.type === "heal" ? 0xff4035 : 0xffa32d);
     bulbs.opacity = 0.055 + light * 0.027;
-  };
+  }
+  return { world, update };
 }

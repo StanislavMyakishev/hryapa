@@ -279,10 +279,15 @@ export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
       light = lamp(root);
     },
   ];
+  // Signal the first complete model so the renderer can prepare its shaders.
   function prepareStep(edition: Edition) {
     const batch = batches.shift();
     if (batch) batch();
-    else vehicles[edition] ??= vehicle(edition);
+    else if (!vehicles[edition]) {
+      vehicles[edition] = vehicle(edition);
+      return true;
+    }
+    return false;
   }
 
   function update(g: Game, reduced: boolean) {

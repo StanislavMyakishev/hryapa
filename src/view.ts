@@ -75,7 +75,9 @@ let basket: ReturnType<typeof carryApples> | undefined;
 let updatePigsty: ReturnType<typeof pigsty> | undefined;
 let arrival: ReturnType<typeof arrivalView> | undefined;
 const snow = snowfall(snowCover);
-const updateCabinet = makeHogCabinet(scene);
+const cabinet = makeHogCabinet(scene);
+let winterMenuFrames = 0;
+let photoUploaded = false;
 const flare = new T.PointLight(0xffac59, 0, 4);
 weapon.arm.add(flare);
 flare.position.set(0, 0.01, -0.43);
@@ -601,7 +603,16 @@ export function draw(g: Game, menu: boolean, dt: number) {
   if (!menu && g !== lastGame) preparePhoto(snapshot);
   if (!menu && ((trip?.inCar && trip.progress > 0.18) || g.phase === "won")) {
     workshop ??= barnInterior(boards, snapshot);
-    workshop.prepareStep(g.edition);
+    if (workshop.prepareStep(g.edition)) {
+      render.shadowMap.enabled = true;
+      render.compile(workshop.scene, cam);
+      render.shadowMap.enabled = false;
+    }
+    // Upload the print separately from the first view of the workbench.
+    if (!photoUploaded && snapshot.version && (!trip || trip.progress > 0.4)) {
+      render.initTexture(snapshot);
+      photoUploaded = true;
+    }
   }
   if (g !== lastGame) {
     actors.forEach(({ mesh }, id) => {
@@ -629,7 +640,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
   }
   count = 0;
   earth(g, menu);
-  updateCabinet(g, menu);
+  cabinet.update(g, menu);
   if (!menu && g.edition === "classic") updatePigsty ??= pigsty(scene);
   updatePigsty?.(g, menu, reduced.matches);
   cover.visible = !menu;
@@ -1078,6 +1089,20 @@ export function draw(g: Game, menu: boolean, dt: number) {
   cam.updateWorldMatrix(true, false);
   cullRoadside(cam);
   render.render(scene, cam);
+  // Leave the first menu frame alone. The extra cabinet light in combat
+  // changes the shader variant for the whole farm in Winter.
+  if (menu && g.night && winterMenuFrames < 3) {
+    winterMenuFrames++;
+    if (winterMenuFrames === 2) render.compile(foreground, cam);
+    if (winterMenuFrames === 3) {
+      cabinet.world.visible = true;
+      try {
+        render.compile(scene, cam);
+      } finally {
+        cabinet.world.visible = false;
+      }
+    }
+  }
   if (g.afterFight || (feeding && (!trip?.inCar || trip.progress > 0.65))) {
     if (g.ride && g.ride.distance > barn.h + 0.5) return;
     workshop ??= barnInterior(boards, snapshot);
