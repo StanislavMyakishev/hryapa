@@ -1,3 +1,4 @@
+import type { RollPose } from "./roll";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -9,7 +10,13 @@ export function mount(pivot: T.Group, id: number) {
   const group = new T.Group();
   pivot.add(group);
   group.position.y = -3.37;
-  let pose = (stride: number, air: number, bend: number, t: number) => {};
+  let pose = (
+    stride: number,
+    air: number,
+    bend: number,
+    t: number,
+    roll: RollPose,
+  ) => {};
   const ready = source.then(({ scene, animations }) => {
     const model = clone(scene);
     group.add(model);
@@ -29,18 +36,36 @@ export function mount(pivot: T.Group, id: number) {
       model.getObjectByName("lower" + j)!,
     ]);
     const gait = limbs.flat().map((j) => j.quaternion.clone());
-    pose = (stride, air, bend, t) => {
+    pose = (stride, air, bend, t, roll) => {
       limbs.flat().forEach((j, k) => j.quaternion.copy(gait[k]));
       mixer.setTime((stride / 2.42) % 1);
       limbs.flat().forEach((j, k) => gait[k].copy(j.quaternion));
       spine.rotation.x = 0.021 * Math.sin(t * 3) + 0.052 * bend;
       neck.rotation.x = -0.14 * air;
-      model.scale.y = 1 - 0.12 * bend;
+      spine.rotation.z = roll.twist;
+      neck.rotation.z = roll.lag * 0.6 - roll.twist;
+      neck.rotation.x += 0.12 * roll.tuck;
+      const squash = 0.1 * roll.brace + 0.055 * roll.impact;
+      model.scale.set(1 + 0.045 * roll.brace, 1 - 0.12 * bend - squash, 1);
+      model.position.y = 3.37 * squash;
       for (let j = 0; j < 4; j++) {
         const [top, knee] = limbs[j],
           s = j % 2 ? 1 : -1;
         top.rotation.x += s * (air * 0.31 - bend * 0.17);
         knee.rotation.x += s * (air * 0.57 + bend * 0.42);
+        // Forelegs fold back, hind legs forward. Stagger the pairs so the
+        // free hooves kick while the low shoulder takes the weight.
+        top.rotation.x *= 1 - roll.tuck;
+        knee.rotation.x *= 1 - roll.tuck;
+        const side = j < 2 ? -1 : 1;
+        const load = side * roll.direction * Math.sin(roll.turn);
+        const curl = roll.tuck * (0.84 - 0.16 * load);
+        const kick =
+          roll.tuck * Math.sin(roll.turn * 3 + side * 1.6 + j * 0.71);
+        top.rotation.x += s * (0.23 * roll.brace + 0.69 * curl + 0.19 * kick);
+        knee.rotation.x -= s * (0.58 * roll.brace + 1.53 * curl + 0.32 * kick);
+        top.rotation.z += side * (0.14 * roll.brace - 0.24 * curl + 0.1 * kick);
+        knee.rotation.z += side * 0.21 * curl;
       }
     };
   });
@@ -52,6 +77,7 @@ export function mount(pivot: T.Group, id: number) {
       h: number,
       jump: boolean,
       t: number,
+      roll: RollPose,
     ) => {
       const air = clamp(lift / 4, 0, 1);
       const bend = jump
@@ -68,7 +94,7 @@ export function mount(pivot: T.Group, id: number) {
             ? Math.sin(Math.PI * Math.sqrt(clamp(h / 0.47, 0, 1)))
             : 0
         : 0;
-      pose(stride, air, bend, t);
+      pose(stride, air, bend, t, roll);
       return bend;
     },
   };

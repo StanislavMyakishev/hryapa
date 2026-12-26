@@ -1,3 +1,4 @@
+import { contacts } from "./roll";
 import { pressure } from "./spray";
 import type { Game } from "./sim";
 let ctx: AudioContext | undefined,
@@ -282,9 +283,10 @@ export function sound(
     if (attack === "Laser eyes") cue(null, 0, 1.25, 0.13, 250, 1340, 0, 1, 1.1);
     if (attack === "Roll") cue(noise, 0, 1.48, 0.65, 140, 2700, 0, 1, 1.15);
   } else if (boss && attack === "Roll") {
-    for (let j = 0; j < 5; j++) {
-      cue(noise, j * 0.31, 0.53, 0.45, 750, 95);
-      cue(null, j * 0.31, 0.29, 0.45, 108, 33);
+    cue(noise, 0, 0.45, 0.34, 800, 125);
+    for (const at of contacts) {
+      cue(noise, at, 0.42, 0.4, 1100, 95);
+      cue(null, at, 0.32, at > 1.5 ? 0.6 : 0.42, 106, 33);
     }
   } else if (boss && attack === "Laser eyes") {
     cue(null, 0, 1.4, 0.15, 1440, 143);

@@ -174,7 +174,7 @@ export function pig(parent: T.Object3D, i: number) {
   }
   if (i === 0) ring(features, 0xf4eee2, 0, 0.425, 3.588, 0.16, 0.029);
   const side = i === 0 ? -1 : 1,
-    cap = group(features, 0, i === 1 ? -0.22 : 0.02, 0);
+    cap = group(head, 0, i === 1 ? -0.22 : 0.02, 0);
   cap.rotation.z = tilt;
   shape(cap, capGeometry(side), 0xc20c18, 0, 0, 0, 1, 1, 1);
   const fur = 0xfff8ec;
@@ -193,6 +193,7 @@ export function pig(parent: T.Object3D, i: number) {
     );
   }
   orb(cap, fur, side * 2.42, 2.94, 0.5, 0.5, 0.51, 0.51);
+  bake(cap);
   bake(features);
   const rear = group(pivot, 0, -0.25, -4.18);
   for (let k = 0; k < 6; k++)
@@ -222,7 +223,7 @@ export function pig(parent: T.Object3D, i: number) {
     );
   }
   bake(wound);
-  return { root, pivot, head, mesh, rig, rear, wound };
+  return { root, pivot, head, mesh, rig, rear, wound, cap, tilt };
 }
 export function farm(scene: T.Scene) {
   const g = group(scene),

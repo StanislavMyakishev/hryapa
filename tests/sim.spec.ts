@@ -1,3 +1,4 @@
+import { rollPose, rollTime, contacts } from "../src/roll";
 import { deflect } from "../src/remains";
 import { Vector3 } from "three";
 import { world, barn, inside, blocked, acidPath } from "../src/yard";
@@ -457,5 +458,38 @@ test("a low glob passes under a jumping player", () => {
         () => {},
       );
     expect(hits).toBe(y ? 0 : 1);
+  }
+});
+
+test("roll alternates shoulders and settles upright", () => {
+  const g = new Game(),
+    b = g.bs[1];
+  g.start(b, "Roll");
+  expect(rollPose(b).angle).toBe(0);
+  b.time = contacts[0];
+  const first = rollPose(b);
+  expect(first.tuck).toBe(1);
+  b.rolls++;
+  expect(rollPose(b).angle).toBeCloseTo(-first.angle);
+  b.time = rollTime;
+  const end = rollPose(b);
+  expect(Math.abs(end.angle)).toBeCloseTo(Math.PI * 2);
+  for (const v of [end.tuck, end.drop, end.side, end.lag])
+    expect(v).toBeCloseTo(0);
+});
+test("mouth remains hittable at all four roll contacts", () => {
+  for (const t of contacts) {
+    const g = new Game(),
+      b = g.bs[1];
+    g.p.z = 9;
+    g.start(b, "Roll");
+    b.time = t;
+    const q = zone(b),
+      x = q.x - g.p.x,
+      z = q.z - g.p.z;
+    g.p.yaw = Math.atan2(x, -z);
+    g.p.pitch = Math.atan2(q.y - 1.85, Math.hypot(x, z));
+    g.shot();
+    expect(b.armor).toBe(2);
   }
 });

@@ -1,3 +1,4 @@
+import { contacts, rollPose } from "./roll";
 import { liquid } from "./liquid";
 import { spraying } from "./spray";
 import { snowfall } from "./winter";
@@ -12,7 +13,6 @@ import {
   waveLags,
   pullReach,
   Game,
-  roll,
   beam,
   zone,
   offset,
@@ -521,7 +521,8 @@ export function draw(g: Game, menu: boolean, dt: number) {
   }
   cam.updateProjectionMatrix();
   for (const b of g.bs) {
-    const { root, head, mesh, rig, pivot, rear, wound } = actors[b.i],
+    const { root, head, mesh, rig, pivot, rear, wound, cap, tilt } =
+        actors[b.i],
       i = b.i;
     const x = menu ? (i - 1) * 7.67 : b.x,
       z = menu ? (i === 1 ? 1 : -1) : b.z;
@@ -541,13 +542,22 @@ export function draw(g: Game, menu: boolean, dt: number) {
       burst(x, 3 + b.lift, z, "gib", p);
     }
     if (!root.visible) continue;
-    pivot.rotation.z = roll(b);
+    const motion = rollPose(b);
+    pivot.rotation.z = motion.angle;
+    pivot.position.set(motion.side, 3.37 - motion.drop, 0);
+    const inverted = Math.max(0, -Math.cos(motion.turn));
+    cap.scale.y = 1 - 0.39 * inverted * inverted;
+    cap.rotation.z =
+      tilt - motion.twist * 0.62 + motion.impact * 0.08 * motion.direction;
+    const contactX = x + motion.side * Math.cos(b.face),
+      contactZ = z - motion.side * Math.sin(b.face);
     const bend = rig.animate(
       b.stride,
       b.lift,
       h,
       act === "Slam" || act === "Shockwave",
       t,
+      motion,
     );
     head.position.y = -0.38 * bend + 0.045 * Math.sin(t * 3 + i);
     const blasting = act === "Rear blast",
@@ -566,6 +576,11 @@ export function draw(g: Game, menu: boolean, dt: number) {
     if (!blasting && spraying(b) && h >= 0)
       head.position.z += 0.13 * Math.sin(h * 17);
     morph[2] = active && h < 0 ? clamp(h + 1.5, 0, 1) : 0;
+    if (act === "Roll") {
+      morph[0] = Math.max(morph[0], motion.impact, 0.54 * motion.brace);
+      morph[1] = Math.max(0, morph[1] - 0.59 * motion.tuck);
+      morph[2] = motion.brace * 0.78 + motion.impact * 0.18;
+    }
     wound.visible = !b.armor && !menu;
     wound.position.set(0, i === 1 ? -1 : -0.78, 2.96);
     head.rotation.x = menu
@@ -573,7 +588,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
       : act === "Idle"
         ? 0.022 * Math.cos(b.stride * 2.7)
         : 0;
-    head.rotation.z = menu ? 0.052 * Math.sin(t * 1.8 + i) : 0;
+    head.rotation.z = menu ? 0.052 * Math.sin(t * 1.8 + i) : motion.lag;
     if (!menu) head.rotation.x -= Math.max(0, b.flash) * 1.12;
     mesh.material.emissive.setHex(
       b.flash > 0 ? 0x380304 : b.level ? 0x4d0800 : 0,
@@ -581,15 +596,23 @@ export function draw(g: Game, menu: boolean, dt: number) {
     const shadow = obj(
       circle,
       0x1e130a,
-      x,
+      contactX,
       0.018,
-      z,
+      contactZ,
       1,
       0.48 / (1 + b.lift * 0.15),
     );
-    shadow.scale.set(2.56, 4.45, 1);
+    shadow.scale.set(2.56 + 0.42 * motion.tuck, 4.45, 1);
     shadow.rotation.z = b.face;
-    obj(circle, 0x150f08, x, 0.021, z, 2.1, 0.34 / (1 + b.lift));
+    obj(
+      circle,
+      0x150f08,
+      contactX,
+      0.021,
+      contactZ,
+      2.1,
+      (0.34 + 0.23 * motion.tuck) / (1 + b.lift),
+    );
     if (menu || !alive) continue;
     const q = zone(b);
     if (finish && h < 0) continue;
@@ -615,6 +638,28 @@ export function draw(g: Game, menu: boolean, dt: number) {
     if (finish || act === "Idle") continue;
     const warn = h < 0;
     if (act === "Roll") {
+      for (const at of contacts) {
+        const age = h - at;
+        if (age < 0 || age > 0.32) continue;
+        const u = age / 0.32;
+        for (let j = 0; j < 14; j++) {
+          const a = b.face + j * 2.4,
+            r = 1.55 + u * (1.5 + Math.sin(j * 31));
+          const px = contactX + r * Math.sin(a),
+            pz = contactZ + r * Math.cos(a);
+          const y = 0.07 + u * (1 - u) * (1.3 + Math.sin(j * 7));
+          const puff = obj(
+            sphere,
+            j % 3 ? 0xb5ab93 : 0x705038,
+            px,
+            y,
+            pz,
+            0.19 + u * 0.36,
+            (1 - u) * 0.55,
+          );
+          puff.scale.y *= 0.54;
+        }
+      }
       const toward = Math.atan2(p.x - x, p.z - z);
       for (let j = 0; j < 36; j++) {
         const u = (j * 0.618 + t * (warn ? 0.57 : 1.15)) % 1;

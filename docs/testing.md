@@ -12,7 +12,7 @@ On Linux machines missing browser libraries, use `npx playwright install --with-
 
 ## Run one check
 
-Run `npm run build` first for the offline and production tests. For checks marked preview, start `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort` in another terminal. For the liquid and death sequences, use `npm run dev -- --host 127.0.0.1 --port 5181 --strictPort`.
+Run `npm run build` first for the offline and production tests. For checks marked preview, start `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort` in another terminal. For the liquid, roll and death sequences, use `npm run dev -- --host 127.0.0.1 --port 5181 --strictPort`.
 
 | Command | Target | What to check |
 | --- | --- | --- |
@@ -25,10 +25,11 @@ Run `npm run build` first for the offline and production tests. For checks marke
 | `node tests/poses.mjs` | Preview | Jump, landing, roll and shockwave cues. Inspect `jump.png`, `impact.png`, `roll.png`, `wave.png` and their mobile counterparts. |
 | `node tests/check.mjs` | Preview | Capture `title.png` and `fight.png` for visual review. This is a capture tool. |
 | `node tests/christmas.mjs` | Preview | Check the seasonal title capture and one 32-second pig-honk music loop. |
+| `node tests/roll.mjs` | Dev only | Measure hoof and body clearance, knee movement and reset. Inspect front and side captures in `/tmp/roll37-*.png`. |
 | `node tests/liquid.mjs` | Dev only | Capture the triple spray and compare jet speed at full pressure and cutoff. Inspect `spray-front.png`, `spray-side.png`, `spray-floor.png`, `rear-pressure.png`, `rear-tail.png` and `rear-runoff.png`. |
 | `node tests/death.mjs` | Dev only | Three cries, 36 pieces per kill, delayed victory, clean replay and one music loop. Inspect `burst34.png`, `settled34.png` and `death34.webm`. |
 
-For a deployed site, use the [production checks](../README.md#deploy). Setting `GAME_URL` on an individual browser test overrides its default target. The death and liquid tests import development modules and need the dev server.
+For a deployed site, use the [production checks](../README.md#deploy). Setting `GAME_URL` on an individual browser test overrides its default target. The death, roll and liquid tests import development modules and need the dev server.
 
 ## Manual release checks
 

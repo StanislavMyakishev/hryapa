@@ -34,6 +34,7 @@ try {
 const dev = await createServer({ server: { host, port: 0 } });
 try {
   await dev.listen();
+  await run("tests/roll.mjs", [], { GAME_URL: dev.resolvedUrls.local[0] });
   await run("tests/liquid.mjs", [], { GAME_URL: dev.resolvedUrls.local[0] });
   await run("tests/death.mjs", [], { GAME_URL: dev.resolvedUrls.local[0] });
 } finally {

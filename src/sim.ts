@@ -1,3 +1,5 @@
+import { rollPose, rollTime } from "./roll";
+export { rollTime } from "./roll";
 import { Spray, spraying } from "./spray";
 import {
   type Pt,
@@ -13,8 +15,7 @@ export { type Pt, wall, width, depth } from "./yard";
 export const range = 10;
 export const jumpMotion = { rise: 14.5, air: 2.38, crouch: 0.56 };
 export const waveSpeed = 15;
-export const pullReach = 26,
-  rollTime = 1.85;
+export const pullReach = 26;
 export const waveLags = (level: number) => (level ? [0, 1.1] : [0]);
 export function landingKick(age: number, distance: number) {
   if (age < 0 || age >= 0.62) return 0;
@@ -90,21 +91,21 @@ export function boss(i: number) {
   };
 }
 export type Boss = ReturnType<typeof boss>;
-export const roll = (b: Boss) =>
-  b.act === "Roll" ? Math.PI * 2 * clamp(b.time / rollTime, 0, 1) : 0;
 export const zone = (b: Boss) => {
   const finish = b.act === "Finish",
     back = b.act === "Rear blast",
-    r = roll(b);
+    pose = rollPose(b),
+    r = pose.angle + pose.lag;
   return {
     ...offset(
       offset(b, b.face, back ? -4.86 : finish ? 4.35 : 4.12),
       b.face + Math.PI / 2,
-      (b.i === 1 ? 0.76 : 0.59) * Math.sin(r),
+      pose.side + (b.i === 1 ? 0.76 : 0.59) * Math.sin(r),
     ),
     y:
       b.lift +
       3.37 -
+      pose.drop -
       (finish ? 0.12 : back ? 0.25 : (b.i === 1 ? 0.76 : 0.59) * Math.cos(r)),
   };
 };
@@ -217,8 +218,9 @@ export class Game {
       const bodyHit = () => {
         const s = Math.sin(b.face),
           c = Math.cos(b.face),
-          cr = Math.cos(roll(b)),
-          sr = Math.sin(roll(b));
+          pose = rollPose(b),
+          cr = Math.cos(pose.angle),
+          sr = Math.sin(pose.angle);
         const local = (x: number, y: number, z: number) => {
           const u = x * c - z * s;
           return [
@@ -228,9 +230,9 @@ export class Game {
           ];
         };
         const o = local(
-            p.x - b.x + s * 0.12,
-            1.85 + p.y - (3.37 + b.lift),
-            p.z - b.z + c * 0.12,
+            p.x - b.x + s * 0.12 - pose.side * c,
+            1.85 + p.y - (3.37 + b.lift - pose.drop),
+            p.z - b.z + c * 0.12 + pose.side * s,
           ),
           v = local(dx, dy, dz);
         const dot = (a: number[], b: number[]) =>
