@@ -10,6 +10,10 @@ npm run test:all
 
 On Linux machines missing browser libraries, use `npx playwright install --with-deps chromium webkit`. The full runner needs WebGL 2, local loopback ports and a writable `/tmp`. It builds the game, runs the simulation, starts a Vite preview for the production tests and finally starts a dev server for the instrumented sequences. It closes the servers when the tests finish. Screenshots and recordings go to `/tmp` and can be overwritten by the next run.
 
+## Profiling
+
+Run `node scripts/profile.mjs` to compare nine fixed views and the cost of a close-range hit in mobile WebKit. See the [performance baseline](performance.md) for the setup, findings and limits of the measurements.
+
 ## Continuous integration
 
 The build job runs `npm run build` and `npm test` every time. Three parallel jobs share its hosted and offline builds. The final `test` check requires the build and every browser suite to succeed. A new push to the same PR cancels the previous run.
