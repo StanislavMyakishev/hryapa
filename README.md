@@ -4,6 +4,8 @@
 
 **Inside the barn** — The doors slide open after the third pig in Classic or after Santa in Winter Edition. When the camera returns, follow the gold arrow inside. Walk around the vehicle to find a family photo on the workbench. Take it along to see it again on the results screen. Board the motorcycle in Classic or the sleigh in Winter Edition to ride through the farm gates and finish level 1. The results show fight time, shots fired and coins collected. Each character prints with a short grunt.
 
+**Revolver and left hand** — In both editions each shot leaves an empty chamber in the cylinder. Watch it swing out and refill on reload. Press C or tap the cigarette to light it. The player takes an initial draw, exhales and returns the cigarette to the left hand. Hold the same control to take each of three more draws. Release to exhale. The player flicks the butt away after the last one. In Winter a quick second tap throws it early, and either throw can ignite fuel.
+
 **Silent Night, Violent Night · v4.0** — Choose Winter Edition for five extra weapons, destructible presents, frozen ponds and a fourth boss outside the barn. [Winter weapons and survival guide](docs/violent-night.md)
 
 **Wounds and retro splashes · v3.9** — Bullet holes follow moving skin and stay until death. Bleeding tapers off over 8–12 seconds. Both editions use stepped droplets and pixelated stains. Press C or tap the cigarette below Pause to light up. A direct vomit or rear jet hit puts it out, even during damage immunity. You can relight after the hiss. Starting with v4.0, pressing the button again in Winter flicks a lit cigarette into the yard.
@@ -30,9 +32,10 @@ A single-player WebGL 2 shooter for desktop and landscape phones. Contains graph
 | Aim | Mouse, right drag or arrows | Drag on the right |
 | Shoot | Left click or hold | Press Fire and drag to track |
 | Switch weapon in Winter | Q or 1–6 | Tap the weapon name |
-| Reload | R | Switch weapon in Winter | Q or 1–6 | Tap the weapon name |
-| Reload |
+| Reload | R | Reload |
 | Light cigarette | C or cigarette button | Cigarette button |
+| Draw | Hold C, release to exhale | Hold the cigarette button, then release |
+| Flick early in Winter | Tap C again | Tap the cigarette again |
 | Jump | Space | Jump |
 | Spin at the machine | E | SPIN |
 | Pick up the photo | E at the workbench | TAKE PHOTO |

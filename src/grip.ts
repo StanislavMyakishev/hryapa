@@ -1,4 +1,7 @@
 import * as T from "three";
+import { maps, rows } from "./hand-texture";
+import { grade } from "./retro";
+import { makeCuff } from "./cuff";
 
 type Ring = [...T.Vector3Tuple, width: number, height?: number, shade?: number];
 type Section = {
@@ -17,14 +20,99 @@ const section = (): Section => ({
 });
 const vec = ([x, y, z]: T.Vector3Tuple | Ring) => new T.Vector3(x, y, z);
 
+export type HandPose = {
+  fingers: T.Vector3Tuple[][];
+  // Optional finger motion, applied to skin, nail and bone together.
+  flex?: (finger: number, point: T.Vector3) => void;
+};
+
+const gunPose: HandPose = {
+  fingers: [
+    [
+      [40, -91, 128],
+      [54, -80, 9],
+      [51, -83, -49],
+      [19, -90, -67],
+      [-15, -88, -53],
+    ],
+    [
+      [48, -109, 132],
+      [57, -114, 21],
+      [28, -116, -18],
+      [-41, -115, -8],
+      [-55, -112, 54],
+    ],
+    [
+      [45, -125, 137],
+      [55, -147, 43],
+      [30, -148, -5],
+      [-41, -149, 7],
+      [-56, -144, 69],
+    ],
+    [
+      [32, -141, 144],
+      [48, -175, 65],
+      [26, -175, 17],
+      [-39, -176, 23],
+      [-53, -171, 75],
+    ],
+    [
+      [6, -103, 139],
+      [-34, -83, 106],
+      [-58, -75, 80],
+      [-65, -75, 49],
+      [-60, -85, 18],
+    ],
+  ],
+};
+
+export const bottlePose: HandPose = {
+  fingers: [
+    [
+      [40, -91, 128],
+      [59, -65, 56],
+      [57, -56, 6],
+      [12, -56, -30],
+      [-36, -54, -21],
+    ],
+    [
+      [48, -109, 132],
+      [66, -98, 48],
+      [55, -91, 2],
+      [5, -91, -35],
+      [-43, -91, -14],
+    ],
+    [
+      [45, -125, 137],
+      [63, -128, 52],
+      [53, -125, 0],
+      [6, -125, -35],
+      [-48, -124, -9],
+    ],
+    [
+      [32, -141, 144],
+      [57, -158, 65],
+      [58, -154, 12],
+      [12, -154, -31],
+      [-38, -153, -20],
+    ],
+    [
+      [6, -103, 139],
+      [-33, -78, 91],
+      [-57, -69, 76],
+      [-68, -67, 47],
+      [-65, -67, 18],
+    ],
+  ],
+};
+
 // The hand, tendons and skeleton all share the revolver's local coordinate frame.
 // Dimensions below are in millimetres. Joint centers stay fixed while the grip thins.
 
-export function makeGrip(root: T.Group, bottle = false) {
+export function makeGrip(root: T.Group, pose: HandPose = gunPose) {
   const skin = section(),
     bone = section(),
-    cord = section(),
-    cuff = section();
+    cord = section();
   const color = new T.Color();
   // Cross-sections for the wrist use fixed axes. Finger sections follow each bend.
   function tube(
@@ -34,7 +122,9 @@ export function makeGrip(root: T.Group, bottle = false) {
     steps = 10,
     slim = 0.45,
     axial = false,
+    area: keyof typeof rows = "palm",
   ) {
+    const [first, end] = rows[area];
     const v0 = part.xyz.length / 3,
       pts = path.map(vec);
     const up = new T.Vector3(0, 1, 0);
@@ -59,12 +149,16 @@ export function makeGrip(root: T.Group, bottle = false) {
         const thin = p.clone().addScaledVector(d, slim).multiplyScalar(0.001);
         full.toArray(part.xyz, part.xyz.length);
         thin.toArray(part.thin, part.thin.length);
-        const ao = shade * (0.91 + 0.09 * Math.sin(theta));
+        const ao = shade * (0.86 + 0.14 * Math.sin(theta));
         color
           .setHex(col)
           .multiplyScalar(ao)
           .toArray(part.color, part.color.length);
-        part.uv.push(j / steps, i / (pts.length - 1));
+        part.uv.push(
+          j / steps,
+          (first + 0.5 + ((end - first) * i) / (pts.length - 1)) /
+            maps[0].image.height,
+        );
         if (j < steps && i > 0) {
           const c = v0 + i * (steps + 1) + j,
             prev = c - steps - 1;
@@ -81,46 +175,38 @@ export function makeGrip(root: T.Group, bottle = false) {
     const A = vec(a),
       B = vec(b);
     const rows = [
-      [0, 0.62, 0.7],
-      [0.06, 1.08, 0.91],
-      [0.17, 1, 0.97],
-      [0.35, 0.7, 1],
-      [0.72, 0.69, 0.97],
-      [0.87, 0.96, 0.93],
-      [0.95, 1.04, 0.98],
-      [1, 0.62, 0.63],
+      [0, 0.68, 0.52],
+      [0.11, 1.05, 0.96],
+      [0.31, 0.72, 1],
+      [0.72, 0.69, 0.91],
+      [0.92, 1.03, 1],
+      [1, 0.63, 0.58],
     ];
     const path = rows.map<Ring>(([t, m, shade]) => {
       const center = A.clone().lerp(B, t);
       const width = r * m * (1 + (tip - 1) * t);
       return [center.x, center.y, center.z, width, width * 0.94, shade];
     });
-    tube(bone, path, 0xffe6b5, 8);
+    tube(bone, path, 0xffedc3, 6, 1, false, "bone");
   }
-  function joint(
-    x: number,
-    y: number,
-    z: number,
-    r: number,
-    h = r,
-    part = bone,
-    col = 0xffebc3,
-  ) {
+  function joint(x: number, y: number, z: number, r: number) {
     tube(
-      part,
-      [-0.95, -0.62, 0, 0.62, 0.95].map((f) => {
-        const w = Math.sqrt(1 - f * f);
-        return [x, y, z + f * r, r * w, h * w, 0.98 - 0.16 * f * f];
-      }),
-      col,
-      9,
-      0.53,
+      bone,
+      [
+        [x, y, z - r * 0.89, r * 0.52, r * 0.5, 0.68],
+        [x, y, z, r, r, 1],
+        [x, y, z + r * 0.86, r * 0.56, r * 0.56, 0.77],
+      ],
+      0xffe5b3,
+      6,
+      1,
       true,
+      "bone",
     );
   }
   // Wrist to forearm: two long bones, their carpal ends and flexor tendons.
-  shaft([4, -102, 148], [122, -166, 399], 19, 0.82);
-  shaft([29, -148, 150], [157, -219, 398], 16, 0.78);
+  shaft([4, -102, 148], [35, -118, 219], 17, 0.87);
+  shaft([29, -148, 150], [60, -169, 219], 15, 0.86);
   for (const [x, y, z, r] of [
     [6, -102, 141, 16],
     [19, -119, 148, 15],
@@ -134,175 +220,108 @@ export function makeGrip(root: T.Group, bottle = false) {
   tube(
     skin,
     [
-      [11, -116, 97, 36, 45, 0.85],
-      [17, -119, 127, 51, 61],
-      [18, -122, 150, 49, 56],
-      [24, -127, 170, 45, 51, 0.9],
-      [34, -129, 191, 47, 51],
-      [52, -137, 231, 51, 59],
-      [82, -146, 282, 57, 65],
-      [120, -172, 353, 48, 57],
-      [147, -196, 423, 44, 51],
+      [13, -117, 101, 42, 48, 0.82],
+      [13, -117, 129, 53, 61],
+      [17, -121, 145, 52, 59],
+      [21, -126, 158, 47, 54, 0.82],
+      [29, -129, 176, 46, 52, 1.08],
+      [37, -130, 195, 50, 55, 0.81],
+      [46, -135, 216, 50, 54, 0.44],
     ],
-    0xecad81,
-    15,
+    0xedac83,
+    10,
     0.36,
     true,
+    "wrist",
   );
   // Thenar eminence and palm arch. The thumb wraps on the camera side of the stock.
   tube(
     skin,
     [
-      [57, -118, 20, 19, 49, 0.82],
-      [52, -120, 46, 34, 65],
-      [42, -121, 78, 43, 72],
-      [19, -113, 107, 62, 70],
-      [11, -110, 127, 56, 64],
-      [14, -116, 143, 50, 53],
-      [22, -121, 158, 39, 42, 0.86],
+      [54, -118, 15, 20, 42, 0.69],
+      [51, -119, 45, 34, 62, 0.83],
+      [43, -118, 78, 44, 75, 1.02],
+      [21, -114, 110, 63, 73],
+      [5, -112, 132, 58, 65, 0.99],
+      [12, -117, 149, 49, 55, 0.88],
+      [20, -121, 161, 41, 46, 0.74],
     ],
-    0xf0af87,
-    14,
+    0xf5ae8a,
+    10,
     0.18,
     true,
   );
   tube(
     skin,
     [
-      [-40, -85, 41, 20, 24],
-      [-32, -84, 73, 28, 34],
-      [-26, -97, 104, 34, 44],
-      [-11, -105, 129, 33, 38],
-      [10, -112, 147, 21, 26],
+      [-43, -80, 56, 21, 25, 0.78],
+      [-42, -87, 82, 27, 32, 0.95],
+      [-30, -94, 109, 36, 43, 1.08],
+      [-17, -102, 130, 36, 42],
+      [3, -114, 151, 30, 35, 0.85],
     ],
-    0xf8b78d,
-    12,
+    0xf8b790,
+    9,
     0.21,
     true,
   );
   // Each finger has its own metacarpal, bent proximal/middle/distal phalanges
   // and a continuous outer pad. The index reaches around the trigger.
-  const fingers: T.Vector3Tuple[][] = bottle
-    ? [
-        [
-          [40, -91, 128],
-          [59, -65, 56],
-          [57, -56, 6],
-          [12, -56, -30],
-          [-36, -54, -21],
-        ],
-        [
-          [48, -109, 132],
-          [66, -98, 48],
-          [55, -91, 2],
-          [5, -91, -35],
-          [-43, -91, -14],
-        ],
-        [
-          [45, -125, 137],
-          [63, -128, 52],
-          [53, -125, 0],
-          [6, -125, -35],
-          [-48, -124, -9],
-        ],
-        [
-          [32, -141, 144],
-          [57, -158, 65],
-          [58, -154, 12],
-          [12, -154, -31],
-          [-38, -153, -20],
-        ],
-        [
-          [6, -103, 139],
-          [-33, -78, 91],
-          [-57, -69, 76],
-          [-68, -67, 47],
-          [-65, -67, 18],
-        ],
-      ]
-    : [
-        [
-          [40, -91, 128],
-          [54, -80, 9],
-          [51, -83, -49],
-          [19, -90, -67],
-          [-15, -88, -53],
-        ],
-        [
-          [48, -109, 132],
-          [56, -114, 21],
-          [32, -118, -8],
-          [-23, -118, -8],
-          [-54, -115, 18],
-        ],
-        [
-          [45, -125, 137],
-          [55, -147, 43],
-          [28, -148, 8],
-          [-28, -148, 10],
-          [-52, -144, 40],
-        ],
-        [
-          [32, -141, 144],
-          [47, -176, 71],
-          [21, -173, 32],
-          [-22, -172, 32],
-          [-46, -168, 59],
-        ],
-        [
-          [6, -103, 139],
-          [-33, -78, 91],
-          [-54, -70, 53],
-          [-62, -70, 18],
-          [-56, -78, -8],
-        ],
-      ];
+  const { fingers, flex: bend } = pose;
+  const starts: number[][] = [];
   for (const [i, pts] of fingers.entries()) {
-    const r = [17, 18, 16.3, 14, 20][i],
+    starts.push([skin.xyz.length, bone.xyz.length]);
+    const r = [17, 18.5, 17, 14.8, 22][i],
       last = pts.length - 1;
     const rings: Ring[] = [];
     for (let k = 0; k <= last; k++) {
       const p = pts[k];
-      const width = r * [0.79, 1.08, 0.99, 0.92, 0.78][k];
-      joint(...p, width * 0.68);
+      const width = r * [0.79, 1.08, 1.04, 0.97, 0.84][k];
+      joint(...p, width * 0.7);
       if (k < last) {
         const e = pts[k + 1];
-        shaft(p, e, width * 0.64, k === last - 1 ? 0.79 : 0.96);
+        shaft(p, e, width * 0.65, k === last - 1 ? 0.79 : 0.96);
         rings.push([...p, width, width, k === 1 ? 1.06 : 0.93]);
-        const center = vec(p).lerp(vec(e), 0.55);
-        rings.push([
-          center.x,
-          center.y,
-          center.z,
-          width * 0.95,
-          width * 0.93,
-          1,
-        ]);
-        const crease = vec(p).lerp(vec(e), 0.88);
+        const crease = vec(p).lerp(vec(e), 0.84);
         rings.push([
           crease.x,
           crease.y,
           crease.z,
-          width * 0.88,
           width * 0.91,
-          0.78,
+          width * 0.92,
+          0.69,
         ]);
       } else {
         rings.push([...p, width, width]);
-        const end = vec(p).lerp(vec(pts[k - 1]), -0.25);
+        const end = vec(p).addScaledVector(
+          vec(p)
+            .sub(vec(pts[k - 1]))
+            .normalize(),
+          width * 0.59,
+        );
         rings.push([end.x, end.y, end.z, width * 0.45, width * 0.48, 0.86]);
       }
     }
-    tube(skin, rings, i === 4 ? 0xffbe94 : 0xf0aa80, 10, 0.4);
-    if (i > 0 && (!bottle || i === 4)) {
+    tube(skin, rings, i === 4 ? 0xffb98a : 0xeea176, 8, 0.4, false, "finger");
+    if ((i > 0 && pose === gunPose) || i === 4) {
       const [x, y, z] = pts[last];
-      const nail: Ring[] = [
-        [x - 8, y, z - 12, 3, 7],
-        [x - 11, y, z - 5, 4, 9],
-        [x - 11, y, z + 5, 4, 8],
-        [x - 8, y, z + 9, 3, 5],
-      ];
-      tube(skin, nail, i === 4 ? 0xffdcc0 : 0xf6c29d, 8, 0.27, true);
+      const thumb = i === 4;
+      const nail = (
+        thumb
+          ? [
+              [x - 12, y + 9, z - 5, 3, 7, 0.6],
+              [x - 17, y + 10, z + 2, 4.5, 11],
+              [x - 22, y + 14, z + 16, 4.5, 11],
+              [x - 20, y + 14, z + 21, 3, 8, 0.75],
+            ]
+          : [
+              [x - r * 0.76, y, z - 15, 3, 6, 0.68],
+              [x - r * 0.8, y, z - 10, 3.8, 8.5],
+              [x - r * 0.78, y, z + 1, 3.6, 8.5],
+              [x - r * 0.68, y, z + 6, 3, 6, 0.8],
+            ]
+      ) as Ring[];
+      tube(skin, nail, 0xffd0ab, 6, 0.24, true, "nail");
     }
   }
   for (const j of [0, 1, 2]) {
@@ -310,67 +329,15 @@ export function makeGrip(root: T.Group, bottle = false) {
     tube(
       cord,
       [
-        [-42, y, 84, 3],
-        [-32, y - 1, 123, 3.8],
-        [-19, y - 5, 159, 3.2],
-        [11, y - 13, 213, 3.7],
-        [51, y - 33, 290, 5],
+        [-48, y, 84, 3],
+        [-38, y - 1, 123, 3.8],
+        [-18, y - 9, 159, 3.2],
+        [18, y - 19, 213, 3.7],
       ],
       j === 0 ? 0xcf9a75 : 0xba694e,
       7,
     );
   }
-  // Rolled work shirt and the stitched, worn leather cuff stay intact.
-  tube(
-    cuff,
-    [
-      [67, -147, 256, 61, 68, 0.65],
-      [70, -148, 263, 69, 74],
-      [79, -151, 278, 70, 78],
-      [89, -155, 291, 68, 76, 0.63],
-      [120, -174, 344, 80, 89],
-      [165, -199, 438, 98, 96],
-    ],
-    0x32565b,
-    13,
-    1,
-    true,
-  );
-  tube(
-    cuff,
-    [
-      [48, -135, 218, 54, 60, 0.58],
-      [50, -136, 222, 58, 64],
-      [61, -142, 245, 62, 68],
-      [63, -144, 248, 58, 64, 0.55],
-    ],
-    0x563323,
-    14,
-    1,
-    true,
-  );
-  for (const z of [224, 241]) {
-    const x = (z - 222) * 0.48 + 50,
-      y = -136 - (z - 222) * 0.26;
-    tube(
-      cuff,
-      [
-        [x, y, z, 59 + (z - 222) * 0.19, 65 + (z - 222) * 0.19],
-        [
-          x + 0.8,
-          y - 0.5,
-          z + 2,
-          59.5 + (z - 222) * 0.19,
-          65.5 + (z - 222) * 0.19,
-        ],
-      ],
-      0xba8343,
-      14,
-      1,
-      true,
-    );
-  }
-  joint(15, -94, 231, 7, 7, cuff, 0xe6a348);
   function mesh(part: Section, name: string, map: T.Texture | null = null) {
     const geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.Float32BufferAttribute(part.xyz, 3));
@@ -378,13 +345,32 @@ export function makeGrip(root: T.Group, bottle = false) {
     geo.setAttribute("uv", new T.Float32BufferAttribute(part.uv, 2));
     geo.setIndex(part.tri);
     geo.computeVertexNormals();
-    const material = new T.MeshStandardMaterial({
-      map,
-      vertexColors: true,
-      flatShading: true,
-      roughness: 0.79,
-      alphaTest: map ? 0.5 : 0,
-    });
+    if (bend && part !== cord) {
+      const offset = new Float32Array(part.xyz.length);
+      const v = new T.Vector3();
+      const start = starts.map((s) => s[part === skin ? 0 : 1]);
+      start.push(offset.length);
+      for (let i = 0; i < fingers.length; i++) {
+        for (let k = start[i]; k < start[i + 1]; k += 3) {
+          v.fromArray(part.xyz, k).multiplyScalar(1000);
+          bend(i, v);
+          offset[k] = v.x * 0.001 - part.xyz[k];
+          offset[k + 1] = v.y * 0.001 - part.xyz[k + 1];
+          offset[k + 2] = v.z * 0.001 - part.xyz[k + 2];
+        }
+      }
+      geo.morphTargetsRelative = true;
+      geo.morphAttributes.position = [new T.BufferAttribute(offset, 3)];
+    }
+    const material = grade(
+      new T.MeshStandardMaterial({
+        map,
+        vertexColors: true,
+        flatShading: true,
+        roughness: 0.79,
+        alphaTest: part === skin ? 0.5 : 0,
+      }),
+    );
     const m = new T.Mesh(geo, material);
     m.name = name;
     m.frustumCulled = false;
@@ -392,11 +378,13 @@ export function makeGrip(root: T.Group, bottle = false) {
     return m;
   }
   const outer = mesh(skin, "Skin", maps[0]),
-    inner = mesh(bone, "Skeleton"),
+    inner = mesh(bone, "Skeleton", maps[0]),
     tendons = mesh(cord, "Tendons");
-  mesh(cuff, "Cuff");
+  makeCuff(root);
   let last = -1;
-  function updateGrip(hp: number) {
+  function updateGrip(hp: number, flex = 0) {
+    if (outer.morphTargetInfluences && inner.morphTargetInfluences)
+      outer.morphTargetInfluences[0] = inner.morphTargetInfluences[0] = flex;
     const stage = hp >= 80 ? 0 : hp >= 60 ? 1 : hp >= 40 ? 2 : hp >= 20 ? 3 : 4;
     if (last === stage) return;
     last = stage;
@@ -417,49 +405,3 @@ export function makeGrip(root: T.Group, bottle = false) {
   updateGrip(100);
   return updateGrip;
 }
-
-// Seed all four maps with the same marks so damage grows in place.
-// Both hands share these small RGBA textures and restore the same skin on heal.
-function skinMap(stage: number) {
-  const rgba = new Uint8Array(64 * 64 * 4);
-  let seed = 76211;
-  const rand = () =>
-    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  const marks = Array.from({ length: 28 }, () => [
-    rand() * 64,
-    rand() * 64,
-    2 + rand() * 7,
-    rand(),
-  ]);
-  for (let y = 0; y < 64; y++)
-    for (let x = 0; x < 64; x++) {
-      const dust = rand();
-      let v = 0;
-      for (const [a, b, r, t] of marks) {
-        const d = Math.min(Math.abs(a - x), 64 - Math.abs(a - x));
-        v = Math.max(
-          v,
-          (1 - (d * d + 0.64 * (b - y) ** 2) / (r * r)) * (0.5 + 0.55 * t),
-        );
-      }
-      const stain = v + 0.14 * dust + 0.08 * Math.sin((x + y) * 0.41);
-      if (stage >= 2 && stain > (stage === 2 ? 0.99 : 0.71)) continue;
-      let rgb = [255, 251, 242];
-      if (stain > 1.17 - 0.221 * stage) rgb = [123, 36, 35];
-      else if (stain > 0.94 - 0.195 * stage) rgb = [189, 105, 98];
-      else if (stain > 0.6 - 0.1 * stage) rgb = [237, 218, 193];
-      const a = 0.87 + 0.13 * dust;
-
-      const i = 4 * (64 * y + x);
-      rgba[i] = a * rgb[0];
-      rgba[i + 1] = a * rgb[1];
-      rgba[i + 2] = a * rgb[2];
-      rgba[i + 3] = 255;
-    }
-  const map = new T.DataTexture(rgba, 64, 64);
-  map.flipY = true;
-  map.colorSpace = T.SRGBColorSpace;
-  map.needsUpdate = true;
-  return map;
-}
-const maps = [0, 1, 2, 3].map(skinMap);

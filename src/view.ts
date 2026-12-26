@@ -16,6 +16,7 @@ import { keepScene, lookDown } from "./keepsake";
 import { photoTexture } from "./photo";
 import { Vector3 as V } from "three";
 import { revolver } from "./weapon";
+import { smokingHand } from "./smoking";
 import {
   landingKick,
   waveSpeed,
@@ -60,6 +61,7 @@ foreground.add(cam);
 for (const child of scene.children)
   if (child instanceof T.Light) foreground.add(child.clone());
 const weapon = revolver(cam);
+let smoke: ReturnType<typeof smokingHand> | undefined;
 const snow = snowfall(snowCover);
 const updateCabinet = makeHogCabinet(scene);
 const flare = new T.PointLight(0xffac59, 0, 4);
@@ -197,6 +199,7 @@ const actors = [0, 1, 2].map((i) => pig(scene, i));
 const dress = holiday(scene, actors);
 let snowy = true;
 export function setEdition(edition: Edition) {
+  document.body.dataset.edition = edition;
   const winter = edition === "winter";
   snowy = winter;
   setWinter(winter);
@@ -650,6 +653,8 @@ export function draw(g: Game, menu: boolean, dt: number) {
       cam.rotation.x = T.MathUtils.lerp(p.pitch, -1.53, lookDown(g.keepTime));
     }
     weapon.pose(g, t, dt, kick, reduced.matches);
+    if (g.cigarette) smoke ??= smokingHand(cam);
+    smoke?.(g, reduced.matches);
     const { arm } = weapon;
     const flash =
       (!gun || gun === 2) && shotAge < 0.066 ? 1 - shotAge / 0.067 : 0;
@@ -1139,28 +1144,22 @@ function effectsNight(g: Game) {
   if (n.wind > 0 && n.turn % 3 === 2)
     obj(ring, 0xff7744, from.x, 0.08, from.z, 9, 0.63);
   for (const s of n.shots) {
-    if (s.kind === "gift") continue;
+    if (s.kind === "gift" || s.kind === "ember") continue;
     if (s.kind === "guts") rope(new V(s.x, s.y, s.z));
     const ice = s.kind === "ice" || s.kind === "snow";
     const m = obj(
       sphere,
       ice
         ? 0xccdeec
-        : s.kind === "ember"
-          ? 0xff6d00
-          : s.kind === "turkey"
-            ? 0x9a6047
-            : s.kind === "shard"
-              ? 0xffdf8f
-              : 0xbd1928,
+        : s.kind === "turkey"
+          ? 0x9a6047
+          : s.kind === "shard"
+            ? 0xffdf8f
+            : 0xbd1928,
       s.x,
       s.y,
       s.z,
-      s.kind === "ice"
-        ? 1.03
-        : s.kind === "shard" || s.kind === "ember"
-          ? 0.11
-          : 0.48,
+      s.kind === "ice" ? 1.03 : s.kind === "shard" ? 0.11 : 0.48,
     );
     m.rotation.set(t * 9, 0, t * 6);
     m.scale.y *= 1.24;

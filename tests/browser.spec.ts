@@ -24,6 +24,22 @@ for (const touch of [false, true])
       await expect(page).toHaveTitle("Triple Trouble");
       const fullscreen = page.locator("#fullscreen");
       await expect(fullscreen).toBeVisible();
+      const subtitle = page.locator(".violent");
+      const piglets = page.locator(".classic-subtitle");
+      await expect(subtitle).toBeVisible();
+      await expect(piglets).toBeHidden();
+      if (!touch) {
+        await page.locator("#classic").hover();
+        await expect(subtitle).toBeHidden();
+        await expect(piglets).toBeVisible();
+        await page.locator("#start").hover();
+        await expect(subtitle).toBeVisible();
+        await expect(piglets).toBeHidden();
+        await page.locator("#classic").focus();
+        await expect(subtitle).toBeHidden();
+        await page.keyboard.press("Tab");
+        await expect(subtitle).toBeVisible();
+      }
       const toggle = () => (touch ? fullscreen.tap() : fullscreen.click());
       await page.keyboard.press("f");
       await expect(fullscreen).toHaveAttribute("aria-pressed", "false");
@@ -67,6 +83,7 @@ for (const touch of [false, true])
       });
       await expect(page.locator("#info")).toContainText("Break the gold spots");
       await expect(page.locator("#info")).toContainText("14 m");
+      await expect(page.locator("#info")).toContainText("VIOLENT NIGHT");
       await expect(page.locator("#info")).toContainText(
         touch ? "tap SPIN" : "press E",
       );
@@ -90,27 +107,74 @@ for (const touch of [false, true])
           visible: edition === "winter",
         });
       };
+      const client = touch ? await page.context().newCDPSession(page) : null;
+      const send = (
+        type: "touchStart" | "touchMove" | "touchEnd",
+        touchPoints: { id: number; x: number; y: number }[],
+      ) => client!.send("Input.dispatchTouchEvent", { type, touchPoints });
+      const smoke = page.locator("#smoke");
+      const light = () => (touch ? smoke.tap() : page.keyboard.press("KeyC"));
+      // Check on animation frames. The first volley can put the cigarette
+      // out if the player stands still while waiting between assertions.
+      const waitForHand = (phase: string, left: string) =>
+        page.waitForFunction(
+          ([phase, left]) => {
+            const button = document.getElementById("smoke")!;
+            return (
+              button.dataset.phase === phase && button.dataset.left === left
+            );
+          },
+          [phase, left],
+          { timeout: 15_000 },
+        );
+      const checkCigarette = async (edition: "winter" | "classic") => {
+        await expect(smoke).toHaveAttribute("data-lit", "false");
+        await light();
+        await expect(smoke).toHaveAttribute("data-lit", "true");
+        await expect(smoke).toHaveAttribute("data-phase", "lighting");
+        await waitForHand("hold", "3");
+        await expect(smoke).toHaveAttribute("data-left", "3");
+        await expect(page.locator("#ember")).toBeVisible({
+          visible: edition === "winter",
+        });
+        if (touch) {
+          const { x, y, width, height } = (await smoke.boundingBox())!;
+          const pad = { id: 1, x: 110, y: 303 };
+          const dodge = { ...pad, x: 70 };
+          await send("touchStart", [pad]);
+          await send("touchMove", [dodge]);
+          await send("touchStart", [
+            dodge,
+            { id: 2, x: x + width / 2, y: y + height / 2 },
+          ]);
+        } else {
+          await page.keyboard.down("KeyA");
+          await page.keyboard.down("KeyC");
+        }
+        await waitForHand("puff", "2");
+        if (touch) await send("touchEnd", []);
+        else {
+          await page.keyboard.up("KeyC");
+          await page.keyboard.up("KeyA");
+        }
+        await waitForHand("hold", "2");
+        await expect(page.locator("#ammo")).toHaveText("6 / 6");
+      };
       await page.locator("#ok").click();
       await expectFight("winter");
+      await checkCigarette("winter");
       await expect(fullscreen).toBeHidden();
       if (touch) await arsenal.tap();
       else await page.keyboard.press("2");
       await expect(arsenal).toContainText("CANDY");
       await page.keyboard.press("1");
       await expect(arsenal).toContainText("REVOLVER");
-      if (touch) await page.locator("#smoke").tap();
-      else await page.keyboard.press("c");
-      await expect(page.locator("#ember")).toBeVisible();
-      await expect(page.locator("#smoke")).toHaveAttribute("data-lit", "true");
       await page.keyboard.press("f");
       expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(
         false,
       );
       if (touch) {
         await page.screenshot({ path: "/tmp/phone.png" });
-        const client = await page.context().newCDPSession(page);
-        const send = (type: any, touchPoints: any[]) =>
-          client.send("Input.dispatchTouchEvent", { type, touchPoints });
         const move = { id: 1, x: 110, y: 303 };
         await send("touchStart", [move]);
         await send("touchMove", [{ ...move, x: 150 }]);
@@ -154,6 +218,14 @@ for (const touch of [false, true])
       else await classic.click();
       await expectFight("classic");
       await expect(page.locator("#coins")).toHaveText("0 / 3");
+      await checkCigarette("classic");
+      await page.keyboard.press("KeyP");
+      await expect(page.locator("h2")).toHaveText("PAUSED");
+      await expect(page.locator("#info")).not.toContainText("VIOLENT NIGHT");
+      await page.locator("#back").click();
+      await expect(classic).toBeVisible();
+      await expect(subtitle).toBeHidden();
+      await expect(piglets).toBeVisible();
       expect(errors).toEqual([]);
       await page.close();
     },

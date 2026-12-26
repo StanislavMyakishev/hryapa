@@ -204,8 +204,9 @@ function mode(s: Screen) {
   const guide = touch
     ? "Left pad to move · Drag right to aim · Hold FIRE and drag to shoot"
     : "WASD to move · Mouse or arrows to aim · Hold left click to fire<br>Space to jump · R to reload · Esc to pause";
-  const help = `<p>${guide} · ${touch ? "Tap the cigarette" : "C"} to smoke</p>
-    ${edition === "winter" ? "<p><strong>VIOLENT NIGHT</strong> · Q / 1–6 or tap the weapon to switch. Collect meat after kills. Shoot presents, tanks and the tree trunk. Press C or tap again to flick a lit cigarette into fuel. Watch the barn after the third kill.</p>" : ""}
+  const cigarette = touch ? "the cigarette button" : "C";
+  const help = `<p>${guide} · ${touch ? "Tap" : "Press"} ${cigarette} to light up. Hold for each of three draws. Release to exhale.</p>
+    ${edition === "winter" ? "<p><strong>VIOLENT NIGHT</strong> · Q / 1–6 or tap the weapon to switch. Collect meat after kills. Shoot presents, tanks and the tree trunk. Tap C or the cigarette again to flick it into fuel early. Watch the barn after the third kill.</p>" : ""}
     <p><strong>Break the gold spots</strong> within ${range} m for extra damage. Hit the final red target to win.</p>
     <p>Back away from rolls, jump waves and dodge rear blasts. The barn blocks lasers and spray. Acid can clear its roof.</p>
     <p><strong>HOG SPIN</strong> · Collect ${slotRules.cost} coins. Jump for raised coins. Follow the arrow to the machine left of the barn doors.
@@ -270,7 +271,6 @@ function pause() {
 }
 function selectEdition(next: Edition) {
   edition = next;
-  document.body.dataset.edition = next;
   setEdition(next);
 }
 setupFullscreen();
@@ -299,10 +299,12 @@ $("arsenal").onclick = (e) => {
   if (!e.detail && state === "play") g.night?.cycle(g);
 };
 $("smoke").onpointerdown = (e) => {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || state !== "play") return;
   e.preventDefault();
   e.stopPropagation();
-  if (state === "play") g.smoke();
+  $("smoke").setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { id: "smoke", x: e.clientX, y: e.clientY });
+  g.smoke();
 };
 $("smoke").onclick = (e) => {
   if (state === "play" && e.detail === 0) g.smoke();
@@ -444,8 +446,9 @@ function frame(now: number) {
       g.input.x = +keys.has("KeyD") - +keys.has("KeyA");
       g.input.z = +keys.has("KeyW") - +keys.has("KeyS");
     }
-    g.input.fire =
-      tap || mouse || [...pointers.values()].some((p) => p.id === "fire");
+    const active = [...pointers.values()];
+    g.input.fire = tap || mouse || active.some((p) => p.id === "fire");
+    g.input.smoke = keys.has("KeyC") || active.some((p) => p.id === "smoke");
     acc += dt;
     while (acc >= 1 / 60) {
       g.step(1 / 60);

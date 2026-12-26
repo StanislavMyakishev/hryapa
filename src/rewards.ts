@@ -1,5 +1,6 @@
 import * as T from "three";
-import { makeGrip } from "./grip";
+import { bottlePose, makeGrip } from "./grip";
+import { chambers, showRounds } from "./revolver";
 import { bake, box, cyl, group } from "./shapes";
 import { slotRules, type HogSlots } from "./slots";
 
@@ -13,7 +14,7 @@ export function healingBottle(camera: T.Camera) {
     left = group(drink, 0, -0.099, -0.035);
   left.scale.x = -1;
   drink.name = "Drink";
-  const restore = makeGrip(left, true);
+  const restore = makeGrip(left, bottlePose);
   const jar = group(drink);
   const ring = (y: number, r: number, h: number, c: number) =>
     cyl(jar, c, 0, y, 0, r, h);
@@ -120,11 +121,11 @@ export function healingBottle(camera: T.Camera) {
 }
 
 // Drive the six chamber lights and arcs independently of the left hand.
-export function chargedBarrel(gun: T.Group, barrel: T.Group) {
+export function chargedBarrel(gun: T.Group, cylinder: T.Group) {
   // Blue porcelain inlays, a copper conductor, charged cartridge heads and
   // two writhing arcs from the hammer to the muzzle, attached to the gun.
   const plates = group(gun),
-    caps = group(barrel);
+    caps = group(cylinder);
   const aqua = 0x70f6ff,
     blue = 0x0979fd,
     white = 0xe0ffff;
@@ -144,26 +145,13 @@ export function chargedBarrel(gun: T.Group, barrel: T.Group) {
     box(plates, white, 0, 0.057, z, 0.058, 0.008, 0.008);
   }
   box(plates, white, 0, 0.079, -0.317, 0.017, 0.016, 0.035);
-  // Order the inlays opposite the cylinder's rotation. Taking one off the
-  // end of the draw range only darkens the chamber that was just fired.
-  for (let i = 0; i < 6; i++) {
-    const theta = ((i + 2) * Math.PI) / 3;
-    cyl(
-      caps,
-      aqua,
-      0.05 * Math.cos(theta),
-      0.05 * Math.sin(theta),
-      0.078,
-      0.012,
-      0.007,
-    ).rotation.x = Math.PI / 2;
-  }
+  for (const { x, y } of chambers)
+    cyl(caps, aqua, x * 0.001, y * 0.001, 0.078, 0.012, 0.007).rotation.x =
+      Math.PI / 2;
   const neon = new T.MeshBasicMaterial({ vertexColors: true });
   bake(plates, neon).name = "Charged";
-  const chambers = bake(caps, neon);
-  chambers.name = "Charged chambers";
-  const heads = chambers.geometry;
-  const perRound = (heads.index || heads.attributes.position).count / 6;
+  const heads = bake(caps, neon);
+  heads.name = "Charged chambers";
   const geo = new T.BufferGeometry(),
     xyz: number[] = [],
     rgb: number[] = [],
@@ -233,7 +221,7 @@ export function chargedBarrel(gun: T.Group, barrel: T.Group) {
     const dip = reduced ? 0 : Math.sin(Math.PI * tail) ** 2;
     neon.color.setScalar(1 - 0.55 * dip);
     arcs.material.color.setScalar(1 - 0.42 * dip);
-    heads.setDrawRange(0, ammo * perRound);
+    showRounds(heads, ammo);
     lightUp(t, reduced, !reduced && power > slotRules.boost - 0.33);
   };
 }

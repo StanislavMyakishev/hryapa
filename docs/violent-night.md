@@ -19,7 +19,8 @@ Press Q, use a number key, or tap the weapon name below the cigarette. Fire and 
 
 - Shoot wrapped presents from a safe distance. They give health or ammunition, or explode. Red propane tanks can hurt both sides.
 - Cut the tree down by shooting its trunk. It falls toward the center of the farm. Lure a rolling pig to the grinder east of the barn.
-- Ice carries momentum after you stop. Pigs slide too. A lit cigarette can ignite a dark gasoline slick. Face the slick from about five meters away and press C or tap the cigarette again.
+- Ice carries momentum after you stop. Pigs slide too.
+- Face a dark gasoline slick from about five meters away. Press C or tap the cigarette to light up. Once the left hand takes it, hold for a draw and release to exhale. A quick tap throws it early. The automatic throw after three draws also ignites fuel on landing.
 - Avoid the loose light strings when wet. Stas can ignite decorations with his lasers. The storm thickens with each kill.
 
 ## Survive the finale

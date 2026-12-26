@@ -1,4 +1,5 @@
 import { Night } from "./night";
+import { Cigarette } from "./cigarette";
 import { rollPose, rollTime } from "./roll";
 export { rollTime } from "./roll";
 import { Spray, spraying } from "./spray";
@@ -58,6 +59,7 @@ export const controls = () => ({
   x: 0,
   z: 0,
   fire: false,
+  smoke: false,
   jump: false,
   reload: false,
 });
@@ -185,16 +187,13 @@ export class Game {
   ride: Departure | null = null;
   litAt = -Infinity;
   wetAt = -Infinity;
+  cigarette?: Cigarette;
   smoke() {
-    if (this.phase === "fight" && this.night?.light(this)) return;
-    if (
-      this.phase !== "fight" ||
-      Number.isFinite(this.litAt) ||
-      this.t - this.wetAt < 0.6
-    )
-      return;
+    if (this.phase !== "fight" || this.t - this.wetAt < 0.6) return;
+    if (this.slots.spin || this.slots.result?.type === "heal") return;
+    if (this.cigarette) return this.cigarette.draw();
+    this.cigarette = new Cigarette(!!this.night);
     this.litAt = this.t;
-    this.event("lighter");
   }
   impact: { time: number; distance: number } | null = null;
   trio = 3.9;
@@ -619,6 +618,19 @@ export class Game {
     if (exploring) return;
     const reloading = p.reload > 0;
     this.advanceTimers(dt);
+    const cigarette = this.cigarette;
+    if (cigarette) {
+      if (!cigarette.released && !Number.isFinite(this.litAt)) {
+        if (this.t - this.wetAt >= 0.6) this.cigarette = undefined;
+      } else {
+        const done = cigarette.tick(dt, c.smoke, this.event);
+        if (cigarette.released && Number.isFinite(this.litAt)) {
+          this.litAt = -Infinity;
+          this.night?.flick(this);
+        }
+        if (done) this.cigarette = undefined;
+      }
+    }
     if (!reloading) {
       if (
         this.night?.gun === 2

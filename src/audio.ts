@@ -17,6 +17,7 @@ let music: BattleMusic | undefined,
   effects: GainNode,
   level: GainNode;
 const active = new Set<AudioScheduledSourceNode>();
+let inhale: AudioParam | undefined;
 type DeathVoice = {
   clip?: AudioBuffer;
   playing?: { source: AudioBufferSourceNode; gain: GainNode; start: number };
@@ -85,6 +86,7 @@ export function stopEffects() {
   ride = undefined;
   for (const n of active) n.stop();
   active.clear();
+  inhale = undefined;
   if (voice) voice.playing = undefined;
   if (!ctx) return;
   const now = ctx.currentTime;
@@ -185,6 +187,15 @@ export function sound(
   const pan = c.createStereoPanner(),
     p = g.p;
   const impact = ["hit", "crit", "gib", "far", "dust"].includes(type);
+  const breath = type === "puff" || type === "exhale";
+  // The key may be released, or the ember soaked, mid-draw.
+  if (inhale && (breath || type === "hiss" || g.phase !== "fight")) {
+    const volume = inhale.value;
+    inhale.cancelScheduledValues(now);
+    inhale.setValueAtTime(volume, now);
+    inhale.linearRampToValueAtTime(0, now + 0.045);
+    inhale = undefined;
+  }
   const distance = Math.hypot(x - p.x, z - p.z);
   if (boss || impact || type === "splash")
     pan.pan.value = Math.tanh(
@@ -210,7 +221,7 @@ export function sound(
       src.buffer = buffer;
       src.playbackRate.value = rate;
       const filter = c.createBiquadFilter();
-      filter.type = "lowpass";
+      filter.type = breath ? "bandpass" : "lowpass";
       freq = filter.frequency;
       src.connect(filter).connect(env);
     } else {
@@ -221,7 +232,11 @@ export function sound(
     freq.exponentialRampToValueAtTime(end, start + d);
     env.gain.setValueAtTime(0, start);
     env.gain.linearRampToValueAtTime(level, start + attack);
-    env.gain.exponentialRampToValueAtTime(0.0001, start + d);
+    if (breath) {
+      if (type === "puff") inhale = env.gain;
+      env.gain.linearRampToValueAtTime(level * 0.72, start + d * 0.7);
+      env.gain.linearRampToValueAtTime(0, start + d);
+    } else env.gain.exponentialRampToValueAtTime(0.0001, start + d);
     env.connect(pan);
     active.add(src);
     src.onended = () => active.delete(src);
@@ -311,10 +326,30 @@ export function sound(
   if (type === "hiss") {
     cue(noise, 0, 0.54, 0.42, 10500, 1800);
     cue(noise, 0.055, 0.17, 0.22, 3500, 400);
-  } else if (type === "lighter") {
-    cue(noise, 0, 0.052, 0.39, 7500, 500);
-    cue(noise, 0.08, 0.096, 0.32, 9200, 1700);
-    cue(noise, 0.13, 0.54, 0.14, 2200, 640);
+  } else if (type === "lighter-open" || type === "lighter-close") {
+    const open = type === "lighter-open";
+    pan.pan.value = -0.24;
+    cue(noise, 0, 0.053, 0.2, 8200, 1400);
+    cue(null, 0, 0.07, 0.048, 860, 570);
+    // The open lid rings longer than the latch snapping shut.
+    cue(null, 0.005, open ? 0.24 : 0.08, 0.035, 2510, 2490);
+    cue(null, 0.005, open ? 0.15 : 0.055, 0.016, 4130, 4100);
+    cue(noise, open ? 0.061 : 0.018, 0.044, 0.13, 5600, 680, 0.38);
+  } else if (type === "lighter-strike") {
+    pan.pan.value = -0.22;
+    for (const t of [0, 0.025, 0.044, 0.059, 0.07])
+      cue(noise, t, 0.035, 0.14, 8900, 2100, 5 * t, 1, 0.002);
+    cue(noise, 0.078, 0.33, 0.18, 2300, 320, 0.61, 1, 0.03);
+  } else if (breath) {
+    const offset = Math.random();
+    if (type === "puff")
+      cue(noise, 0, 1.85, 0.068, 1850, 3650, offset, 1, 0.13);
+    else cue(noise, 0, 0.85, 0.095, 1270, 540, offset, 1, 0.09);
+  } else if (type === "flick") {
+    pan.pan.setValueAtTime(-0.15, now);
+    pan.pan.linearRampToValueAtTime(-0.52, now + 0.16);
+    cue(noise, 0, 0.048, 0.12, 6800, 1350, 1.2);
+    cue(noise, 0.02, 0.2, 0.084, 3300, 620, 0.85, 1, 0.038);
   } else if (type === "photo") {
     // A thumb brushes the print, then the paper flexes and snaps flat.
     cue(noise, 0, 0.19, 0.15, 1600, 6200, 0, 1, 0.042);

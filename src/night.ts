@@ -117,12 +117,9 @@ export class Night {
     g.powerShot = null;
     g.event("equip");
   }
-  light(g: Game) {
-    if (!isFinite(g.litAt)) return false;
-
-    g.litAt = -Infinity;
+  flick(g: Game) {
+    if (this.stage === "quiet") return;
     this.launch("ember", g.p, 1.7, g.p.yaw, 9, 1, true);
-    return true;
   }
   motion(p: Pt, dx: number, dz: number, dt: number, r: number) {
     const ice = this.props.some((o) => icy(o, p));

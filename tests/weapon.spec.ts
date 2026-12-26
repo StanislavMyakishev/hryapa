@@ -1,12 +1,14 @@
 import { test, expect } from "@playwright/test";
 import * as T from "three";
-import { Game } from "../src/sim";
+import type { Edition } from "../src/edition";
+import { Game, reloadTime } from "../src/sim";
 import { slotRules } from "../src/slots";
 import { revolver } from "../src/weapon";
+import { smokingHand } from "../src/smoking";
 
 const frame = 1 / 60;
-function rig() {
-  const g = new Game();
+function rig(edition: Edition = "classic") {
+  const g = new Game(edition);
   const camera = new T.PerspectiveCamera(72);
   const weapon = revolver(camera);
   const draw = (t = 0, reduced = false) => weapon.pose(g, t, frame, 0, reduced);
@@ -14,6 +16,187 @@ function rig() {
   draw();
   return { g, camera, weapon, draw, mesh };
 }
+
+test("both editions share one revolver and Winter can swap in all five extra weapons", () => {
+  const { g: classic, weapon } = rig();
+  const winter = new Game("winter");
+  const { arm } = weapon;
+  const pistol = arm.getObjectByName("Revolver")!;
+  const cylinder = pistol.getObjectByName("Cylinder")!;
+  const skin = arm.getObjectByName("Skin")!;
+  const bone = arm.getObjectByName("Skeleton")!;
+  const chambers = cylinder.getObjectByName("Charged chambers")!;
+  const arcs = pistol.getObjectByName("Lightning")!;
+  const pose = (g: Game, equipped = true) => {
+    weapon.pose(g, 0, frame, 0, false);
+    const visible = new Set<T.Object3D>();
+    arm.traverseVisible((o) => visible.add(o));
+    expect(visible.has(pistol)).toBe(equipped);
+    expect(visible.has(cylinder)).toBe(equipped);
+    expect(visible.has(chambers)).toBe(equipped && g.slots.power > 0);
+    expect(visible.has(arcs)).toBe(equipped && g.slots.power > 0);
+    expect(visible.has(skin)).toBe(g.p.hp >= 20);
+    expect(visible.has(bone)).toBe(g.p.hp < 60);
+    return visible;
+  };
+  classic.slots.power = winter.slots.power = 4;
+  pose(classic);
+  const baseline = pose(winter);
+  const extras = new Set<T.Object3D>();
+  for (let id = 1; id <= 5; id++) {
+    winter.night!.cycle(winter, id);
+    const meshes = [...pose(winter, false)].filter(
+      (o) => o instanceof T.Mesh && !baseline.has(o),
+    );
+    expect(meshes).toHaveLength(1);
+    extras.add(meshes[0]);
+  }
+  expect(extras.size).toBe(5);
+  winter.slots.power = 0;
+  winter.night!.cycle(winter, 0);
+  winter.p.hp = 10;
+  const restored = pose(winter);
+  for (const mesh of extras) expect(restored.has(mesh)).toBe(false);
+  pose(classic);
+  expect(arm.getObjectsByProperty("name", "Cylinder")).toHaveLength(1);
+  expect(arm.getObjectsByProperty("name", "Skin")).toHaveLength(1);
+});
+
+// Read the actual drawn triangles in cylinder space. Matching counts alone
+// would miss a glowing cap left over a different, empty chamber.
+function occupied(mesh: T.Mesh) {
+  const { index, attributes, drawRange } = mesh.geometry;
+  const pos = attributes.position;
+  const sectors = new Set<number>();
+  const n = Math.min(index!.count, drawRange.start + drawRange.count);
+  for (let i = drawRange.start; i < n; i++) {
+    const vertex = index!.getX(i);
+    const angle = Math.atan2(pos.getY(vertex), pos.getX(vertex));
+    sectors.add((Math.round(angle / (Math.PI / 3)) + 6) % 6);
+  }
+  return sectors;
+}
+
+for (const edition of ["classic", "winter"] as const)
+  for (const boosted of [false, true])
+    test(`${edition} ${boosted ? "charged" : "plain"} rounds fire and reload one at a time`, () => {
+      const { g, draw, mesh } = rig(edition);
+      const cylinder = mesh("Cylinder");
+      const rounds = mesh("Cartridges");
+      const glow = mesh("Charged chambers");
+      if (boosted) g.slots.power = slotRules.boost;
+      const step = (frames: number) => {
+        for (let i = 0; i < frames; i++) g.step(frame);
+        draw(g.t);
+      };
+      const check = (count: number) => {
+        const expected = new Set([2, 3, 4, 5, 0, 1].slice(0, count));
+        const visible = new Set<T.Object3D>();
+        cylinder.traverseVisible((o) => visible.add(o));
+        expect(visible.has(rounds)).toBe(true);
+        expect(occupied(rounds)).toEqual(expected);
+        expect(visible.has(glow)).toBe(boosted);
+        if (boosted) expect(occupied(glow)).toEqual(expected);
+      };
+      step(0);
+      check(6);
+      // Reload manually after two shots, then let an empty drum auto-reload.
+      for (const spent of [2, 6]) {
+        for (let i = 1; i <= spent; i++) {
+          const angle = cylinder.rotation.z;
+          g.input.fire = true;
+          step(1);
+          g.input.fire = false;
+          expect(g.p.ammo).toBe(6 - i);
+          check(6 - i);
+          expect(cylinder.rotation.z).toBeCloseTo(angle);
+          step(Math.ceil(0.31 / frame));
+          expect(cylinder.rotation.z - angle).toBeCloseTo(Math.PI / 3);
+          check(6 - i);
+        }
+        if (spent < 6) {
+          g.input.reload = true;
+          step(1);
+        }
+        expect(g.p.reload).toBe(reloadTime);
+        const shots = g.shotsFired;
+        g.input.fire = true;
+        // Check every round as it seats in the open drum. Holding fire
+        // must not spend any of them until the reload finishes.
+        let elapsed = 0;
+        for (let loaded = 0; loaded <= spent; loaded++) {
+          const progress = T.MathUtils.lerp(0.38, 0.69, loaded / spent);
+          const target = Math.round((progress * reloadTime) / frame);
+          step(target - elapsed);
+          elapsed = target;
+          expect(cylinder.position.x).toBeLessThan(-0.1);
+          check(6 - spent + loaded);
+        }
+        const lastFrame = Math.ceil(reloadTime / frame) - 1;
+        step(lastFrame - elapsed);
+        expect(g.p.ammo).toBe(6 - spent);
+        expect(g.p.reload).toBeCloseTo(reloadTime - lastFrame * frame);
+        step(1);
+        expect(g.shotsFired).toBe(shots);
+        expect(g.p.reload).toBe(0);
+        expect(g.p.ammo).toBe(6);
+        expect(cylinder.position.x).toBeCloseTo(0);
+        check(6);
+      }
+      step(1);
+      expect(g.p.ammo).toBe(5);
+      check(5);
+    });
+
+test("the Classic lighter, smoke and bottle share the left hand while the gun can fire", () => {
+  const { g, draw, camera, mesh } = rig();
+  const pose = smokingHand(camera);
+  const run = (frames: number) => {
+    for (let i = 0; i < frames; i++) g.step(frame);
+    draw(g.t);
+    pose(g, false);
+  };
+  const smoke = mesh("Smoking");
+  const paper = mesh("Paper").parent!;
+  const coal = mesh("Ember") as T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>;
+  g.smoke();
+  run(45);
+  expect(mesh("Flame").visible).toBe(true);
+  expect(coal.parent!.visible).toBe(false);
+  run(65);
+  expect(mesh("Lighter").visible).toBe(false);
+  expect(coal.parent!.visible).toBe(true);
+  expect(mesh("Breath").geometry.drawRange.count).toBeGreaterThan(6);
+  run(60);
+  const length = paper.scale.z,
+    dim = coal.material.color.r;
+  g.smoke();
+  g.input.smoke = true;
+  run(50);
+  expect(coal.material.color.r).toBeGreaterThan(dim);
+  expect(paper.scale.z).toBeLessThan(length);
+  g.input.fire = true;
+  run(1);
+  expect(g.p.ammo).toBe(5);
+  g.input.fire = g.input.smoke = false;
+  run(40);
+  g.slots.result = { type: "heal", gained: 40, left: 1.55 };
+  g.smoke();
+  run(1);
+  expect(g.cigarette?.phase).toBe("hold");
+  expect(smoke.visible).toBe(false);
+  expect(mesh("Drink").visible).toBe(true);
+  run(96);
+  expect(mesh("Drink").visible).toBe(false);
+  expect(smoke.visible).toBe(true);
+  expect(g.cigarette?.left).toBe(2);
+  g.p.hp = 12;
+  run(1);
+  expect(smoke.getObjectByName("Skin")!.visible).toBe(false);
+  expect(smoke.getObjectByName("Skeleton")!.visible).toBe(true);
+  pose(new Game("winter"), false);
+  expect(smoke.visible).toBe(false);
+});
 
 test("the gun hand loses skin in stages and healing restores the original geometry", () => {
   const { g, draw, mesh } = rig();
@@ -47,14 +230,23 @@ test("healing leaves the revolver usable and both sips clear the sight", () => {
   const { g, camera, draw, mesh } = rig();
   const bottle = camera.getObjectByName("Drink")!;
   const tonic = mesh("Tonic");
+  const left = bottle.getObjectByName("Skin") as T.Mesh<
+    T.BufferGeometry,
+    T.MeshStandardMaterial
+  >;
   const margin = 0.14 * Math.tan(T.MathUtils.degToRad(camera.fov / 2));
   g.slots.power = 4;
   const v = new T.Vector3();
   for (const reduced of [true, false]) {
     for (let i = 0; i < 99; i++) {
       const t = i * frame;
+      g.p.hp = !reduced ? 100 : i < 48 ? 16 : 56;
       g.slots.result = { type: "heal", gained: 40, left: slotRules.hold - t };
       draw(t, reduced);
+      expect(left.visible).toBe(mesh("Skin").visible);
+      expect(left.material.map).toBe(
+        (mesh("Skin").material as T.MeshStandardMaterial).map,
+      );
       camera.updateMatrixWorld();
       // One separating plane per mesh keeps entire triangles outside the crosshair.
       bottle.traverseVisible((o) => {
