@@ -1,0 +1,16 @@
+node_modules/
+dist/
+test-results/
+*.zip
+
+.sound/
+.wrangler/
+.env
+.env.*
+.dev.vars*
+.DS_Store
+playwright-report/
+Triple Trouble.html
+SHA256SUMS.txt
+*.pem
+*.key
