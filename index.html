@@ -60,6 +60,16 @@
       <small>V4.0</small>
     </div>
     <div id="hud">
+      <div id="arrival">
+        <div id="subtitles">
+          <strong id="speaker"></strong>
+          <div id="dialogue"></div>
+        </div>
+        <button id="skip-trip" type="button" aria-keyshortcuts="Space">
+          <kbd>Space</kbd> Skip
+        </button>
+        <div id="trip-fade"></div>
+      </div>
       <button
         id="arsenal"
         hidden
@@ -107,9 +117,6 @@
         </div>
         <div id="boost-time" hidden></div>
       </div>
-      <button id="spin-btn" type="button" aria-keyshortcuts="E" hidden>
-        SPIN
-      </button>
       <div id="bosses"></div>
       <canvas id="ember" width="160" height="128" aria-hidden="true"></canvas>
       <button
@@ -125,11 +132,19 @@
           <path fill="#f54b1a" d="M20 12h3v5h-3z" /></svg
         ><span>C</span>
       </button>
-      <button id="pause" aria-label="Pause">Ⅱ</button>
-      <div id="distance" hidden>MOVE CLOSER</div>
+      <button id="pause" aria-label="Pause" aria-keyshortcuts="Escape P">
+        <span>Ⅱ</span><kbd>Esc</kbd><span>Pause</span>
+      </button>
       <div id="cross">+</div>
-      <div id="notice"></div>
-      <div id="warning"></div>
+      <div id="captions">
+        <strong id="objective" hidden>Feed the pigs</strong>
+        <div id="warning"></div>
+        <div id="notice"></div>
+        <div id="distance" hidden>MOVE CLOSER</div>
+        <button id="spin-btn" type="button" aria-keyshortcuts="E" hidden>
+          SPIN
+        </button>
+      </div>
       <div id="meters">
         <div
           id="health"

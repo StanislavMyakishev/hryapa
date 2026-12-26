@@ -10,6 +10,29 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(process.env.GAME_URL || "http://127.0.0.1:4173");
+  // Simulate a change in visible height without a window resize.
+  const selector = "body > canvas[data-engine]";
+  const canvas = page.locator(selector);
+  await canvas.waitFor({ state: "visible" });
+  const fullHeight = await page.evaluate(() => innerHeight);
+  for (const height of [fullHeight - 70, fullHeight]) {
+    const style = height === fullHeight ? "" : `${height}px`;
+    await canvas.evaluate((el, value) => (el.style.height = value), style);
+    await page.waitForFunction(
+      ({ selector, height, fullHeight }) => {
+        const el = document.querySelector(selector);
+        const box = el.getBoundingClientRect();
+        // Allow one drawing-buffer pixel of rounding at any render scale.
+        return (
+          innerHeight === fullHeight &&
+          box.height === height &&
+          Math.abs(el.height - (el.width * box.height) / box.width) < 1
+        );
+      },
+      { selector, height, fullHeight },
+      { timeout: 5000 },
+    );
+  }
   await page.locator("#start").tap({ timeout: 30000 });
   const scale = () => page.evaluate(() => visualViewport.scale);
   const before = await scale();
@@ -26,7 +49,9 @@ try {
   await page.locator("#pause").tap();
   assert.equal(await page.locator("body").getAttribute("data-state"), "pause");
   assert.deepEqual(errors, []);
-  console.log("WebKit touch fire, viewport scale and pause passed");
+  console.log(
+    "WebKit canvas aspect, touch fire, viewport scale and pause passed",
+  );
 } finally {
   await browser.close();
 }

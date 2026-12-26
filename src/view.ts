@@ -8,7 +8,7 @@ import { holiday } from "./holiday";
 import { snowfall } from "./winter";
 import { remains } from "./remains";
 import { barn, flight, width, depth } from "./yard";
-import { raster, surface } from "./retro";
+import { headDetail, raster, Resolution, surface } from "./retro";
 import * as T from "three";
 import { farm, pig } from "./art";
 import { barnInterior, revealBarn, rideCamera } from "./barn";
@@ -17,6 +17,10 @@ import { photoTexture } from "./photo";
 import { Vector3 as V } from "three";
 import { revolver } from "./weapon";
 import { smokingHand } from "./smoking";
+import { carryApples } from "./apples";
+import { restingBody, restingFace, sleepMarks } from "./sleep";
+import { pigsty } from "./pigsty";
+import { arrivalView } from "./arrival-view";
 import {
   landingKick,
   waveSpeed,
@@ -40,6 +44,7 @@ export const render = new T.WebGLRenderer({
   powerPreference: "high-performance",
 });
 document.body.prepend(render.domElement);
+const mobile = matchMedia("(pointer: coarse)").matches;
 const {
   rotor,
   cover,
@@ -49,7 +54,7 @@ const {
   setGate,
   setExit,
   boards,
-} = farm(scene);
+} = farm(scene, mobile);
 let workshop: ReturnType<typeof barnInterior> | undefined;
 const snapshot = photoTexture(
   document.querySelector<HTMLImageElement>("#snapshot")!,
@@ -62,6 +67,9 @@ for (const child of scene.children)
   if (child instanceof T.Light) foreground.add(child.clone());
 const weapon = revolver(cam);
 let smoke: ReturnType<typeof smokingHand> | undefined;
+let basket: ReturnType<typeof carryApples> | undefined;
+let updatePigsty: ReturnType<typeof pigsty> | undefined;
+let arrival: ReturnType<typeof arrivalView> | undefined;
 const snow = snowfall(snowCover);
 const updateCabinet = makeHogCabinet(scene);
 const flare = new T.PointLight(0xffac59, 0, 4);
@@ -196,6 +204,7 @@ function line(a: T.Vector3, b: T.Vector3, c: number, r: number, opacity = 1) {
   m.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
 }
 const actors = [0, 1, 2].map((i) => pig(scene, i));
+const updateSleepMarks = sleepMarks(actors);
 const dress = holiday(scene, actors);
 let snowy = true;
 export function setEdition(edition: Edition) {
@@ -442,6 +451,7 @@ const dirt = new T.Mesh(
 );
 dirt.rotation.x = -Math.PI / 2;
 dirt.position.y = 0.009;
+dirt.name = "Ground stains";
 scene.add(dirt);
 let lastGame: Game,
   dirty = false;
@@ -524,17 +534,27 @@ export function burst(
     });
   }
 }
-let scale = 1,
-  avg = 0.017;
-export function resize() {
-  const w = innerWidth,
-    h = innerHeight;
-  cam.aspect = w / h;
-  raster(render, w, h, scale);
-  cam.updateProjectionMatrix();
+// The canvas may change size independently of window.innerHeight in Safari.
+// Apply any pending change just before drawing, so a resize can't clear an
+// already painted frame. The camera and drawing buffer use the same CSS box.
+const resolution = new Resolution();
+let resizePending = true,
+  scale = 1;
+const requestResize = () => {
+  resizePending = true;
+};
+new ResizeObserver(requestResize).observe(render.domElement);
+addEventListener("resize", requestResize);
+function updateViewport(dt: number, menu: boolean) {
+  const next = resolution.sample(dt, menu);
+  if (!resizePending && scale === next) return;
+  const { width, height } = render.domElement.getBoundingClientRect();
+  if (!width || !height) return;
+  resizePending = false;
+  scale = next;
+  cam.aspect = width / height;
+  raster(render, width, height, scale);
 }
-resize();
-addEventListener("resize", resize);
 function chargedTrace(
   muzzle: T.Vector3,
   shot: NonNullable<Game["powerShot"]>,
@@ -570,20 +590,18 @@ function chargedTrace(
 }
 export function draw(g: Game, menu: boolean, dt: number) {
   const p = g.p,
-    t = g.t + g.outro + g.barnTime;
+    feeding = menu ? undefined : g.feeding,
+    trip = feeding?.arrival,
+    t = feeding?.time ?? g.t + g.outro + g.barnTime;
   setGate(g.gateOpening);
-  setExit(g.ride?.opening ?? 0);
-  avg += 0.04 * (dt - avg);
-  if (!menu && avg > 0.038 && scale > 0.68) {
-    scale -= 0.1;
-    resize();
-    avg = 0.02;
-  }
-  if (menu && scale < 1) {
-    scale = 1;
-    resize();
-    avg = 0.017;
-  }
+  setExit(
+    trip?.inCar
+      ? T.MathUtils.smoothstep(trip.progress, 0.54, 0.83)
+      : (g.ride?.opening ?? 0),
+  );
+  updateViewport(dt, menu);
+  if (trip?.inCar) arrival ??= arrivalView(scene);
+  if (arrival) arrival.car.visible = !!trip?.inCar;
   if (g !== lastGame) {
     actors.forEach(({ mesh }, id) => {
       const attr = mesh.geometry.attributes.color;
@@ -607,10 +625,12 @@ export function draw(g: Game, menu: boolean, dt: number) {
     map.needsUpdate = true;
     dirty = false;
   }
-  dirt.visible = !menu && g.phase !== "reveal" && !g.ride;
+  dirt.visible = !menu;
   count = 0;
   earth(g, menu);
   updateCabinet(g, menu);
+  if (!menu && g.edition === "classic") updatePigsty ??= pigsty(scene);
+  updatePigsty?.(g, menu, reduced.matches);
   cover.visible = !menu;
   rotor.rotation.z = t * 0.2;
   if (menu) {
@@ -618,6 +638,8 @@ export function draw(g: Game, menu: boolean, dt: number) {
     cam.fov = 52;
     cam.position.set(0, 2.52, dst);
     cam.lookAt(0, 3.62, 0);
+  } else if (trip?.inCar && arrival) {
+    arrival.position(cam, trip, reduced.matches);
   } else if (g.phase === "reveal") {
     revealBarn(cam, g.barnTime, reduced.matches);
   } else if (g.ride) {
@@ -653,6 +675,8 @@ export function draw(g: Game, menu: boolean, dt: number) {
       cam.rotation.x = T.MathUtils.lerp(p.pitch, -1.53, lookDown(g.keepTime));
     }
     weapon.pose(g, t, dt, kick, reduced.matches);
+    if (feeding?.stage === "carry") basket ??= carryApples(cam);
+    basket?.(g, reduced.matches);
     if (g.cigarette) smoke ??= smokingHand(cam);
     smoke?.(g, reduced.matches);
     const { arm } = weapon;
@@ -716,7 +740,14 @@ export function draw(g: Game, menu: boolean, dt: number) {
       burst(x, 3 + b.lift, z, "gib", p);
     }
     if (!root.visible) continue;
-    const motion = rollPose(b);
+    if (mobile)
+      headDetail(
+        mesh.geometry,
+        menu ? 0 : (x - cam.position.x) ** 2 + (z - cam.position.z) ** 2,
+      );
+    const motion = feeding
+      ? restingBody(i, feeding, reduced.matches)
+      : rollPose(b);
     pivot.rotation.z = motion.angle;
     pivot.position.set(motion.side, 3.37 - motion.drop, 0);
     const inverted = Math.max(0, -Math.cos(motion.turn));
@@ -764,6 +795,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
         : 0;
     head.rotation.z = menu ? 0.052 * Math.sin(t * 1.8 + i) : motion.lag;
     if (!menu) head.rotation.x -= Math.max(0, b.flash) * 1.12;
+    if (feeding) restingFace(actors[i], i, feeding, reduced.matches);
     mesh.material.emissive.setHex(
       b.flash > 0 ? 0x380304 : b.level ? 0x4d0800 : 0,
     );
@@ -787,7 +819,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
       2.1,
       (0.34 + 0.23 * motion.tuck) / (1 + b.lift),
     );
-    if (menu || !alive) continue;
+    if (menu || feeding || !alive) continue;
     const q = zone(b);
     if (finish && h < 0) continue;
     const marker = obj(
@@ -976,6 +1008,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
     obj(circle, 0x85e015, q.x, 0.035, q.z, 2.05, clamp(q.life, 0, 0.91));
     obj(ring, 0xeaff45, q.x, 0.052, q.z, 2.05);
   }
+  updateSleepMarks(feeding, cam.position, reduced.matches);
   dress(g, snowy, t, reduced.matches);
   if (g.night && !menu && g.canMove) effectsNight(g);
   holes.count = 0;
@@ -985,7 +1018,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
     holes.instanceMatrix.needsUpdate = true;
   }
   drawLiquid(g, scale < 0.9 || render.domElement.height < 340);
-  meat.draw(dt, g.phase !== "reveal" && !g.ride);
+  meat.draw(dt);
   if (g.afterFight) debris.length = 0;
   drops.count = 0;
   for (let i = debris.length - 1; i >= 0; i--) {
@@ -1042,7 +1075,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
   );
   cam.updateMatrixWorld();
   render.render(scene, cam);
-  if (g.afterFight) {
+  if (g.afterFight || (feeding && (!trip?.inCar || trip.progress > 0.65))) {
     if (g.ride && g.ride.distance > barn.h + 0.5) return;
     workshop ??= barnInterior(boards, snapshot);
     workshop.update(g, reduced.matches);
@@ -1057,7 +1090,12 @@ export function draw(g: Game, menu: boolean, dt: number) {
       render.render(shot.scene, shot.camera);
     }
     render.autoClear = true;
-  } else if (!menu) {
+  }
+  if (
+    !menu &&
+    !g.afterFight &&
+    (!feeding || feeding.stage !== "fetch" || g.cigarette)
+  ) {
     render.autoClear = false;
     render.clearDepth();
     render.render(foreground, cam);

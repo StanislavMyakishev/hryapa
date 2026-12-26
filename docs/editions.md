@@ -1,53 +1,59 @@
-# Classic и Winter Edition
+# Classic and Winter Edition
 
-Обе кнопки на главном экране сразу запускают бой. На компьютере наведение мыши или фокус с клавиатуры показывает выбранную ферму. Повтор боя сохраняет издание. Для смены открой паузу и выбери **Main Menu**.
+A new game in **Classic** starts in the back seat of a friend's car. Watch the trees go by as your friend asks about the pigs. The conversation appears in English subtitles only. When the car door slams, the view fades in on the farm. Press **Space** or tap **Skip** on your phone to go straight to the feeding task.
 
-| | Classic | Winter Edition |
+Three pigs sleep together on a single bed of straw to the left of the barn. Walk around the wooden trough or jump over it. Follow the arrow into the barn, approach the basket and press **E** or tap **TAKE APPLES**. You carry the basket in your right hand. You can use your left hand to light a cigarette with **C** or the cigarette button as soon as the feeding task begins.
+
+Bring the apples back to the pigs. Face one as you approach. When it turns around, sidestep the jet. Your character draws the revolver automatically. The clock on the results screen starts when the fight begins.
+
+Choose **Skip Intro** from the pause menu to skip both the drive and the feeding task and go straight to the first jet. Retrying after a defeat also starts there. **Winter Edition** starts in combat. To change editions, pause and select **Main Menu**.
+
+| Feature | Classic | Winter Edition |
 | --- | --- | --- |
-| Ферма | Грязь, колеи, трава, тёплый свет неба и лёгкий туман | Снег на земле, крыше, деревьях и заборе, холодное небо и снегопад |
-| Боссы | Исходные причёски | Красные шапки с меховой отделкой |
-| Музыка | «Хрюк-брейк», «Свинодаб» и «Хлев на рейве» из Hryapa-2 | Текущая 32-секундная петля Pig Bells |
-| Гибель босса | «Хряпа, НЕЕЕЕТ!» с приглушением музыки и эффектов | Исходный визг |
-| Выезд с фермы | Мотоцикл с работающим спидометром и звуком двигателя | Сани с фонарями и бубенцами |
+| Farm | Mud, wheel ruts, grass, warm skylight and light fog | Snow on the ground, roof, trees and fence, a cold sky and falling snow |
+| Bosses | Original hairstyles | Red hats with fur trim |
+| Combat music | “Hryuk-breyk”, “Svinodab” and “Hlev na reyve” from Hryapa-2 | A 32-second loop of “Pig Bells” |
+| Boss death | The music and effects briefly fade down for a Russian voice line (“Hryapa, NOOOO!” in English) | The original squeal |
+| Leaving the farm | Motorcycle with a working speedometer and engine sounds | Sleigh with lanterns and jingling bells |
 
-В Classic три трека перемешиваются без повторов на стыках. После первой и второй победы над боссами меняются дополнительные партии. Переход начинается в такт. В обоих изданиях пауза останавливает звук вместе с боем.
+In Classic, you hear quiet music and snoring while the pigs sleep. Combat music starts when they wake up. The game shuffles the three tracks and avoids playing the same track twice in a row, even across shuffles. The backing parts change on the beat after the first and second boss kills. In both editions, pausing the game also pauses the audio.
 
-Полный экран включается по иконке в главном меню и на паузе. Горячей клавиши в игре нет. Если на iPhone браузер не разрешает переход в полный экран, в Safari выбери «Поделиться» → «На экран Домой» и открой **Triple Trouble** через значок с пятачком.
+Use the fullscreen icon in the main menu or on the pause screen. The game has no fullscreen shortcut. If Safari on your iPhone blocks fullscreen, choose **Share → Add to Home Screen** and open **Triple Trouble** from the pig snout icon.
 
-## Как проверить автомат
+## How to use HOG SPIN
 
-1. Собери три из семи монет. За тремя монетами с голубыми стрелками нужно прыгнуть. Монеты возвращаются через 22–30 секунд, если отойти от места сбора.
-2. Иди по золотой стрелке к автомату **HOG SPIN** слева от ворот ангара. Встань перед ним лицом к барабанам и нажми **E** или **SPIN** на телефоне. Бой продолжается. Можно отбежать и посмотреть результат в углу экрана.
-3. Три сердца дают до 40 HP с вероятностью 30%. Три молнии удваивают урон на 10 секунд с вероятностью 25%. Повторная молния обновляет таймер. Остальные 45% спинов проходят без выигрыша.
+1. Collect three of the seven coins. Jump to reach the three marked with blue arrows. Coins return after 22–30 seconds if you move away from the pickup spot.
+2. Follow the gold arrow to **HOG SPIN**, just left of the barn doors. Stand in front of the machine, face the reels and press **E** or tap **SPIN** on your phone. The fight continues while the reels turn. You can run away and check the result in the corner of the screen.
+3. Three hearts restore up to 40 HP (30% chance). Three lightning bolts double your damage for 10 seconds (25% chance). Another lightning win resets the timer. The remaining 45% of spins pay nothing.
 
-Рука меняется, когда здоровье падает ниже 80, 60, 40 и 20 HP. На последней стадии видны кости, а значок здоровья превращается в череп. При лечении кожа восстанавливается. Во время обоих глотков можно стрелять, прыгать и перезаряжать револьвер.
+The revolver hand changes as your health drops below 80, 60, 40 and 20 HP. In the final stage, the bones show and the health icon becomes a skull. Healing restores the skin. You can fire, jump and reload the revolver during both sips.
 
-Время результата фиксируется при последнем попадании. Начатый спин, лечение и перезарядка завершаются перед кат-сценой. Новые монеты после победы не подбираются. Каждый бой начинается с пустым кошельком.
+The last hit stops the clock. Any spin, healing animation or reload in progress finishes before the cutscene. You can no longer collect coins after the win. Each fight starts with an empty wallet.
 
-## После победы
+## After the fight
 
-В Classic победи трёх свиней. В Winter Edition после третьей свиньи появляется [Санта](violent-night.md), четвёртый босс. После победы камера показывает, как открываются двери амбара, и возвращается к игроку. Иди по золотой стрелке и заходи внутрь. Под лампой в Classic стоит мотоцикл, в Winter Edition стоят сани.
+Defeat all three pigs in Classic. In Winter Edition, the third kill brings out [Santa](violent-night.md), the fourth boss. Once you win, the camera shows the barn doors opening and then returns to your view. Follow the gold arrow inside. Under the lamp you'll find a motorcycle in Classic or a sleigh in Winter Edition.
 
-За транспортом на верстаке есть семейная фотография. Подойди и нажми **E** или **TAKE PHOTO**. Рассмотри снимок и нажми **E** ещё раз, нажми **KEEP PHOTO** или коснись фотографии. Герой смахнёт слезу, опустит взгляд и положит снимок в нагрудный карман. Управление вернётся само. На экране результатов появится сохранённая фотография.
+There's a family photo on the workbench behind the vehicle. Walk up to it and press **E** or tap **TAKE PHOTO**. To keep it, press **E** again, choose **KEEP PHOTO** or tap the photo itself. Your character wipes away a tear, looks down and slips the photo into his breast pocket. Control returns automatically. The photo appears on the results screen.
 
-Чтобы уехать, подойди к транспорту и нажми **E** или **RIDE**. Фотографию можно пропустить. Герой садится за руль, выезжает из амбара и проезжает через открывающиеся ворота по дороге в лес.
+You can leave without the photo. Walk up to the vehicle and press **E** or tap **RIDE**. Your character climbs aboard, rides out of the barn and heads through the opening gates on the road into the woods.
 
-На экране **LEVEL 1 STATS** под короткие хрюки печатаются время боя, число выстрелов и все собранные монеты, включая потраченные в HOG SPIN. В Winter Edition учитываются выстрелы из револьвера, дробовика и мясомёта. Можно сразу повторить бой или вернуться в меню.
+The **LEVEL 1 STATS** screen types out your fight time, shots fired and total coins collected, including any you spent on HOG SPIN. A short grunt accompanies each character. In Winter Edition, the shot count includes the revolver, shotgun and meat launcher. Choose **Play Again** to replay the level or return to the main menu.
 
-## Что ещё отличалось до объединения
+## Differences before the merge
 
-Сравнение сделано по исходникам Triple Trouble 3.7 и локальной сборке Hryapa-2 3.11 на основе версии 3.4.
+This comparison uses the Triple Trouble 3.7 source and a local build of Hryapa-2 3.11 based on version 3.4.
 
-| Область | Hryapa-2 | Решение для обеих кнопок |
+| Feature | Hryapa-2 | Merged game |
 | --- | --- | --- |
-| Дистанция урона | 14 м | Дальность увеличена с 10 до 14 м от центра босса. Золотая метка теряет броню за три попадания |
-| Начальный угол прицела | 0,072 радиана | Сохранены 0,178 радиана из основной ветки |
-| Перекат | Более простое вращение тела | Сохранена анимация с приседанием, переносом веса, движением ног и отслеживанием рта |
-| Струи | Мгновенная проверка по прямой | Сохранены три дугообразных выброса, время полёта и падение напора задней струи |
-| Озвучка | При гибели босса звучит «Хряпа, НЕЕЕЕТ!» | Реплика звучит только в Classic. При одновременной гибели двух боссов она звучит один раз |
-| Меню и экран | Зачёркнутый Triple Trouble, надпись «Хряпа 2», отдельный шрифт, иконка, мобильный манифест и полноэкранный режим по F | Сохранены название Triple Trouble и его оформление. Добавлены две кнопки запуска, иконка полного экрана и мобильный манифест для запуска в альбомной ориентации |
-| Интерфейс боя | Красная шкала с делениями, прогресс перезарядки, подсказки над прицелом | Перенесены вместе с автоматом, индикаторами и оружием. Для рук выделен отдельный проход отрисовки, чтобы стены их не обрезали |
-| Геометрия | Упрощённые завитки волос и мелкие камни | Использованы облегчённые модели мелких деталей |
-| Сборка | Готовый JavaScript, PLAY.html и упаковка на Python | Одна TypeScript-игра и сборка через Vite. При запуске и сборке папка Hryapa-2 не нужна |
+| Damage range | 14 m | The range increased from 10 to 14 m, measured from the boss's center. Three hits break the armor on a gold spot. |
+| Starting aim angle | 0.072 radians | The merge kept the main branch's starting angle of 0.178 radians. |
+| Roll | Simple body rotation | The animation kept the crouch, weight shift, leg movement and mouth tracking. |
+| Jets | Instant straight-line hit test | Three arcing bursts take time to reach the player. The rear jet loses pressure as it runs out. |
+| Voice line | “Hryapa, NOOOO!” on boss death | Only Classic plays the line. Two simultaneous kills trigger it once. |
+| Menu and display | A crossed-out Triple Trouble title, a “Hryapa 2” label, a custom font, an icon, a mobile manifest and **F** for fullscreen | The game kept the Triple Trouble title and styling and added two launch buttons, a fullscreen icon and a mobile manifest for landscape play. |
+| Combat interface | Segmented red health bar, reload progress and prompts above the crosshair | The merge brought over these elements along with the slot machine, indicators and weapon. A separate rendering pass keeps the hands visible near walls. Combat prompts now appear at subtitle height. |
+| Geometry | Simpler hair curls and small rocks | Both editions use lighter models for these small details. |
+| Build | Prebuilt JavaScript, `PLAY.html` and Python packaging | Vite builds a single TypeScript game. You can build and run it without the `Hryapa-2` folder. |
 
-Файлы земли и досок, модель свиньи, данные цветов трёх лиц, звуки выстрела, хрюканья и визга совпадают побайтно. Вид фермы меняется за счёт освещения, тумана, шейдера земли и сезонных моделей.
+The ground and plank textures, pig model, color data for all three faces, gunshot, grunt and squeal are byte-for-byte identical in the two original builds. Lighting, fog, the ground shader and seasonal models give each farm its distinctive look.

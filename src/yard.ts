@@ -3,6 +3,67 @@ import type { Edition } from "./edition";
 export type Pt = { x: number; z: number };
 export const width = 38,
   depth = 32;
+export const bossSpawns = [
+  { x: -8, z: 2 },
+  { x: 0, z: 0 },
+  { x: 8, z: 2 },
+];
+export const pigstyX = -4;
+export const pigBeds = bossSpawns.map(({ x, z }) => ({ x: x + pigstyX, z }));
+export const trough = {
+  x: pigstyX - 4.7,
+  z: 7.3,
+  yaw: -0.14,
+  length: 4.3,
+  width: 1.15,
+  height: 0.82,
+};
+const tc = Math.cos(trough.yaw),
+  ts = Math.sin(trough.yaw);
+const contactEpsilon = 1e-8;
+function troughLocal(x: number, z: number) {
+  x -= trough.x;
+  z -= trough.z;
+  return { x: x * tc - z * ts, z: x * ts + z * tc };
+}
+export function overTrough(p: Pt, r: number) {
+  const q = troughLocal(p.x, p.z);
+  return (
+    Math.abs(q.x) < trough.length / 2 + r - contactEpsilon &&
+    Math.abs(q.z) < trough.width / 2 + r - contactEpsilon
+  );
+}
+
+// Sweep the whole player step, including a boss shove, in the trough's frame.
+// Remove only the component through the first face and keep the tangential slide.
+export function slideTrough(x: number, z: number, end: Pt, r: number) {
+  const a = troughLocal(x, z),
+    b = troughLocal(end.x, end.z);
+  const dx = b.x - a.x,
+    dz = b.z - a.z;
+  const w = trough.length / 2 + r,
+    d = trough.width / 2 + r;
+  const edgeX = dx > 0 ? -w : w,
+    edgeZ = dz > 0 ? -d : d;
+  const tx = dx ? (edgeX - a.x) / dx : Infinity;
+  const tz = dz ? (edgeZ - a.z) / dz : Infinity;
+  if (
+    tx >= -contactEpsilon &&
+    tx < 1 &&
+    Math.abs(a.z + tx * dz) <= d + contactEpsilon
+  )
+    b.x = edgeX;
+  else if (
+    tz >= -contactEpsilon &&
+    tz < 1 &&
+    Math.abs(a.x + tz * dx) <= w + contactEpsilon
+  )
+    b.z = edgeZ;
+  else return false;
+  end.x = trough.x + b.x * tc + b.z * ts;
+  end.z = trough.z - b.x * ts + b.z * tc;
+  return true;
+}
 export const barn = {
   x: 17,
   z: -10,
@@ -29,6 +90,8 @@ export const world = (x: number, z: number) => ({
   z: barn.z - s * x + c * z,
 });
 export const photoSpot = { x: -0.35, z: -4.18 };
+export const appleStand = { x: 0, z: 3.8 };
+export const appleSpot = world(appleStand.x, appleStand.z);
 
 // Keep the cabinet flush with the left jamb. Its handle and footrail need
 // more walking clearance than the case that provides cover.

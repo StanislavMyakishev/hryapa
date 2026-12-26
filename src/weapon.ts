@@ -4,7 +4,7 @@ import * as T from "three";
 import { group } from "./shapes";
 import { makeGrip } from "./grip";
 import { chargedBarrel, healingBottle } from "./rewards";
-import { clamp, reloadTime, type Game } from "./sim";
+import { clamp, feedingTiming, reloadTime, type Game } from "./sim";
 
 export function revolver(cam: T.Camera) {
   const arm = group(cam);
@@ -23,6 +23,7 @@ export function revolver(cam: T.Camera) {
     reduced: boolean,
   ) {
     const { p, slots } = g;
+    arm.visible = g.drawTime >= 0;
     const gun = g.night?.gun ?? 0;
     switchGun(gun);
     pistol.visible = !gun;
@@ -57,6 +58,14 @@ export function revolver(cam: T.Camera) {
       0.222 + load * (gun ? 0.28 : -0.21),
       -0.035 + load * (gun ? 0.86 : 0.54) - kick * 0.077,
     );
+    if (arm.visible && g.drawTime < feedingTiming.draw && !reduced) {
+      const down =
+        1 - T.MathUtils.smoothstep(g.drawTime, 0, feedingTiming.draw);
+      arm.position.y -= 0.62 * down;
+      arm.position.x += 0.1 * down;
+      arm.rotation.x -= 0.91 * down;
+      arm.rotation.z += 0.36 * down;
+    }
     if (gun === 1)
       arm.rotation.x -= Math.sin(Math.PI * clamp(p.cd / 0.47, 0, 1)) * 1.36;
     if (gun >= 4)

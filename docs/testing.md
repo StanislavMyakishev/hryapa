@@ -33,26 +33,26 @@ Run `npm run build` first for the offline and production tests. For checks marke
 | Command | Target | What to check |
 | --- | --- | --- |
 | `npm run typecheck` | TypeScript | Source types and module paths |
-| `npm test` | [Simulation](../tests/sim.spec.ts), [slots](../tests/slots.spec.ts), [weapon](../tests/weapon.spec.ts) and [music](../tests/music.spec.ts) | Coin routes, payouts, hand stages, sight clearance, music transitions and cleanup. All six kill orders, armor, range, reload, ordinary play, defeat, reset, jumping, turning, suction, acid, cover and debris collisions |
+| `npm test` | [Simulation](../tests/sim.spec.ts), [display](../tests/display.spec.ts), [slots](../tests/slots.spec.ts), [weapon](../tests/weapon.spec.ts) and [music](../tests/music.spec.ts) | Resolution recovery, distant head detail, feeding route, first attack and dodge, coin routes, payouts, hand stages, sight clearance, music transitions and cleanup. All six kill orders, armor, range, reload, ordinary play, defeat, reset, jumping, turning, suction, acid, cover and debris collisions |
 | `npm run test:e2e` | [Offline desktop and touch preview](../tests/browser.spec.ts) | Title, fullscreen by icon, mobile manifest and icons, start, move, fire, zoom, pause, resume and return to menu |
 | `node tests/sky.mjs` | Offline | Count black pixels in the sky near the fence. Inspect `sky.png` on failure. |
-| `node tests/webkit.mjs` | Preview | Rapid taps, firing, viewport scale and pause in mobile WebKit |
+| `node tests/webkit.mjs` | Preview | Rapid taps, firing, viewport scale, canvas resizing without a window resize and pause in mobile WebKit |
 | `node tests/shooting.mjs` | Preview | One click spends one round and plays the revolver sample. Review `shot.webm`, `shot.png`, `impact33.png` and `drip.png`. |
 | `node tests/poses.mjs` | Preview | Jump, landing, roll and shockwave cues. Inspect `jump.png`, `impact.png`, `roll.png`, `wave.png` and their mobile counterparts. |
 | `node tests/check.mjs` | Preview | Capture `title.png` and `fight.png` for visual review. This is a capture tool. |
 | `node tests/christmas.mjs` | Preview | Check the seasonal title capture and one 32-second pig-honk music loop. |
-| `node tests/editions.mjs` | Dev only | Desktop and touch Classic launch, music and snow isolation, coin pickup, E and SPIN controls, pause, healing, lightning, a single voice line for simultaneous kills and silence from that voice after restarting in Winter. Inspect `/tmp/hryapa-*.png`. |
+| `node tests/editions.mjs` | Dev only | Classic on desktop and touch. Check the car ride, subtitles, pause, fade to the farm, sleep animation and sound, cigarette and basket, first jet and combat music. Check the cabinet, rewards, death voice and a clean Winter restart. Inspect `/tmp/hryapa-*.png`. |
 | `node tests/wounds.mjs` | Dev only | Inspect `bleed39.png` and `smoke39.png`. Check jump, roll, persistence and cleanup. |
 | `MOBILE=1 node tests/liquid.mjs` | Dev only | Inspect the liquid captures in landscape with touch controls. |
 | `node tests/roll.mjs` | Dev only | Measure hoof and body clearance, knee movement and reset. Inspect front and side captures in `/tmp/roll37-*.png`. |
 | `node tests/liquid.mjs` | Dev only | Capture the triple spray and compare jet speed at full pressure and cutoff. Inspect `spray-front.png`, `spray-side.png`, `spray-floor.png`, `rear-pressure.png`, `rear-tail.png` and `rear-runoff.png`. |
-| `node tests/death.mjs` | Dev only | Three cries, winter blackout, Santa fight, 144 pieces after four kills, automatic door opening, camera return, walk inside, photo pickup, pause during the wipe and sleigh ride, open farm gate, typed stats with one grunt per character and clean replay with one music loop. Inspect `burst34.png`, `settled34.png`, `santa40.png`, `death34.webm`, `barn-*.png` and `sleigh-*.png`. |
+| `node tests/death.mjs` | Dev only | Three cries, winter blackout, Santa fight, 144 pieces with shadows and ground stains through the exit, automatic door opening, camera return, walk inside, photo pickup, pause during the wipe and sleigh ride, open farm gate, typed stats with one grunt per character and clean replay with one music loop. Inspect `burst34.png`, `settled34.png`, `santa40.png`, `death34.webm`, `barn-*.png` and `sleigh-*.png`. |
 
 For a deployed site, use the [production checks](../README.md#deploy). Setting `GAME_URL` on an individual browser test overrides its default target. The editions, death, roll and liquid tests import development modules and need the dev server.
 
 ## Manual release checks
 
-- [ ] On a physical iPhone in Safari, rotate to landscape and hold movement while aiming, tapping Fire and jumping. Verify that controls remain reachable and page scale stays fixed.
+- [ ] On a physical iPhone in Safari, rotate to landscape and show or hide the browser bars. Check that the view keeps its proportions and attack captions stay above the bottom controls. Hold movement while aiming, tapping Fire and jumping. Verify that controls remain reachable and page scale stays fixed.
 - [ ] On Android, check the same gestures and try a headset. Listen through a full music loop and a kill. Pause, resume, mute and restart.
 - [ ] On desktop, check pointer capture, Escape, fallback arrow aiming and the downloaded offline HTML with networking disabled.
 - [ ] Test reduced motion, a jump near the fence and gunfire from behind the barn. Check close and distant hit feedback.

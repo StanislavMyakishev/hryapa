@@ -84,6 +84,13 @@ try {
         m.geometry.type === "IcosahedronGeometry" &&
         m.instanceMatrix.count === 144,
     );
+    window.remainsVisible = () =>
+      parts.visible &&
+      parts.count === 144 &&
+      scene.getObjectByName("Ground stains").visible &&
+      scene.children.some(
+        (m) => m.isInstancedMesh && m.visible && m.count === 144 && m !== parts,
+      );
     return keepDuration;
   });
   await p.waitForFunction(() => window.loops === 1, null, {
@@ -149,6 +156,7 @@ try {
   const playerView = await p.evaluate(() => cam.position.toArray());
   await p.evaluate(() => advance(26));
   assert.equal(await phase(), "reveal");
+  assert(await p.evaluate(() => remainsVisible()));
   assert(await p.locator("#panel").isHidden());
   assert.notDeepEqual(
     await p.evaluate(() => cam.position.toArray()),
@@ -261,6 +269,7 @@ try {
   await renderAt(seated);
   assert(await p.locator("#ride-fade").isVisible());
   await renderAt(2.1);
+  assert(await p.evaluate(() => remainsVisible()));
   assert(await cockpit.isVisible());
   assert(
     await cockpit.evaluate((canvas) => {
@@ -272,6 +281,8 @@ try {
   );
   await p.screenshot({ path: "/tmp/sleigh-dashboard.png" });
   await renderAt(5.75);
+  assert(await p.evaluate(() => remainsVisible()));
+  await p.screenshot({ path: "/tmp/sleigh-yard.png" });
   assert(await p.evaluate(() => g.ride.opening > 0 && g.ride.opening < 1));
   const riding = () =>
     p.evaluate(() => [g.ride.time, g.ride.opening, g.p.x, g.p.z]);
@@ -286,6 +297,7 @@ try {
   });
   assert((await riding())[0] > paused[0]);
   await renderAt(7.7);
+  assert(await p.evaluate(() => remainsVisible()));
   assert(await p.evaluate(() => g.ride.opening === 1 && g.p.z > yard.depth));
   await p.screenshot({ path: "/tmp/sleigh-exit.png" });
   await renderAt(end - 0.15);

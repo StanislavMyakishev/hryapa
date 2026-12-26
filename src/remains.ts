@@ -103,7 +103,9 @@ export function remains(scene: T.Scene, stain: Stain) {
   const list: Piece[] = [],
     pose = new T.Object3D(),
     delta = new T.Quaternion();
+  let moving = false;
   function explode(x: number, y: number, z: number, yaw: number) {
+    moving = true;
     const rand = Math.random;
     for (let j = 0; j < 36; j++) {
       const a = j * 2.39996 + rand() * 0.32;
@@ -129,8 +131,10 @@ export function remains(scene: T.Scene, stain: Stain) {
       });
     }
   }
-  function draw(dt: number, visible = true) {
-    pieces.visible = shadows.visible = visible;
+  function draw(dt: number) {
+    // Keep settled instances on the GPU throughout the barn and exit scenes.
+    if (!moving) return;
+    moving = false;
     pieces.count = shadows.count = 0;
     for (const q of list) {
       const { p, v, r } = q;
@@ -160,6 +164,7 @@ export function remains(scene: T.Scene, stain: Stain) {
           if (v.lengthSq() < 0.12) q.settled = true;
         }
       }
+      if (!q.settled) moving = true;
       pose.position.copy(p);
       pose.scale.copy(q.size);
       pose.quaternion.copy(q.rotation);
@@ -171,16 +176,16 @@ export function remains(scene: T.Scene, stain: Stain) {
       pose.updateMatrix();
       shadows.setMatrixAt(shadows.count++, pose.matrix);
     }
-    if (list.length)
-      pieces.instanceMatrix.needsUpdate =
-        shadows.instanceMatrix.needsUpdate = true;
+    pieces.instanceMatrix.needsUpdate =
+      shadows.instanceMatrix.needsUpdate = true;
   }
   return {
     explode,
     draw,
     reset() {
       list.length = 0;
-      draw(0);
+      moving = false;
+      pieces.count = shadows.count = 0;
     },
   };
 }

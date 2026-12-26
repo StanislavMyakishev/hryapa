@@ -5,6 +5,8 @@ import { Game, reloadTime } from "../src/sim";
 import { slotRules } from "../src/slots";
 import { revolver } from "../src/weapon";
 import { smokingHand } from "../src/smoking";
+import { carryApples } from "../src/apples";
+import { barn, world } from "../src/yard";
 
 const frame = 1 / 60;
 function rig(edition: Edition = "classic") {
@@ -147,6 +149,44 @@ for (const edition of ["classic", "winter"] as const)
       expect(g.p.ammo).toBe(5);
       check(5);
     });
+
+test("Classic · leave the car, light up and keep smoke on the left of the apple basket", () => {
+  const { g, draw, camera, mesh, weapon } = rig();
+  const smoke = smokingHand(camera);
+  const carry = carryApples(camera);
+  function run(frames: number) {
+    for (let i = 0; i < frames; i++) {
+      g.step(frame);
+      smoke(g, false);
+    }
+    draw();
+    carry(g, false);
+  }
+  g.beginFeeding("car");
+  g.smoke();
+  expect(g.cigarette).toBeUndefined();
+  g.feeding!.arrival!.skip();
+  run(70);
+  g.smoke();
+  run(45);
+  expect(mesh("Smoking").visible).toBe(true);
+  expect(mesh("Flame").visible).toBe(true);
+  run(130);
+  expect(mesh("Breath").geometry.drawRange.count).toBeGreaterThan(6);
+  Object.assign(g.p, world(0, 5.05), { yaw: -barn.yaw });
+  expect(g.takeApples()).toBe(true);
+  run(30);
+  expect(weapon.arm.visible).toBe(false);
+  expect(mesh("Apple basket").visible).toBe(true);
+  expect(mesh("Apple basket").position.x).toBeGreaterThan(0);
+  expect(mesh("Cigarette").position.x).toBeLessThan(0);
+  g.smoke();
+  g.input.smoke = true;
+  run(50);
+  expect(mesh("Smoking").visible).toBe(true);
+  expect(g.cigarette?.left).toBe(2);
+  expect(g.t).toBe(0);
+});
 
 test("the Classic lighter, smoke and bottle share the left hand while the gun can fire", () => {
   const { g, draw, camera, mesh } = rig();

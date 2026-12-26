@@ -6,6 +6,7 @@ import { pressure } from "./spray";
 import type { Game } from "./sim";
 import { rideTiming } from "./departure";
 import { rideAudio } from "./ride-audio";
+import { feedingAudio } from "./feeding-audio";
 let ctx: AudioContext | undefined,
   bus: DynamicsCompressorNode,
   hog: AudioBuffer | undefined,
@@ -24,6 +25,16 @@ type DeathVoice = {
 };
 let voice: DeathVoice | undefined;
 let ride: ReturnType<typeof rideAudio> | undefined;
+let feeding: ReturnType<typeof feedingAudio> | undefined;
+
+export function updateFeedingAudio(game: Game) {
+  feeding?.update(game);
+}
+
+function stopFeeding() {
+  feeding?.stop();
+  feeding = undefined;
+}
 
 function loadDeathVoice(c: AudioContext) {
   // Keep the decode local so a late response can't enable speech in Winter.
@@ -82,6 +93,7 @@ export function pauseAudio() {
   void ctx?.suspend();
 }
 export function stopEffects() {
+  stopFeeding();
   ride?.stop();
   ride = undefined;
   for (const n of active) n.stop();
@@ -156,6 +168,11 @@ export function playAudio(edition: Edition, game: Game, fresh: boolean) {
   else voice = undefined;
   void ctx.resume();
   if (game.afterFight) return;
+  if (game.feeding && game.feeding.stage !== "wake") {
+    feeding ??= feedingAudio(ctx, effects, game);
+    return;
+  }
+  stopFeeding();
   music?.setStage(game.bs.filter((b) => b.dead).length);
   music?.play(edition);
 }
@@ -189,7 +206,10 @@ export function sound(
   const impact = ["hit", "crit", "gib", "far", "dust"].includes(type);
   const breath = type === "puff" || type === "exhale";
   // The key may be released, or the ember soaked, mid-draw.
-  if (inhale && (breath || type === "hiss" || g.phase !== "fight")) {
+  if (
+    inhale &&
+    (breath || type === "hiss" || (g.phase !== "fight" && !g.feeding))
+  ) {
     const volume = inhale.value;
     inhale.cancelScheduledValues(now);
     inhale.setValueAtTime(volume, now);
@@ -398,6 +418,14 @@ export function sound(
         );
       }
     }
+  } else if (type === "apples") {
+    cue(noise, 0, 0.32, 0.28, 1800, 420);
+    cue(null, 0.06, 0.14, 0.12, 340, 128);
+    cue(null, 0.16, 0.09, 0.085, 510, 210);
+  } else if (type === "wake") {
+    squeal(1.47, 1.05, 0.86, 0.78);
+    cue(noise, 0.12, 0.64, 0.38, 720, 140);
+    cue(null, 0.52, 0.34, 0.37, 135, 36);
   } else if (type === "exit-gate") {
     cue(noise, 0, 0.17, 0.28, 5240, 730);
     cue(null, 0.04, 0.26, 0.098, 488, 133);

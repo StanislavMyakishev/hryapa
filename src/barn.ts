@@ -6,6 +6,7 @@ import { motorcycle } from "./motorcycle";
 import { barnProps } from "./barn-props";
 import { sleigh } from "./sleigh";
 import { familyPhoto } from "./photo";
+import { appleCrate } from "./apples";
 import { gateDistance, rideTiming, type Departure } from "./departure";
 import { reveal, wrap, type Game } from "./sim";
 
@@ -254,6 +255,7 @@ export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
   carpentry(root, boards);
   barnProps(root);
   const photo = familyPhoto(root, snapshot);
+  const apples = appleCrate(root);
   const vehicles = { classic: motorcycle(root), winter: sleigh(root) };
   for (const model of Object.values(vehicles)) {
     model.rotation.y = -Math.PI / 2;
@@ -263,6 +265,8 @@ export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
   }
   const light = lamp(root);
   function update(g: Game, reduced: boolean) {
+    apples.crate.visible = !!g.feeding;
+    apples.pickup.visible = g.feeding?.stage === "fetch";
     const parked = !g.ride || g.ride.boarding;
     const classic = parked && g.edition === "classic";
     const winter = parked && g.edition === "winter";
@@ -271,7 +275,9 @@ export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
       winter !== vehicles.winter.visible;
     vehicles.classic.visible = classic;
     vehicles.winter.visible = winter;
-    const time = reduced ? 0 : g.barnTime + (g.ride?.time ?? 0);
+    const time = reduced
+      ? 0
+      : (g.feeding?.time ?? g.barnTime + (g.ride?.time ?? 0));
     photo(g.photoTaken, time);
     light(time, changed);
   }

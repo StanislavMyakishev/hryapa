@@ -22,6 +22,8 @@ type Emit = (name: string) => void;
 export class Cigarette {
   constructor(private readonly tapToFlick = false) {}
   private flickEarly = false;
+  // Smoke particles need one continuous clock across feeding and combat.
+  elapsed = 0;
   phase: Phase = "lighting";
   age = 0;
   left = smoking.puffs;
@@ -49,6 +51,7 @@ export class Cigarette {
 
   tick(dt: number, held: boolean, emit: Emit) {
     const before = this.age;
+    this.elapsed += dt;
     this.age += dt;
     this.exhale += dt;
     const crossed = (at: number) => before < at && this.age >= at;

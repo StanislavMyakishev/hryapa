@@ -2,6 +2,33 @@ import * as T from "three";
 import { pigment } from "./assets/textures/skin";
 // One art profile for world resolution, material sampling and color response.
 export const profile = { height: 414, maxWidth: 960, levels: 32 };
+
+// Average half a second at a time. One long frame (e.g. compiling a shader)
+// shouldn't lower the resolution for the rest of the fight.
+export class Resolution {
+  private level = 10;
+  private frames = 0;
+  private elapsed = 0;
+  private stable = 0;
+
+  sample(dt: number, menu: boolean) {
+    this.elapsed += dt;
+    this.frames++;
+    if (menu || this.elapsed >= 0.5) {
+      const mean = this.elapsed / this.frames;
+      if (menu) this.level = 10;
+      else if (mean > 0.04) this.level = Math.max(7, this.level - 1);
+      this.stable = !menu && mean < 0.035 ? this.stable + 1 : 0;
+      if (this.stable === 4) {
+        this.level = Math.min(10, this.level + 1);
+        this.stable = 0;
+      }
+      this.elapsed = this.frames = 0;
+    }
+    return this.level / 10;
+  }
+}
+
 export function raster(
   renderer: T.WebGLRenderer,
   w: number,
@@ -11,9 +38,13 @@ export function raster(
   const ratio =
     Math.min(profile.height / h, profile.maxWidth / w, devicePixelRatio) *
     scale;
-  renderer.setPixelRatio(1);
-  renderer.setSize(Math.round(w * ratio), Math.round(h * ratio), false);
-  renderer.domElement.style.imageRendering = "pixelated";
+  const width = Math.max(1, Math.round(w * ratio));
+  const height = Math.max(1, Math.round(h * ratio));
+  if (
+    renderer.domElement.width !== width ||
+    renderer.domElement.height !== height
+  )
+    renderer.setSize(width, height, false);
 }
 export function surface(map: T.Texture) {
   map.magFilter = T.NearestFilter;
@@ -71,11 +102,30 @@ export function breadth(y: number, id: number) {
     t = (y - a[0]) / (b[0] - a[0]);
   return a[id + 1] * (1 - t) + b[id + 1] * t;
 }
+// Use the very same vertices, normals and morph targets at both distances.
+// Wounds stay attached to their original triangle when the detail changes.
+function skullIndex(step: number) {
+  const tris = [];
+  const row = 193 * step;
+  for (let j = step; j <= 96; j += step)
+    for (let k = step; k <= 192; k += step) {
+      const i = j * 193 + k;
+      tris.push(i - row - step, i - row, i, i - row - step, i, i - step);
+    }
+  return new T.Uint16BufferAttribute(tris, 1);
+}
+const full = skullIndex(1);
+let distant: T.BufferAttribute | undefined;
+export function headDetail(geo: T.BufferGeometry, distanceSquared: number) {
+  // Keep the entire firing range detailed. Leave a gap between thresholds
+  // so walking back and forth at the boundary doesn't flicker.
+  if (distanceSquared > 19 ** 2) geo.setIndex((distant ??= skullIndex(2)));
+  else if (distanceSquared < 17 ** 2) geo.setIndex(full);
+}
 export function skull(id: number) {
   const geo = new T.BufferGeometry(),
     v: number[] = [],
     colors: number[] = [],
-    tris: number[] = [],
     blink: number[] = [],
     jaw: number[] = [],
     puff: number[] = [];
@@ -149,10 +199,8 @@ export function skull(id: number) {
       color
         .multiplyScalar(0.94 + Math.random() * 0.1)
         .toArray(colors, colors.length);
-      const ix = j * 193 + k;
-      if (j && k) tris.push(ix - 194, ix - 193, ix, ix - 194, ix, ix - 1);
     }
-  geo.setIndex(tris);
+  geo.setIndex(full);
   geo.setAttribute("position", new T.Float32BufferAttribute(v, 3));
   geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   geo.morphAttributes.position = [blink, jaw, puff].map(
