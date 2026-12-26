@@ -88,8 +88,21 @@ try {
           .getEntriesByType("resource")
           .find((e) => new URL(e.name).pathname === path).name;
       const { Game } = await import(loaded("/src/sim.ts"));
-      const { scene } = await import(loaded("/src/view.ts"));
+      const { scene, cam } = await import(loaded("/src/view.ts"));
       const { world, barn } = await import(loaded("/src/yard.ts"));
+      const { roadSide } = await import(loaded("/src/departure.ts"));
+      window.onFarmRoad = () =>
+        scene.getObjectByName("Back seat")?.visible &&
+        roadSide(cam.position) < 0.1;
+      window.facingBarn = () => {
+        const target = cam.position.clone().set(barn.x, 3, barn.z).project(cam);
+        return (
+          scene.getObjectByName("Farm gate")?.visible &&
+          Math.abs(target.x) < 0.4 &&
+          Math.abs(target.y) < 0.5 &&
+          target.z < 1
+        );
+      };
       const { slotRules: rules } = await import(loaded("/src/slots.ts"));
       const step = Game.prototype.step;
       Game.prototype.step = function (dt) {
@@ -134,6 +147,7 @@ try {
     assert(await page.locator("#arrival").isVisible());
     assert(await page.locator("#smoke").isHidden());
     await page.evaluate(() => advance(16));
+    assert(await page.evaluate(() => onFarmRoad()));
     assert.match(
       await page.locator("#dialogue").textContent(),
       /Taking care of those pigs/,
@@ -153,7 +167,10 @@ try {
     );
     assert.equal(await page.evaluate(() => mornings.length), 0);
     await capture("passenger");
-    await page.evaluate(() => advance(45));
+    await page.evaluate(() => advance(35));
+    assert(await page.evaluate(() => facingBarn()));
+    await capture("dropoff");
+    await page.evaluate(() => advance(10));
     assert.equal(
       await page.locator("#trip-fade").evaluate((el) => el.style.opacity),
       "1",

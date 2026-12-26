@@ -15,7 +15,7 @@ export class Arrival {
     return this.time < stop;
   }
   get progress() {
-    return Math.min(1, this.time / 10);
+    return Math.min(1, this.time / 9.55);
   }
   get blackout() {
     return this.inCar

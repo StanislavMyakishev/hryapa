@@ -77,6 +77,7 @@ export class Feeding {
   }
 
   step(game: Game, dt: number) {
+    this.time += dt;
     if (this.arrival) {
       if (this.arrival.step(dt)) {
         this.arrival = undefined;
@@ -85,7 +86,6 @@ export class Feeding {
       return;
     }
     this.age += dt;
-    this.time += dt;
     const { p, bs } = game;
     if (this.stage !== "wake") {
       this.target = this.nearest(game);

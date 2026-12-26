@@ -69,7 +69,7 @@ const weapon = revolver(cam);
 let smoke: ReturnType<typeof smokingHand> | undefined;
 let basket: ReturnType<typeof carryApples> | undefined;
 let updatePigsty: ReturnType<typeof pigsty> | undefined;
-let drawArrival: ReturnType<typeof arrivalView> | undefined;
+let arrival: ReturnType<typeof arrivalView> | undefined;
 const snow = snowfall(snowCover);
 const updateCabinet = makeHogCabinet(scene);
 const flare = new T.PointLight(0xffac59, 0, 4);
@@ -591,15 +591,17 @@ function chargedTrace(
 export function draw(g: Game, menu: boolean, dt: number) {
   const p = g.p,
     feeding = menu ? undefined : g.feeding,
+    trip = feeding?.arrival,
     t = feeding?.time ?? g.t + g.outro + g.barnTime;
   setGate(g.gateOpening);
-  setExit(g.ride?.opening ?? 0);
+  setExit(
+    trip?.inCar
+      ? T.MathUtils.smoothstep(trip.progress, 0.54, 0.83)
+      : (g.ride?.opening ?? 0),
+  );
   updateViewport(dt, menu);
-  if (feeding?.arrival?.inCar) {
-    drawArrival ??= arrivalView();
-    drawArrival(render, cam.aspect, feeding.arrival.progress, reduced.matches);
-    return;
-  }
+  if (trip?.inCar) arrival ??= arrivalView(scene);
+  if (arrival) arrival.car.visible = !!trip?.inCar;
   if (g !== lastGame) {
     actors.forEach(({ mesh }, id) => {
       const attr = mesh.geometry.attributes.color;
@@ -636,6 +638,8 @@ export function draw(g: Game, menu: boolean, dt: number) {
     cam.fov = 52;
     cam.position.set(0, 2.52, dst);
     cam.lookAt(0, 3.62, 0);
+  } else if (trip?.inCar && arrival) {
+    arrival.position(cam, trip.progress, reduced.matches);
   } else if (g.phase === "reveal") {
     revealBarn(cam, g.barnTime, reduced.matches);
   } else if (g.ride) {
@@ -737,7 +741,10 @@ export function draw(g: Game, menu: boolean, dt: number) {
     }
     if (!root.visible) continue;
     if (mobile)
-      headDetail(mesh.geometry, menu ? 0 : (x - p.x) ** 2 + (z - p.z) ** 2);
+      headDetail(
+        mesh.geometry,
+        menu ? 0 : (x - cam.position.x) ** 2 + (z - cam.position.z) ** 2,
+      );
     const motion = feeding
       ? restingBody(i, feeding, reduced.matches)
       : rollPose(b);
@@ -1068,7 +1075,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
   );
   cam.updateMatrixWorld();
   render.render(scene, cam);
-  if (g.afterFight || feeding) {
+  if (g.afterFight || (feeding && (!trip?.inCar || trip.progress > 0.65))) {
     if (g.ride && g.ride.distance > barn.h + 0.5) return;
     workshop ??= barnInterior(boards, snapshot);
     workshop.update(g, reduced.matches);
