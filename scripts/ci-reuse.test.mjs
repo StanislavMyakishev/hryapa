@@ -24,7 +24,10 @@ function history() {
   const job = {
     name: "browser (combat)",
     conclusion: "success",
-    steps: [{ name: "Verified combat-key", conclusion: "success" }],
+    steps: [
+      { name: "Verified combat-key", conclusion: "success" },
+      { name: "Run browser suite", conclusion: "success" },
+    ],
   };
   const data = {
     "commits/123/pulls": [pr],
@@ -32,7 +35,7 @@ function history() {
       { workflow_runs: [run] },
     "actions/runs/42/jobs?filter=latest&per_page=100": { jobs: [job] },
   };
-  return { pr, run, job, read: (path) => data[path] };
+  return { pr, run, job, data, read: (path) => data[path] };
 }
 
 test("a merged fork with an exact suite key can transfer its success", () => {
@@ -42,6 +45,31 @@ test("a merged fork with an exact suite key can transfer its success", () => {
   assert.equal(mergedResult(read, "123", "combat", "combat-key"), 42);
   assert.equal(mergedResult(read, "123", "controls", "combat-key"), undefined);
   assert.equal(mergedResult(read, "123", "combat", "changed-key"), undefined);
+});
+
+test("a cached PR result must trace back to an executed suite", () => {
+  const { run, job, data, read } = history();
+  const previous = { ...run, id: 41, head_sha: "older" };
+  const original = structuredClone(job);
+  job.steps[1].conclusion = "skipped";
+  data[
+    "actions/workflows/pages.yml/runs?event=pull_request&branch=feature&status=success&per_page=10"
+  ] = {
+    workflow_runs: [run, previous],
+  };
+  data["actions/runs/41/jobs?filter=latest&per_page=100"] = {
+    jobs: [original],
+  };
+  const lookup = () => mergedResult(read, "123", "combat", "combat-key");
+  assert.equal(lookup(), 41);
+  previous.head_repository = { id: 999 };
+  assert.equal(lookup(), undefined);
+  previous.head_repository = run.head_repository;
+  original.steps[1].conclusion = "skipped";
+  assert.equal(lookup(), undefined);
+  original.steps[1].conclusion = "success";
+  original.steps[0].name = "Verified other-key";
+  assert.equal(lookup(), undefined);
 });
 
 test("incomplete or unrelated results require a fresh run", () => {
@@ -60,6 +88,7 @@ test("incomplete or unrelated results require a fresh run", () => {
     ({ job }) => (job.conclusion = "failure"),
     ({ job }) => (job.steps = []),
     ({ job }) => (job.steps[0].conclusion = "skipped"),
+    ({ job }) => (job.steps[1].conclusion = "failure"),
   ]) {
     const fixture = history();
     change(fixture);
