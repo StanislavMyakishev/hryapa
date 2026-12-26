@@ -5,7 +5,7 @@ import { world, local, barn, inside, blocked, acidPath } from "../src/yard";
 import { farmExit, roadSide } from "../src/departure";
 import type { Edition } from "../src/edition";
 import { test, expect } from "@playwright/test";
-import { landingKick, Game, zone, wall } from "../src/sim";
+import { keepDuration, landingKick, Game, zone, wall } from "../src/sim";
 for (const order of ["012", "021", "102", "120", "201", "210"])
   test("boss order " + order, () => {
     const g = new Game();
@@ -143,20 +143,41 @@ for (const edition of ["classic", "winter"] as const) {
       [-3.2, -2.85],
       [-0.35, -3.1],
     ]);
+    // Both the frame and vehicle are in reach when facing along the bench.
+    g.p.yaw = Math.PI / 2 - barn.yaw;
     expect(g.canTakePhoto).toBe(true);
     expect(g.canRide).toBe(false);
     expect(g.tryRide()).toBe(false);
     expect(g.takePhoto()).toBe(true);
     expect(g.phase).toBe("photo");
-    const { x, z } = g.p;
+    const { x, y, z, yaw, pitch } = g.p;
     g.input.z = 1;
     for (let i = 0; i < 60; i++) g.step(1 / 60);
     expect(g.p).toMatchObject({ x, z });
     expect(g.takePhoto()).toBe(false);
     g.keepPhoto();
+    expect(g.phase).toBe("keep");
+    expect(g.keepTime).toBe(0);
+    expect(g.canMove).toBe(false);
+    g.input.z = 1;
+    for (let i = 0; i < 60; i++) g.step(1 / 60);
+    g.keepPhoto();
+    expect(g.tryRide()).toBe(false);
+    expect(g.takePhoto()).toBe(false);
+    expect(g.keepTime).toBeCloseTo(1);
+    const lastFrame = Math.ceil(keepDuration * 60) - 1;
+    for (let i = 60; i < lastFrame; i++) g.step(1 / 60);
+    expect(g.keepTime).toBeCloseTo(lastFrame / 60);
+    expect(g.phase).toBe("keep");
+    expect(g.p).toMatchObject({ x, y, z, yaw, pitch });
+    expect(g.ride).toBeNull();
+    g.input.z = 0;
+    g.step(1 / 60);
     expect(g.phase).toBe("explore");
+    expect(g.canMove).toBe(true);
     expect(g.photoTaken).toBe(true);
     expect(g.canTakePhoto).toBe(false);
+    expect(g.canRide).toBe(true);
     g.p.yaw = -barn.yaw;
     expect(g.canRide).toBe(false);
     g.p.yaw += Math.PI;
@@ -168,7 +189,7 @@ for (const edition of ["classic", "winter"] as const) {
       [0, barn.h + 2],
     ]);
     expect(g.t).toBe(42);
-    expect(new Game(edition).photoTaken).toBe(false);
+    expect(new Game(edition)).toMatchObject({ photoTaken: false, keepTime: 0 });
   });
 
   test(`${edition} · board from the ground and ride through the open farm gate`, () => {
@@ -302,6 +323,21 @@ test("barn blocks direct damage but ground wave propagates", () => {
   b.time = 1.18;
   g.step(1 / 60);
   expect(g.p.hp).toBe(87);
+});
+test("only fired rounds count towards the level total", () => {
+  const g = new Game();
+  g.p.pitch = 1.3;
+  g.input.fire = true;
+  for (let i = 0; i < 10; i++) {
+    g.shot(true);
+    g.step(1 / 60);
+  }
+  expect(g.shotsFired).toBe(1);
+  g.input.reload = true;
+  for (let i = 0; i < 24; i++) g.step(1 / 60);
+  expect(g.p.reload).toBeGreaterThan(0);
+  expect(g.shotsFired).toBe(1);
+  expect(new Game().shotsFired).toBe(0);
 });
 test("weak spot and reload", () => {
   const g = new Game(),

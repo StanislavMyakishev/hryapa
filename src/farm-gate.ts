@@ -1,5 +1,4 @@
 import * as T from "three";
-import { surface } from "./retro";
 import { farmExit } from "./departure";
 import { bake, box, cyl, group, shape } from "./shapes";
 
@@ -14,60 +13,6 @@ const hinge = farmExit.halfWidth,
   post = 4.91;
 const quarterTurn = Math.PI / 2;
 const quad = new T.PlaneGeometry();
-
-// Five-bit rows for the ranch's painted slab-serif capitals.
-const letters: Record<string, number[]> = {
-  T: [31, 21, 4, 4, 4, 4, 14],
-  R: [30, 17, 17, 30, 20, 18, 17],
-  I: [31, 4, 4, 4, 4, 4, 31],
-  P: [30, 17, 17, 30, 16, 16, 24],
-  L: [24, 16, 16, 16, 16, 17, 31],
-  E: [31, 16, 16, 30, 16, 16, 31],
-  O: [14, 17, 17, 17, 17, 17, 14],
-  U: [17, 17, 17, 17, 17, 17, 14],
-  B: [30, 17, 17, 30, 17, 17, 30],
-};
-
-function signPaint() {
-  const panel = document.createElement("canvas");
-  panel.width = 198;
-  panel.height = 36;
-  const c = panel.getContext("2d")!;
-  c.fillStyle = "#481817";
-  c.fillRect(0, 0, 198, 36);
-  c.fillStyle = "#e69946";
-  c.fillRect(1, 1, 196, 34);
-  c.fillStyle = "#701b1c";
-  c.fillRect(2, 2, 194, 32);
-  c.fillStyle = "#94261e";
-  c.fillRect(2, 2, 194, 16);
-  // The keyline drops two pixels below the lettering.
-  for (const shadow of [true, false]) {
-    let x = 6;
-    for (const ch of "TRIPLE TROUBLE") {
-      if (ch === " ") {
-        x += 7;
-        continue;
-      }
-      for (const [row, bits] of letters[ch].entries()) {
-        c.fillStyle = shadow ? "#320f16" : row < 4 ? "#fff0c8" : "#ffbd5a";
-        for (let i = 0; i < 5; i++) {
-          if (bits & (16 >> i))
-            c.fillRect(
-              x + 2 * i + Number(shadow),
-              6 + row * 3 + (shadow ? 2 : 0),
-              3,
-              4,
-            );
-        }
-      }
-      x += 14;
-    }
-  }
-  const map = surface(new T.CanvasTexture(panel));
-  map.colorSpace = T.SRGBColorSpace;
-  return new T.MeshBasicMaterial({ map, toneMapped: false });
-}
 
 function lanternGlow() {
   const disc = document.createElement("canvas");
@@ -141,7 +86,7 @@ function postAndLamp(
     Math.PI;
 }
 
-function arch(root: T.Group, frame: T.Group, frost: T.Group) {
+function arch(frame: T.Group, frost: T.Group) {
   box(frame, 0x68351f, 0, 5.594, 0, 11.02, 0.54, 0.483);
   box(frame, 0x48251b, 0, 6.003, 0, 10.36, 0.34, 0.424);
   box(frame, 0x68351f, 0, 6.34, 0, 6.9, 0.35, 0.414);
@@ -152,40 +97,10 @@ function arch(root: T.Group, frame: T.Group, frost: T.Group) {
     box(frame, red, x, 6.428, 0, 5.88, 0.303, 1.033).rotation.z = slope;
     box(frame, cream, x, 6.322, -0.522, 5.871, 0.087, 0.033).rotation.z = slope;
     box(frost, snow, x, 6.654, 0, 5.884, 0.178, 1.131).rotation.z = slope;
-    for (let i = 0; i < 3; i++) {
-      box(
-        frame,
-        i === 0 ? cream : brass,
-        side * (4.42 - i * 0.106),
-        5.734 - i * 0.145,
-        -0.267,
-        1.14 - i * 0.243,
-        0.093,
-        0.069,
-      );
-    }
   }
-  box(frame, 0x392020, 0, 5.554, 0, 8.068, 1.51, 0.693);
-  const faces = group(root);
-  for (const side of [-1, 1]) {
-    // A separate outward-facing plane on each side keeps both readings upright.
-    const plate = shape(
-      faces,
-      quad,
-      0xffffff,
-      0,
-      5.554,
-      side * 0.353,
-      7.88,
-      1.41,
-      1,
-    );
-    if (side < 0) plate.rotation.y = Math.PI;
-  }
-  bake(faces, signPaint()).name = "TRIPLE TROUBLE";
 }
 
-// A carved snout over the sign, with a pair of flared ears at the ridge.
+// A carved snout beneath the ridge.
 function crest(frame: T.Group, frost: T.Group) {
   const badge = group(frame, 0, 6.88, -0.576);
   for (const d of [-1, 1]) {
@@ -268,7 +183,7 @@ export function farmGate(
     postAndLamp(frame, glass, halos, frost, side);
     return { side, ...leaf(root, frame, side) };
   });
-  arch(root, frame, frost);
+  arch(frame, frost);
   crest(frame, frost);
   bake(frame);
   bake(frost);

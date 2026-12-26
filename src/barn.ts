@@ -247,7 +247,7 @@ function lamp(root: T.Group) {
 
 // A separate lighting pass shares the farm's depth buffer. Daylight stays
 // outside and the spotlight shadow only changes with the parked vehicle.
-export function barnInterior(boards: T.Texture, snapshot: HTMLImageElement) {
+export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
   const scene = new T.Scene();
   const root = group(scene, barn.x, 0.085, barn.z);
   root.rotation.y = barn.yaw;

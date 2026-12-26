@@ -70,8 +70,20 @@ for (const touch of [false, true])
       await expect(page.locator("#info")).toContainText(
         touch ? "tap SPIN" : "press E",
       );
+      const expectFight = async (edition: "winter" | "classic") => {
+        await expect(page.locator("body")).toHaveAttribute(
+          "data-edition",
+          edition,
+        );
+        await expect(page.locator("#ammo")).toHaveText("6 / 6");
+        await expect(page.locator("#hud")).toHaveAttribute(
+          "data-phase",
+          "fight",
+        );
+        await expect(page.locator("#leftAlive:visible")).toHaveText("PIGS 3");
+      };
       await page.locator("#ok").click();
-      await expect(page.locator("#ammo")).toHaveText("6 / 6");
+      await expectFight("winter");
       await expect(fullscreen).toBeHidden();
       await page.keyboard.press("f");
       expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(
@@ -123,12 +135,8 @@ for (const touch of [false, true])
       const classic = page.getByRole("button", { name: "Classic" });
       if (touch) await classic.tap();
       else await classic.click();
-      await expect(page.locator("body")).toHaveAttribute(
-        "data-edition",
-        "classic",
-      );
+      await expectFight("classic");
       await expect(page.locator("#coins")).toHaveText("0 / 3");
-      await expect(page.locator("#ammo")).toHaveText("6 / 6");
       expect(errors).toEqual([]);
       await page.close();
     },

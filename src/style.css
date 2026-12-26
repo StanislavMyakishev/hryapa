@@ -264,6 +264,7 @@ small {
   pointer-events: auto;
 }
 #hud[data-phase="reveal"] > :not(#pause),
+#hud[data-phase="keep"] > :not(#pause),
 #hud[data-phase="explore"] > :not(#touch, #pause, #barn-guide, #interact),
 #hud[data-phase="photo"] > :not(#pause, #keepsake),
 #hud[data-phase="ride"] > :not(#pause, #cockpit, #ride-fade),
@@ -279,7 +280,8 @@ small {
   );
 }
 @media (pointer: fine) {
-  #hud:is([data-phase="reveal"], [data-phase="ride"]) #pause {
+  #hud:is([data-phase="reveal"], [data-phase="ride"], [data-phase="keep"])
+    #pause {
     display: none;
   }
 }
@@ -497,6 +499,56 @@ h2 {
 }
 #info p {
   margin: 1vh 0;
+}
+[data-state="complete"] #info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: min(4vw, 32px);
+  margin: 3vh 0;
+  padding: 2.5vh 0;
+  border-block: 2px solid #73552f;
+}
+[data-state="complete"] #info img {
+  width: min(28vw, 36vh, 30%);
+  margin: 0;
+}
+#stats {
+  flex: 1;
+  max-width: 460px;
+  margin: 0;
+  font-size: min(4.5vh, 4vw, 32px);
+  text-align: left;
+}
+#stats div {
+  display: flex;
+  align-items: baseline;
+  min-height: 1.35em;
+}
+#stats dt {
+  display: flex;
+  align-items: baseline;
+  flex: 1;
+  white-space: pre;
+}
+#stats dt:not(:empty)::after {
+  content: "";
+  flex: 1;
+  margin: 0 0.4em;
+  border-bottom: 0.1em dotted #967a44;
+}
+#stats dd {
+  color: var(--gold);
+  margin: 0;
+}
+@media (max-aspect-ratio: 1/1) {
+  [data-state="complete"] #info {
+    flex-direction: column;
+  }
+  #stats {
+    width: 90%;
+    font-size: min(5.5vw, 32px);
+  }
 }
 #back {
   display: block;

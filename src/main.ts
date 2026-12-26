@@ -3,12 +3,14 @@ import {
   endAudio,
   pauseAudio,
   playAudio,
+  printGrunt,
   slotSound,
   stopEffects,
   sound,
   updateRideAudio,
 } from "./audio";
 import { hud } from "./hud";
+import { printStats } from "./stats";
 import { setupFullscreen } from "./fullscreen";
 import type { Edition } from "./edition";
 import { slotRules } from "./slots";
@@ -18,6 +20,7 @@ const $ = (id: string) => document.getElementById(id)!;
 const touch = matchMedia("(pointer:coarse)").matches;
 type Screen = "menu" | "play" | "how" | "pause" | "lost" | "complete";
 let state: Screen = "menu";
+let typing: ReturnType<typeof printStats> | undefined;
 let edition: Edition = "winter";
 let g = new Game(edition),
   mute = false,
@@ -129,6 +132,7 @@ function clear() {
   $("stick").firstElementChild!.removeAttribute("style");
 }
 function mode(s: Screen) {
+  typing = undefined;
   if (s !== "play") {
     if (s === "pause") pauseAudio();
     // The barn reveal already stopped the battle music and cached the rematch.
@@ -155,7 +159,7 @@ function mode(s: Screen) {
     pause: "PAUSED",
     how: "HOW TO PLAY",
     lost: "YOU DIED",
-    complete: "LEVEL 1 CLEAR",
+    complete: "LEVEL 1 STATS",
   }[s];
   const guide = touch
     ? "Left pad to move · Drag right to aim · Hold FIRE and drag to shoot"
@@ -171,7 +175,9 @@ function mode(s: Screen) {
     : "WASD to walk · Mouse or arrows to look";
   const info = $("info");
   if (s === "complete") {
-    info.innerHTML = score;
+    typing = printStats(info, g.t, g.shotsFired, g.slots.collected, (index) => {
+      if (!mute) printGrunt(index);
+    });
     if (g.photoTaken) {
       const photo = $("snapshot").cloneNode() as HTMLImageElement;
       photo.removeAttribute("id");
@@ -387,6 +393,7 @@ function frame(now: number) {
     if (g.phase === "lost") mode("lost");
     if (g.phase === "complete") mode("complete");
   } else if (state === "menu" || state === "how") g.t += dt;
+  else if (typing && !document.hidden && typing(dt)) typing = undefined;
   if (state === "menu" || state === "play" || state === "how")
     draw(g, state !== "play", dt);
   requestAnimationFrame(frame);

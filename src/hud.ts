@@ -131,8 +131,8 @@ function barnHud(g: Game, touch: boolean) {
   if (g.phase === "photo") label("keep", key + "KEEP PHOTO");
   if (g.phase === "explore") barnGuide(g);
   if (g.ride) {
-    const { time, speed, dashboard, blackout } = g.ride;
-    cockpit(g.edition, time, speed, reduced.matches);
+    const { dashboard, blackout } = g.ride;
+    cockpit(g.edition, g.ride, reduced.matches);
     canvas.style.transform = `translate(-50%, ${100 * (1 - dashboard)}%)`;
     $("ride-fade").style.opacity = String(blackout);
   }

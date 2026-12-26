@@ -38,15 +38,7 @@ function readingLamp(root: T.Group) {
   lamp.add(glow);
 }
 
-export function familyPhoto(root: T.Group, snapshot: HTMLImageElement) {
-  readingLamp(root);
-  const frame = group(root, photoSpot.x, 1.09, photoSpot.z);
-  frame.rotation.x = -0.15;
-  box(frame, 0x522d20, 0, 0.515, 0, 1.44, 1.03, 0.086);
-  box(frame, 0xe9a954, 0, 0.515, 0.048, 1.39, 0.98, 0.04);
-  box(frame, 0xffefc9, 0, 0.515, 0.075, 1.32, 0.91, 0.026);
-  box(frame, 0x542a1a, 0, 0.28, -0.22, 0.33, 0.69, 0.052).rotation.x = 0.55;
-  bake(frame);
+export function photoTexture(snapshot: HTMLImageElement) {
   const map = new T.Texture(snapshot);
   map.colorSpace = T.SRGBColorSpace;
   map.magFilter = T.NearestFilter;
@@ -55,6 +47,18 @@ export function familyPhoto(root: T.Group, snapshot: HTMLImageElement) {
     snapshot.addEventListener("load", () => (map.needsUpdate = true), {
       once: true,
     });
+  return map;
+}
+
+export function familyPhoto(root: T.Group, map: T.Texture) {
+  readingLamp(root);
+  const frame = group(root, photoSpot.x, 1.09, photoSpot.z);
+  frame.rotation.x = -0.15;
+  box(frame, 0x522d20, 0, 0.515, 0, 1.44, 1.03, 0.086);
+  box(frame, 0xe9a954, 0, 0.515, 0.048, 1.39, 0.98, 0.04);
+  box(frame, 0xffefc9, 0, 0.515, 0.075, 1.32, 0.91, 0.026);
+  box(frame, 0x542a1a, 0, 0.28, -0.22, 0.33, 0.69, 0.052).rotation.x = 0.55;
+  bake(frame);
   const print = new T.Mesh(
     new T.PlaneGeometry(1.23, 0.82),
     new T.MeshBasicMaterial({ map }),

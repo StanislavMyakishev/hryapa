@@ -22,6 +22,7 @@ import {
 export { type Pt, wall, width, depth } from "./yard";
 export const range = 14;
 export const reveal = { start: 0.4, open: 2.65, end: 4.3 };
+export const keepDuration = 3.8;
 const photo = world(photoSpot.x, photoSpot.z);
 export const reloadTime = 1.28;
 export const jumpMotion = { rise: 14.5, air: 2.38, crouch: 0.56 };
@@ -150,6 +151,7 @@ export class Game {
   p = player();
   bs = [0, 1, 2].map(boss);
   input = controls();
+  shotsFired = 0;
   t = 0;
   outro = 0;
   phase:
@@ -159,10 +161,12 @@ export class Game {
     | "reveal"
     | "explore"
     | "photo"
+    | "keep"
     | "ride"
     | "complete" = "fight";
   barnTime = 0;
   photoTaken = false;
+  keepTime = 0;
   ride: Departure | null = null;
   impact: { time: number; distance: number } | null = null;
   trio = 3.9;
@@ -207,7 +211,9 @@ export class Game {
     return true;
   }
   keepPhoto() {
-    if (this.phase === "photo") this.phase = "explore";
+    if (this.phase !== "photo") return;
+    this.phase = "keep";
+    this.event("keep");
   }
   get canRide() {
     return !this.canTakePhoto && this.inReach(barn, 3.25);
@@ -266,6 +272,7 @@ export class Game {
     const p = this.p;
     if (!preview) {
       p.ammo--;
+      this.shotsFired++;
       p.cd = 0.31;
       this.event("shot");
     }
@@ -508,6 +515,11 @@ export class Game {
     if (this.phase === "reveal") {
       this.barnTime += dt;
       if (this.barnTime >= reveal.end) this.phase = "explore";
+      return;
+    }
+    if (this.phase === "keep") {
+      this.keepTime = Math.min(keepDuration, this.keepTime + dt);
+      if (this.keepTime >= keepDuration - 1e-8) this.phase = "explore";
       return;
     }
     if (this.phase === "ride" && this.ride) {

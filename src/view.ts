@@ -10,6 +10,8 @@ import { raster, surface } from "./retro";
 import * as T from "three";
 import { farm, pig } from "./art";
 import { barnInterior, revealBarn, rideCamera } from "./barn";
+import { keepScene, lookDown } from "./keepsake";
+import { photoTexture } from "./photo";
 import { Vector3 as V } from "three";
 import { revolver } from "./weapon";
 import {
@@ -46,6 +48,10 @@ const {
   boards,
 } = farm(scene);
 let workshop: ReturnType<typeof barnInterior> | undefined;
+const snapshot = photoTexture(
+  document.querySelector<HTMLImageElement>("#snapshot")!,
+);
+let memory: ReturnType<typeof keepScene> | undefined;
 // Draw camera props after the farm so a fence or gate cannot cut either hand in half.
 const foreground = new T.Scene();
 foreground.add(cam);
@@ -536,6 +542,9 @@ export function draw(g: Game, menu: boolean, dt: number) {
       0,
       "YXZ",
     );
+    if (g.phase === "keep" && !reduced.matches) {
+      cam.rotation.x = T.MathUtils.lerp(p.pitch, -1.53, lookDown(g.keepTime));
+    }
     weapon.pose(g, t, dt, kick, reduced.matches);
     const { arm } = weapon;
     const flash = p.cd > 0.244 ? 1 - shotAge / 0.067 : 0;
@@ -921,15 +930,18 @@ export function draw(g: Game, menu: boolean, dt: number) {
   render.render(scene, cam);
   if (g.afterFight) {
     if (g.ride && g.ride.distance > barn.h + 0.5) return;
-    workshop ??= barnInterior(
-      boards,
-      document.querySelector<HTMLImageElement>("#snapshot")!,
-    );
+    workshop ??= barnInterior(boards, snapshot);
     workshop.update(g, reduced.matches);
     render.autoClear = false;
     render.shadowMap.enabled = true;
     render.render(workshop.scene, cam);
     render.shadowMap.enabled = false;
+    if (g.phase === "keep") {
+      memory ??= keepScene(snapshot);
+      const shot = memory(g.keepTime, cam.aspect, reduced.matches);
+      render.clearDepth();
+      render.render(shot.scene, shot.camera);
+    }
     render.autoClear = true;
   } else if (!menu) {
     render.autoClear = false;

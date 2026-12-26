@@ -234,6 +234,14 @@ export function sound(
       cue(noise, t, 0.052, 0.12, 7900, 1300, t * 5);
     cue(noise, 0.142, 0.224, 0.23, 4100, 350, 1.1, 1, 0.027);
     cue(null, 0.165, 0.061, 0.054, 370, 122);
+  } else if (type === "keep") {
+    // Breath, a sleeve brushing the cheek, then paper against the pocket lining.
+    cue(noise, 0.14, 0.96, 0.13, 420, 1630, 0.13, 0.74, 0.42);
+    cue(noise, 1.07, 0.48, 0.19, 2150, 380, 0.5, 0.94, 0.11);
+    cue(noise, 1.65, 0.71, 0.16, 1670, 260, 1.13, 0.7, 0.19);
+    cue(noise, 2.39, 0.64, 0.19, 3900, 850, 0.06, 0.8, 0.2);
+    cue(noise, 2.86, 0.37, 0.28, 1240, 150, 0.5, 1, 0.09);
+    cue(null, 2.94, 0.18, 0.07, 105, 50);
   } else if (type === "mount") {
     const sit = rideTiming.seated;
     cue(noise, 0.02, 0.23, 0.35, 1830, 170);
@@ -461,6 +469,34 @@ export function sound(
     if (["break", "lose", "finish"].includes(type)) squeal(0.05, 0.58, 2, 0.8);
     if (type === "ouch") squeal(3.55, 0.88, 0.53, 0.47);
   }
+}
+
+// Four short grunts from the battle sample. Each has a soft edge so the
+// next letter can start while the previous grunt is still fading out.
+const grunts = [
+  [0.211, 1.35, 0.61],
+  [3.793, 1.22, 0.44],
+  [2.106, 1.32, 0.48],
+  [3.576, 1.4, 0.51],
+];
+export function printGrunt(index: number) {
+  if (!ctx || !hog) return;
+  const [offset, rate, volume] = grunts[index % grunts.length];
+  const start = ctx.currentTime;
+  const source = ctx.createBufferSource();
+  const gain = ctx.createGain();
+  source.buffer = hog;
+  source.playbackRate.value = rate;
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(volume, start + 0.008);
+  gain.gain.setValueAtTime(volume, start + 0.05);
+  gain.gain.linearRampToValueAtTime(0, start + 0.108);
+  source.connect(gain).connect(effects);
+  active.add(source);
+  source.onended = () => active.delete(source);
+  // Some decoders trim the MP3 encoder delay.
+  source.start(start, offset - (hog.duration < 5.02 ? 0.018 : 0));
+  source.stop(start + 0.11);
 }
 
 // A coin's metal impact, a spring, reel pawls and the three brakes.
