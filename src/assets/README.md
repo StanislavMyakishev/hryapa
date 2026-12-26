@@ -11,6 +11,7 @@ Vite resolves these assets at build time. The hosted build emits hashed filename
 | [textures/handlebars.png](textures/handlebars.png) and [textures/sleigh.png](textures/sleigh.png) | Two 720 × 216 views per vehicle, lit inside the barn and outdoors. The [cockpit](../cockpit.ts) blends them during the ride. |
 | [audio/hog.mp3](audio/hog.mp3) | Pig vocalizations sampled at different offsets and pitches for attacks, hits and the letters on the results screen. |
 | [audio/feeding.mp3](audio/feeding.mp3) and [audio/snore.mp3](audio/snore.mp3) | Original OpenAI Sound recordings for the Classic morning scene. The 32-second acoustic loop and the pigs’ snores fade out when the pigs wake up. |
+| [audio/arrival.mp3](audio/arrival.mp3) | Original OpenAI Sound car interior, engine and door recording. The Classic exchange appears in English subtitles only. |
 | [audio/howl.mp3](audio/howl.mp3) | Death cry edited from squeals and additional boar calls. |
 | [audio/hryapa-cry.mp3](audio/hryapa-cry.mp3) | Spoken line from the supplied Hryapa-2 build, played on boss death in Classic only. |
 | [snout.svg](../../public/snout.svg) | Supplied Hryapa-2 icon. The PNG exports in `public/` cover Apple touch icons and Android home screen sizes. |

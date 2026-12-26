@@ -2,7 +2,7 @@
 
 [**Play on Cloudflare Pages**](https://triple-trouble-piglets.pages.dev/) · [Game concept](docs/concept.md) · [Assets and credits](src/assets/README.md) · [Testing](docs/testing.md)
 
-**Feeding time in Classic** — The three pigs are asleep when you arrive. Follow the arrow into the barn, take the basket of apples and carry it back to the pigs. Face one as you approach. When it turns around, sidestep the jet while you draw your revolver. Pause and choose **Skip Intro** to go straight to the ambush. Retrying after a defeat also starts there. Winter Edition goes straight into its usual fight.
+**Feeding time in Classic** — A friend drops you off at the farm. Press **Space** or tap **Skip** to skip the drive. The three pigs are asleep on straw by the barn. Follow the arrow inside, take the basket in your right hand and bring the apples to a pig. Your left hand is free to light a cigarette. When the pig turns around, sidestep the jet while you draw your revolver. Pause and choose **Skip Intro** to go straight to the ambush. Retrying after a defeat also starts there. Winter Edition goes straight into its usual fight.
 
 **After the fight** — The barn doors slide open after the third pig in Classic or after Santa in Winter Edition. When the camera returns, follow the gold arrow inside. Walk around the vehicle to find a family photo on the workbench. Take it along to see it again on the results screen. Board the motorcycle in Classic or the sleigh in Winter Edition to ride through the farm gates and finish level 1. The results show fight time, shots fired and coins collected. Each character prints with a short grunt.
 
@@ -12,7 +12,7 @@
 
 **Wounds and retro splashes · v3.9** — Bullet holes follow moving skin and stay until death. Bleeding tapers off over 8–12 seconds. Both editions use stepped droplets and pixelated stains. Press C or tap the cigarette below Pause to light up. A direct vomit or rear jet hit puts it out, even during damage immunity. You can relight after the hiss. Starting with v4.0, pressing the button again in Winter flicks a lit cigarette into the yard.
 
-**Classic and Winter Edition · v3.8** — Start on the original farm with three adaptive Jungle DnB tracks, or play in the snow with Pig Bells. Both editions share HOG SPIN and a revolver hand that changes as health falls. [Сравнение версий и управление автоматом](docs/editions.md)
+**Classic and Winter Edition · v3.8** — Start on the original farm with three adaptive Jungle DnB tracks, or play in the snow with Pig Bells. Both editions share HOG SPIN and a revolver hand that changes as health falls. [Compare editions and learn how to play HOG SPIN](docs/editions.md)
 
 **Roll & Pull · v3.7** — Watch for the crouch. The pig shifts its weight, folds its legs, rolls shoulder to shoulder and rocks back onto its hooves. Aim at the moving mouth during the pull. [Watch the roll](previews/roll.mp4)
 
