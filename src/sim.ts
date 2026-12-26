@@ -13,6 +13,7 @@ import {
   barnBlocked,
   local,
   barn,
+  bossSpawns,
   pigBeds,
   trough,
   slideTrough,
@@ -83,7 +84,7 @@ export type Action =
 export function boss(i: number) {
   return {
     i,
-    ...pigBeds[i],
+    ...bossSpawns[i],
     hp: 160,
     armor: 3,
     face: 0,
@@ -250,6 +251,7 @@ export class Game {
     if (this.night || this.phase !== "fight" || this.t > 0) return;
     this.phase = "feeding";
     this.feeding = new Feeding(start);
+    for (const pig of this.bs) Object.assign(pig, pigBeds[pig.i]);
     Object.assign(this.p, { x: 6, z: 29, yaw: 0.1, pitch: 0 });
   }
   get canTakeApples() {

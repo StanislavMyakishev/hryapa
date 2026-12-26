@@ -2,7 +2,7 @@
 
 A new game in **Classic** starts in the back seat of a friend's car. Watch the trees go by as your friend asks about the pigs. The conversation appears in English subtitles only. When the car door slams, the view fades in on the farm. Press **Space** or tap **Skip** on your phone to go straight to the feeding task.
 
-Three pigs are asleep on beds of straw beside the barn. Walk around the wooden trough or jump over it. Follow the arrow into the barn, approach the basket and press **E** or tap **TAKE APPLES**. You carry the basket in your right hand. You can use your left hand to light a cigarette with **C** or the cigarette button as soon as the feeding task begins.
+Three pigs sleep together on a single bed of straw to the left of the barn. Walk around the wooden trough or jump over it. Follow the arrow into the barn, approach the basket and press **E** or tap **TAKE APPLES**. You carry the basket in your right hand. You can use your left hand to light a cigarette with **C** or the cigarette button as soon as the feeding task begins.
 
 Bring the apples back to the pigs. Face one as you approach. When it turns around, sidestep the jet. Your character draws the revolver automatically. The clock on the results screen starts when the fight begins.
 

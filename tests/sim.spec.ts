@@ -8,6 +8,7 @@ import {
   inside,
   blocked,
   acidPath,
+  pigBeds,
   trough,
 } from "../src/yard";
 import { farmExit, roadSide } from "../src/departure";
@@ -198,6 +199,17 @@ function deliverApples() {
   return { g, events };
 }
 
+test("Only the Classic introduction moves the pigs onto the straw", () => {
+  const classic = new Game("classic");
+  const winter = new Game("winter");
+  const spawns = classic.bs.map(({ x, z }) => ({ x, z }));
+  classic.beginFeeding("car");
+  winter.beginFeeding("car");
+  expect(winter.bs).toMatchObject(spawns);
+  expect(classic.bs).toMatchObject(pigBeds);
+  for (const pig of classic.bs) expect(pig.x).toBeLessThan(spawns[pig.i].x);
+});
+
 test("Classic · no combat, pickups or timer while the pigs sleep", () => {
   const g = new Game();
   g.beginFeeding();
@@ -243,7 +255,7 @@ test("Classic · keep a cigarette through apple pickup until the opening jet put
   advance(40);
   expect(cigarette).toMatchObject({ phase: "hold", left: 2 });
   expect(g.t).toBe(0);
-  Object.assign(g.p, { x: 0, z: 8.9, yaw: 0 });
+  Object.assign(g.p, { x: g.bs[1].x, z: g.bs[1].z + 8.9, yaw: 0 });
   advance(1);
   expect(g.feeding?.stage).toBe("wake");
   g.smoke();
@@ -1221,8 +1233,11 @@ test("Classic roll suction stops at the trough but Winter has no invisible obsta
   expect(g.p.x).toBeCloseTo(edge.x);
   expect(g.p.z).toBeCloseTo(edge.z);
   const winter = new Game("winter");
-  Object.assign(winter.p, atTrough(0, 2), { yaw: -trough.yaw });
+  // Cross lengthwise, clear of the Winter tank and the left pig.
+  Object.assign(winter.p, atTrough(-3, 0), { yaw: Math.PI / 2 - trough.yaw });
   winter.input.z = 1;
-  for (let i = 0; i < 23; i++) winter.step(1 / 60);
-  expect(winter.p.z).toBeLessThan(trough.z - 1);
+  for (let i = 0; i < 41; i++) winter.step(1 / 60);
+  const beyond = atTrough((41 * 8.8) / 60 - 3, 0);
+  expect(winter.p.x).toBeCloseTo(beyond.x);
+  expect(winter.p.z).toBeCloseTo(beyond.z);
 });

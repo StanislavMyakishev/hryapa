@@ -639,7 +639,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
     cam.position.set(0, 2.52, dst);
     cam.lookAt(0, 3.62, 0);
   } else if (trip?.inCar && arrival) {
-    arrival.position(cam, trip.progress, reduced.matches);
+    arrival.position(cam, trip, reduced.matches);
   } else if (g.phase === "reveal") {
     revealBarn(cam, g.barnTime, reduced.matches);
   } else if (g.ride) {

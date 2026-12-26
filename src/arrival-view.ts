@@ -1,4 +1,5 @@
 import * as T from "three";
+import type { Arrival } from "./arrival";
 import { bake, baseMaterial, box, cyl, group, shape } from "./shapes";
 import { gateDistance, roadOffset } from "./departure";
 import { world } from "./yard";
@@ -114,17 +115,22 @@ function cabin(parent: T.Group) {
 // Follow the exit road backwards, then pull left so the passenger's window
 // faces the gate. Ease out the forward motion as the car turns across the lane.
 function onRoad(remaining: number) {
-  const bend = 8;
+  const bend = 6;
   const u = Math.max(0, 1 - remaining / bend);
-  const d = gateDistance + 5.4 + remaining + 3.6 * u * u;
-  return world(roadOffset(d) - 2.25 * u * u, d);
+  const d = gateDistance + remaining + 3.26 * u * u;
+  return world(roadOffset(d) - 1.05 * u * u, d);
 }
 
 export function arrivalView(scene: T.Scene) {
   const car = group(scene);
   car.name = "Back seat";
   const upholstery = cabin(car);
-  function position(camera: T.PerspectiveCamera, t: number, reduced: boolean) {
+  function position(
+    camera: T.PerspectiveCamera,
+    trip: Arrival,
+    reduced: boolean,
+  ) {
+    const t = trip.progress;
     const remaining =
       (t < 0.7 ? 0.83 - t : Math.max(0, 0.96 - t) ** 2 / 0.52) *
       (reduced ? 32 : 54);
@@ -137,14 +143,23 @@ export function arrivalView(scene: T.Scene) {
     upholstery.color.setScalar(1 - motion * 0.19 * Math.max(0, shade));
     const jitter =
       motion * (Math.sin(t * 82) * 0.005 + Math.sin(t * 147) * 0.0026);
-    camera.fov = 64;
+    // Lean closer to the window as the driver points out the faces.
+    const lean = reduced
+      ? 0
+      : T.MathUtils.smoothstep(trip.time, 13.5, 17) *
+        (1 - T.MathUtils.smoothstep(trip.time, 20.5, 24.5));
+    camera.fov = 64 - 4 * lean;
     camera.position
-      .set(0, 1.284 + jitter, 0.047 + 0.16 * (1.85 / camera.aspect - 1))
+      .set(
+        0,
+        1.284 + jitter,
+        0.047 + 0.16 * (1.85 / camera.aspect - 1) - 0.09 * lean,
+      )
       .applyQuaternion(car.quaternion)
       .add(car.position);
     camera.rotation.set(
       -0.104 + jitter * 0.34,
-      0.115 + motion * 0.03 * Math.sin(t * 8),
+      0.115 + motion * 0.03 * Math.sin(t * 8) + 0.073 * lean,
       jitter * 0.44,
       "YXZ",
     );

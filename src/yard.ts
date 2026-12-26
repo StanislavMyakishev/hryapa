@@ -3,13 +3,15 @@ import type { Edition } from "./edition";
 export type Pt = { x: number; z: number };
 export const width = 38,
   depth = 32;
-export const pigBeds = [
+export const bossSpawns = [
   { x: -8, z: 2 },
   { x: 0, z: 0 },
   { x: 8, z: 2 },
 ];
+export const pigstyX = -4;
+export const pigBeds = bossSpawns.map(({ x, z }) => ({ x: x + pigstyX, z }));
 export const trough = {
-  x: -4.7,
+  x: pigstyX - 4.7,
   z: 7.3,
   yaw: -0.14,
   length: 4.3,

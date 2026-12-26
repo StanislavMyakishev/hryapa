@@ -98,9 +98,15 @@ try {
         const target = cam.position.clone().set(barn.x, 3, barn.z).project(cam);
         return (
           scene.getObjectByName("Farm gate")?.visible &&
-          Math.abs(target.x) < 0.4 &&
+          Math.abs(target.x) < 0.55 &&
           Math.abs(target.y) < 0.5 &&
-          target.z < 1
+          target.z < 1 &&
+          game.bs.every((pig) => {
+            const face = cam.position.clone().set(pig.x, 2, pig.z).project(cam);
+            return (
+              Math.abs(face.x) < 0.5 && Math.abs(face.y) < 0.5 && face.z < 1
+            );
+          })
         );
       };
       const { slotRules: rules } = await import(loaded("/src/slots.ts"));
@@ -114,6 +120,12 @@ try {
         advance();
         game.opening = false;
         game.next = game.nextJump = game.nextRoll = game.trio = 100;
+      };
+      // Run the simulation between subtitle cues and render each sampled line.
+      window.watchUntil = (seconds) => {
+        const steps = Math.round((seconds - game.feeding.arrival.time) * 60);
+        for (let i = 0; i < steps - 6; i++) game.step(1 / 60);
+        advance();
       };
       window.atApples = () =>
         Object.assign(game.p, world(0, 5.35), { yaw: -barn.yaw, pitch: -0.3 });
@@ -146,12 +158,18 @@ try {
     await wait(() => rides.length === 1);
     assert(await page.locator("#arrival").isVisible());
     assert(await page.locator("#smoke").isHidden());
-    await page.evaluate(() => advance(16));
-    assert(await page.evaluate(() => onFarmRoad()));
-    assert.match(
-      await page.locator("#dialogue").textContent(),
-      /Taking care of those pigs/,
+    const lineAt = async (seconds, speaker, text) => {
+      await page.evaluate((t) => watchUntil(t), seconds);
+      assert.equal(await page.locator("#speaker").textContent(), speaker);
+      const subtitle = await page.locator("#dialogue").textContent();
+      assert.equal(subtitle.replace(/\s+/g, " "), text);
+    };
+    await lineAt(
+      1.7,
+      "Friend",
+      "Don’t you think your pigs are getting a little too big?",
     );
+    assert(await page.evaluate(() => onFarmRoad()));
     await capture("driver");
     const time = await page.evaluate(() => game.feeding.arrival.time);
     await page.keyboard.press("p");
@@ -160,17 +178,21 @@ try {
     assert.equal(await page.evaluate(() => game.feeding.arrival.time), time);
     await page.evaluate(() => document.getElementById("ok").click());
     await wait(() => rides[0].context.state === "running");
-    await page.evaluate(() => advance(40));
-    assert.match(
-      await page.locator("#dialogue").textContent(),
-      /My little pigs/,
-    );
-    assert.equal(await page.evaluate(() => mornings.length), 0);
+    await lineAt(5, "You", "They’re still growing.");
     await capture("passenger");
-    await page.evaluate(() => advance(35));
+    await lineAt(7.5, "Friend", "That one’s bigger than my car.");
+    await lineAt(10, "You", "That’s the little one.");
+    await lineAt(12, "Friend", "And what’s with their faces?");
+    await lineAt(14, "You", "What about ’em?");
+    await lineAt(16.5, "Friend", "Why do they have human faces?");
+    assert(await page.evaluate(() => facingBarn()));
+    await capture("faces");
+    await lineAt(19, "You", "You know, I never really noticed.");
+    await lineAt(22.5, "You", "They’re the sweetest little pigs in the world.");
+    assert.equal(await page.evaluate(() => mornings.length), 0);
     assert(await page.evaluate(() => facingBarn()));
     await capture("dropoff");
-    await page.evaluate(() => advance(10));
+    await page.evaluate(() => watchUntil(25.2));
     assert.equal(
       await page.locator("#trip-fade").evaluate((el) => el.style.opacity),
       "1",
@@ -222,7 +244,7 @@ try {
     if (mobile) await apples.tap();
     else await page.keyboard.press("e");
     await page.evaluate(() => {
-      Object.assign(game.p, { x: 0, z: 15, yaw: 0, pitch: 0 });
+      Object.assign(game.p, { x: game.bs[1].x, z: 15, yaw: 0, pitch: 0 });
       advance(5);
     });
     assert.equal(await page.evaluate(() => game.feeding.stage), "carry");
@@ -251,7 +273,7 @@ try {
       });
     if (mobile) await moveStick("touchStart");
     await page.evaluate(() => {
-      game.p.z = 8.9;
+      game.p.z = game.bs[1].z + 8.9;
       advance(3);
     });
     assert.equal(await page.evaluate(() => game.feeding.stage), "wake");
@@ -271,7 +293,7 @@ try {
     assert(
       await page.evaluate(() => game.spray.packets.some((drop) => drop.rear)),
     );
-    assert(await page.evaluate(() => game.p.x < -3));
+    assert(await page.evaluate(() => game.p.x < game.bs[1].x - 3));
     if (mobile) await moveStick("touchEnd");
     else await page.keyboard.up("a");
     await capture("ambush");
