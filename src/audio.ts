@@ -210,7 +210,19 @@ export function sound(
       cue(hog, 0, d, level, 7600, 3800, offset, rate, Math.min(0.22, d * 0.34));
     else cue(noise, 0, d, 0.35, 220, 1700, 0, 1, 0.2);
   }
-  if (release && attack === "Rear blast") {
+  if (type === "barn") {
+    // Latch, rolling door runners and the thud against the end stops.
+    cue(noise, 0.27, 0.23, 0.38, 4900, 360);
+    cue(null, 0.29, 0.28, 0.09, 610, 245);
+    cue(noise, 0.4, 2.3, 0.44, 690, 145, 0, 1, 0.62);
+    for (let i = 0; i < 13; i++) {
+      const t = 0.47 + (2.08 * Math.acos(1 - i / 6)) / Math.PI;
+      cue(noise, t, 0.21, 0.14, 1220, 230);
+      cue(null, t, 0.15, 0.045, 110, 63);
+    }
+    cue(noise, 2.65, 0.34, 0.58, 1600, 120);
+    cue(null, 2.65, 0.42, 0.22, 107, 34);
+  } else if (release && attack === "Rear blast") {
     for (let j = 0; j < 14; j++) {
       const t = j * 0.078,
         force = pressure(t);

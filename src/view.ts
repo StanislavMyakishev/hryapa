@@ -9,6 +9,7 @@ import { flight, width, depth } from "./yard";
 import { raster, surface } from "./retro";
 import * as T from "three";
 import { farm, pig } from "./art";
+import { barnInterior, revealBarn } from "./barn";
 import { Vector3 as V } from "three";
 import { revolver } from "./weapon";
 import {
@@ -34,7 +35,9 @@ export const render = new T.WebGLRenderer({
   powerPreference: "high-performance",
 });
 document.body.prepend(render.domElement);
-const { rotor, cover, terrain, snowCover, setWinter } = farm(scene);
+const { rotor, cover, terrain, snowCover, setWinter, setGate, boards } =
+  farm(scene);
+let workshop: ReturnType<typeof barnInterior> | undefined;
 // Draw camera props after the farm so a fence or gate cannot cut either hand in half.
 const foreground = new T.Scene();
 foreground.add(cam);
@@ -451,7 +454,9 @@ function chargedTrace(
 }
 export function draw(g: Game, menu: boolean, dt: number) {
   const p = g.p,
-    t = g.t + g.outro;
+    t = g.t + g.outro + g.barnTime;
+  const afterFight = g.phase === "reveal" || g.phase === "explore";
+  setGate(g.gateOpening);
   avg += 0.04 * (dt - avg);
   if (!menu && avg > 0.038 && scale > 0.68) {
     scale -= 0.1;
@@ -485,7 +490,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
     map.needsUpdate = true;
     dirty = false;
   }
-  dirt.visible = !menu;
+  dirt.visible = !menu && g.phase !== "reveal";
   count = 0;
   earth(g, menu);
   updateCabinet(g, menu);
@@ -496,6 +501,8 @@ export function draw(g: Game, menu: boolean, dt: number) {
     cam.fov = 52;
     cam.position.set(0, 2.52, dst);
     cam.lookAt(0, 3.62, 0);
+  } else if (g.phase === "reveal") {
+    revealBarn(cam, g.barnTime, reduced.matches);
   } else {
     cam.fov = 72;
     const age = g.impact ? t - g.impact.time : 0;
@@ -850,7 +857,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
     bleed(g, dt);
   }
   drawLiquid(g, scale < 0.9 || render.domElement.height < 340);
-  meat.draw(dt);
+  meat.draw(dt, g.phase !== "reveal");
   drops.count = 0;
   for (let i = debris.length - 1; i >= 0; i--) {
     const d = debris[i];
@@ -901,7 +908,15 @@ export function draw(g: Game, menu: boolean, dt: number) {
   snow(dt, render.domElement.height, reduced.matches);
   cam.updateMatrixWorld();
   render.render(scene, cam);
-  if (!menu) {
+  if (afterFight) {
+    workshop ??= barnInterior(boards);
+    workshop.update(reduced.matches ? 0 : g.barnTime);
+    render.autoClear = false;
+    render.shadowMap.enabled = true;
+    render.render(workshop.scene, cam);
+    render.shadowMap.enabled = false;
+    render.autoClear = true;
+  } else if (!menu) {
     render.autoClear = false;
     render.clearDepth();
     render.render(foreground, cam);

@@ -4,6 +4,9 @@ import { Spray, spraying } from "./spray";
 import { HogSlots, type SlotEmitter } from "./slots";
 import {
   type Pt,
+  barnBlocked,
+  local,
+  barn,
   width,
   depth,
   inside,
@@ -14,6 +17,7 @@ import {
 } from "./yard";
 export { type Pt, wall, width, depth } from "./yard";
 export const range = 14;
+export const reveal = { start: 0.4, open: 2.65, end: 4.3 };
 export const reloadTime = 1.28;
 export const jumpMotion = { rise: 14.5, air: 2.38, crouch: 0.56 };
 export const waveSpeed = 15;
@@ -115,8 +119,9 @@ export const offset = (o: Pt, a: number, d: number) => ({
   x: o.x + Math.sin(a) * d,
   z: o.z + Math.cos(a) * d,
 });
-function move(o: Pt, dx: number, dz: number, r: number) {
-  const ok = () => !inside(o, r);
+function move(o: Pt, dx: number, dz: number, r: number, opening?: number) {
+  const ok = () =>
+    opening === undefined ? !inside(o, r) : !barnBlocked(o, r, opening);
   const x = o.x,
     z = o.z;
   o.x = clamp(x + dx, -width + r, width - r);
@@ -142,7 +147,8 @@ export class Game {
   input = controls();
   t = 0;
   outro = 0;
-  phase = "fight";
+  phase: "fight" | "won" | "lost" | "reveal" | "explore" = "fight";
+  barnTime = 0;
   impact: { time: number; distance: number } | null = null;
   trio = 3.9;
   opening = true;
@@ -424,19 +430,54 @@ export class Game {
       this.slots.result?.type !== "heal"
     );
   }
+  get gateOpening() {
+    const u = clamp(
+      (this.barnTime - reveal.start) / (reveal.open - reveal.start),
+      0,
+      1,
+    );
+    return u * u * (3 - 2 * u);
+  }
   step(dt: number) {
-    if (this.phase !== "fight") return;
-    this.t += dt;
+    if (this.phase === "won") {
+      this.stepVictory(dt);
+      if (this.victoryComplete) {
+        this.phase = "reveal";
+        this.event("barn");
+      }
+      return;
+    }
+    if (this.phase === "reveal") {
+      this.barnTime += dt;
+      if (this.barnTime >= reveal.end) this.phase = "explore";
+      return;
+    }
+    if (this.phase !== "fight" && this.phase !== "explore") return;
+    const exploring = this.phase === "explore";
     const p = this.p,
       c = this.input,
       s = Math.sin(p.yaw),
-      f = Math.cos(p.yaw),
-      v = (8.8 * dt) / Math.max(1, Math.hypot(c.x, c.z));
-    move(p, (f * c.x + s * c.z) * v, (s * c.x - f * c.z) * v, 0.38);
+      f = Math.cos(p.yaw);
+    let speed = 8.8;
+    if (exploring) {
+      this.barnTime += dt;
+      const pos = local(p);
+      if (Math.abs(pos.x) < barn.w && Math.abs(pos.z) < barn.h + 1) speed = 3.9;
+    }
+    const v = (speed * dt) / Math.max(1, Math.hypot(c.x, c.z));
+    move(
+      p,
+      (f * c.x + s * c.z) * v,
+      (s * c.x - f * c.z) * v,
+      0.38,
+      exploring ? this.gateOpening : undefined,
+    );
     if (c.jump && !p.y) p.vy = 9;
     c.jump = false;
     p.vy -= 22 * dt;
     p.y = Math.max(0, p.y + p.vy * dt);
+    if (exploring) return;
+    this.t += dt;
     const reloading = p.reload > 0;
     this.advanceTimers(dt);
     if (!reloading) {

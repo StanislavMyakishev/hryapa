@@ -4,6 +4,8 @@
 
 **Classic and Winter Edition · v3.8** — Start on the original farm with three adaptive Jungle DnB tracks, or play in the snow with Pig Bells. Both editions share HOG SPIN and a revolver hand that changes as health falls. [Сравнение версий и управление автоматом](docs/editions.md)
 
+**Inside the barn** — Defeat all three bosses to see the doors slide open. The camera returns to your last position. Follow the gold arrow and walk inside to see the parked motorcycle. Pause to check your time, play again or return to the menu.
+
 **Roll & Pull · v3.7** — Watch for the crouch. The pig shifts its weight, folds its legs, rolls shoulder to shoulder and rocks back onto its hooves. Aim at the moving mouth during the pull. [Watch the roll](previews/roll.mp4)
 
 **Liquid attacks · v3.6** — Dodge the three arcing bursts. The rear jet starts at full pressure, then sputters and falls short. [Mechanics and screenshots](docs/liquid-spray.md)

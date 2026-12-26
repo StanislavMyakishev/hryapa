@@ -685,7 +685,7 @@ function makeTokens(
       const token = (tokens[i] ??= addToken());
       const coin = q.coins[i],
         { anchor, spin, up, sparkle, aura } = token;
-      anchor.visible = coin.cool <= 0;
+      anchor.visible = game.phase === "fight" && coin.cool <= 0;
       if (!anchor.visible) continue;
       anchor.position.set(coin.x, 0, coin.z);
       anchor.rotation.y = -game.p.yaw;
@@ -756,7 +756,7 @@ export function makeHogCabinet(scene: T.Scene) {
     world.visible = !inMenu;
     if (inMenu) return;
     const q = game.slots,
-      t = game.t + game.outro,
+      t = game.t + game.outro + game.barnTime,
       run = q.spin,
       won = q.result && q.result.type !== "miss";
     displays.update(q);

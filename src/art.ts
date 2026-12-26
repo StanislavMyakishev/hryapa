@@ -3,7 +3,7 @@ import { mount } from "./rig";
 import { breadth, skull, grade } from "./retro";
 import * as T from "three";
 import { bake, box, cyl, group, orb, ring, shape, tip } from "./shapes";
-import { barn as shed, width, depth } from "./yard";
+import { barn as shed, width, depth, local } from "./yard";
 let seed = 837;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const ink = 0x221422,
@@ -258,15 +258,12 @@ export function farm(scene: T.Scene) {
     const x = rnd() * 72 - 36,
       z = rnd() * 62 - 31;
     if (Math.abs(x) < 10 && rnd() < 0.7) continue;
-    tip(
-      g,
-      j % 3 ? 0x6b693b : 0x393e25,
-      x,
-      0.13,
-      z,
-      0.045,
-      0.08 + rnd() * 0.39,
-    ).rotation.z = rnd() - 0.5;
+    const height = 0.08 + rnd() * 0.39,
+      lean = rnd() - 0.5;
+    const q = local({ x, z });
+    if (Math.abs(q.x) < shed.w && Math.abs(q.z) < shed.h) continue;
+    tip(g, j % 3 ? 0x6b693b : 0x393e25, x, 0.13, z, 0.045, height).rotation.z =
+      lean;
   }
   for (let n = 0; n < 27; n++) {
     const x = n * 3 - 40;
@@ -290,8 +287,13 @@ export function farm(scene: T.Scene) {
   roof.rotation.copy(barn.rotation);
   roof.scale.copy(barn.scale);
   const lumber = group(barn);
-  box(lumber, 0xab8063, 0, 3, 0, 11, 6, 9);
+  const gate = shed.gate / barn.scale.x;
+  const wing = 5.5 - gate;
+  box(lumber, 0xab8063, 0, 3, -4.4, 11, 6, 0.2);
+  box(lumber, 0xab8063, 0, 5.25, 4.4, gate * 2, 1.5, 0.2);
   for (const d of [-1, 1]) {
+    box(lumber, 0xab8063, 5.4 * d, 3, 0, 0.2, 6, 9);
+    box(lumber, 0xab8063, (gate + wing / 2) * d, 3, 4.4, wing, 6, 0.2);
     for (let j = 0; j < 21; j++)
       box(barn, 0x35281d, d * 5.52, 3, j * 0.44 - 4.4, 0.05, 6, 0.037);
     for (let j = 0; j < 4; j++) {
@@ -312,8 +314,6 @@ export function farm(scene: T.Scene) {
         0.044,
       ).rotation.z = -d * 0.46;
     box(barn, 0x302a20, d * 5.56, 0.26, 0, 0.2, 0.52, 9.12);
-    box(lumber, 0x835038, 1.34 * d, 2.25, 4.72, 2.65, 4.5, 0.1);
-    box(barn, 0x26211b, d * 0.19, 2.1, 4.91, 0.145, 0.42, 0.13);
   }
   box(barn, 0x241d19, 0, 6.27, 4.6, 1.62, 1.55, 0.17);
   for (let j = -3; j <= 3; j++)
@@ -338,14 +338,15 @@ export function farm(scene: T.Scene) {
   shade.position.set(shed.x + 0.45, 0.015, shed.z - 0.5);
   scene.add(shade);
 
-  for (let j = -5; j <= 5; j++) box(barn, 0x312c26, j, 3, 4.55, 0.09, 6, 0.1);
-  box(barn, 0x48212a, 0, 2.3, 4.62, 5.6, 4.6, 0.2);
+  for (let j = -5; j <= 5; j++) {
+    const h = Math.abs(j) < gate ? 1.5 : 6;
+    box(barn, 0x312c26, j, 6 - h / 2, 4.54, 0.09, h, 0.1);
+  }
   for (let s of [-1, 1]) {
     box(roof, 0xdbe8ed, s * 3, 7.53, 0, 7.1, 0.19, 10.12).rotation.z =
       -s * 0.46;
     box(barn, 0x303636, s * 3, 7.23, 0, 7, 0.45, 10).rotation.z = -s * 0.46;
-    box(barn, ivory, 0, 2.31, 4.77, 0.23, 7, 0.18).rotation.z = s * 0.87;
-    box(barn, ivory, s * 2.83, 2.4, 4.79, 0.26, 4.8, 0.18);
+    box(barn, ivory, s * 2.83, 2.4, 4.83, 0.26, 4.8, 0.18);
   }
   box(barn, ivory, 0, 4.78, 4.78, 6, 0.25, 0.18);
   for (let j = 0; j < 9; j++)
@@ -365,20 +366,48 @@ export function farm(scene: T.Scene) {
   cyl(g, 0x746e60, 43, 5, 0, 3, 10);
   tip(g, ink, 43, 11, 0, 3.5, 2);
   for (let j = 1; j < 10; j++) cyl(g, 0x47483e, 43, j, 0, 3.08, 0.067);
-  for (let j = 0; j < 120; j++)
-    box(
-      barn,
-      j % 2 ? 0x665748 : 0x382e22,
-      rnd() * 10 - 5,
-      rnd() * 5 + 1,
-      4.52,
-      0.045,
-      rnd() * 2,
-      0.044,
-    );
+  for (let j = 0; j < 120; j++) {
+    const x = rnd() * 10 - 5,
+      y = rnd() * 5 + 1,
+      h = rnd() * 2;
+    if (Math.abs(x) < gate && y - h / 2 < 4.5) continue;
+    box(barn, j % 2 ? 0x665748 : 0x382e22, x, y, 4.52, 0.045, h, 0.044);
+  }
   barn.remove(lumber);
   bake(barn);
   barn.add(lumber);
+  // Only the two leaves move. Each carries its own half of the white X.
+  const doors = [-1, 1].map((side) => {
+    const leaf = group(barn, 0, 0, 4.56);
+    const center = (side * gate) / 2;
+    for (let j = 0; j < 7; j++) {
+      const x = (side * gate * (j + 0.5)) / 7;
+      box(leaf, j % 2 ? 0x98482c : 0x803827, x, 2.27, 0, gate / 7, 4.54, 0.13);
+      box(leaf, 0x48212a, x - gate / 14, 2.27, 0.066, 0.025, 4.54, 0.01);
+    }
+    for (const dir of [-1, 1]) {
+      box(
+        leaf,
+        ivory,
+        center,
+        2.26 + dir * 1.1,
+        0.098,
+        0.17,
+        3.45,
+        0.065,
+      ).rotation.z = -side * dir * 0.88;
+      box(leaf, ivory, center, 2.26 + dir * 2.18, 0.092, gate, 0.16, 0.054);
+    }
+    box(leaf, 0x422c21, side * 0.036, 2.27, 0.07, 0.072, 4.54, 0.06);
+    box(leaf, 0x26211b, side * 0.19, 1.68, 0.14, 0.105, 0.42, 0.13);
+    bake(leaf);
+    return (open: number) => {
+      leaf.position.x = side * gate * open;
+    };
+  });
+  const setGate = (opening: number) => {
+    for (const slide of doors) slide(opening);
+  };
   bake(g);
   bake(rotor);
   bake(cover);
@@ -398,5 +427,5 @@ export function farm(scene: T.Scene) {
   const rim = new T.DirectionalLight(0xffefde, 1.35);
   rim.position.set(6, 7, -12);
   scene.add(rim);
-  return { rotor, cover, terrain, snowCover, setWinter };
+  return { rotor, cover, terrain, snowCover, setWinter, setGate, boards };
 }

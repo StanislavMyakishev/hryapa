@@ -1,5 +1,6 @@
 import { type Game, names, reloadTime, waveSpeed, waveLags } from "./sim";
 import { slotRules } from "./slots";
+import { barn, local, world } from "./yard";
 
 const $ = (id: string) => document.getElementById(id)!;
 const label = (id: string, value: string) => {
@@ -103,7 +104,27 @@ $("bosses").innerHTML = names
       '</span><div class="bar"><i></i></div></div>',
   )
   .join("");
+const gate = world(0, barn.h + 0.6);
+function barnGuide({ p }: Game) {
+  const guide = $("barn-guide");
+  const q = local(p);
+  const dx = gate.x - p.x,
+    dz = gate.z - p.z;
+  const distance = Math.hypot(dx, dz);
+  guide.hidden =
+    distance < 3 || (Math.abs(q.x) < barn.w && Math.abs(q.z) < barn.h);
+  if (guide.hidden) return;
+  guide.querySelector("span")!.style.transform =
+    "rotate(" + (Math.atan2(dx, -dz) - p.yaw) + "rad)";
+  guide.querySelector("b")!.textContent =
+    "BARN · " + Math.round(distance) + "m";
+}
 export function hud(g: Game, touch: boolean, hit: number, notice: number) {
+  const panel = $("hud");
+  if (panel.dataset.phase !== g.phase) panel.dataset.phase = g.phase;
+  if (g.phase === "reveal") return;
+  if (g.phase === "explore") return barnGuide(g);
+  $("barn-guide").hidden = true;
   meters(g);
   slotHud(g, touch);
   const p = g.p;

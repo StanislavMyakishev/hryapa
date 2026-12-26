@@ -1,7 +1,7 @@
 import { rollPose, rollTime, contacts } from "../src/roll";
 import { deflect } from "../src/remains";
 import { Vector3 } from "three";
-import { world, barn, inside, blocked, acidPath } from "../src/yard";
+import { world, local, barn, inside, blocked, acidPath } from "../src/yard";
 import { test, expect } from "@playwright/test";
 import { landingKick, Game, zone, wall } from "../src/sim";
 for (const order of ["012", "021", "102", "120", "201", "210"])
@@ -64,6 +64,98 @@ test("open yard and solid barn", () => {
   expect(blocked(world(7.1, 10), world(7.1, -10))).toBe(false);
   expect(blocked(world(6.99, 10), world(6.99, -10))).toBe(true);
 });
+
+function winAtBarn() {
+  const g = new Game();
+  Object.assign(g.p, world(0, barn.h + 3), { yaw: -barn.yaw, pitch: -0.19 });
+  g.t = 42;
+  for (const boss of g.bs) g.damage(boss, boss.hp);
+  g.bs[2].time = 0;
+  g.damage(g.bs[2], 1, true);
+  return g;
+}
+
+function waitForExplore(g: Game) {
+  const phases = [g.phase];
+  const pose = () => [g.p.x, g.p.y, g.p.z, g.p.yaw, g.p.pitch];
+  const original = pose();
+  for (let i = 0; i < 900 && g.phase !== "explore"; i++) {
+    g.step(1 / 60);
+    if (phases.at(-1) !== g.phase) phases.push(g.phase);
+    if (pose().some((v, j) => v !== original[j]))
+      throw Error(`Player moved during ${g.phase} on frame ${i}`);
+  }
+  expect(phases).toEqual(["won", "reveal", "explore"]);
+}
+
+test("the barn opens automatically without moving the player or restarting combat", () => {
+  const g = winAtBarn();
+  const { x, z, ammo } = g.p;
+  g.event = (name) => {
+    expect(name).not.toBe("shot");
+  };
+  g.slots.coins[0] = { x, z, high: false, cool: 0 };
+  Object.assign(g.input, { fire: true, z: 1, jump: true });
+  expect(g.gateOpening).toBe(0);
+  waitForExplore(g);
+  expect(g.gateOpening).toBe(1);
+  g.input.z = 0;
+  g.input.fire = true;
+  for (let i = 0; i < 120; i++) g.step(1 / 60);
+  expect(g.t).toBe(42);
+  expect(g.slots.wallet).toBe(0);
+  expect(g.p.ammo).toBe(ammo);
+});
+
+// Follow a barn-local route with the same forward input as a human player.
+function walkTo(g: Game, x: number, z: number) {
+  const target = world(x, z);
+  g.input.z = 1;
+  for (let i = 0; i < 240; i++) {
+    const dx = target.x - g.p.x,
+      dz = target.z - g.p.z;
+    if (Math.hypot(dx, dz) < 0.1) break;
+    g.p.yaw = Math.atan2(dx, -dz);
+    g.step(1 / 60);
+  }
+  g.input.z = 0;
+  return local(g.p);
+}
+
+test("walk through the doors, circle the parked motorcycle and leave again", () => {
+  const g = winAtBarn();
+  waitForExplore(g);
+  for (const [x, z] of [
+    [0, 2.4],
+    [-3.2, 2.4],
+    [-3.2, -2.4],
+    [3.2, -2.4],
+    [3.2, 2.4],
+    [0, 2.4],
+    [0, barn.h + 2],
+  ]) {
+    const p = walkTo(g, x, z);
+    expect(Math.hypot(p.x - x, p.z - z)).toBeLessThan(0.1);
+  }
+});
+
+test("the motorcycle and walls stay solid and a new fight closes the barn", () => {
+  const g = winAtBarn();
+  waitForExplore(g);
+  const front = walkTo(g, 0, 0);
+  expect(front.z).toBeLessThan(barn.h);
+  expect(front.z).toBeGreaterThan(0.5);
+  walkTo(g, 3.2, 2.4);
+  expect(walkTo(g, barn.w + 1, 2.4).x).toBeLessThan(barn.w);
+  walkTo(g, 3.2, -2.4);
+  expect(walkTo(g, 0, -barn.h - 1).z).toBeGreaterThan(-barn.h);
+  const replay = new Game();
+  expect(replay.phase).toBe("fight");
+  expect(replay.gateOpening).toBe(0);
+  Object.assign(replay.p, world(0, barn.h + 3));
+  expect(walkTo(replay, 0, 2.4).z).toBeGreaterThan(barn.h);
+});
+
 test("roof intercepts low acid while a high lob clears the ridge", () => {
   const a = world(0, -16),
     b = world(0, 16);

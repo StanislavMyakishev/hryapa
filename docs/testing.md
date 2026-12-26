@@ -28,7 +28,7 @@ Run `npm run build` first for the offline and production tests. For checks marke
 | `node tests/editions.mjs` | Dev only | Desktop and touch Classic launch, music and snow isolation, coin pickup, E and SPIN controls, pause, healing, lightning, a single voice line for simultaneous kills and silence from that voice after restarting in Winter. Inspect `/tmp/hryapa-*.png`. |
 | `node tests/roll.mjs` | Dev only | Measure hoof and body clearance, knee movement and reset. Inspect front and side captures in `/tmp/roll37-*.png`. |
 | `node tests/liquid.mjs` | Dev only | Capture the triple spray and compare jet speed at full pressure and cutoff. Inspect `spray-front.png`, `spray-side.png`, `spray-floor.png`, `rear-pressure.png`, `rear-tail.png` and `rear-runoff.png`. |
-| `node tests/death.mjs` | Dev only | Three cries, 36 pieces per kill, delayed victory, clean replay and one music loop. Inspect `burst34.png`, `settled34.png` and `death34.webm`. |
+| `node tests/death.mjs` | Dev only | Three cries, 36 pieces per kill, automatic door opening, pause, camera return, walking inside, clean replay and one music loop. Inspect `burst34.png`, `settled34.png`, `death34.webm` and `barn-*.png`. |
 
 For a deployed site, use the [production checks](../README.md#deploy). Setting `GAME_URL` on an individual browser test overrides its default target. The editions, death, roll and liquid tests import development modules and need the dev server.
 

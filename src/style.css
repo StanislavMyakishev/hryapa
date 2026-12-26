@@ -263,6 +263,44 @@ small {
 #stick {
   pointer-events: auto;
 }
+#hud[data-phase="reveal"] > :not(#pause),
+#hud[data-phase="explore"] > :not(#touch, #pause, #barn-guide),
+#hud[data-phase="explore"] #touch button:not(#jump) {
+  display: none !important;
+}
+#hud[data-phase="reveal"] {
+  background: linear-gradient(
+    #0b0806 8%,
+    transparent 8%,
+    transparent 92%,
+    #0b0806 92%
+  );
+}
+@media (pointer: fine) {
+  #hud[data-phase="reveal"] #pause {
+    display: none;
+  }
+}
+#barn-guide {
+  position: absolute;
+  top: max(4vh, env(safe-area-inset-top));
+  left: max(2.4vw, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  line-height: 1;
+  background: #180f0bd9;
+  color: #ffd75a;
+  padding: 0.18em 0.5em;
+  font-size: clamp(18px, 3.8vh, 30px);
+  text-shadow: var(--cast);
+}
+#barn-guide span {
+  font: bold 0.85em monospace;
+}
+#barn-guide b {
+  font-weight: normal;
+}
 #leftAlive {
   position: absolute;
   left: max(2.4vw, env(safe-area-inset-left));

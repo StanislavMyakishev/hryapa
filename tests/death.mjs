@@ -74,14 +74,20 @@ try {
     g.p.z = 10;
     g.p.pitch = 0.08;
     window.advance(1);
-    window.parts = (await import(loaded("/src/view.ts"))).scene.children.find(
+    const { scene, cam } = await import(loaded("/src/view.ts"));
+    window.cam = cam;
+    window.yard = await import(loaded("/src/yard.ts"));
+    window.parts = scene.children.find(
       (m) =>
         m.isInstancedMesh &&
         m.geometry.type === "IcosahedronGeometry" &&
         m.instanceMatrix.count === 108,
     );
   });
-  await p.waitForFunction(() => window.loops === 1, null, { polling: 100, timeout: 90000 });
+  await p.waitForFunction(() => window.loops === 1, null, {
+    polling: 100,
+    timeout: 90000,
+  });
   await p.evaluate(() => {
     window.recorder.start();
     g.damage(g.bs[1], 160);
@@ -110,18 +116,59 @@ try {
     3,
   );
   assert.equal(await p.locator("body").getAttribute("data-state"), "play");
+  const playerView = await p.evaluate(() => cam.position.toArray());
+  const phase = () => p.locator("#hud").getAttribute("data-phase");
   await p.evaluate(() => advance(26));
-  assert.equal(await p.locator("body").getAttribute("data-state"), "won");
-  await p.waitForFunction(() => window.loops === 0, null, { polling: 100, timeout: 90000 });
+  assert.equal(await phase(), "reveal");
+  assert(await p.locator("#panel").isHidden());
+  assert.notDeepEqual(
+    await p.evaluate(() => cam.position.toArray()),
+    playerView,
+  );
+  await p.waitForFunction(() => window.loops === 0, null, {
+    polling: 100,
+    timeout: 90000,
+  });
+  await p.evaluate(() => advance(12));
+  const gap = await p.evaluate(() => g.gateOpening);
+  assert(gap > 0 && gap < 1);
+  await p.screenshot({ path: "/tmp/barn-opening.png" });
+  await p.keyboard.press("p");
+  await p.evaluate(() => advance(5));
+  assert.equal(await p.evaluate(() => g.gateOpening), gap);
   await p.evaluate(() => {
     document.querySelector("#ok").click();
+    advance(25);
+  });
+  await p.screenshot({ path: "/tmp/barn-reveal.png" });
+  await p.evaluate(() => advance(6));
+  assert.equal(await phase(), "explore");
+  assert.deepEqual(await p.evaluate(() => cam.position.toArray()), playerView);
+  assert.equal(await p.evaluate(() => loops), 0);
+  assert(await p.locator("#panel").isHidden());
+  assert(await p.locator("#barn-guide").isVisible());
+  await p.evaluate(() => {
+    Object.assign(g.p, yard.world(0, 8), { yaw: -yard.barn.yaw, pitch: 0.05 });
+  });
+  await p.keyboard.down("w");
+  await p.evaluate(() => advance(8));
+  await p.keyboard.up("w");
+  assert(await p.evaluate(() => yard.local(g.p).z < yard.barn.h));
+  assert(await p.locator("#barn-guide").isHidden());
+  await p.screenshot({ path: "/tmp/barn-interior.png" });
+  await p.keyboard.press("p");
+  assert(await p.locator("#restart").isVisible());
+  await p.evaluate(() => {
+    document.querySelector("#restart").click();
     advance(2);
   });
+  assert.equal(await phase(), "fight");
+  assert.equal(await p.evaluate(() => g.gateOpening), 0);
   assert.equal(await p.evaluate(() => parts.count), 0);
   assert.equal(await p.evaluate(() => loops), 1);
   assert.deepEqual(errors, []);
   console.log(
-    "Three screams and explosions, delayed win, clean replay, one loop passed",
+    "Three kills, automatic barn sequence, pause, return, walk inside and clean replay passed",
   );
 } finally {
   await browser.close();
