@@ -10,6 +10,22 @@ npm run test:all
 
 On Linux machines missing browser libraries, use `npx playwright install --with-deps chromium webkit`. The full runner needs WebGL 2, local loopback ports and a writable `/tmp`. It builds the game, runs the simulation, starts a Vite preview for the production tests and finally starts a dev server for the instrumented sequences. It closes the servers when the tests finish. Screenshots and recordings go to `/tmp` and can be overwritten by the next run.
 
+## Continuous integration
+
+The build job runs `npm run build` and `npm test` every time. Three parallel jobs share its hosted and offline builds. The final `test` check requires the build and every browser suite to succeed. A new push to the same PR cancels the previous run.
+
+To reproduce a single job locally, run `npm run build` and then one of these commands.
+
+| Command | Coverage |
+| --- | --- |
+| `node scripts/test-all.mjs controls` | Desktop and touch controls, offline sky and mobile WebKit |
+| `node scripts/test-all.mjs combat` | Shooting, poses, menu captures, winter audio, wounds and roll |
+| `node scripts/test-all.mjs campaign` | Liquid attacks, death, barn exit and both editions |
+
+On a PR, a suite can reuse a previous success only when its input key matches exactly. The key covers the built files, runner image, architecture, Node and npm versions, and all tracked files except the root README, Markdown in `docs/` and the other suites' browser entry points. Editing `tests/poses.mjs` invalidates combat. Editing game code, assets, the lockfile or shared test tools invalidates all three. The cache holds a success marker for each suite. Deployment always uses the current run's build.
+
+Use **Re-run all jobs** to force a fresh run. Pushes to `main`, manual runs and local `npm run test:all` also run every suite from scratch. Register each new browser scenario in [browser-suites.mjs](../scripts/browser-suites.mjs). CI checks for missing or duplicate entries before starting the browser jobs.
+
 ## Run one check
 
 Run `npm run build` first for the offline and production tests. For checks marked preview, start `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort` in another terminal. For the editions, wounds, liquid, roll and death sequences, use `npm run dev -- --host 127.0.0.1 --port 5181 --strictPort`.
