@@ -120,11 +120,11 @@ export function healingBottle(camera: T.Camera) {
 }
 
 // Drive the six chamber lights and arcs independently of the left hand.
-export function chargedBarrel(gun: T.Group, barrel: T.Group) {
+export function chargedBarrel(gun: T.Group) {
   // Blue porcelain inlays, a copper conductor, charged cartridge heads and
   // two writhing arcs from the hammer to the muzzle, attached to the gun.
   const plates = group(gun),
-    caps = group(barrel);
+    caps = group(gun);
   const aqua = 0x70f6ff,
     blue = 0x0979fd,
     white = 0xe0ffff;
@@ -225,7 +225,14 @@ export function chargedBarrel(gun: T.Group, barrel: T.Group) {
     attr.needsUpdate = true;
   }
 
-  return (power: number, ammo: number, t: number, reduced: boolean) => {
+  return (
+    barrel: T.Group,
+    power: number,
+    ammo: number,
+    t: number,
+    reduced: boolean,
+  ) => {
+    if (caps.parent !== barrel) barrel.add(caps);
     plates.visible = caps.visible = arcs.visible = power > 0;
     if (power <= 0) return;
     // Two soft pulses in the last two seconds, tied to the gameplay clock.

@@ -1,3 +1,4 @@
+import { classicRevolver } from "./classic-revolver";
 import { armory } from "./holiday";
 import * as T from "three";
 import { bake, baseMaterial, box, cyl, group, ring } from "./shapes";
@@ -5,16 +6,13 @@ import { makeGrip } from "./grip";
 import { chargedBarrel, healingBottle } from "./rewards";
 import { clamp, reloadTime, type Game } from "./sim";
 
-export function revolver(cam: T.Camera) {
-  const arm = group(cam),
-    g = group(arm);
+function winterRevolver(g: T.Group, cylinder: T.Group) {
   const steel = 0x282725,
     light = 0x655f59;
   box(g, 0x622c22, 0, -0.095, 0.045, 0.083, 0.19, 0.088).rotation.x = -0.37;
   box(g, steel, 0, 0.007, -0.14, 0.083, 0.087, 0.43);
   box(g, light, 0, 0.056, -0.12, 0.05, 0.01, 0.39);
   box(g, 0xff5023, 0, 0.072, -0.317, 0.014, 0.026, 0.032);
-  const cylinder = group(arm, 0, -0.013, 0);
   for (let i = 0; i < 3; i++)
     cyl(
       cylinder,
@@ -95,10 +93,24 @@ export function revolver(cam: T.Camera) {
   metal.roughness = 0.38;
   bake(g, metal);
   bake(cylinder, metal);
-  const switchGun = armory(arm),
-    pistol = g;
+}
+
+function model(arm: T.Group, name: string, build: typeof winterRevolver) {
+  const root = group(arm);
+  root.name = name;
+  const cylinder = group(root, 0, -0.013, 0);
+  cylinder.name = "Cylinder";
+  build(group(root), cylinder);
+  return { root, cylinder };
+}
+
+export function revolver(cam: T.Camera) {
+  const arm = group(cam);
+  const classic = model(arm, "Classic revolver", classicRevolver);
+  const winter = model(arm, "Winter revolver", winterRevolver);
+  const switchGun = armory(arm);
   const updateGrip = makeGrip(arm);
-  const charge = chargedBarrel(arm, cylinder);
+  const charge = chargedBarrel(arm);
   const drink = healingBottle(cam);
   let lowered = 0;
   function pose(
@@ -111,9 +123,11 @@ export function revolver(cam: T.Camera) {
     const { p, slots } = g;
     const gun = g.night?.gun ?? 0;
     switchGun(gun);
-    pistol.visible = cylinder.visible = !gun;
+    classic.root.visible = g.edition === "classic";
+    winter.root.visible = g.edition === "winter" && !gun;
+    const { cylinder } = classic.root.visible ? classic : winter;
     updateGrip(p.hp);
-    charge(gun ? 0 : slots.power, p.ammo, t, reduced);
+    charge(cylinder, gun ? 0 : slots.power, p.ammo, t, reduced);
     drink(slots.result, p.hp, reduced);
     // Keep the reels in view, but immediately raise the gun when firing.
     const goal = Number(slots.focused(p) && p.cd < 0.1);
