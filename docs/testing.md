@@ -30,7 +30,7 @@ Run `npm run build` first for the offline and production tests. For checks marke
 | `MOBILE=1 node tests/liquid.mjs` | Dev only | Inspect the liquid captures in landscape with touch controls. |
 | `node tests/roll.mjs` | Dev only | Measure hoof and body clearance, knee movement and reset. Inspect front and side captures in `/tmp/roll37-*.png`. |
 | `node tests/liquid.mjs` | Dev only | Capture the triple spray and compare jet speed at full pressure and cutoff. Inspect `spray-front.png`, `spray-side.png`, `spray-floor.png`, `rear-pressure.png`, `rear-tail.png` and `rear-runoff.png`. |
-| `node tests/death.mjs` | Dev only | Three cries, 36 pieces per kill, delayed victory, clean replay and one music loop. Inspect `burst34.png`, `settled34.png` and `death34.webm`. |
+| `node tests/death.mjs` | Dev only | Three cries, blackout, the outdoor Santa reveal, 144 pieces after four kills, delayed victory, clean replay and one music loop. Check `santa40.png`. Inspect `burst34.png`, `settled34.png` and `death34.webm`. |
 
 For a deployed site, use the [production checks](../README.md#deploy). Setting `GAME_URL` on an individual browser test overrides its default target. The editions, death, roll and liquid tests import development modules and need the dev server.
 

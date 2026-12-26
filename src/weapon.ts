@@ -1,3 +1,4 @@
+import { armory } from "./holiday";
 import * as T from "three";
 import { bake, baseMaterial, box, cyl, group, ring } from "./shapes";
 import { makeGrip } from "./grip";
@@ -94,6 +95,8 @@ export function revolver(cam: T.Camera) {
   metal.roughness = 0.38;
   bake(g, metal);
   bake(cylinder, metal);
+  const switchGun = armory(arm),
+    pistol = g;
   const updateGrip = makeGrip(arm);
   const charge = chargedBarrel(arm, cylinder);
   const drink = healingBottle(cam);
@@ -106,8 +109,11 @@ export function revolver(cam: T.Camera) {
     reduced: boolean,
   ) {
     const { p, slots } = g;
+    const gun = g.night?.gun ?? 0;
+    switchGun(gun);
+    pistol.visible = cylinder.visible = !gun;
     updateGrip(p.hp);
-    charge(slots.power, p.ammo, t, reduced);
+    charge(gun ? 0 : slots.power, p.ammo, t, reduced);
     drink(slots.result, p.hp, reduced);
     // Keep the reels in view, but immediately raise the gun when firing.
     const goal = Number(slots.focused(p) && p.cd < 0.1);
@@ -128,6 +134,12 @@ export function revolver(cam: T.Camera) {
       0.222 + load * 0.28,
       -0.035 + load * 0.86 - kick * 0.077,
     );
+    if (gun === 1)
+      arm.rotation.x -= Math.sin(Math.PI * clamp(p.cd / 0.47, 0, 1)) * 1.36;
+    if (gun >= 4)
+      arm.rotation.x +=
+        Math.sin(Math.PI * clamp(p.cd / (gun === 4 ? 1.23 : 0.86), 0, 1)) *
+        0.68;
     cylinder.rotation.z =
       ((6 - p.ammo - clamp(p.cd / 0.15, 0, 1)) * Math.PI) / 3 + load * 2;
     cylinder.position.x = -0.136 * clamp(load * 2 - 0.48, 0, 1);

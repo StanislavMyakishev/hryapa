@@ -78,10 +78,13 @@ try {
       (m) =>
         m.isInstancedMesh &&
         m.geometry.type === "IcosahedronGeometry" &&
-        m.instanceMatrix.count === 108,
+        m.instanceMatrix.count === 144,
     );
   });
-  await p.waitForFunction(() => window.loops === 1, null, { polling: 100, timeout: 90000 });
+  await p.waitForFunction(() => window.loops === 1, null, {
+    polling: 100,
+    timeout: 90000,
+  });
   await p.evaluate(() => {
     window.recorder.start();
     g.damage(g.bs[1], 160);
@@ -110,9 +113,29 @@ try {
     3,
   );
   assert.equal(await p.locator("body").getAttribute("data-state"), "play");
+  assert.equal(await p.evaluate(() => g.night.stage), "quiet");
+  await p.evaluate(() => advance(40));
+  assert.equal(await p.evaluate(() => g.night.stage), "santa");
+  await p.evaluate(() => {
+    const b = g.bs[1];
+    Object.assign(g.p, { x: b.x, z: b.z + 14, yaw: 0, pitch: 0.16 });
+    b.face = 0;
+    advance(2);
+  });
+  await p.screenshot({ path: "/tmp/santa40.png" });
+  await p.evaluate(() => {
+    g.damage(g.bs[1], 320);
+    advance(7);
+    g.damage(g.bs[1], 1, true);
+    advance(5);
+  });
+  assert.equal(await p.evaluate(() => parts.count), 144);
   await p.evaluate(() => advance(26));
   assert.equal(await p.locator("body").getAttribute("data-state"), "won");
-  await p.waitForFunction(() => window.loops === 0, null, { polling: 100, timeout: 90000 });
+  await p.waitForFunction(() => window.loops === 0, null, {
+    polling: 100,
+    timeout: 90000,
+  });
   await p.evaluate(() => {
     document.querySelector("#ok").click();
     advance(2);
@@ -121,7 +144,7 @@ try {
   assert.equal(await p.evaluate(() => loops), 1);
   assert.deepEqual(errors, []);
   console.log(
-    "Three screams and explosions, delayed win, clean replay, one loop passed",
+    "Three kills, Santa reveal and fourth explosion, delayed win, clean replay, one loop passed",
   );
 } finally {
   await browser.close();

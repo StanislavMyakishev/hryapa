@@ -1,3 +1,4 @@
+import { guns } from "./night";
 import { type Game, names, reloadTime, waveSpeed, waveLags } from "./sim";
 import { slotRules } from "./slots";
 
@@ -105,6 +106,17 @@ $("bosses").innerHTML = names
   .join("");
 export function hud(g: Game, touch: boolean, hit: number, notice: number) {
   meters(g);
+  const n = g.night,
+    santa = n?.stage === "santa";
+  $("arsenal").hidden = !n;
+  if (n) {
+    label("arsenal", guns[n.gun].toUpperCase() + " ›");
+    if (n.gun && !g.p.reload)
+      label(
+        "rounds",
+        n.gun === 2 ? n.barrels + " / 2" : n.gun === 3 ? n.meat + " MEAT" : "∞",
+      );
+  }
   slotHud(g, touch);
   const p = g.p;
   label("leftAlive", "PIGS " + g.bs.filter((b) => !b.dead).length);
@@ -117,12 +129,14 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
   let danger = "";
   for (const b of g.bs) {
     const item = $("bosses").children[b.i] as HTMLElement;
+    item.hidden = !!santa && b.i !== 1;
     const bar = item.querySelector("i")!;
     item.style.opacity = b.dead ? ".38" : "1";
-    bar.style.width = b.hp / 1.6 + "%";
+    bar.style.width = b.hp / (santa ? 3.2 : 1.6) + "%";
     bar.style.background = b.level ? "#ff5337" : "";
     item.firstElementChild!.textContent =
-      names[b.i] + (b.dead ? " ×" : b.level ? " ⚡" : "");
+      (santa ? "Santa Hryapa" : names[b.i]) +
+      (b.dead ? " ×" : b.level ? " ⚡" : "");
     if (
       !b.dead &&
       b.act !== "Idle" &&
@@ -148,7 +162,7 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
             ? "High jump"
             : "Leap · Move away"
           : b.act === "Roll"
-            ? names[b.i] + " · Roll & pull · Back away"
+            ? (santa ? "Santa" : names[b.i]) + " · Roll & pull · Back away"
             : b.act === "Shockwave"
               ? arrival !== null && arrival < 0.56
                 ? "Ground wave · Jump"
@@ -157,5 +171,8 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
     }
     if (!b.dead && b.act === "Finish") danger = "Hit the red target";
   }
-  label("warning", danger);
+  label(
+    "warning",
+    n?.stage === "quiet" ? "Listen…" : n?.freeze ? "FROZEN" : danger,
+  );
 }

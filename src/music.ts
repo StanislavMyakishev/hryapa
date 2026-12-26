@@ -237,6 +237,14 @@ export class BattleMusic {
     }
   }
 
+  winterPitch(low: boolean) {
+    if (this.loop)
+      this.loop.playbackRate.setTargetAtTime(
+        low ? 0.76 : 1,
+        this.ctx.currentTime,
+        0.45,
+      );
+  }
   private async playWinter() {
     const revision = this.revision;
     try {
@@ -247,7 +255,17 @@ export class BattleMusic {
       const source = (this.loop = this.ctx.createBufferSource());
       source.buffer = data;
       source.loop = true;
-      source.connect(this.output);
+      // Added grit and low-end punch on the original Pig Bells loop.
+      const drive = this.ctx.createWaveShaper(),
+        bass = this.ctx.createBiquadFilter();
+      drive.curve = Float32Array.from(
+        { length: 512 },
+        (_, j) => Math.tanh((j / 255.5 - 1) * 1.8) * 0.72,
+      );
+      bass.type = "lowshelf";
+      bass.frequency.value = 130;
+      bass.gain.value = 2;
+      source.connect(drive).connect(bass).connect(this.output);
       source.start();
     } catch (error) {
       if (revision === this.revision)

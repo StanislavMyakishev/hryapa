@@ -16,6 +16,7 @@ class Node {
   outputs: Node[] = [];
   connect(other: Node, channel = 0) {
     this.outputs[channel] = other;
+    return other;
   }
   disconnect() {
     this.outputs = [];
@@ -59,6 +60,9 @@ function setup(channels = 2) {
       name: new TextDecoder().decode(data),
     }),
     createGain: () => new Node(),
+    createWaveShaper: () => new Node(),
+    createBiquadFilter: () =>
+      Object.assign(new Node(), { frequency: { value: 0 } }),
     createChannelSplitter: () => new Node(),
     createBufferSource: () => {
       const node = new Source();
