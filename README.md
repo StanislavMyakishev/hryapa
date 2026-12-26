@@ -2,6 +2,8 @@
 
 [**Play on Cloudflare Pages**](https://triple-trouble-piglets.pages.dev/) · [Game concept](docs/concept.md) · [Assets and credits](src/assets/README.md) · [Testing](docs/testing.md)
 
+**Wounds and retro splashes · v3.9** — Bullet holes follow moving skin and stay until death. Bleeding tapers off over 8–12 seconds. Both editions use stepped droplets and pixelated stains. Press C or tap the cigarette below Pause to light up. A direct vomit or rear jet hit puts it out, even during damage immunity. Smoking is cosmetic and you can relight after the hiss.
+
 **Classic and Winter Edition · v3.8** — Start on the original farm with three adaptive Jungle DnB tracks, or play in the snow with Pig Bells. Both editions share HOG SPIN and a revolver hand that changes as health falls. [Сравнение версий и управление автоматом](docs/editions.md)
 
 **Roll & Pull · v3.7** — Watch for the crouch. The pig shifts its weight, folds its legs, rolls shoulder to shoulder and rocks back onto its hooves. Aim at the moving mouth during the pull. [Watch the roll](previews/roll.mp4)
@@ -24,6 +26,7 @@ A single-player WebGL 2 shooter for desktop and landscape phones. Contains graph
 | Aim | Mouse, right drag or arrows | Drag on the right |
 | Shoot | Left click or hold | Press Fire and drag to track |
 | Reload | R | Reload |
+| Light cigarette | C or cigarette button | Cigarette button |
 | Jump | Space | Jump |
 | Spin at the machine | E | SPIN |
 | Pause | P or Escape | Pause button |

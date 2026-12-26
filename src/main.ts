@@ -1,4 +1,6 @@
 import "./style.css";
+import { splodge } from "./pixels";
+import { drawSmoke } from "./smoke";
 import {
   endAudio,
   pauseAudio,
@@ -34,12 +36,25 @@ smear.width = 900;
 smear.height = 480;
 $("shade").after(smear);
 const ink = smear.getContext("2d")!;
-function splat(color: string, light = false) {
+function splat(color: string, light = false, liquid = false) {
   ink.clearRect(0, 0, 900, 480);
   for (let i = 0; i < (light ? 32 : 94); i++) {
     const x = (i % 2 ? 70 : 830) + (Math.random() - 0.5) * 410,
       y = Math.random() * 480,
       r = Math.random() ** 3 * (light ? 13 : 44) + 1;
+    if (liquid) {
+      splodge(ink, x, y, r, color, 4);
+      if (r > 14)
+        splodge(
+          ink,
+          x - 4,
+          y - r * 0.46,
+          r * 0.19,
+          color === "#888609ce" ? "#daca45a0" : "#cf8a4180",
+          4,
+        );
+      continue;
+    }
     ink.fillStyle = color;
     ink.beginPath();
     ink.ellipse(x, y, r, r * 0.79, 0, 0, 7);
@@ -108,8 +123,8 @@ function event(name: string, x = 0, y = 0, z = 0, id = -1) {
     notice = 0;
     $("notice").textContent = "";
   }
-  if (name === "drenched") splat("#888609ce");
-  if (name === "soiled") splat("#6b3809db");
+  if (name === "drenched") splat("#888609ce", false, true);
+  if (name === "soiled") splat("#6b3809db", false, true);
   if (name === "ouch") splat("#780901cd");
   if (!mute) sound(name, g, x, id >= 0 ? id : y, z, y);
 }
@@ -150,7 +165,7 @@ function mode(s: Screen) {
   const guide = touch
     ? "Left pad to move · Drag right to aim · Hold FIRE and drag to shoot"
     : "WASD to move · Mouse or arrows to aim · Hold left click to fire<br>Space to jump · R to reload · Esc to pause";
-  const help = `<p>${guide}</p>
+  const help = `<p>${guide} · ${touch ? "Tap the cigarette" : "C"} to smoke</p>
     <p><strong>Break the gold spots</strong> within ${range} m for extra damage. Hit the final red target to win.</p>
     <p>Back away from rolls, jump waves and dodge rear blasts. The barn blocks lasers and spray. Acid can clear its roof.</p>
     <p><strong>HOG SPIN</strong> · Collect ${slotRules.cost} coins. Jump for raised coins. Follow the arrow to the machine left of the barn doors.
@@ -210,6 +225,15 @@ for (const [id, next] of [
   button.onfocus = () => setEdition(next);
   button.onpointerleave = button.onblur = () => setEdition(edition);
 }
+$("smoke").onpointerdown = (e) => {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (state === "play") g.smoke();
+};
+$("smoke").onclick = (e) => {
+  if (state === "play" && e.detail === 0) g.smoke();
+};
 function spin() {
   if (state === "play") g.trySpin();
 }
@@ -261,6 +285,7 @@ document.onkeydown = (e) => {
   keys.add(e.code);
   if (!e.repeat && e.code === "Space") g.input.jump = true;
   if (e.code === "KeyR") g.input.reload = true;
+  if (!e.repeat && e.code === "KeyC") g.smoke();
   if (!e.repeat && e.code === "KeyE") spin();
 };
 document.onkeyup = (e) => keys.delete(e.code);
@@ -341,6 +366,7 @@ function frame(now: number) {
       acc -= 1 / 60;
     }
     hud(g, touch, hit, notice);
+    drawSmoke(g);
     if (g.victoryComplete) mode("won");
     else if (g.phase === "lost") mode("lost");
   } else if (state === "menu" || state === "how") g.t += dt;

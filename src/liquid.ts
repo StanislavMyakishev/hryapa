@@ -1,21 +1,18 @@
+import { pixelDrop } from "./pixels";
 import * as T from "three";
 import { outlet, spraying } from "./spray";
 import type { Game } from "./sim";
 
-const olive = 0x9a9616,
-  foam = 0xe0ca4a;
+const olive = 0x999418,
+  foam = 0xd3c741;
 const up = new T.Vector3(0, 1, 0);
 export function liquid(
   scene: T.Scene,
   stain: (x: number, z: number, color: string, size: number) => void,
 ) {
   const mesh = new T.InstancedMesh(
-    new T.IcosahedronGeometry(1, 1),
-    new T.MeshStandardMaterial({
-      roughness: 0.22,
-      metalness: 0.035,
-      flatShading: false,
-    }),
+    pixelDrop(),
+    new T.MeshBasicMaterial({ vertexColors: true }),
     1450,
   );
   mesh.frustumCulled = false;
@@ -53,7 +50,7 @@ export function liquid(
     for (const b of g.bs) {
       if (b.dead || !spraying(b)) continue;
       const m = outlet(b),
-        olive = b.act === "Rear blast" ? 0x794019 : 0x9a9616;
+        olive = b.act === "Rear blast" ? 0x784018 : 0x999418;
       if (b.time < 0 && b.time > -1.05) {
         const u = Math.min(1, -b.time),
           drip = (g.t * 2 + b.i * 0.28) % 1;
@@ -64,8 +61,8 @@ export function liquid(
     }
     const last: ((typeof g.spray.packets)[number] | undefined)[] = [];
     for (const q of g.spray.packets) {
-      const olive = q.rear ? 0x794019 : 0x9a9616,
-        foam = q.rear ? 0xc38b44 : 0xe0ca4a,
+      const olive = q.rear ? 0x784018 : 0x999418,
+        foam = q.rear ? 0xc68538 : 0xd3c741,
         sludge = q.rear ? 0x411d0b : 0x68600c;
       const age = g.t - q.born,
         k = q.seed,
@@ -138,7 +135,7 @@ export function liquid(
         m.y + dy * 0.5,
         m.z + dz * 0.5,
         q.r * 0.88,
-        q.rear ? 0x794019 : olive,
+        q.rear ? 0x784018 : olive,
         Math.hypot(dx, dy, dz) * 0.62,
         dx,
         dy,
@@ -146,8 +143,8 @@ export function liquid(
       );
     }
     for (const q of g.spray.contacts) {
-      const olive = q.rear ? 0x794019 : 0x9a9616,
-        foam = q.rear ? 0xc38b44 : 0xe0ca4a,
+      const olive = q.rear ? 0x784018 : 0x999418,
+        foam = q.rear ? 0xc68538 : 0xd3c741,
         sludge = q.rear ? 0x411d0b : 0x68600c;
       const age = g.t - q.time;
       if (q.kind === "player") continue;

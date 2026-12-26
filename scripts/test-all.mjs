@@ -34,7 +34,7 @@ try {
 const dev = await createServer({ server: { host, port: 0 } });
 try {
   await dev.listen();
-  for (const name of ["roll", "liquid", "death", "editions"])
+  for (const name of ["wounds", "roll", "liquid", "death", "editions"])
     await run("tests/" + name + ".mjs", [], {
       GAME_URL: dev.resolvedUrls.local[0],
     });

@@ -210,7 +210,14 @@ export function sound(
       cue(hog, 0, d, level, 7600, 3800, offset, rate, Math.min(0.22, d * 0.34));
     else cue(noise, 0, d, 0.35, 220, 1700, 0, 1, 0.2);
   }
-  if (release && attack === "Rear blast") {
+  if (type === "hiss") {
+    cue(noise, 0, 0.54, 0.42, 10500, 1800);
+    cue(noise, 0.055, 0.17, 0.22, 3500, 400);
+  } else if (type === "lighter") {
+    cue(noise, 0, 0.052, 0.39, 7500, 500);
+    cue(noise, 0.08, 0.096, 0.32, 9200, 1700);
+    cue(noise, 0.13, 0.54, 0.14, 2200, 640);
+  } else if (release && attack === "Rear blast") {
     for (let j = 0; j < 14; j++) {
       const t = j * 0.078,
         force = pressure(t);

@@ -1,6 +1,6 @@
 {
   "name": "hryapa",
-  "version": "3.8.0",
+  "version": "3.9.0",
   "description": "Triple Trouble · Three Piglets, a single-player WebGL boss fight",
   "scripts": {
     "test": "playwright test tests/sim.spec.ts tests/slots.spec.ts tests/weapon.spec.ts tests/music.spec.ts",

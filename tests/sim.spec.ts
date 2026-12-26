@@ -401,10 +401,12 @@ test("sidestepping after release dodges the locked trajectory", () => {
 for (const rear of [false, true])
   test((rear ? "rear jet" : "mouth spray") + " splashes against cover", () => {
     const { g, b, step } = sprayFixture(rear);
+    g.smoke();
     Object.assign(b, world(0, -12));
     Object.assign(g.p, world(0, 9));
     b.face = barn.yaw + (rear ? Math.PI : 0);
     step(66);
+    expect(g.litAt).toBe(0);
     expect(g.spray.contacts.some((q) => q.kind === "barn")).toBe(true);
     expect(g.p.hp).toBe(100);
   });
@@ -499,3 +501,25 @@ test("mouth remains hittable at all four roll contacts", () => {
     expect(b.armor).toBe(2);
   }
 });
+
+for (const rear of [false, true])
+  test(
+    (rear ? "rear jet" : "vomit") +
+      " puts out a cigarette once during damage immunity",
+    () => {
+      const { g, step } = sprayFixture(rear);
+      const events: string[] = [];
+      g.event = (name) => events.push(name);
+      g.p.ifr = 3;
+      g.smoke();
+      g.smoke();
+      step(65);
+      expect(events.filter((n) => n === "lighter")).toHaveLength(1);
+      expect(events.filter((n) => n === "hiss")).toHaveLength(1);
+      expect(g.litAt).toBe(-Infinity);
+      expect(g.p.hp).toBe(100);
+      step(45);
+      g.smoke();
+      expect(g.litAt).toBe(g.t);
+    },
+  );

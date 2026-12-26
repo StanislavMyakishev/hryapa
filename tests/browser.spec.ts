@@ -73,6 +73,10 @@ for (const touch of [false, true])
       await page.locator("#ok").click();
       await expect(page.locator("#ammo")).toHaveText("6 / 6");
       await expect(fullscreen).toBeHidden();
+      if (touch) await page.locator("#smoke").tap();
+      else await page.keyboard.press("c");
+      await expect(page.locator("#ember")).toBeVisible();
+      await expect(page.locator("#smoke")).toHaveAttribute("data-lit", "true");
       await page.keyboard.press("f");
       expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(
         false,
@@ -127,6 +131,7 @@ for (const touch of [false, true])
         "data-edition",
         "classic",
       );
+      await expect(page.locator("#ember")).toBeHidden();
       await expect(page.locator("#coins")).toHaveText("0 / 3");
       await expect(page.locator("#ammo")).toHaveText("6 / 6");
       expect(errors).toEqual([]);

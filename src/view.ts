@@ -1,6 +1,7 @@
 import type { Edition } from "./edition";
 import { makeHogCabinet } from "./cabinet";
 import { contacts, rollPose } from "./roll";
+import { splodge } from "./pixels";
 import { liquid } from "./liquid";
 import { spraying } from "./spray";
 import { snowfall } from "./winter";
@@ -185,11 +186,56 @@ export const ready = Promise.all(actors.map((a) => a.rig.ready));
 const original = actors.map((a) =>
   a.mesh.geometry.getAttribute("color").array.slice(),
 );
-// Each outlet follows a vertex of the animated skin until the flow subsides.
+// A small cutout with a dark cavity, torn rim and wet lower edge.
+const cut = document.createElement("canvas");
+cut.width = cut.height = 24;
+const brush = cut.getContext("2d")!;
+for (let y = 0; y < 24; y++)
+  for (let x = 0; x < 24; x++) {
+    const r = Math.hypot(x - 11.5, y - 11.5) + Math.sin(x * 27 + y * 17) * 1.48;
+    if (r > 10.2) continue;
+    brush.fillStyle =
+      r < 5
+        ? "#160305"
+        : r < 7
+          ? "#600008"
+          : y > 13 && r < 8.5
+            ? "#e0422e"
+            : "#910e12";
+    brush.fillRect(x, y, 1, 1);
+  }
+const cutMap = surface(new T.CanvasTexture(cut));
+cutMap.colorSpace = T.SRGBColorSpace;
+const holes = new T.InstancedMesh(
+  new T.PlaneGeometry(1, 1),
+  new T.MeshBasicMaterial({
+    map: cutMap,
+    alphaTest: 0.4,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  }),
+  64,
+);
+holes.name = "Bullet holes";
+holes.frustumCulled = false;
+holes.count = 0;
+scene.add(holes);
+const patch = new T.Object3D(),
+  triangle = new T.Triangle();
+function sampleTriangle(skin: T.Mesh, indices: number[]) {
+  skin.getVertexPosition(indices[0], triangle.a);
+  skin.getVertexPosition(indices[1], triangle.b);
+  skin.getVertexPosition(indices[2], triangle.c);
+  return triangle;
+}
 const leaks: {
   id: number;
   skin: T.Mesh;
   vertex: number;
+  indices: number[];
+  weights: T.Vector3;
+  size: number;
   age: number;
   next: number;
   duration: number;
@@ -200,20 +246,43 @@ function bleed(g: Game, dt: number) {
   for (let j = leaks.length - 1; j >= 0; j--) {
     const w = leaks[j];
     w.age += dt;
-    if (g.bs[w.id].dead || w.age > w.duration) {
+    if (g.bs[w.id].dead) {
       leaks.splice(j, 1);
       continue;
     }
+    const tri = sampleTriangle(w.skin, w.indices);
+    const start = new V()
+      .addScaledVector(tri.a, w.weights.x)
+      .addScaledVector(tri.b, w.weights.y)
+      .addScaledVector(tri.c, w.weights.z)
+      .applyMatrix4(w.skin.matrixWorld);
+    const out = tri.getNormal(new V());
+    if (!out.lengthSq()) out.copy(w.out);
+    out.applyNormalMatrix(new T.Matrix3().getNormalMatrix(w.skin.matrixWorld));
+    patch.position.copy(start).addScaledVector(out, 0.016);
+    const tangent = tri.b
+      .clone()
+      .sub(tri.a)
+      .transformDirection(w.skin.matrixWorld);
+    if (tangent.lengthSq())
+      patch.quaternion.setFromRotationMatrix(
+        new T.Matrix4().makeBasis(
+          tangent,
+          new V().crossVectors(out, tangent),
+          out,
+        ),
+      );
+    else patch.quaternion.setFromUnitVectors(new V(0, 0, 1), out);
+    patch.scale.setScalar(w.size);
+    patch.updateMatrix();
+    holes.setMatrixAt(holes.count++, patch.matrix);
+    if (w.age >= w.duration) continue;
     const pressure = 1 - w.age / w.duration;
-    const start = w.skin.localToWorld(
-      w.skin.getVertexPosition(w.vertex, new V()),
-    );
-    const out = w.out.clone().transformDirection(w.skin.matrixWorld);
-    const radius = 0.017 * Math.sqrt(pressure);
+    const radius = 0.048 * Math.sqrt(pressure);
     const mid = start.clone().addScaledVector(out, 0.045 + 0.066 * pressure);
     mid.y -= 0.03;
     const tip = mid.clone().addScaledVector(out, 0.044 * pressure);
-    tip.y -= 0.09 + 0.18 * pressure + 0.04 * Math.sin(w.age * 28);
+    tip.y -= 0.045 + 0.34 * pressure ** 2 + 0.04 * Math.sin(w.age * 28);
     line(start, mid, 0x640004, radius * 1.35);
     const neck = mid.clone().lerp(tip, 0.64);
     neck.x += Math.sin(w.age * 12 + w.vertex) * 0.009;
@@ -228,7 +297,7 @@ function bleed(g: Game, dt: number) {
       radius * (1.1 + Math.max(0, 1 - (w.next - w.age) * 8) * 0.6),
     ).scale.y *= 1.44;
     if (w.age >= w.next && debris.length < 256) {
-      w.next = w.age + 0.071 + 0.18 * (1 - pressure);
+      w.next = w.age + 0.092 + 0.86 * (1 - pressure) ** 2;
       debris.push({
         p: tip,
         v: out.multiplyScalar(0.44 * pressure).add(new V(0, -1.15, 0)),
@@ -253,6 +322,7 @@ export function mark(
     toward = target.clone().sub(cam.position).normalize();
   ray.set(cam.position, toward);
   const body = pivot.getObjectByName("hog") as T.SkinnedMesh;
+  body.computeBoundingSphere();
   const hit = ray.intersectObjects([mesh, body], false)[0];
   const skin = (hit?.object ?? mesh) as T.Mesh;
   const point = hit?.point ?? target;
@@ -271,14 +341,21 @@ export function mark(
       idx = j;
     }
   }
-  if (leaks.length >= 8) leaks.shift();
+  // Store barycentric coordinates so the hole follows skinning and facial morphs.
+  const indices = candidates ?? [idx, idx, idx];
+  const weights =
+    sampleTriangle(skin, indices).getBarycoord(p, new V()) ?? new V(1, 0, 0);
+  if (leaks.length >= holes.instanceMatrix.count) leaks.shift();
   leaks.push({
     id,
     skin,
     vertex: idx,
+    indices,
+    weights,
+    size: critical ? 0.43 : 0.34,
     age: 0,
     next: 0.086,
-    duration: critical ? 2.45 : 1.75,
+    duration: critical ? 12 : 8,
     out: toward.negate().transformDirection(skin.matrixWorld.clone().invert()),
   });
   if (skin !== mesh) return point;
@@ -356,7 +433,21 @@ function stain(x: number, z: number, c: string, size: number) {
   dirty = true;
 }
 const meat = remains(scene, stain);
-const drawLiquid = liquid(scene, stain);
+const drawLiquid = liquid(scene, (x, z, c, size) => {
+  const u = 512 + (x * 512) / width,
+    v = 512 + (z * 512) / depth;
+  splodge(paint, u, v, size * 0.82, c, 2);
+  for (let j = 0; j < 10; j++)
+    splodge(
+      paint,
+      u + size * Math.sin(j * 4) * 1.3,
+      v + size * Math.cos(j * 7) * 1.1,
+      Math.random() * size * 0.34,
+      c,
+      2,
+    );
+  dirty = true;
+});
 const exploded = new Set<number>();
 export function burst(
   x: number,
@@ -845,9 +936,11 @@ export function draw(g: Game, menu: boolean, dt: number) {
     obj(circle, 0x85e015, q.x, 0.035, q.z, 2.05, clamp(q.life, 0, 0.91));
     obj(ring, 0xeaff45, q.x, 0.052, q.z, 2.05);
   }
+  holes.count = 0;
   if (!menu && leaks.length) {
     for (const a of actors) a.root.updateMatrixWorld(true);
     bleed(g, dt);
+    holes.instanceMatrix.needsUpdate = true;
   }
   drawLiquid(g, scale < 0.9 || render.domElement.height < 340);
   meat.draw(dt);

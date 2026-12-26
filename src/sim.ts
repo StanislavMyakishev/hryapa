@@ -143,6 +143,18 @@ export class Game {
   t = 0;
   outro = 0;
   phase = "fight";
+  litAt = -Infinity;
+  wetAt = -Infinity;
+  smoke() {
+    if (
+      this.phase !== "fight" ||
+      Number.isFinite(this.litAt) ||
+      this.t - this.wetAt < 0.6
+    )
+      return;
+    this.litAt = this.t;
+    this.event("lighter");
+  }
   impact: { time: number; distance: number } | null = null;
   trio = 3.9;
   opening = true;
@@ -686,7 +698,15 @@ export class Game {
         dt,
         this.t,
         p,
-        (rear) => this.hurt(rear ? 15 : 10, rear ? "soiled" : "drenched"),
+        (rear) => {
+          // Contact matters even while the player's damage cooldown is active.
+          if (Number.isFinite(this.litAt)) {
+            this.litAt = -Infinity;
+            this.wetAt = this.t;
+            this.event("hiss");
+          }
+          this.hurt(rear ? 15 : 10, rear ? "soiled" : "drenched");
+        },
         (x, z) => this.event("splash", x, 0, z),
       );
     this.pools = this.pools.filter((q) => (q.life -= dt) > 0);
