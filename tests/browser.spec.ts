@@ -25,12 +25,16 @@ for (const touch of [false, true])
       const fullscreen = page.locator("#fullscreen");
       await expect(fullscreen).toBeVisible();
       const subtitle = page.locator(".violent");
+      const piglets = page.locator(".classic-subtitle");
       await expect(subtitle).toBeVisible();
+      await expect(piglets).toBeHidden();
       if (!touch) {
         await page.locator("#classic").hover();
         await expect(subtitle).toBeHidden();
+        await expect(piglets).toBeVisible();
         await page.locator("#start").hover();
         await expect(subtitle).toBeVisible();
+        await expect(piglets).toBeHidden();
         await page.locator("#classic").focus();
         await expect(subtitle).toBeHidden();
         await page.keyboard.press("Tab");
@@ -221,6 +225,7 @@ for (const touch of [false, true])
       await page.locator("#back").click();
       await expect(classic).toBeVisible();
       await expect(subtitle).toBeHidden();
+      await expect(piglets).toBeVisible();
       expect(errors).toEqual([]);
       await page.close();
     },
