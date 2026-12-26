@@ -11,6 +11,20 @@ const brass = 0xd89548,
   bronze = 0x884a28;
 const quarter = Math.PI / 2;
 
+// Draw in firing order from the end of the buffer. As the cylinder turns
+// one sixth of a turn, the next live round lines up with the hammer.
+export const chambers = Array.from({ length: 6 }, (_, i) => {
+  const angle = ((i + 2) * Math.PI) / 3;
+  return { x: 50 * Math.cos(angle), y: 50 * Math.sin(angle) };
+});
+
+export function showRounds(mesh: T.Mesh, count: number) {
+  const geo = mesh.geometry;
+  const perRound =
+    (geo.index ?? geo.attributes.position).count / chambers.length;
+  geo.setDrawRange(0, count * perRound);
+}
+
 // Long fine scratches on blued steel, broader grain on the walnut stock.
 // Keep the two finishes in separate halves of one small texture.
 function finish() {
@@ -170,20 +184,13 @@ function frame(g: T.Group) {
   box(g, steel, 0, 67, -24, 42, 4, 210);
   box(g, oxide, 0, 69, -23, 20, 2, 203);
   box(g, iron, 0, -88, -30, 38, 17, 187);
-  box(g, iron, 0, -80, 68, 29, 34, 30);
-  box(g, steel, 0, -12, 78, 31, 122, 10);
-  box(g, iron, 0, -10, 84, 23, 116, 5);
-  // A small brass snout echoes the carving over the farm gate.
-  disc(g, oxide, 0, -12, 87, 18, 16);
-  disc(g, gold, 0, -11, 88, 15, 12);
-  disc(g, brass, 0, -13, 89, 14, 10);
-  for (const s of [-1, 1]) {
-    disc(g, oxide, s * 6, -12, 90, 3.8, 5.4);
-    box(g, edge, 14 * s, -12, 83, 2, 114, 2);
-  }
-  for (const y of [-44, 18]) {
-    disc(g, edge, 0, y, 87, 6);
-    box(g, oxide, 0, y, 88, 8, 2, 1).rotation.z = 0.58;
+  const bridge = group(g, -10);
+  box(bridge, iron, 0, -84, 68, 19, 34, 30);
+  box(bridge, steel, 0, -12, 78, 19, 122, 10);
+  box(bridge, iron, 0, -10, 84, 14, 116, 5);
+  for (const y of [-43, 13]) {
+    disc(bridge, edge, 0, y, 87, 4.5);
+    box(bridge, oxide, 0, y, 88, 6, 2, 1).rotation.z = 0.58;
   }
   for (const s of [-1, 1]) {
     box(g, edge, 16 * s, 74, 9, 10, 12, 22);
@@ -191,9 +198,9 @@ function frame(g: T.Group) {
     box(g, brass, 16 * s, 76, 21.5, 6, 5, 1.5);
   }
   // Hammer spur and coarse thumb serrations.
-  box(g, steel, 0, 55, 81, 23, 59, 22).rotation.x = 0.27;
-  box(g, iron, 0, 56, 93, 13, 52, 4).rotation.x = 0.27;
-  const spur = group(g, 0, 80, 89);
+  box(bridge, steel, 0, 55, 81, 17, 59, 22).rotation.x = 0.27;
+  box(bridge, iron, 0, 56, 93, 11, 52, 4).rotation.x = 0.27;
+  const spur = group(bridge, 0, 80, 89);
   spur.rotation.x = 0.16;
   box(spur, steel, 0, 0, 0, 32, 12, 37);
   box(spur, edge, 0, 4, 19, 32, 3, 2);
@@ -208,7 +215,7 @@ function frame(g: T.Group) {
   const wood = new T.BoxGeometry();
   const uv = wood.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i) - 1);
-  const handle = group(g, 0, -110, 53);
+  const handle = group(g, 0, -126, 53);
   handle.rotation.x = -0.37;
   box(handle, iron, 0, -32, 0, 73, 104, 84);
   for (const s of [-1, 1]) {
@@ -221,7 +228,7 @@ function frame(g: T.Group) {
   box(handle, iron, 0, -90, 0, 85, 9, 91);
 }
 
-function drum(g: T.Group) {
+function drum(g: T.Group, rounds: T.Group) {
   turned(g, steel, 0, 0, 36, [-108, 78], [-86, 78, 11], [3, 78, 11], [30, 78]);
   // Raised bands sit just proud of the two ends of the fluted drum.
   for (const z of [-117, 40]) {
@@ -240,24 +247,32 @@ function drum(g: T.Group) {
   }
   turned(g, oxide, 0, 0, 12, [-131, 0], [-131, 75]);
   turned(g, steel, 0, 0, 12, [54, 75], [57, 70], [57, 0]);
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI) / 3,
-      x = 50 * Math.cos(a),
-      y = 50 * Math.sin(a);
-    // Recesses, cartridge rims and primers align with the powered inlays.
-    disc(g, oxide, x, y, 58, 22);
-    pin(g, brass, x, y, 64, 18, 13).rotation.x = quarter;
-    disc(g, gold, x, y, 71, 16);
-    disc(g, bronze, x, y, 72, 9);
-    disc(g, edge, x, y, 73, 6);
+  // Extractor spindle exposed when the cylinder opens.
+  pin(g, oxide, 0, 0, 61, 13, 8).rotation.x = quarter;
+  disc(g, steel, 0, 0, 66, 9);
+  disc(g, iron, 0, 0, 67, 5);
+  for (const { x, y } of chambers) {
+    // Keep the bevel and dark bore visible after the brass disappears.
+    turned(g, iron, x, y, 8, [57.5, 22], [60, 19], [60, 17], [58, 15]);
+    disc(g, 0x0e0b0c, x, y, 58, 17);
+    pin(rounds, brass, x, y, 64, 18, 13).rotation.x = quarter;
+    disc(rounds, gold, x, y, 71, 16);
+    disc(rounds, bronze, x, y, 72, 9);
+    disc(rounds, edge, x, y, 73, 6);
   }
 }
 
-export function classicRevolver(body: T.Group, cylinder: T.Group) {
+export function makeRevolver(arm: T.Group) {
+  const pistol = group(arm);
+  pistol.name = "Revolver";
+  const body = group(pistol);
+  const cylinder = group(pistol, 0, -0.013, 0);
+  cylinder.name = "Cylinder";
   const metal = finish();
+  const rounds = new T.Group();
   frame(body);
-  drum(cylinder);
-  for (const part of [body, cylinder]) {
+  drum(cylinder, rounds);
+  function finishPart(part: T.Group) {
     const mesh = bake(part, metal);
     const { uv, color } = mesh.geometry.attributes;
     for (let i = 0; i < uv.count; i++) {
@@ -268,5 +283,16 @@ export function classicRevolver(body: T.Group, cylinder: T.Group) {
       }
     }
     mesh.geometry.scale(0.001, 0.001, 0.001);
+    return mesh;
   }
+  finishPart(body);
+  finishPart(cylinder);
+  const cartridges = finishPart(rounds);
+  cartridges.name = "Cartridges";
+  cylinder.add(cartridges);
+  const yoke = group(pistol, 0, -0.06, -0.115);
+  box(yoke, iron, -0.5, 0, 0, 1, 0.024, 0.03);
+  box(yoke, steel, -0.5, 0.009, 0.015, 1, 0.004, 0.002);
+  bake(yoke, metal);
+  return { pistol, cylinder, cartridges, yoke };
 }

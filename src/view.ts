@@ -16,6 +16,7 @@ import { keepScene, lookDown } from "./keepsake";
 import { photoTexture } from "./photo";
 import { Vector3 as V } from "three";
 import { revolver } from "./weapon";
+import { smokingHand } from "./smoking";
 import {
   landingKick,
   waveSpeed,
@@ -60,6 +61,7 @@ foreground.add(cam);
 for (const child of scene.children)
   if (child instanceof T.Light) foreground.add(child.clone());
 const weapon = revolver(cam);
+let smoke: ReturnType<typeof smokingHand> | undefined;
 const snow = snowfall(snowCover);
 const updateCabinet = makeHogCabinet(scene);
 const flare = new T.PointLight(0xffac59, 0, 4);
@@ -650,6 +652,8 @@ export function draw(g: Game, menu: boolean, dt: number) {
       cam.rotation.x = T.MathUtils.lerp(p.pitch, -1.53, lookDown(g.keepTime));
     }
     weapon.pose(g, t, dt, kick, reduced.matches);
+    if (g.cigarette) smoke ??= smokingHand(cam);
+    smoke?.(g, reduced.matches);
     const { arm } = weapon;
     const flash =
       (!gun || gun === 2) && shotAge < 0.066 ? 1 - shotAge / 0.067 : 0;

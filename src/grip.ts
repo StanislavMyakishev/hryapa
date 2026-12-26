@@ -20,10 +20,96 @@ const section = (): Section => ({
 });
 const vec = ([x, y, z]: T.Vector3Tuple | Ring) => new T.Vector3(x, y, z);
 
+export type HandPose = {
+  fingers: T.Vector3Tuple[][];
+  // Optional finger motion, applied to skin, nail and bone together.
+  flex?: (finger: number, point: T.Vector3) => void;
+};
+
+const gunPose: HandPose = {
+  fingers: [
+    [
+      [40, -91, 128],
+      [54, -80, 9],
+      [51, -83, -49],
+      [19, -90, -67],
+      [-15, -88, -53],
+    ],
+    [
+      [48, -109, 132],
+      [57, -114, 21],
+      [28, -116, -18],
+      [-41, -115, -8],
+      [-55, -112, 54],
+    ],
+    [
+      [45, -125, 137],
+      [55, -147, 43],
+      [30, -148, -5],
+      [-41, -149, 7],
+      [-56, -144, 69],
+    ],
+    [
+      [32, -141, 144],
+      [48, -175, 65],
+      [26, -175, 17],
+      [-39, -176, 23],
+      [-53, -171, 75],
+    ],
+    [
+      [6, -103, 139],
+      [-34, -83, 106],
+      [-58, -75, 80],
+      [-65, -75, 49],
+      [-60, -85, 18],
+    ],
+  ],
+};
+
+export const bottlePose: HandPose = {
+  fingers: [
+    [
+      [40, -91, 128],
+      [59, -65, 56],
+      [57, -56, 6],
+      [12, -56, -30],
+      [-36, -54, -21],
+    ],
+    [
+      [48, -109, 132],
+      [66, -98, 48],
+      [55, -91, 2],
+      [5, -91, -35],
+      [-43, -91, -14],
+    ],
+    [
+      [45, -125, 137],
+      [63, -128, 52],
+      [53, -125, 0],
+      [6, -125, -35],
+      [-48, -124, -9],
+    ],
+    [
+      [32, -141, 144],
+      [57, -158, 65],
+      [58, -154, 12],
+      [12, -154, -31],
+      [-38, -153, -20],
+    ],
+    [
+      [6, -103, 139],
+      [-33, -78, 91],
+      [-57, -69, 76],
+      [-68, -67, 47],
+      [-65, -67, 18],
+    ],
+  ],
+};
+
 // The hand, tendons and skeleton all share the revolver's local coordinate frame.
 // Dimensions below are in millimetres. Joint centers stay fixed while the grip thins.
 
-export function makeGrip(root: T.Group, bottle = false) {
+export function makeGrip(root: T.Group, pose: HandPose = gunPose) {
   const skin = section(),
     bone = section(),
     cord = section();
@@ -181,82 +267,10 @@ export function makeGrip(root: T.Group, bottle = false) {
   );
   // Each finger has its own metacarpal, bent proximal/middle/distal phalanges
   // and a continuous outer pad. The index reaches around the trigger.
-  const fingers: T.Vector3Tuple[][] = bottle
-    ? [
-        [
-          [40, -91, 128],
-          [59, -65, 56],
-          [57, -56, 6],
-          [12, -56, -30],
-          [-36, -54, -21],
-        ],
-        [
-          [48, -109, 132],
-          [66, -98, 48],
-          [55, -91, 2],
-          [5, -91, -35],
-          [-43, -91, -14],
-        ],
-        [
-          [45, -125, 137],
-          [63, -128, 52],
-          [53, -125, 0],
-          [6, -125, -35],
-          [-48, -124, -9],
-        ],
-        [
-          [32, -141, 144],
-          [57, -158, 65],
-          [58, -154, 12],
-          [12, -154, -31],
-          [-38, -153, -20],
-        ],
-        [
-          [6, -103, 139],
-          [-33, -78, 91],
-          [-57, -69, 76],
-          [-68, -67, 47],
-          [-65, -67, 18],
-        ],
-      ]
-    : [
-        [
-          [40, -91, 128],
-          [54, -80, 9],
-          [51, -83, -49],
-          [19, -90, -67],
-          [-15, -88, -53],
-        ],
-        [
-          [48, -109, 132],
-          [57, -114, 21],
-          [28, -116, -18],
-          [-41, -115, -8],
-          [-55, -112, 54],
-        ],
-        [
-          [45, -125, 137],
-          [55, -147, 43],
-          [30, -148, -5],
-          [-41, -149, 7],
-          [-56, -144, 69],
-        ],
-        [
-          [32, -141, 144],
-          [48, -175, 65],
-          [26, -175, 17],
-          [-39, -176, 23],
-          [-53, -171, 75],
-        ],
-        [
-          [6, -103, 139],
-          [-34, -83, 106],
-          [-58, -75, 80],
-          [-65, -75, 49],
-          [-60, -85, 18],
-        ],
-      ];
+  const { fingers, flex: bend } = pose;
+  const starts: number[][] = [];
   for (const [i, pts] of fingers.entries()) {
+    starts.push([skin.xyz.length, bone.xyz.length]);
     const r = [17, 18.5, 17, 14.8, 22][i],
       last = pts.length - 1;
     const rings: Ring[] = [];
@@ -289,7 +303,7 @@ export function makeGrip(root: T.Group, bottle = false) {
       }
     }
     tube(skin, rings, i === 4 ? 0xffb98a : 0xeea176, 8, 0.4, false, "finger");
-    if (i > 0 && (!bottle || i === 4)) {
+    if ((i > 0 && pose === gunPose) || i === 4) {
       const [x, y, z] = pts[last];
       const thumb = i === 4;
       const nail = (
@@ -331,6 +345,23 @@ export function makeGrip(root: T.Group, bottle = false) {
     geo.setAttribute("uv", new T.Float32BufferAttribute(part.uv, 2));
     geo.setIndex(part.tri);
     geo.computeVertexNormals();
+    if (bend && part !== cord) {
+      const offset = new Float32Array(part.xyz.length);
+      const v = new T.Vector3();
+      const start = starts.map((s) => s[part === skin ? 0 : 1]);
+      start.push(offset.length);
+      for (let i = 0; i < fingers.length; i++) {
+        for (let k = start[i]; k < start[i + 1]; k += 3) {
+          v.fromArray(part.xyz, k).multiplyScalar(1000);
+          bend(i, v);
+          offset[k] = v.x * 0.001 - part.xyz[k];
+          offset[k + 1] = v.y * 0.001 - part.xyz[k + 1];
+          offset[k + 2] = v.z * 0.001 - part.xyz[k + 2];
+        }
+      }
+      geo.morphTargetsRelative = true;
+      geo.morphAttributes.position = [new T.BufferAttribute(offset, 3)];
+    }
     const material = grade(
       new T.MeshStandardMaterial({
         map,
@@ -351,7 +382,9 @@ export function makeGrip(root: T.Group, bottle = false) {
     tendons = mesh(cord, "Tendons");
   makeCuff(root);
   let last = -1;
-  function updateGrip(hp: number) {
+  function updateGrip(hp: number, flex = 0) {
+    if (outer.morphTargetInfluences && inner.morphTargetInfluences)
+      outer.morphTargetInfluences[0] = inner.morphTargetInfluences[0] = flex;
     const stage = hp >= 80 ? 0 : hp >= 60 ? 1 : hp >= 40 ? 2 : hp >= 20 ? 3 : 4;
     if (last === stage) return;
     last = stage;

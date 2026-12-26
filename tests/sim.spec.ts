@@ -10,7 +10,7 @@ for (const order of ["012", "021", "102", "120", "201", "210"])
   test("boss order " + order, () => {
     const g = new Game();
     const deaths: number[] = [];
-    g.event = (name, x, y, z, id) => {
+    g.event = (name, x, y, z, id = -1) => {
       if (name === "gib") {
         deaths.push(id);
         expect(g.bs.filter((b) => b.dead)).toHaveLength(deaths.length);
@@ -495,7 +495,7 @@ test("all three jump and each gets a special without overlapping jumps", () => {
   const g = new Game();
   let leaps = 0;
   const moves = new Set<string>();
-  g.event = (name, x, i) => {
+  g.event = (name, x, i = -1) => {
     moves.add(name);
     if (name === "Slam" && g.bs[i].landing !== g.bs[i].takeoff) leaps++;
   };
@@ -551,7 +551,7 @@ test("opening roll draws the player in and all three bosses take turns", () => {
   let release = Infinity,
     z = 0,
     pulled = 0;
-  g.event = (name, x, i) => {
+  g.event = (name, x, i = -1) => {
     if (name === "release Roll") {
       if (!ids.size) {
         release = g.t;
@@ -724,25 +724,101 @@ test("mouth remains hittable at all four roll contacts", () => {
   }
 });
 
+test("Classic lights once, draws on hold and flicks after three manual draws", () => {
+  const g = new Game("classic");
+  g.opening = false;
+  g.next = g.trio = g.nextJump = g.nextRoll = 100;
+  for (const b of g.bs) b.wait = 100;
+  const sounds: string[] = [];
+  g.event = (name) => {
+    if (/^lighter|^(puff|exhale|flick)$/.test(name)) sounds.push(name);
+  };
+  function step(frames: number, held = false) {
+    g.input.smoke = held;
+    for (let j = 0; j < frames; j++) g.step(1 / 60);
+  }
+  g.smoke();
+  g.smoke();
+  step(175, true);
+  const c = g.cigarette!;
+  expect(sounds).toEqual([
+    "lighter-open",
+    "lighter-strike",
+    "puff",
+    "lighter-close",
+    "exhale",
+  ]);
+  expect(c.phase).toBe("hold");
+  expect(c.left).toBe(3);
+  g.smoke();
+  step(8, true);
+  step(40);
+  expect(c.phase).toBe("hold");
+  expect(c.left).toBe(3);
+
+  g.smoke();
+  step(44, true);
+  expect(c.phase).toBe("puff");
+  expect(c.left).toBe(2);
+  expect(sounds.at(-1)).toBe("puff");
+  step(1);
+  expect(sounds.at(-1)).toBe("exhale");
+  const short = c.duration;
+  step(36);
+  g.smoke();
+  step(210, true);
+  expect(c.phase).toBe("hold");
+  expect(c.left).toBe(1);
+  expect(c.duration).toBeGreaterThan(short);
+  step(1);
+  g.smoke();
+  step(50, true);
+  step(39);
+  expect(c.phase).toBe("toss");
+  expect(c.left).toBe(0);
+  g.smoke();
+  step(70);
+  expect(sounds.slice(5)).toEqual([
+    "puff",
+    "exhale",
+    "puff",
+    "exhale",
+    "puff",
+    "exhale",
+    "flick",
+  ]);
+  expect(g.cigarette).toBeUndefined();
+  expect(g.litAt).toBe(-Infinity);
+  g.smoke();
+  expect(g.cigarette?.phase).toBe("lighting");
+  expect(g.cigarette?.left).toBe(3);
+});
+
 for (const rear of [false, true])
   test(
     (rear ? "rear jet" : "vomit") +
       " puts out a cigarette once during damage immunity",
     () => {
-      const { g, step } = sprayFixture(rear);
+      const { g, b, step } = sprayFixture(rear);
       const events: string[] = [];
       g.event = (name) => events.push(name);
-      g.p.ifr = 3;
+      // Start the jet once the player has finished lighting up.
+      b.time -= 3;
+      g.p.ifr = 6;
       g.smoke();
       g.smoke();
+      step(180);
+      expect(g.cigarette?.phase).toBe("hold");
       step(65);
-      expect(events.filter((n) => n === "lighter")).toHaveLength(1);
+      expect(events.filter((n) => n === "lighter-open")).toHaveLength(1);
       expect(events.filter((n) => n === "hiss")).toHaveLength(1);
       expect(g.litAt).toBe(-Infinity);
       expect(g.p.hp).toBe(100);
       step(45);
+      expect(g.cigarette).toBeUndefined();
       g.smoke();
       expect(g.litAt).toBe(g.t);
+      expect(g.cigarette?.left).toBe(3);
     },
   );
 
@@ -796,6 +872,7 @@ test("Winter props, burning fuel and cover", () => {
   const fuel = n.props.find((o) => o.kind === "fuel")!;
   Object.assign(g.p, { x: fuel.x, z: fuel.z + 5 });
   g.smoke();
+  expect(g.cigarette).toBeUndefined();
   step(50);
   g.smoke();
   step(42);

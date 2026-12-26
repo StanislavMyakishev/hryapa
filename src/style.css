@@ -681,6 +681,31 @@ h2 {
   border-color: #f93;
   background: #482113d9;
 }
+#smoke:is(
+    [data-phase="hold"],
+    [data-phase="puff"],
+    [data-phase="lower"]
+  )::after {
+  content: attr(data-left);
+  position: absolute;
+  right: -5px;
+  bottom: -6px;
+  color: #ffce7f;
+  text-shadow: var(--cast);
+  font-size: 21px;
+}
+#smoke[data-phase="hold"]::before {
+  content: "HOLD";
+  position: absolute;
+  right: calc(100% + 8px);
+  color: #ffe3b0;
+  text-shadow: var(--cast);
+  font-size: 18px;
+}
+#smoke[data-phase="puff"] {
+  border-color: #ff532a;
+  background: #9b2713;
+}
 #ember {
   position: absolute;
   bottom: 0;

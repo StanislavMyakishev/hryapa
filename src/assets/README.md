@@ -30,9 +30,9 @@ The [photograph](textures/piglets.png) on the workbench, the pickup and the keep
 
 ## First-person hands and weapons
 
-Both editions use the same [finger and bone geometry](../grip.ts), [skin textures](../hand-texture.ts) and [stitched leather cuff](../cuff.ts). The gun hand and the mirrored bottle hand share four damage textures. Below 20 HP only the bones and sleeve remain.
+Both editions use the same [finger and bone geometry](../grip.ts), [skin textures](../hand-texture.ts) and [stitched leather cuff](../cuff.ts). The gun and bottle hands share four damage textures with the Classic [lighter](../lighter.ts) and [cigarette](../smoking.ts) poses. Below 20 HP only the bones and sleeve remain.
 
-[Classic](../classic-revolver.ts) builds blued steel, brass and checkered walnut from a small procedural texture and vertex colors. [Winter](../weapon.ts) keeps its original revolver and [extra weapons](../holiday.ts). Both revolvers use the same recoil, reload and charged chamber animations.
+Classic and Winter share a [revolver](../revolver.ts) with blued steel, brass and checkered walnut. A small procedural texture and vertex colors give it a worn finish. The brass cartridge heads and their powered inlays follow the same firing order as the cylinder rotates. Winter also has [five extra weapons](../holiday.ts).
 
 ## Optional asset rebuilds
 
@@ -43,4 +43,4 @@ Run these commands from the repository root only if changing those assets. They 
 - Install NumPy and supply the light GLB from the Grab3D listing to `python3 scripts/rig.py path/to/pig-light.glb`. This exporter expects that specific mesh and buffer layout.
 - After `npm ci`, supply the original concept to `node scripts/skin.cjs path/to/concept.png`. The crop coordinates depend on the layout and dimensions of that image. The raw clipboard image and personal desktop screenshots are excluded from the public source tree. Use the checked-in color data for ordinary builds.
 
-The [farm](../art.ts), [revolver](../weapon.ts), [face geometry and palette](../retro.ts), [terrain deformation](../view.ts) and [debris mesh](../remains.ts) are generated in code. The [previews](../../previews/) directory contains gameplay captures and a QR code for the public deployment.
+The [farm](../art.ts), [revolver](../revolver.ts), [face geometry and palette](../retro.ts), [terrain deformation](../view.ts) and [debris mesh](../remains.ts) are generated in code. The [previews](../../previews/) directory contains gameplay captures and a QR code for the public deployment.
