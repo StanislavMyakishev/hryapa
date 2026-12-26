@@ -271,8 +271,8 @@ function bench(parent: T.Group) {
     cyl(b, steel, x, 1.101 + h, -0.31, 0.124, 0.022);
     cyl(b, 0xf8ddb2, x, 1.09 + h / 2, -0.31, 0.121, 0.11);
   }
-  const hammer = group(b, -0.29, 1.136, 0.09);
-  hammer.rotation.y = 0.56;
+  const hammer = group(b, -1.56, 1.136, 0.445);
+  hammer.rotation.y = 0.09;
   box(hammer, oak, 0, 0, 0, 0.782, 0.074, 0.08);
   box(hammer, iron, 0.307, 0.016, 0, 0.142, 0.125, 0.297);
   box(hammer, steel, 0.307, 0.016, 0.155, 0.132, 0.115, 0.063);

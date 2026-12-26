@@ -1,6 +1,7 @@
 import { type Game, names, reloadTime, waveSpeed, waveLags } from "./sim";
 import { slotRules } from "./slots";
 import { barn, local, world } from "./yard";
+import { makeCockpit } from "./cockpit";
 
 const $ = (id: string) => document.getElementById(id)!;
 const label = (id: string, value: string) => {
@@ -119,11 +120,28 @@ function barnGuide({ p }: Game) {
   guide.querySelector("b")!.textContent =
     "BARN · " + Math.round(distance) + "m";
 }
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const canvas = $("cockpit") as HTMLCanvasElement;
+const cockpit = makeCockpit(canvas);
+function barnHud(g: Game, touch: boolean) {
+  const key = touch ? "" : "[E] ";
+  const action = g.canTakePhoto ? "TAKE PHOTO" : g.canRide ? "RIDE" : "";
+  $("interact").hidden = !action;
+  if (action) label("interact", key + action);
+  if (g.phase === "photo") label("keep", key + "KEEP PHOTO");
+  if (g.phase === "explore") barnGuide(g);
+  if (g.ride) {
+    const { time, speed, dashboard, blackout } = g.ride;
+    cockpit(g.edition, time, speed, reduced.matches);
+    canvas.style.transform = `translate(-50%, ${100 * (1 - dashboard)}%)`;
+    $("ride-fade").style.opacity = String(blackout);
+  }
+}
 export function hud(g: Game, touch: boolean, hit: number, notice: number) {
   const panel = $("hud");
   if (panel.dataset.phase !== g.phase) panel.dataset.phase = g.phase;
-  if (g.phase === "reveal") return;
-  if (g.phase === "explore") return barnGuide(g);
+  if (g.afterFight) return barnHud(g, touch);
+  $("interact").hidden = true;
   $("barn-guide").hidden = true;
   meters(g);
   slotHud(g, touch);

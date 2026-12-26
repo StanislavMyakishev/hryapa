@@ -4,6 +4,8 @@ import type { SlotSound } from "./slots";
 import { contacts } from "./roll";
 import { pressure } from "./spray";
 import type { Game } from "./sim";
+import { rideTiming } from "./departure";
+import { rideAudio } from "./ride-audio";
 let ctx: AudioContext | undefined,
   bus: DynamicsCompressorNode,
   hog: AudioBuffer | undefined,
@@ -19,6 +21,7 @@ type DeathVoice = {
   playing?: { source: AudioBufferSourceNode; gain: GainNode; start: number };
 };
 let voice: DeathVoice | undefined;
+let ride: ReturnType<typeof rideAudio> | undefined;
 
 function loadDeathVoice(c: AudioContext) {
   // Keep the decode local so a late response can't enable speech in Winter.
@@ -77,6 +80,8 @@ export function pauseAudio() {
   void ctx?.suspend();
 }
 export function stopEffects() {
+  ride?.stop();
+  ride = undefined;
   for (const n of active) n.stop();
   active.clear();
   if (voice) voice.playing = undefined;
@@ -89,10 +94,21 @@ export function stopEffects() {
 }
 export function endAudio(menu: boolean) {
   music?.stop(menu);
-  if (menu) {
-    stopEffects();
-    voice = undefined;
+  if (menu || ride) stopEffects();
+  if (menu) voice = undefined;
+}
+export function updateRideAudio(g: Game, muted: boolean) {
+  if (!ctx || muted || g.phase !== "ride" || !g.ride) {
+    if (ride) stopEffects();
+    return;
   }
+  if (ride?.ride !== g.ride) {
+    ride?.stop();
+    ride = rideAudio(ctx, effects, noise, g.edition, g.ride, (type) =>
+      sound(type, g, 0, 0, 0),
+    );
+  }
+  ride.update();
 }
 export function playAudio(edition: Edition, game: Game, fresh: boolean) {
   if (!window.AudioContext) return;
@@ -131,6 +147,7 @@ export function playAudio(edition: Edition, game: Game, fresh: boolean) {
   if (edition === "classic") voice ??= loadDeathVoice(ctx);
   else voice = undefined;
   void ctx.resume();
+  if (game.afterFight) return;
   music?.setStage(game.bs.filter((b) => b.dead).length);
   music?.play(edition);
 }
@@ -210,7 +227,62 @@ export function sound(
       cue(hog, 0, d, level, 7600, 3800, offset, rate, Math.min(0.22, d * 0.34));
     else cue(noise, 0, d, 0.35, 220, 1700, 0, 1, 0.2);
   }
-  if (type === "barn") {
+  if (type === "photo") {
+    // A thumb brushes the print, then the paper flexes and snaps flat.
+    cue(noise, 0, 0.19, 0.15, 1600, 6200, 0, 1, 0.042);
+    for (const t of [0.072, 0.099, 0.118, 0.168])
+      cue(noise, t, 0.052, 0.12, 7900, 1300, t * 5);
+    cue(noise, 0.142, 0.224, 0.23, 4100, 350, 1.1, 1, 0.027);
+    cue(null, 0.165, 0.061, 0.054, 370, 122);
+  } else if (type === "mount") {
+    const sit = rideTiming.seated;
+    cue(noise, 0.02, 0.23, 0.35, 1830, 170);
+    cue(noise, 0.19, 0.57, 0.26, 970, 3190, 1.21, 0.85, 0.21);
+    cue(noise, sit - 0.078, 0.31, 0.48, 1450, 205);
+    cue(null, sit - 0.067, 0.26, 0.21, 137, 41);
+    if (g.edition === "classic") {
+      cue(noise, sit + 0.064, 0.19, 0.28, 5900, 540, 0.68);
+      cue(null, sit + 0.073, 0.116, 0.087, 817, 217);
+      cue(noise, sit + 0.128, 0.43, 0.27, 1540, 470, 0.25, 1, 0.22);
+    }
+  } else if (type === "bells") {
+    // Loose clappers bouncing against the inharmonic modes of a sleigh bell.
+    pan.pan.value = Math.random() - 0.5;
+    for (const t of [0, 0.041 + Math.random() * 0.038]) {
+      const pitch = 0.945 + Math.random() * 0.11;
+      const strength = t ? 0.019 : 0.032;
+      cue(noise, t, 0.044, 0.066, 7400, 1620, 0.41);
+      for (const hz of [1680, 2476, 3532, 5176]) {
+        const f = pitch * hz;
+        cue(
+          null,
+          t,
+          555 / hz,
+          (strength * 1800) / hz,
+          f,
+          f * 0.997,
+          0,
+          1,
+          0.002,
+        );
+      }
+    }
+  } else if (type === "exit-gate") {
+    cue(noise, 0, 0.17, 0.28, 5240, 730);
+    cue(null, 0.04, 0.26, 0.098, 488, 133);
+    cue(noise, 0.088, 1.55, 0.37, 720, 245, 0, 1, 0.42);
+    for (let j = 0; j < 11; j++) {
+      const t = 0.094 + 0.131 * j;
+      const hinge = 232 + Math.sin(j * 0.42) * 157;
+      cue(noise, t, 0.24, 0.23, 1520, 274, t);
+      cue(null, t, 0.227, 0.042, hinge, hinge * 0.82);
+    }
+  } else if (type === "gate-stop") {
+    for (const t of [0, 0.074]) {
+      cue(noise, t, 0.34, 0.47, 2370, 130);
+      cue(null, t, 0.31, 0.22, 111, 32);
+    }
+  } else if (type === "barn") {
     // Latch, rolling door runners and the thud against the end stops.
     cue(noise, 0.27, 0.23, 0.38, 4900, 360);
     cue(null, 0.29, 0.28, 0.09, 610, 245);

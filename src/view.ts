@@ -5,11 +5,11 @@ import { liquid } from "./liquid";
 import { spraying } from "./spray";
 import { snowfall } from "./winter";
 import { remains } from "./remains";
-import { flight, width, depth } from "./yard";
+import { barn, flight, width, depth } from "./yard";
 import { raster, surface } from "./retro";
 import * as T from "three";
 import { farm, pig } from "./art";
-import { barnInterior, revealBarn } from "./barn";
+import { barnInterior, revealBarn, rideCamera } from "./barn";
 import { Vector3 as V } from "three";
 import { revolver } from "./weapon";
 import {
@@ -35,8 +35,16 @@ export const render = new T.WebGLRenderer({
   powerPreference: "high-performance",
 });
 document.body.prepend(render.domElement);
-const { rotor, cover, terrain, snowCover, setWinter, setGate, boards } =
-  farm(scene);
+const {
+  rotor,
+  cover,
+  terrain,
+  snowCover,
+  setWinter,
+  setGate,
+  setExit,
+  boards,
+} = farm(scene);
 let workshop: ReturnType<typeof barnInterior> | undefined;
 // Draw camera props after the farm so a fence or gate cannot cut either hand in half.
 const foreground = new T.Scene();
@@ -455,8 +463,8 @@ function chargedTrace(
 export function draw(g: Game, menu: boolean, dt: number) {
   const p = g.p,
     t = g.t + g.outro + g.barnTime;
-  const afterFight = g.phase === "reveal" || g.phase === "explore";
   setGate(g.gateOpening);
+  setExit(g.ride?.opening ?? 0);
   avg += 0.04 * (dt - avg);
   if (!menu && avg > 0.038 && scale > 0.68) {
     scale -= 0.1;
@@ -490,7 +498,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
     map.needsUpdate = true;
     dirty = false;
   }
-  dirt.visible = !menu && g.phase !== "reveal";
+  dirt.visible = !menu && g.phase !== "reveal" && !g.ride;
   count = 0;
   earth(g, menu);
   updateCabinet(g, menu);
@@ -503,6 +511,8 @@ export function draw(g: Game, menu: boolean, dt: number) {
     cam.lookAt(0, 3.62, 0);
   } else if (g.phase === "reveal") {
     revealBarn(cam, g.barnTime, reduced.matches);
+  } else if (g.ride) {
+    rideCamera(cam, g.ride, p, reduced.matches);
   } else {
     cam.fov = 72;
     const age = g.impact ? t - g.impact.time : 0;
@@ -857,7 +867,8 @@ export function draw(g: Game, menu: boolean, dt: number) {
     bleed(g, dt);
   }
   drawLiquid(g, scale < 0.9 || render.domElement.height < 340);
-  meat.draw(dt, g.phase !== "reveal");
+  meat.draw(dt, g.phase !== "reveal" && !g.ride);
+  if (g.afterFight) debris.length = 0;
   drops.count = 0;
   for (let i = debris.length - 1; i >= 0; i--) {
     const d = debris[i];
@@ -908,9 +919,13 @@ export function draw(g: Game, menu: boolean, dt: number) {
   snow(dt, render.domElement.height, reduced.matches);
   cam.updateMatrixWorld();
   render.render(scene, cam);
-  if (afterFight) {
-    workshop ??= barnInterior(boards);
-    workshop.update(reduced.matches ? 0 : g.barnTime);
+  if (g.afterFight) {
+    if (g.ride && g.ride.distance > barn.h + 0.5) return;
+    workshop ??= barnInterior(
+      boards,
+      document.querySelector<HTMLImageElement>("#snapshot")!,
+    );
+    workshop.update(g, reduced.matches);
     render.autoClear = false;
     render.shadowMap.enabled = true;
     render.render(workshop.scene, cam);

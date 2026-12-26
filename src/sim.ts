@@ -2,11 +2,15 @@ import { rollPose, rollTime } from "./roll";
 export { rollTime } from "./roll";
 import { Spray, spraying } from "./spray";
 import { HogSlots, type SlotEmitter } from "./slots";
+import type { Edition } from "./edition";
+import { Departure, rideTiming } from "./departure";
 import {
   type Pt,
   barnBlocked,
   local,
   barn,
+  photoSpot,
+  world,
   width,
   depth,
   inside,
@@ -18,6 +22,7 @@ import {
 export { type Pt, wall, width, depth } from "./yard";
 export const range = 14;
 export const reveal = { start: 0.4, open: 2.65, end: 4.3 };
+const photo = world(photoSpot.x, photoSpot.z);
 export const reloadTime = 1.28;
 export const jumpMotion = { rise: 14.5, air: 2.38, crouch: 0.56 };
 export const waveSpeed = 15;
@@ -119,9 +124,8 @@ export const offset = (o: Pt, a: number, d: number) => ({
   x: o.x + Math.sin(a) * d,
   z: o.z + Math.cos(a) * d,
 });
-function move(o: Pt, dx: number, dz: number, r: number, opening?: number) {
-  const ok = () =>
-    opening === undefined ? !inside(o, r) : !barnBlocked(o, r, opening);
+function move(o: Pt, dx: number, dz: number, r: number, exploring?: Edition) {
+  const ok = () => (exploring ? !barnBlocked(o, r, exploring) : !inside(o, r));
   const x = o.x,
     z = o.z;
   o.x = clamp(x + dx, -width + r, width - r);
@@ -138,6 +142,7 @@ export function beam(b: Boss, side: number) {
   return { o, a, len, end: offset(o, a, len) };
 }
 export class Game {
+  constructor(readonly edition: Edition = "winter") {}
   spray = new Spray();
   slots = new HogSlots();
   slotSound: SlotEmitter = () => {};
@@ -147,8 +152,18 @@ export class Game {
   input = controls();
   t = 0;
   outro = 0;
-  phase: "fight" | "won" | "lost" | "reveal" | "explore" = "fight";
+  phase:
+    | "fight"
+    | "won"
+    | "lost"
+    | "reveal"
+    | "explore"
+    | "photo"
+    | "ride"
+    | "complete" = "fight";
   barnTime = 0;
+  photoTaken = false;
+  ride: Departure | null = null;
   impact: { time: number; distance: number } | null = null;
   trio = 3.9;
   opening = true;
@@ -161,6 +176,49 @@ export class Game {
   event = (name: string, x = 0, y = 0, z = 0, id = -1) => {};
   trySpin() {
     return this.phase === "fight" && this.slots.start(this.p, this.slotSound);
+  }
+  get canMove() {
+    return this.phase === "fight" || this.phase === "explore";
+  }
+  get afterFight() {
+    return (
+      this.phase !== "fight" && this.phase !== "won" && this.phase !== "lost"
+    );
+  }
+  private inReach(target: Pt, range: number) {
+    const p = this.p;
+    if (this.phase !== "explore" || p.y || dist(p, target) > range)
+      return false;
+    // Allow mounting from the side, but never offer an action behind the player.
+    return (
+      (target.x - p.x) * Math.sin(p.yaw) - (target.z - p.z) * Math.cos(p.yaw) >=
+      -0.05
+    );
+  }
+  get canTakePhoto() {
+    return !this.photoTaken && this.inReach(photo, 2.15);
+  }
+  takePhoto() {
+    if (!this.canTakePhoto) return false;
+    this.photoTaken = true;
+    this.phase = "photo";
+    this.input = controls();
+    this.event("photo");
+    return true;
+  }
+  keepPhoto() {
+    if (this.phase === "photo") this.phase = "explore";
+  }
+  get canRide() {
+    return !this.canTakePhoto && this.inReach(barn, 3.25);
+  }
+  tryRide() {
+    if (!this.canRide) return false;
+    this.ride = new Departure(this.p);
+    this.phase = "ride";
+    this.input = controls();
+    this.event("mount");
+    return true;
   }
   damage(b: Boss, n: number, weak = false) {
     if (b.dead || this.phase !== "fight") return;
@@ -452,7 +510,14 @@ export class Game {
       if (this.barnTime >= reveal.end) this.phase = "explore";
       return;
     }
-    if (this.phase !== "fight" && this.phase !== "explore") return;
+    if (this.phase === "ride" && this.ride) {
+      const { opening } = this.ride;
+      this.ride.step(dt, this.p);
+      if (!opening && this.ride.opening) this.event("exit-gate");
+      if (this.ride.time >= rideTiming.end) this.phase = "complete";
+      return;
+    }
+    if (!this.canMove) return;
     const exploring = this.phase === "explore";
     const p = this.p,
       c = this.input,
@@ -470,7 +535,7 @@ export class Game {
       (f * c.x + s * c.z) * v,
       (s * c.x - f * c.z) * v,
       0.38,
-      exploring ? this.gateOpening : undefined,
+      exploring ? this.edition : undefined,
     );
     if (c.jump && !p.y) p.vy = 9;
     c.jump = false;

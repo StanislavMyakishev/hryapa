@@ -4,6 +4,9 @@ import { breadth, skull, grade } from "./retro";
 import * as T from "three";
 import { bake, box, cyl, group, orb, ring, shape, tip } from "./shapes";
 import { barn as shed, width, depth, local } from "./yard";
+import { roadOffset, roadSide } from "./departure";
+import { exitFence, roadside } from "./road";
+import { farmGate } from "./farm-gate";
 let seed = 837;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const ink = 0x221422,
@@ -175,15 +178,24 @@ export function farm(scene: T.Scene) {
   tex.repeat.set(28, 28);
   boards.repeat.set(3, 1);
   const terrain = new T.PlaneGeometry(150, 150, 240, 240);
+  const lane = new T.Float32BufferAttribute(
+    new Float32Array(terrain.attributes.position.count * 2),
+    2,
+  );
+  terrain.setAttribute("lane", lane);
   const coords = terrain.attributes.position,
     tones = [];
   for (let n = 0; n < coords.count; n++) {
-    const x = coords.getX(n),
-      z = -coords.getY(n);
-    const track = Math.abs(x - 17 + 0.42 * z + 1.4 * Math.sin(z * 0.26));
-    const path =
-      Math.abs(track - 1.24) < 0.43 ||
-      Math.abs(Math.abs(z + 2 * Math.cos(x * 0.17)) - 1.3) < 0.45;
+    const x = coords.getX(n);
+    let z = -coords.getY(n);
+    if (z > 40) {
+      z += (z - 40) * 1.8;
+      coords.setY(n, -z);
+      terrain.attributes.uv.setY(n, 0.5 - z / 150);
+    }
+    const q = local({ x, z });
+    lane.setXY(n, q.x - roadOffset(q.z), q.z - shed.h);
+    const path = Math.abs(Math.abs(z + 2 * Math.cos(x * 0.17)) - 1.3) < 0.45;
     const moss = Math.min(
       1,
       Math.max(
@@ -217,14 +229,16 @@ export function farm(scene: T.Scene) {
   frost(ground.material, winter);
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
+  exitFence(cover, snowFence);
   for (let j = 0; j < 4; j++) {
-    const fence = group(j === 2 ? cover : g);
+    if (j === 2) continue;
+    const fence = group(g);
     fence.rotation.y = (j * Math.PI) / 2;
     const length = j % 2 ? depth : width,
       off = j % 2 ? width : depth;
     for (let x = -length; x <= length; x += 2)
       box(fence, 0x553229, x, 0.87, -off, 0.23, 1.74, 0.23);
-    const snow = group(j === 2 ? snowFence : snowCover);
+    const snow = group(snowCover);
     snow.rotation.y = fence.rotation.y;
     box(snow, 0xe0edf6, 0, 1.385, -off, length * 2, 0.081, 0.17);
     for (const y of [0.5, 1.24])
@@ -235,19 +249,16 @@ export function farm(scene: T.Scene) {
       r = 58 + rnd() * 17,
       x = r * Math.sin(a),
       z = r * Math.cos(a);
-    if (i % 4 === 0) orb(g, 0x374136, x, 0, z, 12, 4 + rnd() * 6, 9);
+    const edge = roadSide({ x, z });
+    if (i % 4 === 0 && edge > 15)
+      orb(g, 0x374136, x, 0, z, 12, 4 + rnd() * 6, 9);
+    if (edge < 5.5) continue;
     cyl(g, brown, x, 2, z, 0.36, 5);
     tip(snowCover, 0xb7ccd9, x, 8.29, z, 1.04, 3.36);
     for (let j = 0; j < 3; j++)
       tip(g, 0x283430, x, 3 + j * 1.86, z, 2.95 - j * 0.46, 6);
   }
-  const tracks = group(g);
-  for (let j = 0; j < 320; j++) {
-    const z = rnd() * 60 - 30,
-      x = 17 - 0.42 * z + 1.4 * Math.sin(z * 0.26) + (j % 2 ? 1 : -1) * 1.24;
-    box(tracks, 0x362b20, x, 0.009, z, 0.39, 0.01, 0.063).rotation.y =
-      j % 2 ? -0.4 : 0.4;
-  }
+  roadside(g, snowCover);
   for (let j = 0; j < 240; j++) {
     const x = rnd() * 74 - 37,
       z = rnd() * 62 - 31;
@@ -261,7 +272,11 @@ export function farm(scene: T.Scene) {
     const height = 0.08 + rnd() * 0.39,
       lean = rnd() - 0.5;
     const q = local({ x, z });
-    if (Math.abs(q.x) < shed.w && Math.abs(q.z) < shed.h) continue;
+    if (
+      (Math.abs(q.x) < shed.w && Math.abs(q.z) < shed.h) ||
+      roadSide({ x, z }) < 3.2
+    )
+      continue;
     tip(g, j % 3 ? 0x6b693b : 0x393e25, x, 0.13, z, 0.045, height).rotation.z =
       lean;
   }
@@ -414,6 +429,8 @@ export function farm(scene: T.Scene) {
   bake(snowCover);
   bake(snowFence);
   cover.add(snowFence);
+  const gatePose = farmGate(cover);
+  const setExit = (opening: number) => gatePose(opening, snowCover.visible);
   function setWinter(enabled: boolean) {
     winter.value = Number(enabled);
     fog.color.setHex(enabled ? 0xb6c4d2 : 0xb6b4a7);
@@ -427,5 +444,14 @@ export function farm(scene: T.Scene) {
   const rim = new T.DirectionalLight(0xffefde, 1.35);
   rim.position.set(6, 7, -12);
   scene.add(rim);
-  return { rotor, cover, terrain, snowCover, setWinter, setGate, boards };
+  return {
+    rotor,
+    cover,
+    terrain,
+    snowCover,
+    setWinter,
+    setGate,
+    setExit,
+    boards,
+  };
 }

@@ -2,6 +2,8 @@ import { rollPose, rollTime, contacts } from "../src/roll";
 import { deflect } from "../src/remains";
 import { Vector3 } from "three";
 import { world, local, barn, inside, blocked, acidPath } from "../src/yard";
+import { farmExit, roadSide } from "../src/departure";
+import type { Edition } from "../src/edition";
 import { test, expect } from "@playwright/test";
 import { landingKick, Game, zone, wall } from "../src/sim";
 for (const order of ["012", "021", "102", "120", "201", "210"])
@@ -65,8 +67,8 @@ test("open yard and solid barn", () => {
   expect(blocked(world(6.99, 10), world(6.99, -10))).toBe(true);
 });
 
-function winAtBarn() {
-  const g = new Game();
+function winAtBarn(edition: Edition = "winter") {
+  const g = new Game(edition);
   Object.assign(g.p, world(0, barn.h + 3), { yaw: -barn.yaw, pitch: -0.19 });
   g.t = 42;
   for (const boss of g.bs) g.damage(boss, boss.hp);
@@ -122,25 +124,106 @@ function walkTo(g: Game, x: number, z: number) {
   return local(g.p);
 }
 
-test("walk through the doors, circle the parked motorcycle and leave again", () => {
-  const g = winAtBarn();
-  waitForExplore(g);
-  for (const [x, z] of [
-    [0, 2.4],
-    [-3.2, 2.4],
-    [-3.2, -2.4],
-    [3.2, -2.4],
-    [3.2, 2.4],
-    [0, 2.4],
-    [0, barn.h + 2],
-  ]) {
+function followRoute(g: Game, route: [number, number][]) {
+  for (const [x, z] of route) {
     const p = walkTo(g, x, z);
     expect(Math.hypot(p.x - x, p.z - z)).toBeLessThan(0.1);
   }
-});
+}
+
+for (const edition of ["classic", "winter"] as const) {
+  test(`${edition} · walk around the vehicle, keep the photo and leave on foot`, () => {
+    const g = winAtBarn(edition);
+    waitForExplore(g);
+    expect(g.photoTaken).toBe(false);
+    expect(g.takePhoto()).toBe(false);
+    followRoute(g, [
+      [0, 2.85],
+      [-3.2, 2.85],
+      [-3.2, -2.85],
+      [-0.35, -3.1],
+    ]);
+    expect(g.canTakePhoto).toBe(true);
+    expect(g.canRide).toBe(false);
+    expect(g.tryRide()).toBe(false);
+    expect(g.takePhoto()).toBe(true);
+    expect(g.phase).toBe("photo");
+    const { x, z } = g.p;
+    g.input.z = 1;
+    for (let i = 0; i < 60; i++) g.step(1 / 60);
+    expect(g.p).toMatchObject({ x, z });
+    expect(g.takePhoto()).toBe(false);
+    g.keepPhoto();
+    expect(g.phase).toBe("explore");
+    expect(g.photoTaken).toBe(true);
+    expect(g.canTakePhoto).toBe(false);
+    g.p.yaw = -barn.yaw;
+    expect(g.canRide).toBe(false);
+    g.p.yaw += Math.PI;
+    expect(g.canRide).toBe(true);
+    followRoute(g, [
+      [3.2, -2.85],
+      [3.2, 2.85],
+      [0, 2.85],
+      [0, barn.h + 2],
+    ]);
+    expect(g.t).toBe(42);
+    expect(new Game(edition).photoTaken).toBe(false);
+  });
+
+  test(`${edition} · board from the ground and ride through the open farm gate`, () => {
+    const g = winAtBarn(edition);
+    waitForExplore(g);
+    expect(g.tryRide()).toBe(false);
+    followRoute(g, [[0, 2.85]]);
+    expect(g.canRide).toBe(true);
+    g.input.jump = true;
+    g.step(1 / 60);
+    expect(g.tryRide()).toBe(false);
+    for (let i = 0; i < 90 && g.p.y > 0; i++) g.step(1 / 60);
+
+    const events: string[] = [];
+    g.event = (name) => {
+      if (name === "mount" || name === "exit-gate") events.push(name);
+    };
+    const { x, z, ammo } = g.p;
+    expect(g.tryRide()).toBe(true);
+    expect(g.phase).toBe("ride");
+    expect(g.tryRide()).toBe(false);
+    const ride = g.ride!;
+    expect(ride.boarding).toBe(true);
+    expect(ride.opening).toBe(0);
+    g.step(1 / 60);
+    expect(g.p).toMatchObject({ x, z });
+
+    let opening = false,
+      crossed = false,
+      offRoad = 0;
+    Object.assign(g.input, { x: 1, fire: true });
+    for (let i = 0; i < 900 && g.phase === "ride"; i++) {
+      g.step(1 / 60);
+      if (ride.opening > 0 && ride.opening < 1) opening = true;
+      if (!crossed && g.p.z >= farmExit.z) {
+        expect(ride.opening).toBe(1);
+        expect(Math.abs(g.p.x - farmExit.x)).toBeLessThan(farmExit.halfWidth);
+        crossed = true;
+      }
+      if (crossed) offRoad = Math.max(offRoad, roadSide(g.p));
+    }
+    expect(opening).toBe(true);
+    expect(crossed).toBe(true);
+    expect(offRoad).toBeLessThan(0.1);
+    expect(g.p.z).toBeGreaterThan(farmExit.z + 10);
+    expect(events).toEqual(["mount", "exit-gate"]);
+    expect(g.phase).toBe("complete");
+    expect(g.t).toBe(42);
+    expect(g.p.ammo).toBe(ammo);
+    expect(new Game(edition).ride).toBeNull();
+  });
+}
 
 test("the motorcycle and walls stay solid and a new fight closes the barn", () => {
-  const g = winAtBarn();
+  const g = winAtBarn("classic");
   waitForExplore(g);
   const front = walkTo(g, 0, 0);
   expect(front.z).toBeLessThan(barn.h);

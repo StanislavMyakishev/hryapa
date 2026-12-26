@@ -78,7 +78,8 @@
   border-color: #806955;
 }
 
-#spin-btn {
+#spin-btn,
+#interact {
   position: absolute;
   left: 50%;
   bottom: max(15.7vh, calc(48px + env(safe-area-inset-bottom)));
@@ -104,7 +105,8 @@
   cursor: default;
   font-size: clamp(18px, 3.45vh, 33px);
 }
-#spin-btn:not(:disabled):hover {
+#spin-btn:not(:disabled):hover,
+#interact:hover {
   background: #dc3019;
 }
 @media (max-height: 540px) {
@@ -115,7 +117,8 @@
   #slot-line {
     width: 72px;
   }
-  #spin-btn {
+  #spin-btn,
+  #interact {
     bottom: max(
       13.6vh,
       calc(env(safe-area-inset-bottom) + min(7vh, 4.7vw) + 6px)

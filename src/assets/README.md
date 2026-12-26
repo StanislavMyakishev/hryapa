@@ -20,6 +20,12 @@ Vite resolves these assets at build time. The hosted build emits hashed filename
 
 The original Triple Trouble recordings and music use OpenAI Sound. [Web Audio](../audio.ts) adds the mechanical, impact and movement layers. [Third-party notices](../../public/NOTICE.txt) ship with both builds. The typography uses Jersey 10. License terms for individual dependencies and media are separate.
 
+## Family photo
+
+The framed [photograph of the three piglets](textures/piglets.png) on the workbench, the pickup and the keepsake on the results screen share one image. It was generated with built-in ImageGen using the following prompt.
+
+> Landscape 3:2, full-bleed pixel art family snapshot of exactly three adorable pink baby piglets snuggled shoulder to shoulder on a cream quilt, all facing us in one close-up. All three have round shiny eyes, tiny cloven hooves, rosy cheeks, pig snouts and clearly visible colorful ring pacifiers below the snouts. Left piglet has a dark fringe and a pink frilly baby bonnet, middle piglet a sky blue bonnet, right piglet little ginger curls under a butter-yellow bonnet. Warm nostalgic farm nursery, sunlight, wildflowers and a red barn through the window. Hand-crafted 16-bit pixel art with crisp square pixels and a limited warm palette. Keep all ears and bonnets in frame. No lettering, no border, no frame, no UI.
+
 ## Optional asset rebuilds
 
 Run these commands from the repository root only if changing those assets. They overwrite their respective generated files.

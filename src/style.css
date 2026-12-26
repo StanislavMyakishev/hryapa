@@ -264,7 +264,9 @@ small {
   pointer-events: auto;
 }
 #hud[data-phase="reveal"] > :not(#pause),
-#hud[data-phase="explore"] > :not(#touch, #pause, #barn-guide),
+#hud[data-phase="explore"] > :not(#touch, #pause, #barn-guide, #interact),
+#hud[data-phase="photo"] > :not(#pause, #keepsake),
+#hud[data-phase="ride"] > :not(#pause, #cockpit, #ride-fade),
 #hud[data-phase="explore"] #touch button:not(#jump) {
   display: none !important;
 }
@@ -277,8 +279,75 @@ small {
   );
 }
 @media (pointer: fine) {
-  #hud[data-phase="reveal"] #pause {
+  #hud:is([data-phase="reveal"], [data-phase="ride"]) #pause {
     display: none;
+  }
+}
+#hud:not([data-phase="photo"]) #keepsake,
+#hud:not([data-phase="ride"]) :is(#cockpit, #ride-fade) {
+  display: none;
+}
+#cockpit {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: min(100vw, 198vh);
+  image-rendering: pixelated;
+}
+#ride-fade {
+  position: absolute;
+  inset: 0;
+  background: #100b0b;
+}
+#keepsake {
+  position: absolute;
+  inset: 0;
+  background: #120b0ac9;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 5vh;
+  pointer-events: auto;
+}
+#keepsake figure,
+#info img {
+  margin: 0;
+  width: min(84vw, 87vh, 1050px);
+  padding: min(2vw, 2vh);
+  transform: rotate(-3deg);
+  background: #fff1d2;
+  color: #612e20;
+  box-shadow:
+    0 0.7vh #ae845c,
+    0 2vh 6vh #130609bc;
+  text-align: center;
+}
+#snapshot {
+  width: 100%;
+  display: block;
+}
+#keepsake figcaption {
+  font-size: min(5vh, 5vw);
+  padding-top: 1.4vh;
+}
+#keep {
+  color: var(--gold);
+  text-shadow: var(--cast);
+  font-size: clamp(20px, 3.8vh, 40px);
+}
+#info img {
+  width: min(52vw, 35vh);
+  margin: 1.6vh auto;
+  padding: 0.9vh 0.9vh 2.5vh;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #keepsake figure {
+    animation: pick-up 0.28s ease-out;
+  }
+}
+@keyframes pick-up {
+  from {
+    transform: translateY(60vh) rotate(8deg) scale(0.55);
   }
 }
 #barn-guide {

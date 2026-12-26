@@ -4,7 +4,7 @@
 
 **Classic and Winter Edition · v3.8** — Start on the original farm with three adaptive Jungle DnB tracks, or play in the snow with Pig Bells. Both editions share HOG SPIN and a revolver hand that changes as health falls. [Сравнение версий и управление автоматом](docs/editions.md)
 
-**Inside the barn** — Defeat all three bosses to see the doors slide open. The camera returns to your last position. Follow the gold arrow and walk inside to see the parked motorcycle. Pause to check your time, play again or return to the menu.
+**Inside the barn** — Defeat all three bosses to see the doors slide open. When the camera returns, follow the gold arrow inside. Walk around the vehicle to find a family photo on the workbench. Take it along to see it again on the results screen. Board the motorcycle in Classic or the sleigh in Winter Edition to ride through the farm gates and finish level 1.
 
 **Roll & Pull · v3.7** — Watch for the crouch. The pig shifts its weight, folds its legs, rolls shoulder to shoulder and rocks back onto its hooves. Aim at the moving mouth during the pull. [Watch the roll](previews/roll.mp4)
 
@@ -28,6 +28,9 @@ A single-player WebGL 2 shooter for desktop and landscape phones. Contains graph
 | Reload | R | Reload |
 | Jump | Space | Jump |
 | Spin at the machine | E | SPIN |
+| Pick up the photo | E at the workbench | TAKE PHOTO |
+| Keep the photo | E or click | Tap the photo |
+| Finish level 1 | E next to the vehicle | RIDE |
 | Pause | P or Escape | Pause button |
 | Fullscreen | Click the icon in the menu or on pause | Tap the same icon |
 
@@ -66,6 +69,8 @@ The runner builds both versions, checks combat, physics, the slot machine, weapo
 | Location | Responsibility |
 | --- | --- |
 | [sim.ts](src/sim.ts) and [yard.ts](src/yard.ts) | Fixed-step combat, damage, pathfinding and barn cover |
+| [barn.ts](src/barn.ts) and [photo.ts](src/photo.ts) | Door reveal, vehicle lighting and the family photo |
+| [departure.ts](src/departure.ts), [road.ts](src/road.ts) and [cockpit.ts](src/cockpit.ts) | Farm exit, route and pixel-art riding view |
 | [main.ts](src/main.ts), [hud.ts](src/hud.ts) and [style.css](src/style.css) | Edition selection, input, HUD, pause and replay |
 | [slots.ts](src/slots.ts), [cabinet.ts](src/cabinet.ts) and [slot-art.ts](src/slot-art.ts) | Coins, payouts, 3D cabinet, reel textures and symbols |
 | [weapon.ts](src/weapon.ts), [grip.ts](src/grip.ts) and [rewards.ts](src/rewards.ts) | Revolver, changing hands, healing and electricity |

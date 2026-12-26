@@ -1,11 +1,13 @@
 import * as T from "three";
-import { barn, bikeYaw, world } from "./yard";
+import { barn, local, world } from "./yard";
 import { bake, box, cyl, group, orb, shape } from "./shapes";
 import { grade } from "./retro";
 import { motorcycle } from "./motorcycle";
 import { barnProps } from "./barn-props";
-import { barnSign } from "./barn-sign";
-import { reveal } from "./sim";
+import { sleigh } from "./sleigh";
+import { familyPhoto } from "./photo";
+import { gateDistance, rideTiming, type Departure } from "./departure";
+import { reveal, wrap, type Game } from "./sim";
 
 // Camera only. The player's position and aim survive the cut unchanged.
 export function revealBarn(
@@ -14,11 +16,48 @@ export function revealBarn(
   reduced: boolean,
 ) {
   const u = reduced ? 0.58 : T.MathUtils.smootherstep(seconds, 0, reveal.end);
-  const a = world(0.35 - 0.12 * u, 14 - 8.86 * u);
+  const a = world(0.35 + 2.68 * u ** 3, 14 - 9.53 * u);
   const b = world(0, 0);
-  cam.fov = 58 + 6 * u;
+  cam.fov = 58 + 9 * u;
   cam.position.set(a.x, 2.56 - 0.86 * u, a.z);
   cam.lookAt(b.x, 2.98 - 0.86 * u, b.z);
+}
+
+export function rideCamera(
+  cam: T.PerspectiveCamera,
+  ride: Departure,
+  p: Game["p"],
+  reduced: boolean,
+) {
+  const { from, time, dashboard } = ride;
+  const motion = reduced ? 0 : ride.throttle;
+  cam.fov = 72 + 8 * motion;
+  if (ride.boarding) {
+    const t = reduced ? 0 : T.MathUtils.smoothstep(time, 0, rideTiming.seated);
+    const side = local(from).x < 0 ? -1 : 1;
+    const seat = world(side * 1.06, -0.24);
+    const x = T.MathUtils.lerp(from.x, seat.x, t),
+      z = T.MathUtils.lerp(from.z, seat.z, t);
+    const aim = Math.atan2(barn.x - x, z - barn.z);
+    cam.position.set(x, 1.85 + Math.sin(t * 2.1) * 0.97, z);
+    cam.rotation.set(
+      T.MathUtils.lerp(from.pitch, -0.89, t),
+      -from.yaw - t * wrap(aim - from.yaw),
+      -0.1 * side * t,
+      "YXZ",
+    );
+  } else {
+    const bob = motion * 0.023 * Math.sin(22 * time);
+    cam.position.set(p.x, 1.69 + (1 - dashboard) * 0.44 + bob, p.z);
+    cam.rotation.set(
+      p.pitch,
+      -p.yaw,
+      -0.038 *
+        motion *
+        T.MathUtils.smoothstep(ride.distance, gateDistance, gateDistance + 10),
+      "YXZ",
+    );
+  }
 }
 
 function carpentry(root: T.Group, boards: T.Texture) {
@@ -189,7 +228,8 @@ function lamp(root: T.Group) {
   );
   motes.frustumCulled = false;
   root.add(motes);
-  return (time: number) => {
+  return (time: number, refreshShadow: boolean) => {
+    if (refreshShadow) spot.shadow.needsUpdate = true;
     for (let i = 0; i < positions.count; i++) {
       const h = (i * 0.413 + time * 0.036) % 1;
       const r = (0.25 + h * 2.9) * (0.3 + 0.68 * ((i * 0.127) % 1));
@@ -206,20 +246,35 @@ function lamp(root: T.Group) {
 }
 
 // A separate lighting pass shares the farm's depth buffer. Daylight stays
-// outside and the static spotlight shadow only has to be rendered once.
-export function barnInterior(boards: T.Texture) {
+// outside and the spotlight shadow only changes with the parked vehicle.
+export function barnInterior(boards: T.Texture, snapshot: HTMLImageElement) {
   const scene = new T.Scene();
   const root = group(scene, barn.x, 0.085, barn.z);
   root.rotation.y = barn.yaw;
   carpentry(root, boards);
   barnProps(root);
-  barnSign(root);
-  const bike = motorcycle(root);
-  bike.rotation.y = bikeYaw;
-  bike.traverse((o) => {
-    if (o instanceof T.Mesh) o.castShadow = true;
-  });
-  const update = lamp(root);
+  const photo = familyPhoto(root, snapshot);
+  const vehicles = { classic: motorcycle(root), winter: sleigh(root) };
+  for (const model of Object.values(vehicles)) {
+    model.rotation.y = -Math.PI / 2;
+    model.traverse((o) => {
+      if (o instanceof T.Mesh) o.castShadow = true;
+    });
+  }
+  const light = lamp(root);
+  function update(g: Game, reduced: boolean) {
+    const parked = !g.ride || g.ride.boarding;
+    const classic = parked && g.edition === "classic";
+    const winter = parked && g.edition === "winter";
+    const changed =
+      classic !== vehicles.classic.visible ||
+      winter !== vehicles.winter.visible;
+    vehicles.classic.visible = classic;
+    vehicles.winter.visible = winter;
+    const time = reduced ? 0 : g.barnTime + (g.ride?.time ?? 0);
+    photo(g.photoTaken, time);
+    light(time, changed);
+  }
   scene.add(new T.HemisphereLight(0xffefd7, 0x925847, 0.72));
   const fill = new T.DirectionalLight(0xb7dcff, 0.78);
   fill.position.set(1, 2.3, 4);

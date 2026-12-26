@@ -6,6 +6,7 @@ import {
   slotSound,
   stopEffects,
   sound,
+  updateRideAudio,
 } from "./audio";
 import { hud } from "./hud";
 import { setupFullscreen } from "./fullscreen";
@@ -15,10 +16,10 @@ import { Game, clamp, controls, range } from "./sim";
 import { ready, draw, burst, render, mark, setEdition } from "./view";
 const $ = (id: string) => document.getElementById(id)!;
 const touch = matchMedia("(pointer:coarse)").matches;
-type Screen = "menu" | "play" | "how" | "pause" | "lost";
+type Screen = "menu" | "play" | "how" | "pause" | "lost" | "complete";
 let state: Screen = "menu";
 let edition: Edition = "winter";
-let g = new Game(),
+let g = new Game(edition),
   mute = false,
   notice = 0,
   hit = 0,
@@ -130,6 +131,8 @@ function clear() {
 function mode(s: Screen) {
   if (s !== "play") {
     if (s === "pause") pauseAudio();
+    // The barn reveal already stopped the battle music and cached the rematch.
+    else if (s === "complete") stopEffects();
     else endAudio(s === "menu" || s === "how");
     smear.getAnimations().forEach((a) => a.cancel());
   }
@@ -145,13 +148,14 @@ function mode(s: Screen) {
   locked = false;
   if (s === "menu") {
     setEdition(edition);
-    g = new Game();
+    g = new Game(edition);
     return;
   }
   $("panel").querySelector("h2")!.textContent = {
     pause: "PAUSED",
     how: "HOW TO PLAY",
     lost: "YOU DIED",
+    complete: "LEVEL 1 CLEAR",
   }[s];
   const guide = touch
     ? "Left pad to move · Drag right to aim · Hold FIRE and drag to shoot"
@@ -165,19 +169,34 @@ function mode(s: Screen) {
   const walk = touch
     ? "Left pad to walk · Drag right to look"
     : "WASD to walk · Mouse or arrows to look";
-  $("info").innerHTML =
-    g.phase === "explore" || g.phase === "reveal"
-      ? score + `<p>${walk}</p>`
-      : s === "how" || s === "pause"
-        ? help
-        : score;
+  const info = $("info");
+  if (s === "complete") {
+    info.innerHTML = score;
+    if (g.photoTaken) {
+      const photo = $("snapshot").cloneNode() as HTMLImageElement;
+      photo.removeAttribute("id");
+      info.prepend(photo);
+    }
+  } else if (g.afterFight) {
+    const action = touch ? "Tap RIDE" : "Press E";
+    info.innerHTML = g.ride
+      ? score
+      : score +
+        `<p>${walk}</p><p>${action} near the ${edition === "winter" ? "sleigh" : "motorcycle"} to leave the farm.</p>`;
+  } else info.innerHTML = s === "lost" ? score : help;
   const editionTitle = edition === "winter" ? "WINTER EDITION" : "CLASSIC";
   $("ok").textContent =
-    s === "pause" ? "RESUME" : s === "how" ? editionTitle : "FIGHT AGAIN";
+    s === "pause"
+      ? "RESUME"
+      : s === "how"
+        ? editionTitle
+        : s === "complete"
+          ? "PLAY AGAIN"
+          : "FIGHT AGAIN";
 }
 function play(fresh = state !== "pause") {
   if (fresh) {
-    g = new Game();
+    g = new Game(edition);
     g.event = event;
     g.slotSound = (kind, index) => {
       if (!mute) slotSound(kind, index);
@@ -222,18 +241,23 @@ for (const [id, next] of [
   button.onfocus = () => setEdition(next);
   button.onpointerleave = button.onblur = () => setEdition(edition);
 }
-function spin() {
-  if (state === "play") g.trySpin();
+function interact() {
+  if (state !== "play") return;
+  if (g.phase === "fight") g.trySpin();
+  else if (g.phase === "photo") g.keepPhoto();
+  else if (g.takePhoto() || g.tryRide()) clear();
 }
-$("spin-btn").onpointerdown = (e) => {
-  if (e.button !== 0) return;
-  e.stopPropagation();
-  e.preventDefault();
-  spin();
-};
-$("spin-btn").onclick = (e) => {
-  if (e.detail === 0) spin();
-};
+for (const id of ["spin-btn", "interact", "keep"]) {
+  $(id).onpointerdown = (e) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    interact();
+  };
+  $(id).onclick = (e) => {
+    if (e.detail === 0) interact();
+  };
+}
 $("ok").onclick = () => play();
 $("restart").onclick = () => play(true);
 $("back").onclick = () => mode("menu");
@@ -260,7 +284,7 @@ addEventListener("resize", () => {
   if (touch && innerHeight > innerWidth) pause();
 });
 function look(dx: number, dy: number, k: number) {
-  if (g.phase === "won" || g.phase === "reveal") return;
+  if (!g.canMove) return;
   g.p.yaw += dx * k;
   g.p.pitch = clamp(g.p.pitch - dy * k, -1.34, 1.34);
 }
@@ -271,11 +295,11 @@ document.onkeydown = (e) => {
   }
   if (state !== "play") return;
   e.preventDefault();
-  if (g.phase === "won" || g.phase === "reveal") return;
+  if (!e.repeat && e.code === "KeyE") return interact();
+  if (!g.canMove) return;
   keys.add(e.code);
   if (!e.repeat && e.code === "Space") g.input.jump = true;
   if (e.code === "KeyR") g.input.reload = true;
-  if (!e.repeat && e.code === "KeyE") spin();
 };
 document.onkeyup = (e) => keys.delete(e.code);
 document.onmousedown = (e) => {
@@ -291,9 +315,13 @@ document.onmousemove = (e) => {
     look(e.movementX, e.movementY, 0.0024);
 };
 document.onpointerdown = (e) => {
-  if (state !== "play" || e.pointerType === "mouse") return;
-  if (g.phase === "won" || g.phase === "reveal") return;
+  if (state !== "play") return;
   const target = e.target as HTMLElement;
+  if (g.phase === "photo" && e.button === 0 && !target.closest("#pause")) {
+    e.preventDefault();
+    return interact();
+  }
+  if (e.pointerType === "mouse" || !g.canMove) return;
   const id = target.closest("button,#stick")?.id || "look";
   if (id === "pause" || id === "spin-btn") return;
   target.setPointerCapture(e.pointerId);
@@ -337,7 +365,7 @@ function frame(now: number) {
   const dt = clamp((now - last) / 1000, 0, 0.1);
   last = now;
   if (state === "play") {
-    if (!touch && (g.phase === "fight" || g.phase === "explore")) {
+    if (!touch && g.canMove) {
       look(
         +keys.has("ArrowRight") - +keys.has("ArrowLeft"),
         +keys.has("ArrowDown") - +keys.has("ArrowUp"),
@@ -354,8 +382,10 @@ function frame(now: number) {
       tap = false;
       acc -= 1 / 60;
     }
+    if (g.phase === "ride") updateRideAudio(g, mute);
     hud(g, touch, hit, notice);
     if (g.phase === "lost") mode("lost");
+    if (g.phase === "complete") mode("complete");
   } else if (state === "menu" || state === "how") g.t += dt;
   if (state === "menu" || state === "play" || state === "how")
     draw(g, state !== "play", dt);
