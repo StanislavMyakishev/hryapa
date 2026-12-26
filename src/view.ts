@@ -451,7 +451,6 @@ dirt.position.y = 0.009;
 dirt.name = "Ground stains";
 scene.add(dirt);
 let lastGame: Game,
-  painted = false,
   dirty = false;
 function stain(x: number, z: number, c: string, size: number) {
   paint.fillStyle = c;
@@ -466,7 +465,7 @@ function stain(x: number, z: number, c: string, size: number) {
     );
     paint.fill();
   }
-  painted = dirty = true;
+  dirty = true;
 }
 const meat = remains(scene, stain);
 const drawLiquid = liquid(scene, (x, z, c, size) => {
@@ -482,7 +481,7 @@ const drawLiquid = liquid(scene, (x, z, c, size) => {
       c,
       2,
     );
-  painted = dirty = true;
+  dirty = true;
 });
 const exploded = new Set<number>();
 export function burst(
@@ -624,7 +623,6 @@ export function draw(g: Game, menu: boolean, dt: number) {
     trail.clear();
     weapon.reset();
     paint.clearRect(0, 0, 1024, 1024);
-    painted = false;
     dirty = true;
     debris.length = 0;
     meat.reset();
@@ -638,6 +636,9 @@ export function draw(g: Game, menu: boolean, dt: number) {
     map.needsUpdate = true;
     dirty = false;
   }
+  // Keep the clean layer in the draw so its upload precedes the first
+  // footprints, even when switching from a clean Classic yard to Winter.
+  dirt.visible = !menu;
   count = 0;
   earth(g, menu);
   cabinet.update(g, menu);
@@ -1078,7 +1079,6 @@ export function draw(g: Game, menu: boolean, dt: number) {
     drops.setColorAt(drops.count++, tint.setHex(d.c));
   }
   uploadInstances(drops);
-  dirt.visible = !menu && painted;
   for (let i = count; i < pool.length; i++) pool[i].visible = false;
   snow(
     dt,
@@ -1166,7 +1166,7 @@ function effectsNight(g: Game) {
       paint.fillRect(k * (i ? 16 : 2), 0, i ? 6 : 3, i ? 9 : 5);
       if (i) paint.fillRect(k * 16, 33, 6, 9);
       paint.restore();
-      painted = dirty = true;
+      dirty = true;
     }
   }
   // Keep leaving footprints on the walk to the barn. The combat clock
