@@ -137,7 +137,7 @@ function barnGuide({ p }: Game) {
 
 function feedingHud(g: Game, touch: boolean) {
   const { p, bs } = g;
-  const { stage, age } = g.feeding!;
+  const { stage } = g.feeding!;
   const fetch = stage === "fetch";
   const take = g.canTakeApples;
   $("interact").hidden = !take;
@@ -145,16 +145,18 @@ function feedingHud(g: Game, touch: boolean) {
   $("spin-btn").hidden = true;
   $("distance").hidden = true;
   label("warning", "");
+  const hide = take || stage === "wake";
+  $("objective").hidden = hide;
   label(
     "notice",
-    age > 4 || take || stage === "wake"
+    hide
       ? ""
       : fetch
         ? "Get the apples from the barn"
-        : "Feed the pigs",
+        : "Bring them the apples",
   );
   const q = local(p);
-  if (take || stage === "wake") $("barn-guide").hidden = true;
+  if (hide) $("barn-guide").hidden = true;
   else if (fetch) {
     if (
       distance(p, gate) < 3 ||
@@ -192,6 +194,7 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
   const panel = $("hud");
   if (panel.dataset.phase !== g.phase) panel.dataset.phase = g.phase;
   if (g.feeding) return feedingHud(g, touch);
+  $("objective").hidden = true;
   if (g.afterFight) return barnHud(g, touch);
   panel.toggleAttribute("data-drawing", g.drawTime < feedingTiming.draw);
   $("interact").hidden = true;

@@ -10,6 +10,7 @@ import {
   slotSound,
   stopEffects,
   sound,
+  updateFeedingAudio,
   updateRideAudio,
 } from "./audio";
 import { hud } from "./hud";
@@ -469,6 +470,7 @@ function frame(now: number) {
       tap = false;
       acc -= 1 / 60;
     }
+    if (g.feeding) updateFeedingAudio(g);
     if (g.phase === "ride") updateRideAudio(g, mute);
     hud(g, touch, hit, notice);
     if (!g.afterFight) drawSmoke(g);

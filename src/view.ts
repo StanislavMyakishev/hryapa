@@ -18,7 +18,7 @@ import { Vector3 as V } from "three";
 import { revolver } from "./weapon";
 import { smokingHand } from "./smoking";
 import { carryApples } from "./apples";
-import { restingBody, restingFace } from "./sleep";
+import { restingBody, restingFace, sleepMarks } from "./sleep";
 import {
   landingKick,
   waveSpeed,
@@ -200,6 +200,7 @@ function line(a: T.Vector3, b: T.Vector3, c: number, r: number, opacity = 1) {
   m.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
 }
 const actors = [0, 1, 2].map((i) => pig(scene, i));
+const updateSleepMarks = sleepMarks(actors);
 const dress = holiday(scene, actors);
 let snowy = true;
 export function setEdition(edition: Edition) {
@@ -988,6 +989,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
     obj(circle, 0x85e015, q.x, 0.035, q.z, 2.05, clamp(q.life, 0, 0.91));
     obj(ring, 0xeaff45, q.x, 0.052, q.z, 2.05);
   }
+  updateSleepMarks(feeding, cam.position, reduced.matches);
   dress(g, snowy, t, reduced.matches);
   if (g.night && !menu && g.canMove) effectsNight(g);
   holes.count = 0;

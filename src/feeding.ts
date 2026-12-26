@@ -12,6 +12,11 @@ import {
 // The player regains movement for the windup. The gun comes up on release.
 export const feedingTiming = { rise: 0.6, wake: 1.5, windup: 0.55, draw: 0.5 };
 
+// Each pig inhales for the first half of its own breathing cycle.
+export function sleepCycle(index: number, time: number) {
+  return (time / (3.6 - 0.3 * index) + index / 3) % 1;
+}
+
 function ease(u: number) {
   const t = Math.max(0, Math.min(1, u));
   return t * t * (3 - 2 * t);

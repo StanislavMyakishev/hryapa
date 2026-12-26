@@ -41,7 +41,7 @@ Run `npm run build` first for the offline and production tests. For checks marke
 | `node tests/poses.mjs` | Preview | Jump, landing, roll and shockwave cues. Inspect `jump.png`, `impact.png`, `roll.png`, `wave.png` and their mobile counterparts. |
 | `node tests/check.mjs` | Preview | Capture `title.png` and `fight.png` for visual review. This is a capture tool. |
 | `node tests/christmas.mjs` | Preview | Check the seasonal title capture and one 32-second pig-honk music loop. |
-| `node tests/editions.mjs` | Dev only | Desktop and touch Classic launch, sleeping pigs, apple pickup, ambush, combat music and snow isolation, coin pickup, E and SPIN controls, pause, healing, lightning, a single voice line for simultaneous kills and silence from that voice after restarting in Winter. Inspect `/tmp/hryapa-*.png`. |
+| `node tests/editions.mjs` | Dev only | Desktop and touch Classic launch, task prompts, sleeping pigs and snores, apple pickup, ambush, music transition and snow isolation, coin pickup, E and SPIN controls, pause, healing, lightning, a single voice line for simultaneous kills and silence from that voice after restarting in Winter. Inspect `/tmp/hryapa-*.png`. |
 | `node tests/wounds.mjs` | Dev only | Inspect `bleed39.png` and `smoke39.png`. Check jump, roll, persistence and cleanup. |
 | `MOBILE=1 node tests/liquid.mjs` | Dev only | Inspect the liquid captures in landscape with touch controls. |
 | `node tests/roll.mjs` | Dev only | Measure hoof and body clearance, knee movement and reset. Inspect front and side captures in `/tmp/roll37-*.png`. |

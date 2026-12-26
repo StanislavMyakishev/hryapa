@@ -89,6 +89,13 @@ for (const touch of [false, true])
       );
       const arsenal = page.locator("#arsenal");
       const expectFight = async (edition: "winter" | "classic") => {
+        await expect(page.locator("#pause kbd")).toBeVisible({
+          visible: !touch,
+        });
+        await expect(page.locator("#pause span:first-child")).toBeVisible({
+          visible: touch,
+        });
+        if (!touch) await expect(page.locator("#pause kbd")).toHaveText("Esc");
         await expect(page.locator("body")).toHaveAttribute(
           "data-edition",
           edition,
@@ -221,6 +228,10 @@ for (const touch of [false, true])
         "feeding",
       );
       await expect(page.locator("#ammo")).toBeHidden();
+      await expect(page.locator("#objective")).toHaveText("Feed the pigs");
+      await expect(page.locator("#notice")).toHaveText(
+        "Get the apples from the barn",
+      );
       await expect(page.locator("#barn-guide")).toContainText("BARN");
       if (touch) await page.locator("#pause").tap();
       else await page.keyboard.press("KeyP");
@@ -233,6 +244,7 @@ for (const touch of [false, true])
         await send("touchMove", [{ id: 1, x: 70, y: 303 }]);
       } else await page.keyboard.down("KeyA");
       await expectFight("classic");
+      await expect(page.locator("#objective")).toBeHidden();
       await expect(smoke).toBeVisible({ timeout: 15_000 });
       if (touch) await send("touchEnd", []);
       else await page.keyboard.up("KeyA");

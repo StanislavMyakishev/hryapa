@@ -41,24 +41,33 @@ try {
       };
       window.songs = [];
       window.lines = [];
-      // Follow the voice clip through decoding, independently of MP3 padding.
+      window.mornings = [];
+      window.snores = [];
+      // Identify the clips through decoding, independently of MP3 padding.
       const bytes = Response.prototype.arrayBuffer;
       const decode = AudioContext.prototype.decodeAudioData;
-      let voiceBytes;
+      const clips = new WeakMap();
       Response.prototype.arrayBuffer = async function () {
         const data = await bytes.call(this);
-        if (this.url.includes("hryapa-cry")) voiceBytes = data;
+        clips.set(data, this.url);
         return data;
       };
       AudioContext.prototype.decodeAudioData = async function (data) {
         const clip = await decode.call(this, data);
-        if (data === voiceBytes) window.voiceClip = clip;
+        const url = clips.get(data) ?? "";
+        clips.set(clip, url);
+        if (url.includes("hryapa-cry")) window.voiceClip = clip;
         return clip;
       };
       const start = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function (...args) {
-        if (this.buffer.duration > 20) songs.push(this);
-        if (this.buffer === window.voiceClip) lines.push(this);
+        const url = clips.get(this.buffer) ?? "";
+        if (url.includes("feeding.mp3")) {
+          mornings.push(this);
+          this.addEventListener("ended", () => (window.morningEnded = true));
+        } else if (url.includes("snore.mp3")) snores.push(this);
+        else if (url.includes("hryapa-cry")) lines.push(this);
+        else if (this.buffer.duration > 20) songs.push(this);
         return start.apply(this, args);
       };
     });
@@ -107,6 +116,13 @@ try {
         });
         return visible;
       };
+      window.sleepMarks = () => {
+        const sleeping = new Set();
+        scene.traverseVisible((o) => {
+          if (o.isSprite) sleeping.add(o.parent);
+        });
+        return sleeping.size;
+      };
       advance();
       startEdition("classic");
     });
@@ -117,6 +133,20 @@ try {
     );
     assert(await page.locator("#bosses").isHidden());
     assert(await page.locator("#ammo").isHidden());
+    await wait(() => mornings.length === 1 && mornings[0].loop);
+    await page.keyboard.press("p");
+    await wait(() => mornings[0].context.state === "suspended");
+    await page.evaluate(() => document.getElementById("ok").click());
+    await wait(() => mornings[0].context.state === "running");
+    await page.evaluate(() => advance(44));
+    assert.equal(await page.evaluate(() => mornings.length), 1);
+    assert(await page.evaluate(() => snores.length > 0));
+    assert.equal(await page.evaluate(() => sleepMarks()), 3);
+    assert(await page.locator("#objective").isVisible());
+    assert.match(
+      await page.locator("#notice").textContent(),
+      /apples from the barn/,
+    );
     assert.equal(await page.evaluate(() => songs.length), 0);
     await capture("asleep");
     await page.evaluate(() => {
@@ -135,6 +165,10 @@ try {
     });
     assert.equal(await page.evaluate(() => game.feeding.stage), "carry");
     assert(await apples.isHidden());
+    assert.match(
+      await page.locator("#notice").textContent(),
+      /Bring them the apples/,
+    );
     await capture("carry");
     // Keep a thumb on the stick across the wake-up, then dodge without a retap.
     const cdp = mobile ? await page.context().newCDPSession(page) : null;
@@ -158,6 +192,9 @@ try {
       advance(3);
     });
     assert.equal(await page.evaluate(() => game.feeding.stage), "wake");
+    assert.equal(await page.evaluate(() => sleepMarks()), 0);
+    assert(await page.locator("#objective").isHidden());
+    await wait(() => window.morningEnded);
     if (mobile) await moveStick("touchMove", -42);
     else await page.keyboard.down("a");
     await page.evaluate(() => advance(13));
@@ -253,6 +290,8 @@ try {
       startEdition("start");
     });
     await wait(() => songs.some((s) => s.loop));
+    assert.equal(await page.evaluate(() => mornings.length), 1);
+    assert.equal(await page.evaluate(() => sleepMarks()), 0);
     assert.equal(await page.evaluate(() => snowVisible()), true);
     assert.equal(await page.locator("#coins").textContent(), "0 / 3");
     assert.equal(await page.locator("#hp").textContent(), "100");
