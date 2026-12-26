@@ -1,0 +1,367 @@
+/* The wallet doubles as a compact compass while carrying enough coins. */
+#slot-hud {
+  position: absolute;
+  top: calc(2vh + clamp(20px, 5.6vh, 60px) + 6px);
+  left: max(2.4vw, env(safe-area-inset-left));
+  display: grid;
+  justify-items: start;
+  font:
+    400 clamp(18px, 3.8vh, 34px) / 1 "Jersey 10",
+    monospace;
+  color: #fff1cf;
+  text-shadow: var(--cast);
+  gap: 4px;
+}
+#slot-hud canvas {
+  image-rendering: pixelated;
+}
+#wallet,
+#machine-guide,
+#boost-time,
+#slot-feedback {
+  display: flex;
+  align-items: center;
+  gap: 0.22em;
+  padding: 0.1em 0.3em;
+  background: #180f0bd9;
+  border: 2px solid #6c5540;
+}
+#wallet-coin {
+  width: 0.91em;
+  height: 0.91em;
+}
+#wallet.ready {
+  border-color: #ffb724;
+  color: #ffdd5a;
+}
+#wallet.collected {
+  background: #9e4b10;
+  color: #fff4af;
+  border-color: #fff191;
+}
+#machine-guide {
+  color: #ffd75a;
+  font-size: 0.81em;
+  border: none;
+  gap: 0.32em;
+}
+#machine-arrow {
+  width: 0.74em;
+  height: 0.8em;
+  fill: #ffd544;
+  filter: drop-shadow(0 1px 0 #000);
+}
+#slot-feedback {
+  padding: 0.14em;
+  flex-direction: column;
+  border-color: #dc9132;
+  gap: 0.05em;
+}
+#slot-line {
+  width: clamp(74px, 13.3vh, 145px);
+  height: auto;
+}
+#slot-result {
+  font-size: 0.77em;
+  letter-spacing: 0.025em;
+}
+#slot-feedback[data-kind="heal"] {
+  color: #ff8579;
+  border-color: #ff6351;
+}
+#slot-feedback[data-kind="power"] {
+  color: #ffe535;
+  border-color: #ffbd30;
+}
+#slot-feedback[data-kind="miss"] {
+  color: #e6d1bc;
+  border-color: #806955;
+}
+
+#spin-btn {
+  position: absolute;
+  left: 50%;
+  bottom: max(15.7vh, calc(48px + env(safe-area-inset-bottom)));
+  transform: translateX(-50%);
+  white-space: nowrap;
+  line-height: 1;
+  background: #b41912;
+  color: #fff5cf;
+  border: 3px solid #1b0e09;
+  box-shadow:
+    inset 0 0 0 2px #ff7945,
+    0 3px #100905;
+  font-size: clamp(23px, 4.4vh, 44px);
+  padding: 0.26em 0.68em 0.34em;
+  text-shadow: var(--cast);
+  letter-spacing: 0.02em;
+}
+#spin-btn:disabled {
+  background: #19100cdc;
+  color: #ffce54;
+  box-shadow: none;
+  border: 2px solid #ac7953;
+  cursor: default;
+  font-size: clamp(18px, 3.45vh, 33px);
+}
+#spin-btn:not(:disabled):hover {
+  background: #dc3019;
+}
+@media (max-height: 540px) {
+  #slot-hud {
+    gap: 2px;
+    top: max(42px, calc(2vh + clamp(20px, 5.6vh, 60px) + 6px));
+  }
+  #slot-line {
+    width: 72px;
+  }
+  #spin-btn {
+    bottom: max(
+      13.6vh,
+      calc(env(safe-area-inset-bottom) + min(7vh, 4.7vw) + 6px)
+    );
+    min-height: 40px;
+  }
+  #spin-btn:disabled {
+    min-height: 0;
+  }
+}
+
+@media (max-height: 280px) {
+  #distance {
+    font-size: 14px;
+    padding-block: 1px;
+  }
+  #warning {
+    padding-block: 1px;
+  }
+  #slot-hud {
+    font-size: 16px;
+  }
+  #slot-line {
+    width: 60px;
+  }
+}
+
+/* Notched metal frame, a pig heart, and ten marks that each represent 10 HP. */
+#meters {
+  position: absolute;
+  bottom: max(3.2vh, env(safe-area-inset-bottom));
+  left: max(2.4vw, env(safe-area-inset-left));
+  display: flex;
+  gap: 0.22em;
+  font:
+    400 min(4.5vh, 3.8vw, 48px) / 1 "Jersey 10",
+    monospace;
+  color: #fff1cf;
+  filter: drop-shadow(0 0.09em 0 #120c0a);
+  white-space: nowrap;
+  align-items: center;
+}
+#health,
+#ammo {
+  display: flex;
+  align-items: center;
+  position: relative;
+  background: #160e0c;
+  height: 1.55em;
+  padding: 0.16em 0.31em 0.16em 0.16em;
+  clip-path: polygon(
+    0 0.17em,
+    0.17em 0.17em,
+    0.17em 0,
+    calc(100% - 0.17em) 0,
+    calc(100% - 0.17em) 0.17em,
+    100% 0.17em,
+    100% calc(100% - 0.17em),
+    calc(100% - 0.17em) calc(100% - 0.17em),
+    calc(100% - 0.17em) 100%,
+    0.17em 100%,
+    0.17em calc(100% - 0.17em),
+    0 calc(100% - 0.17em)
+  );
+  box-shadow:
+    inset 0 0 0 0.075em #140d0b,
+    inset 0 0.115em #b29064,
+    inset 0 -0.13em #524134,
+    inset 0 0 0 0.125em #745844;
+}
+#pulse {
+  width: 1.38em;
+  height: 1.38em;
+  overflow: visible;
+}
+#hp {
+  width: 1.34em;
+  text-align: center;
+  margin: 0 0.19em 0 0.01em;
+  text-shadow: 0 0.065em #90201c;
+}
+#health .skull {
+  display: none;
+}
+#health.critical .skull {
+  display: block;
+}
+#health.critical #hp {
+  color: #ff6b52;
+}
+.meter-rail {
+  display: block;
+  width: 5.6em;
+  height: 0.69em;
+  background: #411e1c;
+  position: relative;
+  box-shadow:
+    0 0 0 0.06em #050403,
+    0 0.09em 0 0.05em #926648;
+}
+.blood,
+.wound,
+.meter-rail::after {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--hp, 100%);
+}
+.wound {
+  background: #ffe5a0;
+}
+.hurt .wound {
+  transition: width 0.42s 0.13s ease-out;
+}
+.blood {
+  background: linear-gradient(
+    #ffab7b 0 13%,
+    #fe4834 13% 35%,
+    #d81c24 35% 77%,
+    #8d101e 77%
+  );
+}
+.meter-rail::after {
+  content: "";
+  width: 100%;
+  background:
+    linear-gradient(
+      to right,
+      transparent 49%,
+      #180e0c 49% 51%,
+      transparent 51%
+    ),
+    repeating-linear-gradient(
+      to right,
+      transparent 0 calc(10% - 0.05em),
+      #27110e calc(10% - 0.05em) 10%
+    );
+}
+.drinking .meter-rail {
+  box-shadow:
+    0 0 0 0.05em #c4ffce,
+    0 0 0.25em #40e9ac;
+}
+.drinking #hp {
+  color: #acffcd;
+}
+#ammo {
+  color: #ffd36d;
+  padding-inline: 0.25em;
+  gap: 0.2em;
+  width: 3.26em;
+  justify-content: center;
+}
+#ammo.charged {
+  color: #a7faff;
+  background: #071e2e;
+}
+#ammo.charged::before {
+  background: linear-gradient(
+    #ddfdff 34%,
+    #087bb4 34% 44%,
+    #71ecff 44% 80%,
+    #108bd7 80% 88%,
+    #c9ffff 88%
+  );
+}
+#ammo.loading::before {
+  display: none;
+}
+#ammo.loading #rounds {
+  font-size: 0.7em;
+}
+#ammo.loading::after {
+  content: "";
+  position: absolute;
+  bottom: 0.22em;
+  left: 0.25em;
+  right: 0.25em;
+  height: 0.08em;
+  background: linear-gradient(
+    to right,
+    currentColor var(--ready),
+    #ffffff36 var(--ready)
+  );
+}
+#ammo::before {
+  content: "";
+  display: inline-block;
+  width: 0.19em;
+  height: 0.64em;
+  background: linear-gradient(
+    #ffc675 34%,
+    #9f512a 34% 44%,
+    #ffe39a 44% 80%,
+    #a86021 80% 88%,
+    #ffb541 88%
+  );
+  clip-path: polygon(35% 0, 65% 0, 100% 20%, 100% 100%, 0 100%, 0 20%);
+}
+#boost-time {
+  font-size: 0.9em;
+  padding: 0.18em 0.31em 0.25em;
+  color: #beffff;
+  border-color: #1bafd9;
+  background:
+    linear-gradient(to right, #69efff var(--time), #20374b var(--time)) 0
+      100%/100% 3px no-repeat,
+    #061b30eb;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .critical #pulse {
+    animation: pig-pulse 0.94s infinite;
+  }
+  @keyframes pig-pulse {
+    0%,
+    30%,
+    100% {
+      transform: scale(1);
+    }
+    9%,
+    21% {
+      transform: scale(1.13);
+    }
+    15% {
+      transform: scale(1.03);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hurt .wound {
+    transition: none;
+  }
+}
+@media (pointer: coarse) {
+  #meters {
+    bottom: max(1vh, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: min(4.45vh, 3vw);
+  }
+}
+
+#boost-time.ending {
+  color: #ffe49e;
+  border-color: #ffc04d;
+  background:
+    linear-gradient(to right, #ffe49e var(--time), #514032 var(--time)) 0
+      100%/100% 3px no-repeat,
+    #291806f7;
+}

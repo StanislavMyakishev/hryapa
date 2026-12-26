@@ -1,127 +1,18 @@
 import { capGeometry, frost } from "./winter";
 import { mount } from "./rig";
-import { breadth, skull, grit, surface, grade } from "./retro";
+import { breadth, skull, grade } from "./retro";
 import * as T from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { bake, box, cyl, group, orb, ring, shape, tip } from "./shapes";
 import { barn as shed, width, depth } from "./yard";
-export const group = (parent: T.Object3D, x = 0, y = 0, z = 0) => {
-  const g = new T.Group();
-  g.position.set(x, y, z);
-  parent.add(g);
-  return g;
-};
-export const V = T.Vector3;
 let seed = 837;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const mat = grade(
-  new T.MeshStandardMaterial({
-    map: grit(),
-    flatShading: true,
-    vertexColors: true,
-    roughness: 0.78,
-    side: T.DoubleSide,
-  }),
-);
-const ball = new T.SphereGeometry(1, 9, 7),
-  cube = new T.BoxGeometry(),
-  tube = new T.CylinderGeometry(1, 1, 1, 12),
-  cone = new T.ConeGeometry(1, 1, 12);
-function shape(
-  g: T.Object3D,
-  geo: T.BufferGeometry,
-  c: number,
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  h: number,
-  d: number,
-) {
-  const m = new T.Mesh(geo, mat);
-  m.position.set(x, y, z);
-  m.scale.set(w, h, d);
-  m.userData.c = c;
-  g.add(m);
-  return m;
-}
-export const orb = (
-  g: T.Object3D,
-  c: number,
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  h = w,
-  d = w,
-) => shape(g, ball, c, x, y, z, w, h, d);
-export const box = (
-  g: T.Object3D,
-  c: number,
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  h: number,
-  d: number,
-) => shape(g, cube, c, x, y, z, w, h, d);
-const cyl = (
-  g: T.Object3D,
-  c: number,
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  h: number,
-  d = w,
-) => shape(g, tube, c, x, y, z, w, h, d);
-const tip = (
-  g: T.Object3D,
-  c: number,
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  h: number,
-  d = w,
-) => shape(g, cone, c, x, y, z, w, h, d);
-function ring(
-  g: T.Object3D,
-  c: number,
-  x: number,
-  y: number,
-  z: number,
-  r: number,
-  t: number,
-) {
-  return shape(g, new T.TorusGeometry(r, t, 8, 36), c, x, y, z, 1, 1, 1);
-}
-export function bake(g: T.Group) {
-  const arr: T.BufferGeometry[] = [];
-  g.traverse((o) => {
-    if (o instanceof T.Mesh) {
-      o.updateWorldMatrix(true, false);
-      const geo = o.geometry
-        .clone()
-        .applyMatrix4(
-          new T.Matrix4().copy(g.matrixWorld).invert().multiply(o.matrixWorld),
-        );
-      const color = new T.Color(o.userData.c),
-        n = geo.attributes.position.count,
-        raw = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) color.toArray(raw, i * 3);
-      geo.setAttribute("color", new T.BufferAttribute(raw, 3));
-      arr.push(geo);
-    }
-  });
-  g.clear();
-  const mesh = new T.Mesh(mergeGeometries(arr), mat);
-  g.add(mesh);
-  return mesh;
-}
 const ink = 0x221422,
-  pink = 0xf38e78,
   brown = 0x59252b,
   ivory = 0xffefbc;
+// These details span only a few pixels. Reuse the lightweight meshes from Hryapa-2.
+const curl = new T.TorusGeometry(0.164, 0.061, 5, 12);
+const pebble = new T.SphereGeometry(1, 5, 3);
+
 export function pig(parent: T.Object3D, i: number) {
   const root = group(parent),
     pivot = group(root, 0, 3.37),
@@ -133,6 +24,8 @@ export function pig(parent: T.Object3D, i: number) {
   head.scale.set(0.68, 0.76, 0.61);
   head.add(mesh);
   const features = group(head),
+    loose = group(head),
+    tucked = group(head),
     tilt = [0.14, -0.07, -0.19][i];
   for (const side of [-1, 1]) {
     const ear = group(features, side * 2.14, 1.87, 0.69);
@@ -143,18 +36,12 @@ export function pig(parent: T.Object3D, i: number) {
       for (let j = 0; j < 125; j++) {
         const u = rnd(),
           a = 0.07 + u * (i ? 2.16 : 1.55),
-          d = 0.13 + rnd() * 1.66,
-          r = Math.sqrt(9.7 - d * d);
+          d = 0.13 + rnd() * 1.66;
         const strand = group(
           features,
           side * (breadth(Math.cos(a), i) * Math.sqrt(1 - (d * d) / 10) + 0.11),
           2.68 * Math.cos(a) + 0.1,
           d,
-        );
-        // Tuck the hair under the inclined fur brim.
-        strand.position.y = Math.min(
-          strand.position.y,
-          1.73 + strand.position.x * Math.tan(tilt),
         );
         strand.rotation.z = side * (1.15 - a * 0.74);
         const tint = j % 4 ? hair : i ? 0xb06238 : 0x442f25;
@@ -168,7 +55,16 @@ export function pig(parent: T.Object3D, i: number) {
           0.67 + rnd() * 0.56,
           0.23,
         ).rotation.z = 3;
-        if (i) ring(strand, tint, 0.08, -0.24, 0.14, 0.164, 0.061);
+        if (i) shape(strand, curl, tint, 0.08, -0.24, 0.14, 1, 1, 1);
+        // Only strands above the brim have two poses. Keep the same random
+        // colors and curls when switching editions.
+        const brim = 1.73 + strand.position.x * Math.tan(tilt);
+        if (strand.position.y > brim) {
+          loose.add(strand);
+          const underCap = strand.clone();
+          underCap.position.y = brim;
+          tucked.add(underCap);
+        }
       }
     }
   }
@@ -195,6 +91,14 @@ export function pig(parent: T.Object3D, i: number) {
   orb(cap, fur, side * 2.42, 2.94, 0.5, 0.5, 0.51, 0.51);
   bake(cap);
   bake(features);
+  if (loose.children.length) {
+    bake(loose);
+    bake(tucked);
+  }
+  function setWinter(enabled: boolean) {
+    cap.visible = tucked.visible = enabled;
+    loose.visible = !enabled;
+  }
   const rear = group(pivot, 0, -0.25, -4.18);
   for (let k = 0; k < 6; k++)
     ring(
@@ -223,23 +127,30 @@ export function pig(parent: T.Object3D, i: number) {
     );
   }
   bake(wound);
-  return { root, pivot, head, mesh, rig, rear, wound, cap, tilt };
+  return { root, pivot, head, mesh, rig, rear, wound, cap, tilt, setWinter };
 }
 export function farm(scene: T.Scene) {
   const g = group(scene),
-    cover = group(scene);
+    cover = group(scene),
+    snowCover = group(scene),
+    snowFence = group(scene);
+  const winter = { value: 1 };
   const sky = new T.Mesh(
     new T.SphereGeometry(120, 32, 24),
     new T.ShaderMaterial({
+      uniforms: { winter },
       side: T.BackSide,
       depthWrite: false,
       vertexShader:
         "varying vec3 v;void main(){v=position;gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.)).xyww;}",
       fragmentShader: `varying vec3 v;
+ uniform float winter;
  void main(){vec3 n=normalize(v);float h=max(0.,n.y);
  vec2 p=n.xz/(h+.12);float f=0.;
  for(int j=0;j<5;j++){f+=sin(p.x+sin(p.y*1.5))*cos(p.y+sin(p.x*.8))/float(j+1);p=mat2(1.7,-1.1,1.1,1.7)*p;}
- vec3 c=mix(vec3(.72,.79,.84),vec3(.17,.24,.34),smoothstep(.0,.8,h))+f*.052;
+ vec3 horizon=mix(vec3(.74,.725,.67),vec3(.72,.79,.84),winter);
+ vec3 zenith=mix(vec3(.21,.26,.29),vec3(.17,.24,.34),winter);
+ vec3 c=mix(horizon,zenith,smoothstep(.0,.8,h))+f*.052;
  c+=vec3(.32,.27,.19)*exp(-distance(n,normalize(vec3(-.51,.32,-1.)))*5.);
  gl_FragColor=vec4(c,1.);}`,
     }),
@@ -248,7 +159,7 @@ export function farm(scene: T.Scene) {
   sky.frustumCulled = false;
   sky.renderOrder = -100;
   scene.add(sky);
-  scene.fog = new T.FogExp2(0xb6c4d2, 0.017);
+  const fog = (scene.fog = new T.FogExp2(0xb6c4d2, 0.017));
   const loader = new T.TextureLoader();
   const tex = loader.load(
     new URL("./assets/textures/mud.jpg", import.meta.url).href,
@@ -303,7 +214,7 @@ export function farm(scene: T.Scene) {
       }),
     ),
   );
-  frost(ground.material);
+  frost(ground.material, winter);
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
   for (let j = 0; j < 4; j++) {
@@ -313,7 +224,9 @@ export function farm(scene: T.Scene) {
       off = j % 2 ? width : depth;
     for (let x = -length; x <= length; x += 2)
       box(fence, 0x553229, x, 0.87, -off, 0.23, 1.74, 0.23);
-    box(fence, 0xe0edf6, 0, 1.385, -off, length * 2, 0.081, 0.17);
+    const snow = group(j === 2 ? snowFence : snowCover);
+    snow.rotation.y = fence.rotation.y;
+    box(snow, 0xe0edf6, 0, 1.385, -off, length * 2, 0.081, 0.17);
     for (const y of [0.5, 1.24])
       box(fence, 0x87513a, 0, y, -off, length * 2, 0.22, 0.11);
   }
@@ -324,7 +237,7 @@ export function farm(scene: T.Scene) {
       z = r * Math.cos(a);
     if (i % 4 === 0) orb(g, 0x374136, x, 0, z, 12, 4 + rnd() * 6, 9);
     cyl(g, brown, x, 2, z, 0.36, 5);
-    tip(g, 0xb7ccd9, x, 8.29, z, 1.04, 3.36);
+    tip(snowCover, 0xb7ccd9, x, 8.29, z, 1.04, 3.36);
     for (let j = 0; j < 3; j++)
       tip(g, 0x283430, x, 3 + j * 1.86, z, 2.95 - j * 0.46, 6);
   }
@@ -339,7 +252,7 @@ export function farm(scene: T.Scene) {
     const x = rnd() * 74 - 37,
       z = rnd() * 62 - 31;
     for (const d of [-1, 1])
-      orb(g, 0x3f3324, x + 0.072 * d, 0.008, z, 0.062, 0.012, 0.12);
+      shape(g, pebble, 0x3f3324, x + 0.072 * d, 0.008, z, 0.062, 0.012, 0.12);
   }
   for (let j = 0; j < 1600; j++) {
     const x = rnd() * 72 - 36,
@@ -372,6 +285,10 @@ export function farm(scene: T.Scene) {
   const barn = group(scene, shed.x, 0, shed.z);
   barn.rotation.y = shed.yaw;
   barn.scale.set(shed.w / 5.5, shed.eave / 6, shed.h / 4.5);
+  const roof = group(snowCover);
+  roof.position.copy(barn.position);
+  roof.rotation.copy(barn.rotation);
+  roof.scale.copy(barn.scale);
   const lumber = group(barn);
   box(lumber, 0xab8063, 0, 3, 0, 11, 6, 9);
   for (const d of [-1, 1]) {
@@ -424,7 +341,7 @@ export function farm(scene: T.Scene) {
   for (let j = -5; j <= 5; j++) box(barn, 0x312c26, j, 3, 4.55, 0.09, 6, 0.1);
   box(barn, 0x48212a, 0, 2.3, 4.62, 5.6, 4.6, 0.2);
   for (let s of [-1, 1]) {
-    box(barn, 0xdbe8ed, s * 3, 7.53, 0, 7.1, 0.19, 10.12).rotation.z =
+    box(roof, 0xdbe8ed, s * 3, 7.53, 0, 7.1, 0.19, 10.12).rotation.z =
       -s * 0.46;
     box(barn, 0x303636, s * 3, 7.23, 0, 7, 0.45, 10).rotation.z = -s * 0.46;
     box(barn, ivory, 0, 2.31, 4.77, 0.23, 7, 0.18).rotation.z = s * 0.87;
@@ -465,6 +382,15 @@ export function farm(scene: T.Scene) {
   bake(g);
   bake(rotor);
   bake(cover);
+  bake(snowCover);
+  bake(snowFence);
+  cover.add(snowFence);
+  function setWinter(enabled: boolean) {
+    winter.value = Number(enabled);
+    fog.color.setHex(enabled ? 0xb6c4d2 : 0xb6b4a7);
+    fog.density = enabled ? 0.017 : 0.014;
+    snowCover.visible = snowFence.visible = enabled;
+  }
   scene.add(new T.HemisphereLight(0xe3e6ee, 0x857663, 1.64));
   const sun = new T.DirectionalLight(0xfff0d7, 1.92);
   sun.position.set(-12, 16, 9);
@@ -472,65 +398,5 @@ export function farm(scene: T.Scene) {
   const rim = new T.DirectionalLight(0xffefde, 1.35);
   rim.position.set(6, 7, -12);
   scene.add(rim);
-  return { rotor, cover, terrain };
-}
-export function revolver(cam: T.Camera) {
-  const arm = group(cam),
-    g = group(arm);
-  const steel = 0x282725,
-    light = 0x655f59;
-  orb(g, 0xce7357, 0.025, -0.18, 0.19, 0.09, 0.115, 0.26).rotation.x = 0.48;
-  box(g, 0x622c22, 0, -0.095, 0.045, 0.083, 0.19, 0.088).rotation.x = -0.37;
-  box(g, steel, 0, 0.007, -0.14, 0.083, 0.087, 0.43);
-  box(g, light, 0, 0.056, -0.12, 0.05, 0.01, 0.39);
-  box(g, 0xff5023, 0, 0.072, -0.317, 0.014, 0.026, 0.032);
-  const cylinder = group(arm, 0, -0.013, 0);
-  for (let i = 0; i < 3; i++)
-    cyl(
-      cylinder,
-      i === 1 ? light : steel,
-      0,
-      0,
-      -0.106 + i * 0.073,
-      0.08,
-      i === 1 ? 0.118 : 0.041,
-    ).rotation.x = Math.PI / 2;
-  for (let i = 0; i < 6; i++)
-    cyl(
-      cylinder,
-      0xffbc47,
-      0.05 * Math.cos(i * 1.047),
-      0 + 0.05 * Math.sin(i * 1.047),
-      0.065,
-      0.016,
-      0.017,
-    ).rotation.x = Math.PI / 2;
-  box(g, steel, 0, 0.065, 0.044, 0.032, 0.057, 0.058).rotation.x = 0.5;
-  for (let j = 0; j < 3; j++)
-    orb(g, pink, -0.02, -0.082 - j * 0.032, 0.046, 0.069, 0.024, 0.056);
-  for (let j = 0; j < 6; j++)
-    cyl(
-      cylinder,
-      0x19181a,
-      0.073 * Math.cos(j * 1.047),
-      0 + 0.073 * Math.sin(j * 1.047),
-      -0.032,
-      0.016,
-      0.045,
-    ).rotation.x = Math.PI / 2;
-  for (let j = 0; j < 58; j++)
-    orb(
-      g,
-      0x740904,
-      rnd() * 0.104 - 0.05,
-      -0.08 - rnd() * 0.14,
-      0.12 + rnd() * 0.035,
-      0.001 + rnd() * 0.005,
-    );
-  const gun = bake(g);
-  gun.material = mat.clone();
-  gun.material.metalness = 0.45;
-  gun.material.roughness = 0.38;
-  bake(cylinder).material = gun.material;
-  return { arm, cylinder };
+  return { rotor, cover, terrain, snowCover, setWinter };
 }

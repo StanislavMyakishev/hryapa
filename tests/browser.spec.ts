@@ -23,6 +23,10 @@ for (const touch of [false, true])
       );
       await page.locator("#how").click();
       await expect(page.locator("#info")).toContainText("Break the gold spots");
+      await expect(page.locator("#info")).toContainText("14 m");
+      await expect(page.locator("#info")).toContainText(
+        touch ? "tap SPIN" : "press E",
+      );
       await page.locator("#ok").click();
       await expect(page.locator("#ammo")).toHaveText("6 / 6");
       if (touch) {
@@ -64,7 +68,18 @@ for (const touch of [false, true])
       await expect(page.locator("body")).toHaveAttribute("data-state", "play");
       await page.keyboard.press("KeyP");
       await page.locator("#back").click();
-      await expect(page.locator("#start")).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Winter Edition" }),
+      ).toBeVisible();
+      const classic = page.getByRole("button", { name: "Classic" });
+      if (touch) await classic.tap();
+      else await classic.click();
+      await expect(page.locator("body")).toHaveAttribute(
+        "data-edition",
+        "classic",
+      );
+      await expect(page.locator("#coins")).toHaveText("0 / 3");
+      await expect(page.locator("#ammo")).toHaveText("6 / 6");
       expect(errors).toEqual([]);
       await page.close();
     },

@@ -1,0 +1,161 @@
+import { type Game, names, reloadTime, waveSpeed, waveLags } from "./sim";
+import { slotRules } from "./slots";
+
+const $ = (id: string) => document.getElementById(id)!;
+const label = (id: string, value: string) => {
+  const element = $(id);
+  if (element.textContent !== value) element.textContent = value;
+};
+
+const health = $("health"),
+  ammo = $("ammo");
+let lastGame: Game | undefined,
+  previousHP = -1;
+function meters(game: Game) {
+  const p = game.p;
+  const { result, power } = game.slots;
+  health.classList.toggle(
+    "drinking",
+    result?.type === "heal" && result.left > 0.34,
+  );
+  if (lastGame !== game || p.hp !== previousHP) {
+    health.classList.toggle("hurt", lastGame === game && p.hp < previousHP);
+    health.classList.toggle("critical", p.hp < 20);
+    health.style.setProperty("--hp", p.hp + "%");
+    health.setAttribute("aria-valuenow", String(p.hp));
+    label("hp", String(p.hp));
+    previousHP = p.hp;
+    lastGame = game;
+  }
+  ammo.classList.toggle("charged", power > 0);
+  ammo.classList.toggle("loading", p.reload > 0);
+  label("rounds", p.reload ? "RELOADING" : p.ammo + " / 6");
+  if (p.reload)
+    ammo.style.setProperty("--ready", (1 - p.reload / reloadTime) * 100 + "%");
+}
+
+const action = $("spin-btn") as HTMLButtonElement;
+function slotHud(game: Game, touch: boolean) {
+  const { slots, p } = game;
+  const { wallet, flash, spin, result, power } = slots;
+  const { cost, x, z, boost } = slotRules;
+  const ready = wallet >= cost,
+    near = slots.near(p);
+  const busy = !!(spin || result),
+    playing = game.phase === "fight";
+  label("coins", ready ? "× " + wallet : wallet + " / " + cost);
+  $("wallet").classList.toggle("collected", flash > 0);
+  $("wallet").classList.toggle("ready", ready);
+  action.hidden = !near || busy || !playing;
+  if (action.disabled === ready) action.disabled = !ready;
+  label(
+    "spin-btn",
+    ready
+      ? (touch ? "SPIN · " : "[E] SPIN · ") + cost
+      : "NEED " + (cost - wallet) + " MORE",
+  );
+  $("cross").hidden = slots.focused(p);
+
+  const guide = $("machine-guide");
+  guide.hidden =
+    !playing || busy || near || (!ready && game.t > 7.5 && flash <= 0);
+  if (!guide.hidden) {
+    const dx = x - p.x,
+      dz = z - p.z;
+    $("machine-arrow").style.transform =
+      "rotate(" + (Math.atan2(dx, -dz) - p.yaw) + "rad)";
+    label(
+      "slot-hint",
+      ready ? "SPIN · " + Math.round(Math.hypot(dx, dz)) + "m" : "SLOTS",
+    );
+  }
+
+  const pane = $("slot-feedback");
+  pane.hidden = !busy;
+  if (busy) {
+    const kind = result?.type ?? "rolling";
+    if (pane.dataset.kind !== kind) pane.dataset.kind = kind;
+    const titles = {
+      rolling: "SPINNING",
+      heal: result?.gained ? "+" + result.gained + " HP" : "FULL HP",
+      power: "2× DAMAGE",
+      miss: "NO WIN",
+    };
+    label("slot-result", titles[kind]);
+  }
+  const timer = $("boost-time");
+  timer.hidden = power <= 0;
+  if (power > 0) {
+    timer.classList.toggle("ending", power <= 2 + 1e-8);
+    label(
+      "boost-time",
+      "2× DMG · " + Math.max(1, Math.ceil(power - 1e-8)) + "s",
+    );
+    timer.style.setProperty("--time", (power / boost) * 100 + "%");
+  }
+}
+
+$("bosses").innerHTML = names
+  .map(
+    (n) =>
+      '<div class="boss"><span>' +
+      n +
+      '</span><div class="bar"><i></i></div></div>',
+  )
+  .join("");
+export function hud(g: Game, touch: boolean, hit: number, notice: number) {
+  meters(g);
+  slotHud(g, touch);
+  const p = g.p;
+  label("leftAlive", "PIGS " + g.bs.filter((b) => !b.dead).length);
+  $("shade").style.boxShadow =
+    p.ifr > 0 ? "inset 0 0 15vh rgba(255,0,0," + p.ifr + ")" : "";
+  $("distance").hidden = !g.shot(true);
+  const now = g.t + g.outro;
+  label("cross", hit > now ? "×" : "+");
+  if (now > notice) label("notice", "");
+  let danger = "";
+  for (const b of g.bs) {
+    const item = $("bosses").children[b.i] as HTMLElement;
+    const bar = item.querySelector("i")!;
+    item.style.opacity = b.dead ? ".38" : "1";
+    bar.style.width = b.hp / 1.6 + "%";
+    bar.style.background = b.level ? "#ff5337" : "";
+    item.firstElementChild!.textContent =
+      names[b.i] + (b.dead ? " ×" : b.level ? " ⚡" : "");
+    if (
+      !b.dead &&
+      b.act !== "Idle" &&
+      (b.time < 0 || b.act === "Roll" || b.act === "Shockwave")
+    ) {
+      const angle = Math.atan2(b.x - p.x, p.z - b.z) - p.yaw;
+      const dir =
+        Math.cos(angle) < 0.6 ? (Math.sin(angle) < 0 ? "◀ " : "▶ ") : "";
+      const arrival =
+        b.act === "Shockwave"
+          ? waveLags(b.level)
+              .map(
+                (lag) =>
+                  Math.hypot(p.x - b.x, p.z - b.z) / waveSpeed + lag - b.time,
+              )
+              .find((t) => t >= -0.05)
+          : null;
+      if (arrival === undefined) continue;
+      danger =
+        dir +
+        (b.act === "Slam"
+          ? b.landing === b.takeoff
+            ? "High jump"
+            : "Leap · Move away"
+          : b.act === "Roll"
+            ? names[b.i] + " · Roll & pull · Back away"
+            : b.act === "Shockwave"
+              ? arrival !== null && arrival < 0.56
+                ? "Ground wave · Jump"
+                : "Ground wave"
+              : b.act);
+    }
+    if (!b.dead && b.act === "Finish") danger = "Hit the red target";
+  }
+  label("warning", danger);
+}

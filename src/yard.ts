@@ -21,22 +21,70 @@ export const world = (x: number, z: number) => ({
   x: barn.x + c * x + s * z,
   z: barn.z - s * x + c * z,
 });
+
+// Keep the cabinet flush with the left jamb. Its handle and footrail need
+// more walking clearance than the case that provides cover.
+const side = -5.34,
+  front = barn.h + 1.02;
+export const cabinet = { ...world(side, front), yaw: barn.yaw, height: 4.02 };
+const building = { left: -barn.w, right: barn.w, back: -barn.h, front: barn.h };
+const machine = {
+  left: side - 1.23,
+  right: side + 1.23,
+  back: barn.h,
+  front: front + 0.83,
+};
+const rail = {
+  left: side - 1.32,
+  right: side + 1.55,
+  back: barn.h,
+  front: front + 1.56,
+};
+function contains(rect: typeof building, p: Pt, r: number) {
+  return (
+    p.x > rect.left - r &&
+    p.x < rect.right + r &&
+    p.z > rect.back - r &&
+    p.z < rect.front + r
+  );
+}
 export function inside(p: Pt, r = 0) {
   const l = local(p);
-  return Math.abs(l.x) < barn.w + r && Math.abs(l.z) < barn.h + r;
+  return contains(building, l, r) || contains(rail, l, r);
+}
+// Slab test in the shared barn/cabinet frame.
+function intersect(
+  rect: typeof building,
+  l: Pt,
+  u: number,
+  v: number,
+  r: number,
+) {
+  const a = (rect.left - r - l.x) / u,
+    b = (rect.right + r - l.x) / u,
+    d = (rect.back - r - l.z) / v,
+    e = (rect.front + r - l.z) / v;
+  const enter = Math.max(0, Math.min(a, b), Math.min(d, e));
+  return enter <= Math.min(Math.max(a, b), Math.max(d, e)) ? enter : Infinity;
+}
+export function cabinetRay(p: Pt, dx: number, dz: number) {
+  return intersect(
+    machine,
+    local(p),
+    dx * c - dz * s || 1e-10,
+    dx * s + dz * c || 1e-10,
+    0,
+  );
 }
 export function wall(p: Pt, dx: number, dz: number, limit = 90, r = 0) {
   const l = local(p),
     u = dx * c - dz * s || 1e-10,
     v = dx * s + dz * c || 1e-10;
-  const a = (-barn.w - r - l.x) / u,
-    b = (barn.w + r - l.x) / u,
-    d = (-barn.h - r - l.z) / v,
-    e = (barn.h + r - l.z) / v;
-  const enter = Math.max(0, Math.min(a, b), Math.min(d, e));
-  return enter <= Math.min(Math.max(a, b), Math.max(d, e))
-    ? Math.min(limit, enter)
-    : limit;
+  return Math.min(
+    limit,
+    intersect(building, l, u, v, r),
+    intersect(machine, l, u, v, r),
+  );
 }
 export const distance = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.z - b.z);
 export function blocked(a: Pt, b: Pt, r = 0) {
@@ -50,15 +98,21 @@ const corners = [
   [1, -1],
   [1, 1],
   [-1, 1],
-].map(([x, z]) => world(x * (barn.w + 5.4), z * (barn.h + 5.4)));
+].map(([x, z]) =>
+  world(x * (barn.w + 5.4), z > 0 ? rail.front + 5.4 : -barn.h - 5.4),
+);
 export function waypoint(a: Pt, b: Pt) {
-  if (!blocked(a, b, 4.6)) return b;
+  // A player can stand closer to cover than a boss. In that case the last
+  // segment only needs line of sight; movement still enforces the boss radius.
+  const tight = inside(b, 4.6);
+  if (!blocked(a, b, tight ? 0 : 4.6)) return b;
   let best = Infinity,
     goal = b;
   for (const q of corners) {
     if (distance(q, a) < 0.6 || blocked(a, q, 4.55)) continue;
     for (const next of corners) {
-      if (blocked(q, next, 4.55) || blocked(next, b, 4.55)) continue;
+      if (blocked(q, next, 4.55) || blocked(next, b, tight ? 0 : 4.55))
+        continue;
       const length = distance(a, q) + distance(q, next) + distance(next, b);
       if (length < best) {
         best = length;
@@ -83,7 +137,10 @@ export function acidPath(a: Pt, b: Pt, height: number) {
       l = local(p);
     const roof =
       barn.ridge - ((barn.ridge - barn.eave) * Math.abs(l.x)) / barn.w;
-    if (inside(p, 0.18) && p.y <= roof + 0.18)
+    if (
+      (contains(building, l, 0.18) && p.y <= roof + 0.18) ||
+      (contains(machine, l, 0.18) && p.y <= cabinet.height + 0.18)
+    )
       return { start, b, height, u, impact: p, blocked: true };
   }
   return {

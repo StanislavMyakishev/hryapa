@@ -1,6 +1,7 @@
 import { rollPose, rollTime } from "./roll";
 export { rollTime } from "./roll";
 import { Spray, spraying } from "./spray";
+import { HogSlots, type SlotEmitter } from "./slots";
 import {
   type Pt,
   width,
@@ -12,7 +13,8 @@ import {
   acidPath,
 } from "./yard";
 export { type Pt, wall, width, depth } from "./yard";
-export const range = 10;
+export const range = 14;
+export const reloadTime = 1.28;
 export const jumpMotion = { rise: 14.5, air: 2.38, crouch: 0.56 };
 export const waveSpeed = 15;
 export const pullReach = 26;
@@ -132,10 +134,14 @@ export function beam(b: Boss, side: number) {
 }
 export class Game {
   spray = new Spray();
+  slots = new HogSlots();
+  slotSound: SlotEmitter = () => {};
+  powerShot: (Pt & { y: number; hit: boolean }) | null = null;
   p = player();
   bs = [0, 1, 2].map(boss);
   input = controls();
   t = 0;
+  outro = 0;
   phase = "fight";
   impact: { time: number; distance: number } | null = null;
   trio = 3.9;
@@ -147,6 +153,9 @@ export class Game {
   pools: { x: number; z: number; life: number; max: number; owner: number }[] =
     [];
   event = (name: string, x = 0, y = 0, z = 0, id = -1) => {};
+  trySpin() {
+    return this.phase === "fight" && this.slots.start(this.p, this.slotSound);
+  }
   damage(b: Boss, n: number, weak = false) {
     if (b.dead || this.phase !== "fight") return;
     if (b.act === "Finish") {
@@ -177,8 +186,8 @@ export class Game {
       this.event("finish");
       return;
     }
-    this.event("gib", b.x, 3 + b.lift, b.z, b.i);
     b.dead = 0.001;
+    this.event("gib", b.x, 3 + b.lift, b.z, b.i);
     b.act = "Idle";
     for (const v of rest) {
       v.level = 3 - rest.length;
@@ -253,15 +262,20 @@ export class Game {
     }
     const far = victim && dist(p, victim) > range;
     if (preview) return far;
+    const x = p.x + dx * near,
+      y = 1.85 + p.y + dy * near,
+      z = p.z + dz * near;
+    const charged = this.slots.power > 0;
+    this.powerShot = charged ? { x, y, z, hit: !!victim && !far } : null;
     if (!victim && near >= 80) return;
     this.event(
       far ? "far" : victim ? (weak ? "crit" : "hit") : "dust",
-      p.x + dx * near,
-      1.85 + p.y + dy * near,
-      p.z + dz * near,
+      x,
+      y,
+      z,
       victim?.i,
     );
-    if (victim && !far) this.damage(victim, 10, weak);
+    if (victim && !far) this.damage(victim, charged ? 20 : 10, weak);
   }
   hurt(n: number, source = "ouch") {
     const p = this.p;
@@ -384,6 +398,32 @@ export class Game {
     }
     return false;
   }
+  private advanceTimers(dt: number) {
+    const p = this.p;
+    p.ifr -= dt;
+    p.cd -= dt;
+    if (p.reload > 0) {
+      p.reload = Math.max(0, p.reload - dt);
+      if (!p.reload) p.ammo = 6;
+    }
+    this.slots.tick(dt, p, this.slotSound, this.phase === "fight");
+  }
+  // Keep the explosion, reload and any paid spin moving after the last hit.
+  // No input, pickups or AI run while the score clock is frozen.
+  stepVictory(dt: number) {
+    if (this.phase !== "won") return;
+    this.outro += dt;
+    for (const b of this.bs) b.dead += dt;
+    this.advanceTimers(dt);
+  }
+  get victoryComplete() {
+    return (
+      this.phase === "won" &&
+      this.outro >= 2.8 - 1e-8 &&
+      !this.slots.spin &&
+      this.slots.result?.type !== "heal"
+    );
+  }
   step(dt: number) {
     if (this.phase !== "fight") return;
     this.t += dt;
@@ -397,15 +437,14 @@ export class Game {
     c.jump = false;
     p.vy -= 22 * dt;
     p.y = Math.max(0, p.y + p.vy * dt);
-    p.ifr -= dt;
-    p.cd -= dt;
-    if (p.reload > 0) {
-      p.reload = Math.max(0, p.reload - dt);
-      if (!p.reload) p.ammo = 6;
-    } else if ((c.reload || (!p.ammo && p.cd <= 0)) && p.ammo < 6) {
-      p.reload = 1.28;
-      this.event("load");
-    } else if (c.fire && p.cd <= 0 && p.ammo) this.shot();
+    const reloading = p.reload > 0;
+    this.advanceTimers(dt);
+    if (!reloading) {
+      if ((c.reload || (!p.ammo && p.cd <= 0)) && p.ammo < 6) {
+        p.reload = reloadTime;
+        this.event("load");
+      } else if (c.fire && p.cd <= 0 && p.ammo) this.shot();
+    }
     c.reload = false;
     if (this.phase !== "fight") return;
     const live = this.bs.filter((b) => !b.dead);

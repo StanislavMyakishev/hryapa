@@ -2,7 +2,7 @@ import * as T from "three";
 
 // Draw every flake in one pass. Wrap the field around the camera in world
 // coordinates so strafing creates parallax and turning doesn't drag the snow.
-export function snowfall(scene: T.Scene) {
+export function snowfall(scene: T.Group) {
   const geometry = new T.BufferGeometry();
   const data = new Float32Array(4200 * 3);
   for (let i = 0; i < data.length; i++) data[i] = Math.random();
@@ -38,6 +38,7 @@ export function snowfall(scene: T.Scene) {
   flakes.frustumCulled = false;
   scene.add(flakes);
   return (dt: number, height: number, reduced: boolean) => {
+    if (!scene.visible) return;
     uniforms.time.value += dt * (reduced ? 0.35 : 1);
     uniforms.resolution.value = height;
     geometry.setDrawRange(0, reduced ? 950 : height < 330 ? 2650 : 4200);
@@ -45,19 +46,25 @@ export function snowfall(scene: T.Scene) {
 }
 
 // Mix snow into the mud material, keeping its bump detail and the displaced wave.
-export function frost(material: T.MeshStandardMaterial) {
+export function frost(
+  material: T.MeshStandardMaterial,
+  winter: T.IUniform<number>,
+) {
   const previous = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     previous.call(material, shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <color_fragment>",
-      `#include <color_fragment>
+    shader.uniforms.winter = winter;
+    shader.fragmentShader =
+      "uniform float winter;\n" +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
   vec2 pWinter=vMapUv*5.36;
   float drift=sin(pWinter.x*1.25+sin(pWinter.y*.69)*2.)*.15+cos(pWinter.y*1.66+pWinter.x*.43)*.10;
   float earth=texture2D(map,vMapUv).g;
   float cover=smoothstep(.57,.84,vColor.r+drift+earth*.95-.075);
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.49,.58,.68)*(.78+earth*.83),cover);`,
-    );
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.49,.58,.68)*(.78+earth*.83),cover*winter);`,
+      );
   };
 }
 
