@@ -70,10 +70,21 @@ test("open yard and solid barn", () => {
 function winAtBarn(edition: Edition = "winter") {
   const g = new Game(edition);
   Object.assign(g.p, world(0, barn.h + 3), { yaw: -barn.yaw, pitch: -0.19 });
-  g.t = 42;
   for (const boss of g.bs) g.damage(boss, boss.hp);
-  g.bs[2].time = 0;
-  g.damage(g.bs[2], 1, true);
+  let last = g.bs[2];
+  if (edition === "winter") {
+    last.time = 0;
+    g.damage(last, 1, true);
+    expect(g.night?.stage).toBe("quiet");
+    for (let i = 0; i < 300 && g.night?.stage === "quiet"; i++) g.step(1 / 60);
+    expect(g.night?.stage).toBe("santa");
+    expect(g.gateOpening).toBe(0);
+    last = g.bs[1];
+    g.damage(last, last.hp);
+  }
+  g.t = 42;
+  last.time = 0;
+  g.damage(last, 1, true);
   return g;
 }
 
@@ -612,10 +623,12 @@ test("sidestepping after release dodges the locked trajectory", () => {
 for (const rear of [false, true])
   test((rear ? "rear jet" : "mouth spray") + " splashes against cover", () => {
     const { g, b, step } = sprayFixture(rear);
+    g.smoke();
     Object.assign(b, world(0, -12));
     Object.assign(g.p, world(0, 9));
     b.face = barn.yaw + (rear ? Math.PI : 0);
     step(66);
+    expect(g.litAt).toBe(0);
     expect(g.spray.contacts.some((q) => q.kind === "barn")).toBe(true);
     expect(g.p.hp).toBe(100);
   });
@@ -709,4 +722,153 @@ test("mouth remains hittable at all four roll contacts", () => {
     g.shot();
     expect(b.armor).toBe(2);
   }
+});
+
+for (const rear of [false, true])
+  test(
+    (rear ? "rear jet" : "vomit") +
+      " puts out a cigarette once during damage immunity",
+    () => {
+      const { g, step } = sprayFixture(rear);
+      const events: string[] = [];
+      g.event = (name) => events.push(name);
+      g.p.ifr = 3;
+      g.smoke();
+      g.smoke();
+      step(65);
+      expect(events.filter((n) => n === "lighter")).toHaveLength(1);
+      expect(events.filter((n) => n === "hiss")).toHaveLength(1);
+      expect(g.litAt).toBe(-Infinity);
+      expect(g.p.hp).toBe(100);
+      step(45);
+      g.smoke();
+      expect(g.litAt).toBe(g.t);
+    },
+  );
+
+function winterFixture() {
+  const g = new Game("winter");
+  g.opening = false;
+  g.next = g.trio = g.nextJump = g.nextRoll = g.night!.next = 200;
+  for (const b of g.bs) b.wait = 200;
+  const step = (count: number) => {
+    for (let j = 0; j < count; j++) g.step(1 / 60);
+  };
+  return { g, n: g.night!, step };
+}
+test("Winter requires a fourth kill outside the barn", () => {
+  const { g, n, step } = winterFixture();
+  for (const b of g.bs) g.damage(b, 500);
+  step(36);
+  g.damage(g.bs[2], 1, true);
+  expect(n.stage).toBe("quiet");
+  expect(g.phase).toBe("fight");
+  step(258);
+  expect(n.stage).toBe("santa");
+  const santa = g.bs[1];
+  expect(inside(santa, 4.6)).toBe(false);
+  g.damage(santa, 320);
+  step(40);
+  g.damage(santa, 1, true);
+  expect(g.phase).toBe("won");
+  expect(new Game().night).toBeUndefined();
+});
+for (const gun of [1, 2, 3, 4, 5])
+  test("winter weapon " + gun + " damages pig", () => {
+    const { g, n, step } = winterFixture();
+    g.p.z = 6;
+    g.p.pitch = 0.08;
+    n.meat = 1;
+    n.cycle(g, gun);
+    g.input.fire = true;
+    step(1);
+    g.input.fire = false;
+    step(24);
+    expect(g.bs[1].hp).toBeLessThan(160);
+    expect(g.shotsFired).toBe(gun === 2 || gun === 3 ? 1 : 0);
+    expect(g.p.ammo).toBe(6);
+    if (gun === 2) expect(n.barrels).toBe(1);
+    if (gun === 3) expect(n.meat).toBe(0);
+    if (gun === 5) expect(g.bs[1].z).toBeLessThan(-2);
+  });
+test("Winter props, burning fuel and cover", () => {
+  const { g, n, step } = winterFixture();
+  const fuel = n.props.find((o) => o.kind === "fuel")!;
+  Object.assign(g.p, { x: fuel.x, z: fuel.z + 5 });
+  g.smoke();
+  step(50);
+  g.smoke();
+  step(42);
+  expect(fuel.fire).toBeGreaterThan(0);
+  const tree = n.props[0];
+  Object.assign(g.bs[0], { x: tree.x + 5, z: tree.z });
+  n.break(g, tree);
+  step(56);
+  expect(g.bs[0].dead).toBeTruthy();
+  const tank = n.props.find((o) => o.kind === "tank")!;
+  Object.assign(g.bs[1], { x: tank.x, z: tank.z + 1 });
+  n.break(g, tank);
+  expect(g.bs[1].hp).toBe(82);
+});
+test("Winter special attacks spawn distinct projectiles", () => {
+  const { g, n } = winterFixture();
+  for (const [a, k] of [
+    ["Shockwave", "snow"],
+    ["Acid rain", "gift"],
+    ["Slam", "hail"],
+    ["Rear blast", "ice"],
+  ] as const) {
+    const b = g.bs[1];
+    b.act = a;
+    n.shots = [];
+    n.release(g, b);
+    expect(n.shots.some((s) => s.kind === k)).toBe(true);
+  }
+});
+test("wet cable shorts, a rolling pig hits the grinder and ice preserves momentum", () => {
+  const { g, n, step } = winterFixture();
+  const wire = n.props.find((o) => o.kind === "wire")!;
+  g.spray.contacts.push({
+    ...wire,
+    kind: "ground",
+    rear: false,
+    seed: 1,
+    time: g.t,
+    angle: 0,
+  });
+  step(1);
+  expect(wire.fire).toBeGreaterThan(0);
+  const grinder = n.props.find((o) => o.kind === "grinder")!;
+  const b = g.bs[2];
+  b.x = grinder.x;
+  b.z = grinder.z;
+  g.start(b, "Roll");
+  b.time = 0;
+  step(12);
+  expect(b.hp).toBe(50);
+  const pond = n.props.find((o) => o.kind === "ice")!;
+  Object.assign(g.p, { x: pond.x, z: pond.z });
+  g.input.x = 1;
+  step(10);
+  g.input.x = 0;
+  const at = g.p.x;
+  step(6);
+  expect(g.p.x).toBeGreaterThan(at + 0.1);
+});
+test("winter lasso pulls, indigestion bursts and hiccups emit liquid", () => {
+  const { g, n, step } = winterFixture();
+  g.p.z = 13;
+  n.caster = 1;
+  n.turn = 1;
+  n.wind = 0.01;
+  step(45);
+  expect(g.p.z).toBeLessThan(12);
+  n.turn = 2;
+  n.wind = 0.01;
+  step(1);
+  expect(n.shots.filter((q) => q.kind === "hail")).toHaveLength(16);
+  n.turn = 3;
+  n.wind = 0.01;
+  step(1);
+  expect(g.spray.packets.length).toBeGreaterThan(0);
 });

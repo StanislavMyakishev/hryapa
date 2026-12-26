@@ -2,7 +2,7 @@ import * as T from "three";
 import { barn, local, world } from "./yard";
 
 const V = T.Vector3;
-const capacity = 108;
+const capacity = 144;
 const c = Math.cos(barn.yaw),
   s = Math.sin(barn.yaw);
 type Piece = {

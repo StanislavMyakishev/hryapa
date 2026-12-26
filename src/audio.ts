@@ -11,6 +11,7 @@ let ctx: AudioContext | undefined,
   hog: AudioBuffer | undefined,
   report: AudioBuffer | undefined,
   noise: AudioBuffer;
+let festive: AudioBuffer | undefined;
 let music: BattleMusic | undefined,
   howl: AudioBuffer | undefined,
   effects: GainNode,
@@ -132,6 +133,11 @@ export function playAudio(edition: Edition, game: Game, fresh: boolean) {
     level.gain.value = 0.29;
     level.connect(bus);
     music = new BattleMusic(c, level);
+    fetch(new URL("./assets/audio/violent-night.mp3", import.meta.url))
+      .then((r) => r.arrayBuffer())
+      .then((raw) => c.decodeAudioData(raw))
+      .then((clip) => (festive = clip))
+      .catch(() => console.warn("Winter cues unavailable"));
     fetch(new URL("./assets/audio/revolver.mp3", import.meta.url))
       .then((r) => r.arrayBuffer())
       .then((a) => c.decodeAudioData(a))
@@ -227,7 +233,89 @@ export function sound(
       cue(hog, 0, d, level, 7600, 3800, offset, rate, Math.min(0.22, d * 0.34));
     else cue(noise, 0, d, 0.35, 220, 1700, 0, 1, 0.2);
   }
-  if (type === "photo") {
+  if (g.night) {
+    music?.winterPitch(p.hp < 25);
+    function sample(
+      offset: number,
+      duration: number,
+      volume: number,
+      rate = 1,
+      pa = false,
+    ) {
+      if (!festive) return;
+      const src = c.createBufferSource(),
+        amp = c.createGain();
+      src.buffer = festive;
+      src.playbackRate.value = rate;
+      amp.gain.value = volume;
+      if (pa) {
+        const band = c.createBiquadFilter();
+        band.type = "bandpass";
+        band.frequency.value = 1160;
+        band.Q.value = 0.7;
+        const distortion = c.createWaveShaper();
+        distortion.curve = Float32Array.from({ length: 256 }, (_, i) =>
+          Math.tanh((i / 128 - 1) * 6),
+        );
+        src.connect(band).connect(distortion).connect(amp);
+      } else src.connect(amp);
+      amp.connect(pan);
+      active.add(src);
+      src.onended = () => active.delete(src);
+      src.start(now, offset, duration);
+    }
+    if (type === "crunch") {
+      sample(10.24, 0.63, 0.35, 0.92 + Math.random() * 0.2);
+      return;
+    }
+    if (type === "blast") {
+      cue(noise, 0, 0.62, 0.55, 3500, 100);
+      cue(null, 0, 0.59, 0.63, 113, 28);
+      return;
+    }
+    if (type === "throw") {
+      cue(noise, 0, 0.28, 0.19, 2200, 240);
+      return;
+    }
+    if (type === "Merry Christmas, dinner!") {
+      sample(2.98, 2.52, 0.46, 0.91, true);
+      return;
+    }
+    if (type === "cough") {
+      sample(6.39, 0.94, 0.52, 0.86);
+      return;
+    }
+    if (type === "HO… HO… HONK!") {
+      sample(0, 1.56, 1.4, 0.93);
+      if (hog) cue(hog, 1.72, 0.66, 0.94, 4500, 740, 0.04, 0.68);
+      return;
+    }
+    if (type === "blackout") {
+      level.gain.cancelScheduledValues(now);
+      level.gain.setTargetAtTime(0.0001, now, 0.06);
+      return;
+    }
+    if (type === "SANTA HRYAPA") {
+      level.gain.setTargetAtTime(0.33, now, 0.32);
+      squeal(0.05, 0.6, 1.84, 0.85);
+      return;
+    }
+    if (boss && !release && type !== "hoof" && type !== "launch")
+      sample(8, 1.49, 0.22, 0.8 + Math.random() * 0.28);
+    if (type === "gib") {
+      level.gain.cancelScheduledValues(now);
+      stopEffects();
+      level.gain.setValueAtTime(0, now);
+    }
+  }
+  if (type === "hiss") {
+    cue(noise, 0, 0.54, 0.42, 10500, 1800);
+    cue(noise, 0.055, 0.17, 0.22, 3500, 400);
+  } else if (type === "lighter") {
+    cue(noise, 0, 0.052, 0.39, 7500, 500);
+    cue(noise, 0.08, 0.096, 0.32, 9200, 1700);
+    cue(noise, 0.13, 0.54, 0.14, 2200, 640);
+  } else if (type === "photo") {
     // A thumb brushes the print, then the paper flexes and snaps flat.
     cue(noise, 0, 0.19, 0.15, 1600, 6200, 0, 1, 0.042);
     for (const t of [0.072, 0.099, 0.118, 0.168])
@@ -339,11 +427,12 @@ export function sound(
       }
     }
   } else if (type === "gib") {
+    if (g.night) cue(null, 0.11, 0.85, 0.85, 89, 25);
     music?.setStage(g.bs.filter((b) => b.dead).length);
     const voiced = playDeathVoice(c, now);
     if (!voiced) {
       level.gain.cancelScheduledValues(now);
-      level.gain.setTargetAtTime(0.08, now, 0.04);
+      if (!g.night) level.gain.setTargetAtTime(0.08, now, 0.04);
       level.gain.setTargetAtTime(0.29, now + 1.38, 0.35);
     }
     const cry = howl ?? hog;
@@ -356,7 +445,7 @@ export function sound(
       source.connect(gain).connect(pan);
       active.add(source);
       source.onended = () => active.delete(source);
-      source.start(now, 0, howl ? howl.duration : 2.7);
+      source.start(now + (g.night ? 0.11 : 0), 0, howl ? howl.duration : 2.7);
     }
     cue(null, 0.11, 0.68, 0.77, 138, 29);
     cue(noise, 0.11, 0.59, 0.78, 4650, 170);

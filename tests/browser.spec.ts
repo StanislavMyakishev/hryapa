@@ -70,6 +70,7 @@ for (const touch of [false, true])
       await expect(page.locator("#info")).toContainText(
         touch ? "tap SPIN" : "press E",
       );
+      const arsenal = page.locator("#arsenal");
       const expectFight = async (edition: "winter" | "classic") => {
         await expect(page.locator("body")).toHaveAttribute(
           "data-edition",
@@ -81,10 +82,26 @@ for (const touch of [false, true])
           "fight",
         );
         await expect(page.locator("#leftAlive:visible")).toHaveText("PIGS 3");
+        if (edition === "winter") {
+          await expect(arsenal).toBeVisible();
+          await expect(arsenal).toContainText("REVOLVER");
+        } else await expect(arsenal).toBeHidden();
+        await expect(page.locator("#ember")).toBeVisible({
+          visible: edition === "winter",
+        });
       };
       await page.locator("#ok").click();
       await expectFight("winter");
       await expect(fullscreen).toBeHidden();
+      if (touch) await arsenal.tap();
+      else await page.keyboard.press("2");
+      await expect(arsenal).toContainText("CANDY");
+      await page.keyboard.press("1");
+      await expect(arsenal).toContainText("REVOLVER");
+      if (touch) await page.locator("#smoke").tap();
+      else await page.keyboard.press("c");
+      await expect(page.locator("#ember")).toBeVisible();
+      await expect(page.locator("#smoke")).toHaveAttribute("data-lit", "true");
       await page.keyboard.press("f");
       expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(
         false,

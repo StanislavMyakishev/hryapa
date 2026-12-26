@@ -1,4 +1,7 @@
 import "./style.css";
+import { guns } from "./night";
+import { splodge } from "./pixels";
+import { drawSmoke } from "./smoke";
 import {
   endAudio,
   pauseAudio,
@@ -38,12 +41,25 @@ smear.width = 900;
 smear.height = 480;
 $("shade").after(smear);
 const ink = smear.getContext("2d")!;
-function splat(color: string, light = false) {
+function splat(color: string, light = false, liquid = false) {
   ink.clearRect(0, 0, 900, 480);
   for (let i = 0; i < (light ? 32 : 94); i++) {
     const x = (i % 2 ? 70 : 830) + (Math.random() - 0.5) * 410,
       y = Math.random() * 480,
       r = Math.random() ** 3 * (light ? 13 : 44) + 1;
+    if (liquid) {
+      splodge(ink, x, y, r, color, 4);
+      if (r > 14)
+        splodge(
+          ink,
+          x - 4,
+          y - r * 0.46,
+          r * 0.19,
+          color === "#888609ce" ? "#daca45a0" : "#cf8a4180",
+          4,
+        );
+      continue;
+    }
     ink.fillStyle = color;
     ink.beginPath();
     ink.ellipse(x, y, r, r * 0.79, 0, 0, 7);
@@ -87,6 +103,29 @@ function message(s: string) {
   notice = g.t + 1.45;
 }
 function event(name: string, x = 0, y = 0, z = 0, id = -1) {
+  if (g.night) {
+    if (name === "SANTA HRYAPA") {
+      const b = g.bs[1];
+      burst(b.x, 3, b.z, "gib", g.p);
+    }
+    if (name === "equip") message(guns[g.night.gun]);
+    if (
+      [
+        "Timber!",
+        "AMMO + MEAT",
+        "+25 HP",
+        "+4 MEAT",
+        "Collect meat from kills",
+        "HO… HO… HONK!",
+        "SANTA HRYAPA",
+        "Hiccups",
+        "Gut lasso · sidestep",
+        "Indigestion · back away",
+        "Merry Christmas, dinner!",
+      ].includes(name)
+    )
+      message(name);
+  }
   if (name === "hit" || name === "crit" || name === "dust" || name === "far") {
     if (name === "crit" || name === "hit") {
       const impact = mark(id, x, y, z, name === "crit");
@@ -118,8 +157,9 @@ function event(name: string, x = 0, y = 0, z = 0, id = -1) {
     notice = 0;
     $("notice").textContent = "";
   }
-  if (name === "drenched") splat("#888609ce");
-  if (name === "soiled") splat("#6b3809db");
+  if (name === "drenched")
+    splat(g.night ? "#c5a147ce" : "#888609ce", false, true);
+  if (name === "soiled") splat("#6b3809db", false, true);
   if (name === "ouch") splat("#780901cd");
   if (!mute) sound(name, g, x, id >= 0 ? id : y, z, y);
 }
@@ -164,12 +204,15 @@ function mode(s: Screen) {
   const guide = touch
     ? "Left pad to move · Drag right to aim · Hold FIRE and drag to shoot"
     : "WASD to move · Mouse or arrows to aim · Hold left click to fire<br>Space to jump · R to reload · Esc to pause";
-  const help = `<p>${guide}</p>
+  const help = `<p>${guide} · ${touch ? "Tap the cigarette" : "C"} to smoke</p>
+    ${edition === "winter" ? "<p><strong>VIOLENT NIGHT</strong> · Q / 1–6 or tap the weapon to switch. Collect meat after kills. Shoot presents, tanks and the tree trunk. Press C or tap again to flick a lit cigarette into fuel. Watch the barn after the third kill.</p>" : ""}
     <p><strong>Break the gold spots</strong> within ${range} m for extra damage. Hit the final red target to win.</p>
     <p>Back away from rolls, jump waves and dodge rear blasts. The barn blocks lasers and spray. Acid can clear its roof.</p>
     <p><strong>HOG SPIN</strong> · Collect ${slotRules.cost} coins. Jump for raised coins. Follow the arrow to the machine left of the barn doors.
     Face it and ${touch ? "tap SPIN" : "press E"} for a chance at +${slotRules.heal} HP or 2× damage for ${slotRules.boost}s.</p>`;
-  const score = `<p>${g.bs.filter((b) => b.dead).length} / 3 bosses down &nbsp; · &nbsp; ${Math.floor(g.t)} seconds</p>`;
+  const kills =
+    g.bs.filter((b) => b.dead).length + Number(g.night?.stage === "santa");
+  const score = `<p>${kills} / ${g.night ? 4 : 3} bosses down &nbsp; · &nbsp; ${Math.floor(g.t)} seconds</p>`;
   const walk = touch
     ? "Left pad to walk · Drag right to look"
     : "WASD to walk · Mouse or arrows to look";
@@ -247,6 +290,23 @@ for (const [id, next] of [
   button.onfocus = () => setEdition(next);
   button.onpointerleave = button.onblur = () => setEdition(edition);
 }
+$("arsenal").onpointerdown = (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  if (state === "play") g.night?.cycle(g);
+};
+$("arsenal").onclick = (e) => {
+  if (!e.detail && state === "play") g.night?.cycle(g);
+};
+$("smoke").onpointerdown = (e) => {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (state === "play") g.smoke();
+};
+$("smoke").onclick = (e) => {
+  if (state === "play" && e.detail === 0) g.smoke();
+};
 function interact() {
   if (state !== "play") return;
   if (g.phase === "fight") g.trySpin();
@@ -306,6 +366,10 @@ document.onkeydown = (e) => {
   keys.add(e.code);
   if (!e.repeat && e.code === "Space") g.input.jump = true;
   if (e.code === "KeyR") g.input.reload = true;
+  if (!e.repeat && e.code === "KeyQ") g.night?.cycle(g);
+  if (!e.repeat && /^Digit[1-6]$/.test(e.code))
+    g.night?.cycle(g, Number(e.code.at(-1)) - 1);
+  if (!e.repeat && e.code === "KeyC") g.smoke();
 };
 document.onkeyup = (e) => keys.delete(e.code);
 document.onmousedown = (e) => {
@@ -390,6 +454,7 @@ function frame(now: number) {
     }
     if (g.phase === "ride") updateRideAudio(g, mute);
     hud(g, touch, hit, notice);
+    if (!g.afterFight) drawSmoke(g);
     if (g.phase === "lost") mode("lost");
     if (g.phase === "complete") mode("complete");
   } else if (state === "menu" || state === "how") g.t += dt;

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { barn } from "./yard";
 
 // Draw every flake in one pass. Wrap the field around the camera in world
 // coordinates so strafing creates parallax and turning doesn't drag the snow.
@@ -7,7 +8,16 @@ export function snowfall(scene: T.Group) {
   const data = new Float32Array(4200 * 3);
   for (let i = 0; i < data.length; i++) data[i] = Math.random();
   geometry.setAttribute("position", new T.BufferAttribute(data, 3));
-  const uniforms = { time: { value: 0 }, resolution: { value: 414 } };
+  const uniforms = {
+    time: { value: 0 },
+    resolution: { value: 414 },
+    barnLocal: {
+      value: new T.Matrix3()
+        .makeRotation(barn.yaw)
+        .multiply(new T.Matrix3().makeTranslation(-barn.x, -barn.z)),
+    },
+    barnSize: { value: new T.Vector3(barn.w, barn.ridge, barn.h) },
+  };
   const flakes = new T.Points(
     geometry,
     new T.ShaderMaterial({
@@ -16,6 +26,8 @@ export function snowfall(scene: T.Group) {
       transparent: true,
       vertexShader: `
   uniform float time,resolution;
+  uniform mat3 barnLocal;
+  uniform vec3 barnSize;
   varying float opacity;
   void main(){
    vec3 span=vec3(48.,21.,48.);
@@ -28,6 +40,8 @@ export function snowfall(scene: T.Group) {
    vec4 eye=viewMatrix*vec4(p,1.);
    float d=length(eye.xyz);
    opacity=smoothstep(1.3,3.8,d)*(1.-smoothstep(15.,24.,d))*(.5+.48*seed)*smoothstep(0.,.32,p.y);
+   vec2 room=(barnLocal*vec3(p.xz,1.)).xy;
+   if(p.y<barnSize.y && all(lessThan(abs(room),barnSize.xz))) opacity=0.;
    gl_Position=projectionMatrix*eye;
    gl_PointSize=clamp(resolution*(.031+.041*seed)/max(1.,-eye.z),1.,4.);
   }`,
@@ -37,11 +51,14 @@ export function snowfall(scene: T.Group) {
   );
   flakes.frustumCulled = false;
   scene.add(flakes);
-  return (dt: number, height: number, reduced: boolean) => {
+  return (dt: number, height: number, reduced: boolean, rage = 0) => {
     if (!scene.visible) return;
-    uniforms.time.value += dt * (reduced ? 0.35 : 1);
+    uniforms.time.value += dt * (reduced ? 0.35 : 1 + rage * 0.55);
     uniforms.resolution.value = height;
-    geometry.setDrawRange(0, reduced ? 950 : height < 330 ? 2650 : 4200);
+    geometry.setDrawRange(
+      0,
+      reduced ? 950 : Math.min(4200, (height < 330 ? 1800 : 2600) + rage * 700),
+    );
   };
 }
 

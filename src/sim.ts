@@ -1,3 +1,4 @@
+import { Night } from "./night";
 import { rollPose, rollTime } from "./roll";
 export { rollTime } from "./roll";
 import { Spray, spraying } from "./spray";
@@ -125,7 +126,13 @@ export const offset = (o: Pt, a: number, d: number) => ({
   x: o.x + Math.sin(a) * d,
   z: o.z + Math.cos(a) * d,
 });
-function move(o: Pt, dx: number, dz: number, r: number, exploring?: Edition) {
+export function move(
+  o: Pt,
+  dx: number,
+  dz: number,
+  r: number,
+  exploring?: Edition,
+) {
   const ok = () => (exploring ? !barnBlocked(o, r, exploring) : !inside(o, r));
   const x = o.x,
     z = o.z;
@@ -143,7 +150,15 @@ export function beam(b: Boss, side: number) {
   return { o, a, len, end: offset(o, a, len) };
 }
 export class Game {
-  constructor(readonly edition: Edition = "winter") {}
+  night?: Night;
+  constructor(readonly edition: Edition = "classic") {
+    if (edition === "winter") this.night = new Night();
+  }
+  travel(o: Pt, x: number, z: number, r: number, dt: number) {
+    if (this.phase === "explore") move(o, x, z, r, this.edition);
+    else if (this.night && dt > 0) this.night.motion(o, x, z, dt, r);
+    else move(o, x, z, r);
+  }
   spray = new Spray();
   slots = new HogSlots();
   slotSound: SlotEmitter = () => {};
@@ -168,6 +183,19 @@ export class Game {
   photoTaken = false;
   keepTime = 0;
   ride: Departure | null = null;
+  litAt = -Infinity;
+  wetAt = -Infinity;
+  smoke() {
+    if (this.phase === "fight" && this.night?.light(this)) return;
+    if (
+      this.phase !== "fight" ||
+      Number.isFinite(this.litAt) ||
+      this.t - this.wetAt < 0.6
+    )
+      return;
+    this.litAt = this.t;
+    this.event("lighter");
+  }
   impact: { time: number; distance: number } | null = null;
   trio = 3.9;
   opening = true;
@@ -231,11 +259,13 @@ export class Game {
     if (b.act === "Finish") {
       if (weak && b.time >= 0) {
         b.dead = 0.001;
-        this.phase = "won";
+        const surprise = this.night?.stage === "trio";
+        if (!surprise) this.phase = "won";
         this.spray.clear();
         this.pools = [];
         this.event("gib", b.x, 3 + b.lift, b.z, b.i);
-        this.event("win");
+        if (surprise) this.night!.finale(this);
+        else this.event("win");
       }
       return;
     }
@@ -258,6 +288,7 @@ export class Game {
     }
     b.dead = 0.001;
     this.event("gib", b.x, 3 + b.lift, b.z, b.i);
+    this.night?.drops.push({ x: b.x, z: b.z });
     b.act = "Idle";
     for (const v of rest) {
       v.level = 3 - rest.length;
@@ -270,7 +301,9 @@ export class Game {
   }
   shot(preview = false) {
     const p = this.p;
+    if (this.night?.gun) return preview ? false : this.night.fire(this);
     if (!preview) {
+      if (this.night) this.night.lastGun = 0;
       p.ammo--;
       this.shotsFired++;
       p.cd = 0.31;
@@ -322,7 +355,30 @@ export class Game {
           d = h * h - a * (dot(o, o) - 1);
         return d < 0 ? Infinity : (-h - Math.sqrt(d)) / a;
       };
-      const body = bodyHit(),
+      const cheek = (side: number) => {
+        const pose = rollPose(b),
+          x = side * 2.54;
+        return test(
+          {
+            ...offset(
+              offset(b, b.face, 1.28),
+              b.face + Math.PI / 2,
+              pose.side + x * Math.cos(pose.angle) - 0.4 * Math.sin(pose.angle),
+            ),
+            y:
+              b.lift +
+              3.37 -
+              pose.drop +
+              x * Math.sin(pose.angle) +
+              0.4 * Math.cos(pose.angle),
+          },
+          1.49,
+        );
+      };
+      const body =
+          this.night?.stage === "santa"
+            ? Math.min(bodyHit(), cheek(-1), cheek(1))
+            : bodyHit(),
         spot = test(zone(b), b.act === "Finish" ? 0.95 : 0.76);
       const hit = Math.min(body, spot);
       if (hit > 0 && hit < near) {
@@ -330,6 +386,11 @@ export class Game {
         victim = b;
         weak = spot <= body + 0.05 && isFinite(spot);
       }
+    }
+    const prop = this.night?.target(this, near);
+    if (prop) {
+      if (!preview) this.night!.break(this, prop);
+      return false;
     }
     const far = victim && dist(p, victim) > range;
     if (preview) return far;
@@ -475,7 +536,10 @@ export class Game {
     p.cd -= dt;
     if (p.reload > 0) {
       p.reload = Math.max(0, p.reload - dt);
-      if (!p.reload) p.ammo = 6;
+      if (!p.reload) {
+        p.ammo = 6;
+        if (this.night) this.night.barrels = 2;
+      }
     }
     this.slots.tick(dt, p, this.slotSound, this.phase === "fight");
   }
@@ -531,37 +595,43 @@ export class Game {
     }
     if (!this.canMove) return;
     const exploring = this.phase === "explore";
+    if (!exploring) {
+      this.t += dt;
+      this.night?.tick(this, dt);
+      if (this.phase !== "fight") return;
+    }
     const p = this.p,
       c = this.input,
       s = Math.sin(p.yaw),
       f = Math.cos(p.yaw);
-    let speed = 8.8;
+    let speed = !exploring && this.night?.freeze ? 4 : 8.8;
     if (exploring) {
       this.barnTime += dt;
       const pos = local(p);
       if (Math.abs(pos.x) < barn.w && Math.abs(pos.z) < barn.h + 1) speed = 3.9;
     }
     const v = (speed * dt) / Math.max(1, Math.hypot(c.x, c.z));
-    move(
-      p,
-      (f * c.x + s * c.z) * v,
-      (s * c.x - f * c.z) * v,
-      0.38,
-      exploring ? this.edition : undefined,
-    );
+    this.travel(p, (f * c.x + s * c.z) * v, (s * c.x - f * c.z) * v, 0.38, dt);
     if (c.jump && !p.y) p.vy = 9;
     c.jump = false;
     p.vy -= 22 * dt;
     p.y = Math.max(0, p.y + p.vy * dt);
     if (exploring) return;
-    this.t += dt;
     const reloading = p.reload > 0;
     this.advanceTimers(dt);
     if (!reloading) {
-      if ((c.reload || (!p.ammo && p.cd <= 0)) && p.ammo < 6) {
+      if (
+        this.night?.gun === 2
+          ? this.night.barrels < 2 &&
+            (c.reload || (!this.night.barrels && p.cd <= 0))
+          : !this.night?.gun &&
+            (c.reload || (!p.ammo && p.cd <= 0)) &&
+            p.ammo < 6
+      ) {
         p.reload = reloadTime;
         this.event("load");
-      } else if (c.fire && p.cd <= 0 && p.ammo) this.shot();
+      } else if (c.fire && p.cd <= 0 && (p.ammo || this.night?.gun))
+        this.shot();
     }
     c.reload = false;
     if (this.phase !== "fight") return;
@@ -671,11 +741,12 @@ export class Game {
           (goal !== p || d > 8.5 ? 1.88 : d < 5.9 ? -0.68 : 0) *
           Math.max(0, Math.cos(delta));
         b.speed += clamp(targetSpeed - b.speed, -dt * 2.7, dt * 1.7);
-        move(
+        this.travel(
           b,
           dt * b.speed * Math.sin(b.face),
           dt * b.speed * Math.cos(b.face),
           4.6,
+          dt,
         );
         const stride = b.stride;
         b.stride += dist(old, b) + 0.55 * Math.abs(b.yawSpeed) * dt;
@@ -706,6 +777,16 @@ export class Game {
                 : d < 7 && choice === 4
                   ? "Slam"
                   : "Spray";
+          if (this.night?.stage === "santa")
+            act = (
+              [
+                "Laser eyes",
+                "Acid rain",
+                "Shockwave",
+                "Rear blast",
+                "Spray",
+              ] as Action[]
+            )[(b.turn - 1) % 5];
           if (hidden) act = "Acid rain";
 
           const jumping = act === "Slam" || act === "Shockwave";
@@ -754,6 +835,7 @@ export class Game {
       let end = 1.05;
       if (prev < 0 && jump)
         this.impact = { time: this.t, distance: dist(p, b) };
+      if (prev < 0) this.night?.release(this, b);
       if (prev < 0) this.event("release " + b.act, b.x, b.i, b.z);
       if (b.act === "Roll") end = rollTime;
       else if (spraying(b)) {
@@ -766,8 +848,10 @@ export class Game {
             t >= lag &&
             Math.abs((t - lag) * waveSpeed - d) < 0.65 &&
             p.y < 0.68
-          )
+          ) {
             this.hurt(13);
+            if (this.night) this.night.freeze = 1.5;
+          }
       } else if (b.act === "Slam") {
         if (t < 0.2 && dist(b, p) < 7 && !blocked(b, p)) this.hurt(17);
       } else if (b.act === "Acid rain") {
@@ -804,7 +888,15 @@ export class Game {
         dt,
         this.t,
         p,
-        (rear) => this.hurt(rear ? 15 : 10, rear ? "soiled" : "drenched"),
+        (rear) => {
+          // Contact matters even while the player's damage cooldown is active.
+          if (Number.isFinite(this.litAt)) {
+            this.litAt = -Infinity;
+            this.wetAt = this.t;
+            this.event("hiss");
+          }
+          this.hurt(rear ? 15 : 10, rear ? "soiled" : "drenched");
+        },
         (x, z) => this.event("splash", x, 0, z),
       );
     this.pools = this.pools.filter((q) => (q.life -= dt) > 0);

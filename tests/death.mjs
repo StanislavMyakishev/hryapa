@@ -82,7 +82,7 @@ try {
       (m) =>
         m.isInstancedMesh &&
         m.geometry.type === "IcosahedronGeometry" &&
-        m.instanceMatrix.count === 108,
+        m.instanceMatrix.count === 144,
     );
     return keepDuration;
   });
@@ -122,8 +122,31 @@ try {
     3,
   );
   assert.equal(await p.locator("body").getAttribute("data-state"), "play");
-  const playerView = await p.evaluate(() => cam.position.toArray());
   const phase = () => p.locator("#hud").getAttribute("data-phase");
+  assert.equal(await p.evaluate(() => g.night.stage), "quiet");
+  assert.equal(await phase(), "fight");
+  assert.equal(await p.evaluate(() => g.gateOpening), 0);
+  await p.evaluate(() => advance(40));
+  assert.equal(await p.evaluate(() => g.night.stage), "santa");
+  assert.equal(await phase(), "fight");
+  assert.equal(await p.evaluate(() => g.gateOpening), 0);
+  await p.evaluate(() => {
+    const b = g.bs[1];
+    Object.assign(g.p, { x: b.x, z: b.z + 14, yaw: 0, pitch: 0.16 });
+    b.face = 0;
+    advance(2);
+  });
+  await p.screenshot({ path: "/tmp/santa40.png" });
+  const scoreTime = await p.evaluate(() => {
+    g.damage(g.bs[1], 320);
+    advance(7);
+    g.damage(g.bs[1], 1, true);
+    return g.t;
+  });
+  await p.evaluate(() => advance(5));
+  assert.equal(await p.evaluate(() => parts.count), 144);
+  assert.equal(await phase(), "won");
+  const playerView = await p.evaluate(() => cam.position.toArray());
   await p.evaluate(() => advance(26));
   assert.equal(await phase(), "reveal");
   assert(await p.locator("#panel").isHidden());
@@ -169,7 +192,7 @@ try {
     Object.assign(g.p, yard.world(yard.photoSpot.x, -3.12));
     advance(1);
   });
-  const scoreTime = await p.evaluate(() => g.t);
+  assert.equal(await p.evaluate(() => g.t), scoreTime);
   const interact = p.locator("#interact");
   assert(await interact.isVisible());
   await p.keyboard.press("e");
@@ -334,7 +357,7 @@ try {
   assert.equal(await p.evaluate(() => loops), 1);
   assert.deepEqual(errors, []);
   console.log(
-    "Three kills, barn reveal, keepsake, sleigh ride, pause, exit, stats and clean replay passed",
+    "Three kills, Santa reveal and fourth explosion, barn reveal, keepsake, sleigh ride, pause, exit, stats and clean replay passed",
   );
 } finally {
   await browser.close();

@@ -5,7 +5,12 @@ const browser = await chromium.launch({
   args: ["--enable-unsafe-swiftshader"],
 });
 try {
-  const p = await browser.newPage({ viewport: { width: 840, height: 500 } });
+  const phone = process.env.MOBILE === "1";
+  const p = await browser.newPage({
+    viewport: { width: 840, height: phone ? 390 : 500 },
+    hasTouch: phone,
+    isMobile: phone,
+  });
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   await p.addInitScript(() => {
@@ -62,7 +67,11 @@ try {
     await p.evaluate(() => new Set(g.spray.packets.map((q) => q.owner)).size),
     3,
   );
-  assert(await p.evaluate(() => liquid.count > 30));
+  assert(
+    await p.evaluate(
+      () => liquid.count > 30 && liquid.geometry.hasAttribute("color"),
+    ),
+  );
   await p.screenshot({ path: "/tmp/spray-front.png" });
   await p.evaluate(() => {
     g.p.x = -15;

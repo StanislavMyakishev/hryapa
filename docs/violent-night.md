@@ -1,0 +1,31 @@
+# Silent Night, Violent Night
+
+Choose **Winter Edition**. Classic keeps its three bosses and revolver. The barn opens once you defeat the final boss. The hanging hooks, lights and loudspeaker are outside, and the slot machine remains available.
+
+## Choose a weapon
+
+Press Q, use a number key, or tap the weapon name below the cigarette. Fire and aim with the normal controls. Switch between shots or wait for the current reload.
+
+| Key | Weapon | How to use it |
+| --- | --- | --- |
+| 1 | Revolver | Break weak points and finish the red target. The game switches back to it for that shot. |
+| 2 | Candy crowbar | Swing within 6.5 m. No ammo needed. |
+| 3 | Nutcracker | Two barrels. Close to under 8 m for the strongest shot. Reload with R or the reload button. |
+| 4 | Meat launcher | Pick up the red chunks marked by gold rings at dead pigs or smashed snowmen. |
+| 5 | Holy grenade | Lob the ornament into a crowd. Its fragments spread after impact. |
+| 6 | Frozen turkey | Hit a pig directly to knock it back. |
+
+## Use the yard
+
+- Shoot wrapped presents from a safe distance. They give health or ammunition, or explode. Red propane tanks can hurt both sides.
+- Cut the tree down by shooting its trunk. It falls toward the center of the farm. Lure a rolling pig to the grinder east of the barn.
+- Ice carries momentum after you stop. Pigs slide too. A lit cigarette can ignite a dark gasoline slick. Face the slick from about five meters away and press C or tap the cigarette again.
+- Avoid the loose light strings when wet. Stas can ignite decorations with his lasers. The storm thickens with each kill.
+
+## Survive the finale
+
+Nastya's wave slows you and sends snow toward you. Dilyara throws exploding parcels alongside the acid. Dodge the frozen projectile in the rear jet and move off the red impact marks after a high jump.
+
+Sidestep the gut lasso and leave the marked circle when a pig swells. Hiccups can send out a short burst of eggnog between attacks.
+
+After the third kill, the lights and music fade. Listen for Santa and watch the yard in front of the barn. The three-headed boss has 320 HP and uses all three special attacks. Finish the red target again to open the barn. Step inside and board the sleigh to leave the farm.
