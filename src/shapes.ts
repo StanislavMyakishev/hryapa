@@ -2,6 +2,17 @@ import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { grade, grit } from "./retro";
 
+// These pools rewrite the visible prefix on every frame.
+export function uploadInstances(mesh: T.InstancedMesh) {
+  if (!mesh.count) return;
+  for (const attr of [mesh.instanceMatrix, mesh.instanceColor]) {
+    if (!attr) continue;
+    attr.clearUpdateRanges();
+    attr.addUpdateRange(0, mesh.count * attr.itemSize);
+    attr.needsUpdate = true;
+  }
+}
+
 export const group = (parent: T.Object3D, x = 0, y = 0, z = 0) => {
   const g = new T.Group();
   g.position.set(x, y, z);

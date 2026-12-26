@@ -10,9 +10,13 @@ npm run test:all
 
 On Linux machines missing browser libraries, use `npx playwright install --with-deps chromium webkit`. The full runner needs WebGL 2, local loopback ports and a writable `/tmp`. It builds the game, runs the simulation, starts a Vite preview for the production tests and finally starts a dev server for the instrumented sequences. It closes the servers when the tests finish. Screenshots and recordings go to `/tmp` and can be overwritten by the next run.
 
+## Profiling
+
+Run `node scripts/profile.mjs` to compare nine fixed views and the cost of a close-range hit in mobile WebKit. See the [performance baseline](performance.md) for the setup, findings and limits of the measurements.
+
 ## Continuous integration
 
-The build job runs `npm run build` and `npm test` every time. Three parallel jobs share its hosted and offline builds. The final `test` check requires the build and every browser suite to succeed. A new push to the same PR cancels the previous run.
+The build job runs `node --test scripts/ci-reuse.test.mjs`, `npm run build` and `npm test` every time. Three parallel jobs share its hosted and offline builds. The final `test` check requires the build and every browser suite to succeed. A new push to the same PR cancels the previous run.
 
 To reproduce a single job locally, run `npm run build` and then one of these commands.
 
@@ -22,9 +26,19 @@ To reproduce a single job locally, run `npm run build` and then one of these com
 | `node scripts/test-all.mjs combat` | Shooting, poses, menu captures, winter audio, wounds and roll |
 | `node scripts/test-all.mjs campaign` | Liquid attacks, death, barn exit and both editions |
 
-On a PR, a suite can reuse a previous success only when its input key matches exactly. The key covers the built files, runner image, architecture, Node and npm versions, and all tracked files except the root README, Markdown in `docs/` and the other suites' browser entry points. Editing `tests/poses.mjs` invalidates combat. Editing game code, assets, the lockfile or shared test tools invalidates all three. The cache holds a success marker for each suite. Deployment always uses the current run's build.
+### Reusing browser checks
 
-Use **Re-run all jobs** to force a fresh run. Pushes to `main`, manual runs and local `npm run test:all` also run every suite from scratch. Register each new browser scenario in [browser-suites.mjs](../scripts/browser-suites.mjs). CI checks for missing or duplicate entries before starting the browser jobs.
+Each job summary shows whether the suite ran, reused its exact success marker or matched a passing PR run. Each key covers the suite inputs, hosted files, standalone HTML, runner OS, architecture, image, Node and npm versions. Each cache entry holds just a success marker.
+
+- A change to `tests/shooting.mjs` invalidates combat. Other browser entry points only affect their own group.
+- Documentation, previews, the profiler and standalone unit test edits can reuse browser results. All unit tests still run.
+- Changes to game code, assets, the workflow, dependencies, shared test helpers or an unrecognized input invalidate all three groups. New browser scripts must be assigned to exactly one group in [browser-suites.mjs](../scripts/browser-suites.mjs).
+
+[GitHub scopes PR caches to their merge ref](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache). On a cache miss after merging, [ci-reuse.mjs](../scripts/ci-reuse.mjs) looks up the PR that produced the exact commit on `main`. It checks the source repository, branch and head SHA, the workflow and its overall result, the individual job and its successful `Verified` step.
+
+If the final PR job used a cache hit, the lookup checks the ten most recent successful PR runs for that branch. It requires a successful execution of the same suite with the exact key. A missing match, failed check or unavailable API triggers a fresh browser run. The job never imports a PR artifact. Deployment always uses the new build from `main`.
+
+Use **Re-run all jobs** or a manual workflow dispatch to force fresh browser checks. A local `npm run test:all` always runs the complete game suite. Use `node --test scripts/ci-reuse.test.mjs` for the separate workflow checks.
 
 ## Run one check
 

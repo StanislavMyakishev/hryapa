@@ -41,10 +41,23 @@ try {
       return step.call(this, dt);
     };
     advance(1);
-    const { scene } = await import(loaded("/src/view.ts"));
+    const { scene, draw } = await import(loaded("/src/view.ts"));
     window.body = scene.children.flatMap(
       (n) => n.getObjectByName("hog") || [],
     )[1];
+    window.turnAway = () => {
+      const original = body.onBeforeRender;
+      let drawn;
+      body.onBeforeRender = () => (drawn = true);
+      const frames = [0, Math.PI, 0].map((yaw) => {
+        drawn = false;
+        g.p.yaw = yaw;
+        draw(g, false, 0);
+        return drawn;
+      });
+      body.onBeforeRender = original;
+      return frames;
+    };
     window.b = g.bs[1];
     g.bs[0].x = -30;
     g.bs[2].x = 30;
@@ -62,8 +75,11 @@ try {
       advance(1, 1000 / 60);
       const v = body.position.clone();
       let min = 99;
-      for (let j = 0; j < body.geometry.attributes.position.count; j += 5) {
-        body.getVertexPosition(j, v).applyMatrix4(body.matrixWorld);
+      for (let j = 0; j < body.geometry.attributes.position.count; j++) {
+        body.getVertexPosition(j, v);
+        if (!body.boundingSphere.containsPoint(v))
+          throw Error("Roll left the culling sphere at " + t);
+        v.applyMatrix4(body.matrixWorld);
         min = Math.min(min, v.y);
       }
       return [
@@ -93,6 +109,7 @@ try {
     );
   await p.evaluate(() => sample(0.38, false));
   await p.screenshot({ path: "/tmp/roll37-front.png" });
+  assert.deepEqual(await p.evaluate(() => turnAway()), [true, false, true]);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

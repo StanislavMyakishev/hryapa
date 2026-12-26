@@ -30,6 +30,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: node --test scripts/ci-reuse.test.mjs
       - run: npm run build
       - run: npm test
       - name: Plan browser suites
@@ -50,6 +51,10 @@ jobs:
 
   browser:
     needs: build
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -65,25 +70,37 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Identify runtime
-        id: runtime
-        run: echo "version=$ImageVersion-$(node --version)-$(npm --version)" >> "$GITHUB_OUTPUT"
+      - name: Identify suite, build and runtime
+        id: inputs
+        env:
+          BUNDLE: ${{ needs.build.outputs.bundle }}
+          FINGERPRINT: ${{ matrix.fingerprint }}
+        run: |
+          test -n "$BUNDLE" && test -n "$FINGERPRINT" && test -n "$ImageVersion" || exit 1
+          echo "key=browser-v2-${{ matrix.name }}-$RUNNER_OS-$RUNNER_ARCH-$ImageVersion-$(node --version)-$(npm --version)-$FINGERPRINT-$BUNDLE" >> "$GITHUB_OUTPUT"
       - name: Look up a successful run of this suite
         id: passed
+        if: github.event_name != 'workflow_dispatch' && github.run_attempt == '1'
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/suite-passed
           lookup-only: true
-          key: browser-${{ matrix.name }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.runtime.outputs.version }}-${{ matrix.fingerprint }}-${{ needs.build.outputs.bundle }}
-      - name: Decide whether to reuse the result
-        id: reuse
-        run: echo "hit=${{ github.event_name == 'pull_request' && github.run_attempt == '1' && steps.passed.outputs.cache-hit == 'true' }}" >> "$GITHUB_OUTPUT"
+          key: ${{ steps.inputs.outputs.key }}
+      - name: Check the merged PR for an identical successful suite
+        id: merged
+        if: github.event_name == 'push' && github.run_attempt == '1' && steps.passed.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUITE: ${{ matrix.name }}
+          KEY: ${{ steps.inputs.outputs.key }}
+        run: node scripts/ci-reuse.mjs >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
-        if: steps.reuse.outputs.hit != 'true'
+        if: steps.passed.outputs.cache-hit != 'true' && !steps.merged.outputs.run
         with:
           name: game
       - name: Run browser suite
-        if: steps.reuse.outputs.hit != 'true'
+        id: fresh
+        if: steps.passed.outputs.cache-hit != 'true' && !steps.merged.outputs.run
         env:
           SUITE: ${{ matrix.name }}
           BROWSERS: ${{ matrix.browsers }}
@@ -92,6 +109,22 @@ jobs:
           read -ra browsers <<< "$BROWSERS"
           npx playwright install --with-deps --only-shell "${browsers[@]}"
           node scripts/test-all.mjs "$SUITE"
+      - name: Verified ${{ steps.inputs.outputs.key }}
+        env:
+          CACHED: ${{ steps.passed.outputs.cache-hit }}
+          PR_RUN: ${{ steps.merged.outputs.run }}
+          TESTED: ${{ steps.fresh.outcome }}
+        run: |
+          if [[ "$TESTED" == success ]]; then
+            result="Ran the full suite"
+          elif [[ "$CACHED" == true ]]; then
+            result="Reused an exact cache hit"
+          elif [[ -n "$PR_RUN" ]]; then
+            result="Reused the [merged PR run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$PR_RUN)"
+          else
+            exit 1
+          fi
+          echo "$result" >> "$GITHUB_STEP_SUMMARY"
           touch "$RUNNER_TEMP/suite-passed"
 
   # Keep a single required check and fail closed if any suite did not run.

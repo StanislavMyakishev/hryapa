@@ -16,7 +16,8 @@ try {
       isMobile: mobile,
     });
     const errors = [],
-      audio = new Set();
+      audio = new Set(),
+      images = new Set();
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => {
       if (m.type() === "error" || /unavailable/.test(m.text()))
@@ -25,6 +26,10 @@ try {
     page.on("response", (r) => {
       const file = new URL(r.url()).pathname.split("/").pop();
       if (file.endsWith(".mp3") && r.ok()) audio.add(file);
+    });
+    page.on("request", (r) => {
+      if (r.resourceType() === "image")
+        images.add(new URL(r.url()).pathname.split("/").pop());
     });
     await page.addInitScript(() => {
       let pending = [],
@@ -58,6 +63,7 @@ try {
         const url = clips.get(data) ?? "";
         clips.set(clip, url);
         if (url.includes("hryapa-cry")) window.voiceClip = clip;
+        if (url.includes("violent-night")) window.winterClip = clip;
         if (url.includes("snore.mp3")) window.snoreClip = clip;
         return clip;
       };
@@ -82,13 +88,20 @@ try {
         path: "/tmp/hryapa-" + name + (mobile ? "-phone" : "") + ".png",
       });
     await wait(() => document.body.style.visibility !== "hidden");
+    for (const file of ["piglets.png", "handlebars.png", "sleigh.png"])
+      assert(!images.has(file), file + " was requested by the menu");
     await page.evaluate(async () => {
       const loaded = (path) =>
         performance
           .getEntriesByType("resource")
           .find((e) => new URL(e.name).pathname === path).name;
       const { Game } = await import(loaded("/src/sim.ts"));
-      const { scene, cam } = await import(loaded("/src/view.ts"));
+      const { scene, cam, render } = await import(loaded("/src/view.ts"));
+      const draw = render.render.bind(render);
+      render.render = (world, camera) => {
+        if (render.shadowMap.enabled) window.workshop = world;
+        draw(world, camera);
+      };
       const { world, barn } = await import(loaded("/src/yard.ts"));
       const { roadSide } = await import(loaded("/src/departure.ts"));
       window.onFarmRoad = () =>
@@ -185,6 +198,15 @@ try {
     await lineAt(12, "Friend", "And what’s with their faces?");
     await lineAt(14, "You", "What about ’em?");
     await lineAt(16.5, "Friend", "Why do they have human faces?");
+    await page.locator("#snapshot").evaluate((image) => image.decode());
+    assert(images.has("piglets.png"));
+    assert(
+      await page.evaluate(
+        () =>
+          workshop.getObjectByName("Motorcycle")?.visible &&
+          !workshop.getObjectByName("Sleigh"),
+      ),
+    );
     assert(await page.evaluate(() => facingBarn()));
     await capture("faces");
     await lineAt(19, "You", "You know, I never really noticed.");
@@ -307,6 +329,7 @@ try {
     for (const file of songsLoaded)
       assert(audio.has(file.replace("battle-", "chase-")));
     assert(!audio.has("pig-bells.mp3"));
+    assert(!audio.has("violent-night.mp3"));
     await capture("classic");
     await page.evaluate(() => {
       for (const coin of game.slots.coins.filter((c) => !c.high).slice(0, 3)) {
@@ -368,13 +391,26 @@ try {
       game.damage(game.bs[1], 160);
     });
     assert.equal(await page.evaluate(() => lines.length), 1);
+    assert(!images.has("handlebars.png") && !images.has("sleigh.png"));
+    const openBarn = async (file) => {
+      const request = page.waitForRequest((r) =>
+        new URL(r.url()).pathname.endsWith("/" + file),
+      );
+      await page.evaluate(() => {
+        game.phase = "reveal";
+        advance();
+      });
+      await request;
+    };
+    await openBarn("handlebars.png");
+    assert(!images.has("sleigh.png"));
     await page.keyboard.press("p");
     await page.evaluate(() => {
       document.getElementById("back").click();
       advance();
       startEdition("start");
     });
-    await wait(() => songs.some((s) => s.loop));
+    await wait(() => window.winterClip && songs.some((s) => s.loop));
     assert.equal(await page.evaluate(() => mornings.length), 1);
     assert.equal(await page.evaluate(() => rides.length), 1);
     assert.deepEqual(await page.evaluate(() => sleepFrames()), []);
@@ -388,6 +424,14 @@ try {
       await page.evaluate(() => lines.length),
       1,
       "Classic voice leaked into Winter",
+    );
+    await openBarn("sleigh.png");
+    assert(
+      await page.evaluate(
+        () =>
+          workshop.getObjectByName("Sleigh")?.visible &&
+          !workshop.getObjectByName("Motorcycle").visible,
+      ),
     );
     assert.deepEqual(errors, []);
     console.log(

@@ -9,7 +9,7 @@ import {
 } from "./sim";
 import { slotRules } from "./slots";
 import { appleSpot, barn, distance, local, world, type Pt } from "./yard";
-import { makeCockpit } from "./cockpit";
+import { makeCockpit, prepareCockpit } from "./cockpit";
 
 const $ = (id: string) => document.getElementById(id)!;
 const label = (id: string, value: string) => {
@@ -39,7 +39,18 @@ function meters(game: Game) {
   }
   ammo.classList.toggle("charged", power > 0);
   ammo.classList.toggle("loading", p.reload > 0);
-  label("rounds", p.reload ? "RELOADING" : p.ammo + " / 6");
+  const night = game.night;
+  let rounds = p.ammo + " / 6";
+  if (p.reload) rounds = "RELOADING";
+  else if (night?.gun) {
+    rounds =
+      night.gun === 2
+        ? night.barrels + " / 2"
+        : night.gun === 3
+          ? night.meat + " MEAT"
+          : "∞";
+  }
+  label("rounds", rounds);
   if (p.reload)
     ammo.style.setProperty("--ready", (1 - p.reload / reloadTime) * 100 + "%");
 }
@@ -177,6 +188,7 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const canvas = $("cockpit") as HTMLCanvasElement;
 const cockpit = makeCockpit(canvas);
 function barnHud(g: Game, touch: boolean) {
+  prepareCockpit(g.edition);
   const key = touch ? "" : "[E] ";
   const action = g.canTakePhoto ? "TAKE PHOTO" : g.canRide ? "RIDE" : "";
   $("interact").hidden = !action;
@@ -216,14 +228,7 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
   const n = g.night,
     santa = n?.stage === "santa";
   $("arsenal").hidden = !n;
-  if (n) {
-    label("arsenal", guns[n.gun].toUpperCase() + " ›");
-    if (n.gun && !g.p.reload)
-      label(
-        "rounds",
-        n.gun === 2 ? n.barrels + " / 2" : n.gun === 3 ? n.meat + " MEAT" : "∞",
-      );
-  }
+  if (n) label("arsenal", guns[n.gun].toUpperCase() + " ›");
   slotHud(g, touch);
   const p = g.p;
   label("leftAlive", "PIGS " + g.bs.filter((b) => !b.dead).length);
