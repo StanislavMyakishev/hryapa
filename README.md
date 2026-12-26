@@ -89,10 +89,25 @@ The runner builds both versions, checks combat, physics, the slot machine, weapo
 
 ## Deploy
 
-The live site uses Cloudflare Pages project `triple-trouble-piglets`. GitHub stores the source. Deployments are manual. From an authenticated Cloudflare account with access to this project, run the full suite first, then publish only the built site.
+[GitHub Actions](https://github.com/StanislavMyakishev/hryapa/actions/workflows/pages.yml) runs `npm run test:all` for pull requests targeting `main` and pushes to `main`. Only a passing build at the current tip of `main` can publish its tested `dist/` to [Cloudflare Pages](https://triple-trouble-piglets.pages.dev/). Pull requests run without deployment credentials.
+
+### One-time setup
+
+In [Actions repository secrets](https://github.com/StanislavMyakishev/hryapa/settings/secrets/actions), add both values under **New repository secret**.
+
+| Secret | Value |
+| --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | Account ID that owns the Pages project `triple-trouble-piglets` |
+| `CLOUDFLARE_API_TOKEN` | [Custom API token](https://dash.cloudflare.com/profile/api-tokens) with **Account → Cloudflare Pages → Edit** limited to that account |
+
+After setup or token rotation, select **Actions → Test and deploy to Cloudflare Pages → Run workflow** on `main` to test and publish without another commit. Check the deployment log for the unique release URL.
+
+### Manual fallback
+
+From an authenticated Cloudflare account with access to the project, run the full suite first, then publish only the built site.
 
 ```sh
-npx wrangler pages deploy dist --project-name triple-trouble-piglets --branch main
+npm run test:all && npx wrangler@4.129.1 pages deploy dist --project-name triple-trouble-piglets --branch main
 GAME_URL=https://triple-trouble-piglets.pages.dev npm run test:e2e
 GAME_URL=https://triple-trouble-piglets.pages.dev node tests/webkit.mjs
 ```
