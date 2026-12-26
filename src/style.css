@@ -1,0 +1,655 @@
+@import "@fontsource/jersey-10/latin-400.css";
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+:root {
+  --gold: #ffcf32;
+  --ink: #221320;
+  --cream: #fff2d6;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #32121b;
+  color: var(--cream);
+  font:
+    400 18px "Jersey 10",
+    sans-serif;
+  touch-action: none;
+}
+canvas,
+#shade,
+#menu,
+#hud,
+#panel,
+#rotate {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#shade {
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse at 50% 40%,
+      transparent 42%,
+      #220b2044 85%,
+      #160617a1
+    ),
+    linear-gradient(transparent 62%, #1d0a1bc9);
+}
+#menu {
+  text-align: center;
+}
+.brand {
+  position: absolute;
+  top: 5%;
+  left: 0;
+  right: 0;
+  transform: rotate(-3deg) skew(-7deg);
+  pointer-events: none;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: #fff4d1;
+  text-shadow: 2px 3px var(--ink);
+  font: 400 min(3vh, 3vw) "Jersey 10";
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+.eyebrow:before,
+.eyebrow:after {
+  content: "";
+  background: var(--gold);
+  height: 0.15em;
+  width: 2.5em;
+  box-shadow: 2px 2px var(--ink);
+}
+h1,
+h2 {
+  font: 400 min(14.4vh, 12.4vw) / 1 "Jersey 10";
+  margin: 0.07em 0;
+  letter-spacing: -0.025em;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.074em var(--ink);
+  text-shadow:
+    0.012em 0.06em 0 var(--ink),
+    0.022em 0.094em #982b22;
+}
+em {
+  font-style: normal;
+  color: var(--gold);
+}
+.start {
+  position: absolute;
+  bottom: 4.7%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 1.55vh;
+}
+button {
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font: 400 clamp(15px, 2.4vh, 24px) "Jersey 10";
+  letter-spacing: 0.085em;
+  padding: 0.35em 0.6em;
+  touch-action: none;
+}
+button:hover {
+  color: var(--gold);
+}
+.primary {
+  background: var(--gold);
+  color: var(--ink);
+  border: 4px solid var(--ink);
+  transform: skew(-7deg);
+  font: 400 clamp(22px, 4.2vh, 50px) / 1 "Jersey 10";
+  letter-spacing: 0.025em;
+  white-space: nowrap;
+  box-shadow:
+    0 0.13em 0 var(--ink),
+    inset 0 3px #fff5b4;
+  padding: 0.46em 1.15em;
+}
+.primary:hover {
+  background: #ffea74;
+  color: var(--ink);
+  transform: translateY(-3px) skew(-7deg);
+}
+.primary span {
+  font: 400 0.77em Arial;
+  vertical-align: 0.12em;
+  margin-right: 0.35em;
+}
+#sound,
+#pause {
+  position: absolute;
+  right: max(2.4vw, env(safe-area-inset-right));
+  top: 3.3vh;
+  border: 2px solid #fff2d67a;
+  border-radius: 50%;
+  background: #230e1d99;
+  width: 46px;
+  height: 46px;
+  padding: 8px;
+  display: grid;
+  place-items: center;
+}
+#sound svg {
+  width: 26px;
+}
+#tag,
+small {
+  position: absolute;
+  bottom: 3.5vh;
+  font-size: 15px;
+  letter-spacing: 0.12em;
+  opacity: 0.72;
+}
+#tag {
+  left: 2.5vw;
+}
+small {
+  right: 2.5vw;
+}
+#hud {
+  display: none;
+  pointer-events: none;
+}
+#hud button,
+#stick {
+  pointer-events: auto;
+}
+[data-state="play"] #hud {
+  display: block;
+}
+body:not([data-state="menu"]) #menu,
+[data-state="play"] #sound,
+[hidden],
+#rotate,
+#touch {
+  display: none !important;
+}
+[data-state="play"] #shade {
+  background: radial-gradient(transparent 53%, #14092052);
+}
+#bosses {
+  display: flex;
+  justify-content: center;
+  gap: 1vw;
+  margin-top: 3vh;
+  text-transform: uppercase;
+}
+.boss {
+  width: 19vw;
+  max-width: 250px;
+  transform: skew(-7deg);
+  font-size: clamp(14px, 2.4vh, 24px);
+  text-shadow: 1px 2px 2px black;
+  letter-spacing: 0.05em;
+}
+.bar {
+  background: var(--ink);
+  padding: 3px;
+  margin-top: 3px;
+}
+.bar i {
+  display: block;
+  height: 1.35vh;
+  background: var(--gold);
+}
+#cross,
+#notice,
+#warning {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font: 400 32px "Jersey 10";
+  text-shadow: 0 2px 4px #160917;
+  white-space: nowrap;
+}
+#notice,
+#warning {
+  font-size: clamp(15px, 2.8vh, 32px);
+  top: 26%;
+  text-transform: uppercase;
+}
+#warning {
+  top: 68%;
+  color: var(--gold);
+  background: #201424d9;
+  padding: 2px 12px;
+  transform: translateX(-50%) skew(-6deg);
+}
+#warning:empty {
+  display: none;
+}
+#meters {
+  position: absolute;
+  bottom: max(4vh, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%) skew(-7deg);
+  display: flex;
+  gap: 4px;
+  white-space: nowrap;
+  font: 400 clamp(18px, 3.8vh, 40px) "Jersey 10";
+}
+#meters div {
+  background: #201424eb;
+  padding: 0.12em 0.65em;
+}
+#meters b {
+  color: #ff5346;
+}
+#ammo {
+  color: var(--gold);
+}
+#panel {
+  display: grid;
+  place-items: center;
+  background: #170b19ba;
+  backdrop-filter: blur(6px);
+}
+section {
+  width: min(510px, 94vw);
+  text-align: center;
+  padding: 3vh 20px;
+  max-height: 99vh;
+  overflow: auto;
+  touch-action: pan-y;
+}
+h2 {
+  font-size: min(9vh, 11vw);
+  transform: rotate(-3deg);
+  color: var(--gold);
+}
+#info {
+  margin: 3vh 0;
+  font-size: clamp(15px, 2.6vh, 24px);
+  text-shadow: 1px 1px 3px black;
+}
+#info strong {
+  color: var(--gold);
+}
+#info p {
+  margin: 1vh 0;
+}
+#back {
+  display: block;
+  margin: 2vh auto 0;
+}
+@media (pointer: coarse) {
+  #hud #touch {
+    display: block !important;
+  }
+  #touch button,
+  #stick {
+    border-radius: 50%;
+    width: 15vh;
+    height: 15vh;
+    display: grid;
+    place-items: center;
+    border: 2px solid #fff8;
+    background: #21132380;
+    position: absolute;
+    right: max(5vw, env(safe-area-inset-right));
+    bottom: 9vh;
+    font-size: 3.2vh;
+    letter-spacing: 0;
+    padding: 0;
+  }
+  #touch #fire {
+    width: 22vh;
+    height: 22vh;
+    background: #902212b0;
+    font-size: 5vh;
+  }
+  #touch #jump {
+    bottom: 35vh;
+  }
+  #touch #reload {
+    right: calc(6vw + 24vh);
+  }
+  #stick {
+    width: 30vh;
+    height: 30vh;
+    left: max(6vw, env(safe-area-inset-left));
+  }
+  #stick i {
+    width: 40%;
+    height: 40%;
+    border-radius: 50%;
+    background: #fff8;
+  }
+  #tag,
+  small {
+    display: none;
+  }
+}
+@media (max-height: 540px) {
+  #sound,
+  #pause {
+    width: 36px;
+    height: 36px;
+    padding: 4px;
+  }
+  .start {
+    bottom: 2%;
+  }
+  .brand {
+    top: 3%;
+  }
+  #info {
+    font-size: 15px;
+  }
+  .primary {
+    border-width: 3px;
+  }
+  #panel .primary {
+    font-size: 19px;
+  }
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  body #rotate {
+    display: grid !important;
+    place-items: center;
+    background: #1a101eea;
+    font: 400 8vw "Jersey 10";
+    color: var(--gold);
+  }
+}
+:root {
+  --ink: #130e0b;
+  --cream: #f3e7cf;
+  --gold: #ffbf54;
+}
+body {
+  touch-action: auto;
+}
+html:has(body[data-state="play"]),
+body[data-state="play"],
+body[data-state="play"] * {
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+}
+#smear {
+  pointer-events: none;
+  opacity: 0;
+}
+#distance {
+  position: absolute;
+  top: 56%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #130d09db;
+  padding: 2px 8px;
+  color: #ffe0a2;
+  font-size: clamp(12px, 2vh, 21px);
+  letter-spacing: 0.08em;
+}
+.brand {
+  transform: rotate(-2deg);
+  top: 4%;
+}
+h1 {
+  font-size: min(14.2vh, 12.4vw);
+  letter-spacing: 0.005em;
+  text-shadow:
+    0.018em 0.05em #120a04,
+    0.026em 0.08em #600e06;
+}
+h1 em {
+  color: #d62918;
+}
+.eyebrow:before,
+.eyebrow:after {
+  background: #bd2312;
+}
+.primary {
+  color: #fff3d8;
+  background: linear-gradient(164deg, #d22815, #951307);
+  border: 2px solid #230904;
+  box-shadow:
+    0 4px #210c05,
+    inset 0 0 0 2px #ee69454f;
+}
+#shade {
+  background:
+    radial-gradient(ellipse at center, transparent 42%, #0d0a04a8),
+    linear-gradient(#130e0b77, transparent 32%, transparent 62%, #120c07da);
+}
+.bar {
+  border: 1px solid #ceb68b;
+  padding: 2px;
+  background: #1c0c06;
+}
+.bar i {
+  background: linear-gradient(#ef4934, #a20b08);
+}
+#meters div,
+#warning {
+  background: #16110bed;
+  border-bottom: 2px solid #bc3018;
+}
+.boss {
+  text-shadow:
+    0 1px 3px #000,
+    1px 1px 2px #000;
+}
+/* Pixel typography stays independent of the world resolution. */
+:root {
+  --cast:
+    2px 2px 0 #120e09, -1px -1px 0 #120e09, 1px -1px 0 #120e09,
+    -1px 1px 0 #120e09;
+}
+body,
+button {
+  font-weight: 400;
+  font-family: "Jersey 10", monospace;
+}
+.brand,
+.boss,
+#meters,
+h2,
+.primary,
+.primary:hover {
+  transform: none;
+}
+.brand {
+  top: 3.4%;
+}
+.eyebrow {
+  font-size: min(4.5vh, 4vw);
+  line-height: 1;
+  text-shadow: var(--cast);
+}
+h1 {
+  font-size: min(19vh, 14vw);
+  margin: 0;
+  line-height: 0.84;
+  letter-spacing: -0.02em;
+  -webkit-text-stroke: 0.04em #110c07;
+  text-shadow:
+    0 0.044em #110c07,
+    0 0.063em #650b06;
+}
+h1 em {
+  color: #e9321f;
+}
+.start {
+  gap: 1vh;
+  bottom: 3.6%;
+}
+.primary {
+  font: 400 clamp(22px, 6.1vh, 70px) / 0.93 "Jersey 10";
+  padding: 0.22em 1em 0.26em;
+  background: #a5180e;
+  border: 3px solid #160e07;
+  box-shadow:
+    inset 0 0 0 2px #e9482d,
+    0 3px #110c08;
+  text-shadow: 2px 2px #350604;
+}
+.primary:hover {
+  background: #d43017;
+  color: white;
+}
+.primary span {
+  font-size: 0.52em;
+}
+#how,
+#back,
+#info,
+#tag,
+small {
+  font-size: clamp(16px, 3.45vh, 32px);
+  text-shadow: var(--cast);
+  letter-spacing: 0.04em;
+}
+#how {
+  padding: 0.1em 0.6em;
+}
+#panel section {
+  background: #160f09ed;
+  border: 3px double #967a44;
+  padding: 3vh 4vw;
+}
+#info {
+  margin: 2vh 0;
+  line-height: 1;
+}
+#sound,
+#pause {
+  border-radius: 0;
+  background: #16120fc2;
+  border: 2px solid #aca38b;
+}
+#bosses {
+  margin-top: 1.9vh;
+  gap: 2vw;
+}
+.boss {
+  width: 18vw;
+  text-align: center;
+  font-size: clamp(17px, 4vh, 40px);
+  line-height: 1;
+  text-shadow: var(--cast);
+}
+.bar {
+  margin-top: 2px;
+  position: relative;
+  background: #181711a8;
+  border: 2px solid #e1ae48;
+  padding: 1px;
+  box-shadow:
+    0 0 0 1px #20160a,
+    1px 2px 0 1px #130e06;
+}
+.bar:before,
+.bar:after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  background: #d9a935;
+  border: 1px solid #221907;
+  transform: translateY(-50%) rotate(45deg);
+}
+.bar:before {
+  left: -6px;
+}
+.bar:after {
+  right: -6px;
+}
+.bar i {
+  background: linear-gradient(#5098bd 20%, #105a81 20%, #0d4c70);
+  height: max(5px, 1.3vh);
+}
+#leftAlive {
+  position: absolute;
+  left: max(2.4vw, env(safe-area-inset-left));
+  top: 2vh;
+  color: #fb331f;
+  font-size: clamp(20px, 5.6vh, 60px);
+  text-shadow: var(--cast);
+  line-height: 1;
+}
+#meters {
+  gap: 1vw;
+  font-size: clamp(20px, 4.7vh, 46px);
+  line-height: 1;
+  align-items: center;
+}
+#meters div {
+  border: 2px solid #887962;
+  padding: 0.05em 0.35em;
+  background: #100e0cd9;
+}
+#health i {
+  display: inline-block;
+  width: 12vw;
+  height: 1.8vh;
+  margin: 0 0 0.04em 0.25em;
+  background: linear-gradient(90deg, #f09615 var(--hp), #41301e var(--hp));
+  box-shadow: 0 0 0 1px black;
+}
+#cross {
+  font: 400 23px monospace;
+  text-shadow: var(--cast);
+}
+#distance,
+#notice,
+#warning {
+  font-size: clamp(16px, 3.8vh, 38px);
+  text-shadow: var(--cast);
+}
+#warning {
+  transform: translateX(-50%);
+  background: #100a06bf;
+}
+#notice {
+  top: 17%;
+}
+#touch button,
+#stick {
+  border-radius: 13%;
+  font-size: 4vh;
+  background: #17140eb0;
+}
+#stick i {
+  border-radius: 10%;
+}
+@media (max-height: 540px) {
+  #panel section {
+    padding: 1vh 3vw;
+  }
+  #panel .primary {
+    font-size: 24px;
+  }
+  #back {
+    margin-top: 1vh;
+  }
+  #meters {
+    font-size: 4.7vh;
+  }
+  #health i {
+    width: 8vw;
+  }
+}
+#meters {
+  transform: translateX(-50%);
+}

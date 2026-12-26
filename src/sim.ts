@@ -1,0 +1,643 @@
+import {
+  type Pt,
+  width,
+  depth,
+  inside,
+  wall,
+  blocked,
+  waypoint,
+  acidPath,
+} from "./yard";
+export { type Pt, wall, width, depth } from "./yard";
+export const range = 10;
+export const jumpMotion = { rise: 14.5, air: 2.38, crouch: 0.56 };
+export const waveSpeed = 15;
+export const pullReach = 26,
+  rollTime = 1.85;
+export const waveLags = (level: number) => (level ? [0, 1.1] : [0]);
+export function landingKick(age: number, distance: number) {
+  if (age < 0 || age >= 0.62) return 0;
+  return (0.26 * (1 - age / 0.62) ** 2) / (1 + (distance / 17) ** 2);
+}
+export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+export const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.z - b.z);
+export const clamp = (n: number, a: number, b: number) =>
+  Math.max(a, Math.min(b, n));
+export const names = ["Nastya", "Stas", "Dilyara"];
+export const hues = [0xffad48, 0xff4444, 0xc0fa40];
+export const specials = ["Shockwave", "Laser eyes", "Acid rain"];
+export const player = () => ({
+  x: 0,
+  z: 28,
+  y: 0,
+  vy: 0,
+  yaw: 0,
+  pitch: 0.178,
+  hp: 100,
+  ammo: 6,
+  cd: 0,
+  reload: 0,
+  ifr: 0,
+});
+export const controls = () => ({
+  x: 0,
+  z: 0,
+  fire: false,
+  jump: false,
+  reload: false,
+});
+export type Action =
+  | "Roll"
+  | "Rear blast"
+  | "Idle"
+  | "Spray"
+  | "Slam"
+  | "Triple spray"
+  | "Shockwave"
+  | "Laser eyes"
+  | "Acid rain"
+  | "Finish";
+export function boss(i: number) {
+  return {
+    i,
+    x: (i - 1) * 8,
+    z: i === 1 ? 0 : 2,
+    hp: 160,
+    armor: 3,
+    face: 0,
+    act: "Idle" as Action,
+    time: 0,
+    wait: 2 + i * 0.9,
+    turn: i === 0 ? 0 : 1,
+    angle: 0,
+    aim: { x: 0, z: 0 },
+    flash: 0,
+    speed: 0,
+    yawSpeed: 0,
+    jumps: 0,
+    jumpDelay: 6 + i * 3,
+    takeoff: { x: 0, z: 0 },
+    landing: { x: 0, z: 0 },
+    paths: [] as ReturnType<typeof acidPath>[],
+    from: 0,
+    stride: 0,
+    crushed: false,
+    rolls: 0,
+    dead: 0,
+    level: 0,
+    lift: 0,
+  };
+}
+export type Boss = ReturnType<typeof boss>;
+export const roll = (b: Boss) =>
+  b.act === "Roll" ? Math.PI * 2 * clamp(b.time / rollTime, 0, 1) : 0;
+export const zone = (b: Boss) => {
+  const finish = b.act === "Finish",
+    back = b.act === "Rear blast",
+    r = roll(b);
+  return {
+    ...offset(
+      offset(b, b.face, back ? -4.86 : finish ? 4.35 : 4.12),
+      b.face + Math.PI / 2,
+      (b.i === 1 ? 0.76 : 0.59) * Math.sin(r),
+    ),
+    y:
+      b.lift +
+      3.37 -
+      (finish ? 0.12 : back ? 0.25 : (b.i === 1 ? 0.76 : 0.59) * Math.cos(r)),
+  };
+};
+export const offset = (o: Pt, a: number, d: number) => ({
+  x: o.x + Math.sin(a) * d,
+  z: o.z + Math.cos(a) * d,
+});
+function move(o: Pt, dx: number, dz: number, r: number) {
+  const ok = () => !inside(o, r);
+  const x = o.x,
+    z = o.z;
+  o.x = clamp(x + dx, -width + r, width - r);
+  if (!ok()) o.x = x;
+  o.z = clamp(z + dz, -depth + r, depth - r);
+  if (!ok()) o.z = z;
+}
+export function beam(b: Boss, side: number) {
+  const laser = b.act === "Laser eyes",
+    a =
+      b.angle +
+      (laser
+        ? clamp(b.time / (b.level ? 1.32 : 1.7), 0, 1) *
+            (b.level ? 1.7 : 1.18) -
+          (b.level ? 0.85 : 0.59)
+        : 0);
+  const o = offset(
+    offset(
+      b,
+      b.act === "Rear blast" ? b.angle : b.face,
+      laser ? 4.02 : b.act === "Rear blast" ? 4.86 : 4.03,
+    ),
+    b.face + Math.PI / 2,
+    side * 0.61,
+  );
+  const len = wall(o, Math.sin(a), Math.cos(a), laser ? 48 : 32);
+  return { o, a, len, end: offset(o, a, len) };
+}
+export class Game {
+  p = player();
+  bs = [0, 1, 2].map(boss);
+  input = controls();
+  t = 0;
+  phase = "fight";
+  impact: { time: number; distance: number } | null = null;
+  trio = 3.9;
+  opening = true;
+  scheduledJumps = 0;
+  nextJump = 8;
+  nextRoll = 7.25;
+  next = 0;
+  pools: { x: number; z: number; life: number; max: number; owner: number }[] =
+    [];
+  event = (name: string, x = 0, y = 0, z = 0, id = -1) => {};
+  damage(b: Boss, n: number, weak = false) {
+    if (b.dead || this.phase !== "fight") return;
+    if (b.act === "Finish") {
+      if (weak && b.time >= 0) {
+        b.dead = 0.001;
+        this.phase = "won";
+        this.pools = [];
+        this.event("gib", b.x, 3 + b.lift, b.z, b.i);
+        this.event("win");
+      }
+      return;
+    }
+    if (weak) {
+      if (!b.armor) n *= 2;
+      else if (!--b.armor) this.event("break");
+    }
+    b.hp = Math.max(0, b.hp - n);
+    b.flash = 0.1;
+    if (b.hp) return;
+    const rest = this.bs.filter((v) => !v.dead && v !== b);
+    if (!rest.length) {
+      b.act = "Finish";
+      b.time = -0.55;
+      b.lift = 0;
+      this.p.ifr = 0.8;
+      this.pools = [];
+      this.event("finish");
+      return;
+    }
+    this.event("gib", b.x, 3 + b.lift, b.z, b.i);
+    b.dead = 0.001;
+    b.act = "Idle";
+    for (const v of rest) {
+      v.level = 3 - rest.length;
+      v.act = "Idle";
+      v.lift = 0;
+      v.wait = 1 + v.i * 0.3;
+      v.turn = 1;
+    }
+    this.event("rage");
+  }
+  shot(preview = false) {
+    const p = this.p;
+    if (!preview) {
+      p.ammo--;
+      p.cd = 0.31;
+      this.event("shot");
+    }
+    const dx = Math.sin(p.yaw),
+      dz = -Math.cos(p.yaw),
+      dy = Math.tan(p.pitch);
+    let near = Math.min(wall(p, dx, dz), dy < 0 ? -(1.85 + p.y) / dy : 80),
+      victim: Boss | undefined,
+      weak = false;
+    for (const b of this.bs) {
+      if (b.dead) continue;
+      const test = (q: Pt & { y: number }, r: number) => {
+        const x = q.x - p.x,
+          y = q.y - 1.85 - p.y,
+          z = q.z - p.z,
+          h = x * dx + y * dy + z * dz,
+          k = 1 + dy * dy,
+          D = h * h - k * (x * x + y * y + z * z - r * r);
+        return D < 0 ? Infinity : (h - Math.sqrt(D)) / k;
+      };
+      // Intersect a rotated ellipsoid in the boss frame so high shots miss
+      // above the new low back and side shots can reach the haunches.
+      const bodyHit = () => {
+        const s = Math.sin(b.face),
+          c = Math.cos(b.face),
+          cr = Math.cos(roll(b)),
+          sr = Math.sin(roll(b));
+        const local = (x: number, y: number, z: number) => {
+          const u = x * c - z * s;
+          return [
+            (u * cr + y * sr) / 2.24,
+            (y * cr - u * sr) / 2.17,
+            (x * s + z * c) / 4.31,
+          ];
+        };
+        const o = local(
+            p.x - b.x + s * 0.12,
+            1.85 + p.y - (3.37 + b.lift),
+            p.z - b.z + c * 0.12,
+          ),
+          v = local(dx, dy, dz);
+        const dot = (a: number[], b: number[]) =>
+          a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        const h = dot(o, v),
+          a = dot(v, v),
+          d = h * h - a * (dot(o, o) - 1);
+        return d < 0 ? Infinity : (-h - Math.sqrt(d)) / a;
+      };
+      const body = bodyHit(),
+        spot = test(zone(b), b.act === "Finish" ? 0.95 : 0.76);
+      const hit = Math.min(body, spot);
+      if (hit > 0 && hit < near) {
+        near = hit;
+        victim = b;
+        weak = spot <= body + 0.05 && isFinite(spot);
+      }
+    }
+    const far = victim && dist(p, victim) > range;
+    if (preview) return far;
+    if (!victim && near >= 80) return;
+    this.event(
+      far ? "far" : victim ? (weak ? "crit" : "hit") : "dust",
+      p.x + dx * near,
+      1.85 + p.y + dy * near,
+      p.z + dz * near,
+      victim?.i,
+    );
+    if (victim && !far) this.damage(victim, 10, weak);
+  }
+  hurt(n: number) {
+    const p = this.p;
+    if (p.ifr > 0 || this.phase !== "fight") return;
+    p.hp = Math.max(0, p.hp - n);
+    p.ifr = 0.72;
+    this.event("ouch");
+    if (!p.hp) {
+      this.phase = "lost";
+      this.event("lose");
+    }
+  }
+  start(b: Boss, act: Action, leap = false) {
+    b.act = act;
+    if (act === "Roll") {
+      b.crushed = false;
+      b.rolls++;
+      this.nextRoll = this.t + 12.5;
+    }
+    const jump = act === "Slam" || act === "Shockwave";
+    b.time = jump
+      ? -(jumpMotion.air + jumpMotion.crouch)
+      : act === "Rear blast"
+        ? -2.65
+        : act === "Triple spray"
+          ? -1.65
+          : -1.18;
+    b.angle = b.face + (act === "Rear blast" ? Math.PI : 0);
+    b.from = b.face;
+    b.speed = 0;
+    b.aim = { x: this.p.x, z: this.p.z };
+    if (jump) {
+      this.nextJump = this.t + 7.5;
+      b.jumps++;
+      b.jumpDelay = 7 + b.i * 1.35;
+      b.takeoff = { x: b.x, z: b.z };
+      b.landing = b.takeoff;
+      const d = dist(b, this.p),
+        a = Math.atan2(this.p.x - b.x, this.p.z - b.z);
+      if (
+        leap &&
+        d > 7 &&
+        this.hasExit(b, act) &&
+        !this.pools.length &&
+        !blocked(b, this.p)
+      ) {
+        const length = Math.min(9, d - 3);
+        for (const skew of [0, 0.38, -0.38, 0.68, -0.68]) {
+          const target = offset(b, a + skew, length);
+          if (
+            Math.abs(target.x) > width - 5 ||
+            Math.abs(target.z) > depth - 5 ||
+            blocked(b, target, 4.7) ||
+            inside(target, 4.7)
+          )
+            continue;
+          if (
+            this.bs.some(
+              (o) =>
+                o !== b &&
+                !o.dead &&
+                [0.25, 0.5, 0.75, 1].some(
+                  (u) => dist(o, offset(b, a + skew, u * length)) < 6.45,
+                ),
+            )
+          )
+            continue;
+          b.landing = target;
+          break;
+        }
+      }
+    }
+    if (act === "Acid rain") this.aimAcid(b);
+    this.event(act, b.x, b.i, b.z);
+  }
+  aimAcid(b: Boss) {
+    const high = blocked(b, b.aim) || b.level > 0;
+    b.paths = [-1, 0, 1].map((k) =>
+      acidPath(b, offset(b.aim, b.face + Math.PI / 2, k * 4), high ? 14 : 6),
+    );
+  }
+  // Sample reachable lanes before combining a special with lingering hazards.
+  hasExit(b: Boss, act: Action) {
+    const p = this.p;
+    for (let i = 0; i < 16; i++) {
+      const yaw = (i * Math.PI) / 8;
+      let safe = true;
+      for (let j = 1; j <= 7; j++) {
+        const q = offset(p, yaw, j);
+        if (
+          Math.abs(q.x) > width - 0.5 ||
+          q.z > depth - 0.5 ||
+          q.z < 0.5 - depth ||
+          inside(q, 0.4) ||
+          this.bs.some((o) => !o.dead && dist(o, q) < 3.45) ||
+          this.pools.some((o) => dist(o, q) < 2.2 && dist(o, q) < dist(o, p))
+        ) {
+          safe = false;
+          break;
+        }
+        if (j >= 4) {
+          const angle = Math.atan2(q.x - b.x, q.z - b.z);
+          const behind = wall(b, Math.sin(angle), Math.cos(angle)) < dist(q, b);
+          const delta = Math.atan2(p.x - b.x, p.z - b.z) - angle;
+          if (act === "Laser eyes" && !behind && Math.sin(delta) > 0.28)
+            continue;
+          if (act === "Acid rain" && Math.abs(Math.cos(yaw - angle)) < 0.6)
+            continue;
+          if (this.pools.every((o) => dist(o, q) > 2.35) && safe) return true;
+        }
+      }
+    }
+    return false;
+  }
+  step(dt: number) {
+    if (this.phase !== "fight") return;
+    this.t += dt;
+    const p = this.p,
+      c = this.input,
+      s = Math.sin(p.yaw),
+      f = Math.cos(p.yaw),
+      v = (8.8 * dt) / Math.max(1, Math.hypot(c.x, c.z));
+    move(p, (f * c.x + s * c.z) * v, (s * c.x - f * c.z) * v, 0.38);
+    if (c.jump && !p.y) p.vy = 9;
+    c.jump = false;
+    p.vy -= 22 * dt;
+    p.y = Math.max(0, p.y + p.vy * dt);
+    p.ifr -= dt;
+    p.cd -= dt;
+    if (p.reload > 0) {
+      p.reload = Math.max(0, p.reload - dt);
+      if (!p.reload) p.ammo = 6;
+    } else if ((c.reload || (!p.ammo && p.cd <= 0)) && p.ammo < 6) {
+      p.reload = 1.28;
+      this.event("load");
+    } else if (c.fire && p.cd <= 0 && p.ammo) this.shot();
+    c.reload = false;
+    if (this.phase !== "fight") return;
+    const live = this.bs.filter((b) => !b.dead);
+    if (
+      this.opening &&
+      this.t >= 0.85 &&
+      live.length === 3 &&
+      live.every((b) => b.act === "Idle")
+    ) {
+      this.opening = false;
+      this.start(this.bs[1], "Slam");
+    }
+    this.trio -= dt;
+    if (
+      live.length === 3 &&
+      this.trio <= 0 &&
+      live.every((b) => b.act === "Idle")
+    ) {
+      for (const b of live) this.start(b, "Triple spray");
+      this.trio = 17;
+    }
+    // Give suction a guaranteed turn when a clear, escapable lane opens.
+    const roller =
+      this.t >= this.nextRoll && this.pools.length === 0
+        ? live
+            .filter(
+              (o) =>
+                !o.dead &&
+                o.act !== "Finish" &&
+                dist(o, p) < pullReach &&
+                !blocked(o, p) &&
+                this.hasExit(o, "Roll"),
+            )
+            .sort((a, b) => a.rolls - b.rolls || dist(a, p) - dist(b, p))[0]
+        : undefined;
+    if (roller && live.every((o) => o.act === "Idle"))
+      this.start(roller, "Roll");
+    // Reserve a clear takeoff and landing for the least recent jumper.
+    const jumper =
+      this.t >= this.nextJump &&
+      (this.trio > 0 || live.length !== 3) &&
+      live.every((o) => o.act === "Idle")
+        ? live
+            .filter((o) => !blocked(o, p))
+            .sort((a, b) => a.jumpDelay - b.jumpDelay)[0]
+        : undefined;
+    if (jumper)
+      this.start(
+        jumper,
+        jumper.i === 0 ? "Shockwave" : "Slam",
+        jumper.i !== 0 && this.scheduledJumps++ % 3 === 0,
+      );
+    for (const b of [...this.bs].sort((a, b) => a.wait - b.wait)) {
+      b.flash -= dt;
+      if (b.dead) {
+        b.dead += dt;
+        continue;
+      }
+      const d = dist(b, p),
+        a = Math.atan2(p.x - b.x, p.z - b.z);
+      if (
+        b.act === "Roll" &&
+        b.time >= 0 &&
+        b.time < rollTime &&
+        d < pullReach &&
+        wall(b, Math.sin(a), Math.cos(a)) >= d
+      ) {
+        const pull = dt * (6.45 + 0.45 * b.level);
+        if (d <= 4.8 + pull) {
+          if (!b.crushed) {
+            this.hurt(16);
+            b.crushed = true;
+          }
+        } else move(p, -pull * Math.sin(a), -pull * Math.cos(a), 0.38);
+      }
+      if (d < 4.8 && b.lift < 2.1 && !blocked(b, p))
+        move(p, Math.sin(a) * (4.8 - d), Math.cos(a) * (4.8 - d), 0.38);
+      const hidden = blocked(b, p),
+        goal = waypoint(b, p);
+      const idle = b.act === "Idle" || b.act === "Finish",
+        jump = b.act === "Shockwave" || b.act === "Slam";
+      const rear = b.act === "Rear blast";
+      const bearing = idle ? Math.atan2(goal.x - b.x, goal.z - b.z) : a;
+      const delta = wrap(bearing + (rear ? Math.PI : 0) - b.face);
+      const limit = idle ? 1.12 : b.time < 0 ? (rear ? 1.62 : 0.91) : 0.235;
+      const canAim =
+        idle ||
+        (!hidden && b.act !== "Roll" && (!jump || b.time < -jumpMotion.air));
+      const wanted = canAim ? clamp(delta * 4, -limit, limit) : 0;
+      b.yawSpeed += clamp(wanted - b.yawSpeed, -dt * 3.1, dt * 3.1);
+      if (canAim) b.face += b.yawSpeed * dt;
+      b.angle = b.face + (rear ? Math.PI : 0);
+      if (b.time < 0 && !hidden && b.act === "Acid rain") {
+        b.aim = offset(b, b.face, d);
+        this.aimAcid(b);
+      }
+      if (b.act === "Finish") {
+        b.time += dt;
+        continue;
+      }
+      b.jumpDelay -= dt;
+      if (b.act === "Idle") {
+        b.wait -= dt;
+        const old = { x: b.x, z: b.z };
+        const targetSpeed =
+          (goal !== p || d > 8.5 ? 1.88 : d < 5.9 ? -0.68 : 0) *
+          Math.max(0, Math.cos(delta));
+        b.speed += clamp(targetSpeed - b.speed, -dt * 2.7, dt * 1.7);
+        move(
+          b,
+          dt * b.speed * Math.sin(b.face),
+          dt * b.speed * Math.cos(b.face),
+          4.6,
+        );
+        const stride = b.stride;
+        b.stride += dist(old, b) + 0.55 * Math.abs(b.yawSpeed) * dt;
+        if (Math.floor(stride / 1.21) !== Math.floor(b.stride / 1.21))
+          this.event("hoof", b.x, b.i, b.z);
+        for (const o of live)
+          if (o !== b && dist(o, b) < 7) {
+            const u = Math.atan2(b.x - o.x, b.z - o.z);
+            move(b, Math.sin(u) * dt * 1.4, Math.cos(u) * dt * 1.4, 4.6);
+          }
+        if (
+          !roller &&
+          b.wait <= 0 &&
+          (this.t < this.nextJump || live.every((o) => blocked(o, p))) &&
+          this.t > 4 &&
+          (!hidden || b.i === 2) &&
+          Math.abs(delta) < 0.72 &&
+          this.t > this.next &&
+          (this.trio > 0 || live.length !== 3) &&
+          live.filter((x) => x.act !== "Idle").length < 2
+        ) {
+          const choice = b.turn++ % 5;
+          let act: Action =
+            choice === 3
+              ? "Rear blast"
+              : choice === 1 || (choice === 4 && b.level)
+                ? (specials[b.i] as Action)
+                : d < 7 && choice === 4
+                  ? "Slam"
+                  : "Spray";
+          if (hidden) act = "Acid rain";
+
+          const jumping = act === "Slam" || act === "Shockwave";
+          if (
+            live.some((o) => o.act === "Slam" || o.act === "Shockwave") ||
+            (jumping && live.some((o) => o.act !== "Idle"))
+          ) {
+            b.turn--;
+            continue;
+          }
+          if (live.some((o) => o.act === "Roll")) {
+            b.turn--;
+            continue;
+          }
+          if (
+            (act === "Laser eyes" ||
+              act === "Acid rain" ||
+              this.pools.length > 0) &&
+            !this.hasExit(b, act) &&
+            this.t - this.next < 2
+          ) {
+            b.wait = 0.42;
+            b.turn--;
+            continue;
+          }
+          this.start(b, act, act === "Slam" && b.jumps % 2 === 1);
+          this.next = this.t + 1.55;
+        }
+        continue;
+      }
+      const prev = b.time,
+        t = (b.time += dt);
+      if (jump) {
+        const u = clamp(1 + t / jumpMotion.air, 0, 1);
+        if (prev < -jumpMotion.air && t >= -jumpMotion.air)
+          this.event("launch", b.x, b.i, b.z);
+        b.lift = jumpMotion.rise * 4 * u * (1 - u);
+        b.x = b.takeoff.x + (b.landing.x - b.takeoff.x) * u;
+        b.z = b.takeoff.z + (b.landing.z - b.takeoff.z) * u;
+      }
+      if (t < 0) continue;
+      b.lift = 0;
+      let end = 1.05;
+      if (prev < 0 && jump)
+        this.impact = { time: this.t, distance: dist(p, b) };
+      if (prev < 0) this.event("release " + b.act, b.x, b.i, b.z);
+      if (b.act === "Roll") end = rollTime;
+      else if (b.act === "Shockwave") {
+        end = b.level ? 3.5 : 2.4;
+        for (const lag of waveLags(b.level))
+          if (
+            t >= lag &&
+            Math.abs((t - lag) * waveSpeed - d) < 0.65 &&
+            p.y < 0.68
+          )
+            this.hurt(13);
+      } else if (b.act === "Slam") {
+        if (t < 0.2 && dist(b, p) < 7 && !blocked(b, p)) this.hurt(17);
+      } else if (b.act === "Acid rain") {
+        end = 1.48;
+        if (prev < 1.23 && t >= 1.23)
+          for (const path of b.paths) {
+            if (path.blocked) continue;
+            const life = b.level ? 6 : 3.4;
+            this.pools.push({ ...path.impact, life, max: life, owner: b.i });
+          }
+      } else {
+        const laser = b.act === "Laser eyes";
+        if (laser) end = b.level ? 1.32 : 1.7;
+        for (const side of laser ? [-1, 1] : [0]) {
+          const { o, a, len } = beam(b, side),
+            x = p.x - o.x,
+            z = p.z - o.z,
+            r = x * Math.sin(a) + z * Math.cos(a);
+          if (
+            !hidden &&
+            r >= 0 &&
+            r < len &&
+            Math.abs(x * Math.cos(a) - z * Math.sin(a)) < (laser ? 0.6 : 1.27)
+          )
+            this.hurt(laser ? 13 : b.act === "Rear blast" ? 15 : 10);
+        }
+      }
+      if (t > end) {
+        b.act = "Idle";
+        b.wait = (b.level === 2 ? 0.55 : 1.45) + b.i * 0.23;
+      }
+    }
+    this.pools = this.pools.filter((q) => (q.life -= dt) > 0);
+    if (!p.y && this.pools.some((q) => dist(q, p) < 2.05)) this.hurt(8);
+  }
+}

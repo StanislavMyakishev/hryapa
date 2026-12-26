@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Triple Trouble · Three Piglets</title>
+  </head>
+  <body data-state="menu">
+    <div id="shade"></div>
+    <div id="menu">
+      <div class="brand">
+        <div class="eyebrow">Three Piglets</div>
+        <h1>TRIPLE <em>TROUBLE</em></h1>
+      </div>
+      <div class="start">
+        <button class="primary" id="start"><span>▶</span> START FIGHT</button
+        ><button id="how">HOW TO PLAY</button>
+      </div>
+      <div id="tag">SOLO &nbsp; / &nbsp; BOSS RUSH</div>
+      <small>V3.4</small>
+    </div>
+    <div id="hud">
+      <div id="leftAlive"></div>
+      <div id="bosses"></div>
+      <button id="pause" aria-label="Pause">Ⅱ</button>
+      <div id="distance" hidden>MOVE CLOSER</div>
+      <div id="cross">+</div>
+      <div id="notice"></div>
+      <div id="warning"></div>
+      <div id="meters">
+        <div id="health"><b>✚</b> <span id="hp"></span><i></i></div>
+        <div id="ammo"></div>
+      </div>
+      <div id="touch">
+        <div id="stick"><i></i></div>
+        <button id="fire">FIRE</button><button id="jump">JUMP</button
+        ><button id="reload">RELOAD</button>
+      </div>
+    </div>
+    <button id="sound" aria-label="Toggle sound">
+      <svg viewBox="0 0 24 24">
+        <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" />
+        <path
+          id="wav"
+          d="M15 8q4 4 0 8M18 5q7 7 0 14"
+          stroke="currentColor"
+          fill="none"
+          stroke-width="2"
+        />
+      </svg>
+    </button>
+    <div id="panel" hidden>
+      <section>
+        <h2></h2>
+        <div id="info"></div>
+        <button class="primary" id="ok"></button
+        ><button id="back">MAIN MENU</button>
+      </section>
+    </div>
+    <div id="rotate">ROTATE TO LANDSCAPE</div>
+    <noscript>Enable JavaScript to play.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

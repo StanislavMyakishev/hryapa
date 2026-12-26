@@ -1,0 +1,51 @@
+# Three Piglets · game concept
+
+[Play the encounter](https://triple-trouble-piglets.pages.dev/) · [Back to the README](../README.md)
+
+## The brief
+
+The starting reference was the Princess Blubbergut fight in [Blood and Bacon](https://store.steampowered.com/app/434570/Blood_and_Bacon/). The twist came from the Three Little Pigs. Put all three opponents in one farmyard and make the order of kills matter. The player has to get close enough to hurt one pig while keeping the other two in view.
+
+The supplied concept showed three human faces on pig bodies, a first-person revolver, a muddy farm and three streams of vomit converging on the player. The game carries that composition into the opening spray. Three separate health bars make the choice of target visible. The names, attacks and timing below describe this game's implementation. Exact timing parity with the reference game has not been established.
+
+## Cast and counterplay
+
+| Boss | Early name | Visual direction | Signature attack | Player response |
+| --- | --- | --- | --- | --- |
+| Nastya | Bruno | Dark hair and a nose ring | A traveling ridge of earth, followed by a second wave when enraged | Jump as the soil reaches you. Cover does not stop it. |
+| Stas | Specs | Bald head and round glasses | Laser eyes | Cross the beam path or put the barn between you and Stas. |
+| Dilyara | Ginger | Long copper curls | Arcing acid rain and lingering pools | Leave the marked landing zones. High arcs can clear the roof. |
+
+## Fight direction
+
+- **One arena, one player.** A short, repeatable browser encounter comes first. Desktop and mobile both require manual fire. Use a phone in landscape. Repeated taps must leave page zoom unchanged.
+- **Weight and movement.** Give the pigs a heavy, reactive turn with visible anticipation. Let them walk around the barn, jump vertically often and occasionally leap onto a marked location. A 0.56-second crouch precedes 2.38 seconds of airtime and a 14.5-unit rise. Dust and camera shake begin at touchdown. Reduced-motion mode suppresses landing shake.
+- **Shared threats.** All three can spray, turn for a rear blast, jump, roll and pull. The opening sequence gives Stas the first jump and the trio a synchronized spray. Roll selection favors eligible pigs with fewer previous rolls. Suction reaches 26 units for 1.85 seconds. Run away or break the line of sight.
+- **Close-range tradeoff.** Each boss starts with 160 HP. A six-shot revolver deals ten damage in range. Three hits strip a gold target's armor. Subsequent exposed hits deal double damage. Each survivor enrages after a kill. Only the last survivor enters the final weak-point phase.
+- **Farm layout.** Keep the 76 × 64 yard open with a closed barn as exterior cover. Avoid abstract obstacle blocks. Direct sprays, lasers, suction and slams respect cover. The dirt wave travels under it.
+- **Look and sound.** Use grounded four-legged anatomy, pixelated materials, muted farmland, hard-edged lettering and readable attack cues. Close hits leave draining wounds. Defeated bosses break into 36 tumbling pieces each. The pieces collide with the yard and barn using approximate spherical bounds and remain cosmetic. Let the last explosion play for 2.8 seconds before scoring. The metal loop carries a pig honk on each beat and drops in volume under the death cry.
+
+![Landing dust and the barn](../previews/landing.png)
+
+<details>
+<summary>Graphic gameplay references · explosion and aftermath</summary>
+
+![Pieces leave the impact point](../previews/explosion.png)
+![Pieces settle and blood remains on the ground](../previews/aftermath.png)
+
+</details>
+
+## Comparison checklist
+
+For a reference review, capture the same action from a stationary camera and a moving player. Note the wind-up, release, travel, recovery and available escape route. Record observed timings separately from this game's tuning.
+
+- [ ] Compare the silhouette, gait and turn delay from the front and side.
+- [ ] Check the rise, hang time, landing cue and distance falloff of the shake.
+- [ ] Compare suction range and whether retreat and cover feel reliable.
+- [ ] Check when a distant shot stops dealing damage and how armor break reads.
+- [ ] Listen for the revolver, pain reaction, scream and music at phone volume.
+- [ ] Verify the three-boss additions independently, especially the last survivor in every kill order.
+
+## Later work
+
+The first release focuses on this single fight. The backlog includes fullscreen controls, additional weapons, consumables, smaller enemies, riding and interactive scenery. No original game code, assets or recordings are distributed here.

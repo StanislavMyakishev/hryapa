@@ -1,0 +1,356 @@
+import { deflect } from "../src/remains";
+import { Vector3 } from "three";
+import { world, barn, inside, blocked, acidPath } from "../src/yard";
+import { test, expect } from "@playwright/test";
+import { landingKick, Game, zone, wall } from "../src/sim";
+for (const order of ["012", "021", "102", "120", "201", "210"])
+  test("boss order " + order, () => {
+    const g = new Game();
+    const deaths: number[] = [];
+    g.event = (name, x, y, z, id) => {
+      if (name === "gib") deaths.push(id);
+    };
+    for (let n = 0; n < 3; n++) {
+      const b = g.bs[+order[n]];
+      g.damage(b, 160);
+      expect(
+        g.bs
+          .filter((o) => !o.dead)
+          .every((o) => o.level === Math.min(n + 1, 2)),
+      ).toBe(true);
+      expect(g.phase).toBe("fight");
+      if (n === 2) {
+        expect(b.act).toBe("Finish");
+        g.damage(b, 20, true);
+        expect(g.phase).toBe("fight");
+        for (let j = 0; j < 60; j++) g.step(1 / 60);
+        g.damage(b, 100);
+        expect(g.phase).toBe("fight");
+        g.p.x = b.x;
+        g.p.z = b.z + 6;
+        b.face = 0;
+        const q = zone(b),
+          x = q.x - g.p.x,
+          z = q.z - g.p.z;
+        g.p.yaw = Math.atan2(x, -z);
+        g.p.pitch = Math.atan2(q.y - 1.85, Math.hypot(x, z));
+        g.shot();
+        expect(g.phase).toBe("won");
+        expect(deaths.join("")).toBe(order);
+      }
+    }
+  });
+test("open yard and solid barn", () => {
+  const g = new Game(),
+    b = g.bs[1];
+  expect(wall({ x: 8, z: 15 }, 0, -1)).toBe(90);
+  Object.assign(g.p, world(0, 10));
+  Object.assign(b, world(0, -11));
+  b.face = barn.yaw;
+  expect(wall(g.p, -Math.sin(barn.yaw), -Math.cos(barn.yaw))).toBeCloseTo(
+    10 - barn.h,
+  );
+  g.p.yaw = -barn.yaw;
+  g.shot();
+  expect(b.hp).toBe(160);
+  g.start(b, "Laser eyes");
+  b.time = 0.85;
+  g.step(1 / 60);
+  expect(g.p.hp).toBe(100);
+  expect(blocked(world(7.1, 10), world(7.1, -10))).toBe(false);
+  expect(blocked(world(6.99, 10), world(6.99, -10))).toBe(true);
+});
+test("roof intercepts low acid while a high lob clears the ridge", () => {
+  const a = world(0, -16),
+    b = world(0, 16);
+  expect(acidPath(a, b, 6).blocked).toBe(true);
+  expect(acidPath(a, b, 14).blocked).toBe(false);
+  const g = new Game(),
+    pig = g.bs[2];
+  Object.assign(pig, a);
+  Object.assign(g.p, b);
+  g.start(pig, "Acid rain");
+  pig.paths = [acidPath(a, b, 6)];
+  pig.time = 1.22;
+  g.step(1 / 60);
+  expect(g.pools).toHaveLength(0);
+});
+test("ordinary opening includes one full jump before the spray", () => {
+  const g = new Game();
+  let apex = 0,
+    land = false;
+  for (let i = 0; i < 240; i++) {
+    g.step(1 / 60);
+    apex = Math.max(apex, g.bs[1].lift);
+    if (apex > 14 && g.bs[1].lift === 0) land = true;
+  }
+  expect(land).toBe(true);
+  expect(g.bs[1].jumps).toBe(1);
+});
+test("limited tracking and no snap at transitions", () => {
+  const g = new Game(),
+    b = g.bs[1];
+  g.p.z = -14;
+  g.start(b, "Spray");
+  expect(b.face).toBe(0);
+  for (let j = 0; j < 90; j++) {
+    const f = b.face;
+    g.step(1 / 60);
+    expect(Math.abs(b.face - f)).toBeLessThan(0.02);
+  }
+  expect(Math.abs(b.face)).toBeLessThan(1.6);
+});
+test("forward jump lands on the marked spot, never through barn", () => {
+  const g = new Game(),
+    b = g.bs[1];
+  g.start(b, "Slam", true);
+  expect(b.landing.z).toBeGreaterThan(5);
+  const target = b.landing.z;
+  g.p.x += 7;
+  for (let i = 0; i < 184; i++) g.step(1 / 60);
+  expect(b.z).toBeCloseTo(target);
+  Object.assign(g.p, world(0, -12));
+  Object.assign(b, world(0, 12));
+  g.start(b, "Slam", true);
+  expect(b.landing).toEqual(b.takeoff);
+});
+test("barn blocks direct damage but ground wave propagates", () => {
+  const g = new Game(),
+    b = g.bs[0];
+  Object.assign(g.p, world(0, 7));
+  Object.assign(b, world(0, -11));
+  g.start(b, "Shockwave");
+  b.time = 1.18;
+  g.step(1 / 60);
+  expect(g.p.hp).toBe(87);
+});
+test("weak spot and reload", () => {
+  const g = new Game(),
+    b = g.bs[1];
+  g.p.z = 8;
+  for (let j = 0; j < 4; j++) {
+    g.p.pitch = 0.08;
+    g.shot();
+  }
+  expect(b.armor).toBe(0);
+  expect(b.hp).toBe(110);
+  g.p.ammo = 0;
+  for (let j = 0; j < 108; j++) g.step(1 / 60);
+  expect(g.p.ammo).toBe(6);
+});
+test("taking damage, defeat and reset", () => {
+  const g = new Game();
+  g.hurt(10);
+  g.hurt(10);
+  expect(g.p.hp).toBe(90);
+  for (let j = 0; j < 7200; j++) g.step(1 / 60);
+  expect(g.phase).toBe("lost");
+  expect(new Game().p.hp).toBe(100);
+});
+test("combat can be won with ordinary aimed fire", () => {
+  const g = new Game();
+  g.input.fire = true;
+  for (let i = 0; i < 60 * 90 && g.phase === "fight"; i++) {
+    const b = g.bs
+        .filter((b) => !b.dead)
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - g.p.x, a.z - g.p.z) -
+            Math.hypot(b.x - g.p.x, b.z - g.p.z),
+        )[0],
+      q = zone(b),
+      p = g.p;
+    g.input.z = Math.hypot(p.x - b.x, p.z - b.z) > 7 ? 1 : 0;
+    p.yaw = Math.atan2(q.x - p.x, p.z - q.z);
+    p.pitch = Math.atan2(q.y - 1.85 - p.y, Math.hypot(q.x - p.x, q.z - p.z));
+    g.input.x = g.pools.some((o) => Math.hypot(p.x - o.x, p.z - o.z) < 2.4)
+      ? 1
+      : 0;
+    g.input.jump = g.bs.some(
+      (o) => o.act === "Shockwave" && o.time > 0 && o.time % 1.1 < 0.15,
+    );
+    g.step(1 / 60);
+  }
+  expect(g.phase).toBe("won");
+});
+test("trio attack cancels on first defeat", () => {
+  const g = new Game();
+  for (let n = 0; n < 304; n++) g.step(1 / 60);
+  expect(g.bs.every((b) => b.act === "Triple spray")).toBe(true);
+  g.damage(g.bs[1], 160);
+  expect(g.bs.every((b) => b.act === "Idle")).toBe(true);
+});
+test("all attacks fire and acid eventually clears", () => {
+  const g = new Game(),
+    attacks = new Set<string>();
+  g.event = (a) => attacks.add(a);
+  for (let i = 0; i < 2400; i++) {
+    g.p.hp = 100;
+    g.step(1 / 60);
+  }
+  for (const a of [
+    "Laser eyes",
+    "Shockwave",
+    "Acid rain",
+    "Triple spray",
+    "Spray",
+  ])
+    expect(attacks.has(a), a).toBe(true);
+  const b = g.bs[0];
+  g.start(b, "Slam");
+  expect(attacks.has("Slam")).toBe(true);
+  g.damage(g.bs[2], 200);
+  for (let i = 0; i < 420; i++) g.step(1 / 60);
+  expect(g.pools.length).toBe(0);
+});
+test("jump clears a traveling wave", () => {
+  for (const y of [0, 1.5]) {
+    const g = new Game(),
+      b = g.bs[0];
+    b.x = 0;
+    g.p.z = 16;
+    b.z = 1;
+    g.start(b, "Shockwave");
+    b.time = 0.99;
+    g.p.y = y;
+    g.step(1 / 60);
+    expect(g.p.hp).toBe(y ? 100 : 87);
+  }
+});
+test("range applies to armor and the finisher", () => {
+  for (const z of [9.99, 10, 10.01]) {
+    const g = new Game(),
+      b = g.bs[1];
+    g.p.z = z;
+    g.p.pitch = 0.055;
+    g.shot();
+    expect(b.armor).toBe(z <= 10 ? 2 : 3);
+    expect(g.p.ammo).toBe(5);
+    b.act = "Finish";
+    b.time = 1;
+    g.p.pitch = Math.atan2(1.4, z - 3.92);
+    g.shot();
+    expect(g.phase).toBe(z <= 10 ? "won" : "fight");
+  }
+});
+test("roll contact, retreat and cover", () => {
+  for (const mode of ["still", "retreat", "cover"]) {
+    const g = new Game(),
+      b = g.bs[1];
+    g.p.z = 8;
+    if (mode === "cover") {
+      Object.assign(g.p, world(0, 7));
+      Object.assign(b, world(0, -7));
+    }
+    g.start(b, "Roll");
+    b.time = 0;
+    g.input.z = mode === "retreat" ? -1 : 0;
+    for (let j = 0; j < 70; j++) g.step(1 / 60);
+    expect(g.p.hp).toBe(mode === "still" ? 84 : 100);
+    if (mode === "cover") expect(g.p.z).toBe(world(0, 7).z);
+  }
+});
+test("rear blast locks direction and jump clears body height", () => {
+  const g = new Game(),
+    b = g.bs[1];
+  g.p.z = 8;
+  g.start(b, "Rear blast");
+  for (let j = 0; j < 164; j++) g.step(1 / 60);
+  expect(Math.cos(b.face)).toBeCloseTo(-1);
+  expect(g.p.hp).toBe(85);
+  g.start(b, "Slam");
+  for (let j = 0; j < 82; j++) g.step(1 / 60);
+  expect(b.lift).toBeGreaterThan(4.8);
+});
+test("all three jump and each gets a special without overlapping jumps", () => {
+  const g = new Game();
+  let leaps = 0;
+  const moves = new Set<string>();
+  g.event = (name, x, i) => {
+    moves.add(name);
+    if (name === "Slam" && g.bs[i].landing !== g.bs[i].takeoff) leaps++;
+  };
+  let simultaneous = 0;
+  for (let n = 0; n < 60 * 70; n++) {
+    g.p.hp = 100;
+    g.step(1 / 60);
+    simultaneous = Math.max(
+      simultaneous,
+      g.bs.filter((o) => o.lift > 0).length,
+    );
+  }
+  expect(simultaneous).toBe(1);
+  expect(g.bs.every((b) => b.jumps > 0)).toBe(true);
+  expect(leaps).toBeGreaterThan(0);
+  for (const act of ["Laser eyes", "Acid rain", "Shockwave"])
+    expect(moves.has(act), act).toBe(true);
+});
+test("boss navigates around closed barn to reacquire the player", () => {
+  const g = new Game(),
+    b = g.bs[1];
+  g.bs[0].dead = g.bs[2].dead = 1;
+  Object.assign(b, world(0, -14));
+  Object.assign(g.p, world(0, 12));
+  b.wait = 90;
+  g.nextJump = 90;
+  for (let n = 0; n < 60 * 35; n++) {
+    g.step(1 / 60);
+    if (inside(b, 4.59)) throw Error("barn penetration");
+  }
+  expect(blocked(b, g.p)).toBe(false);
+});
+test("impact is attached to touchdown, diminishes with distance and decays", () => {
+  const g = new Game();
+  g.opening = false;
+  const b = g.bs[1];
+  g.start(b, "Slam");
+  while (b.time < -0.017) {
+    g.step(1 / 60);
+    expect(g.impact).toBeNull();
+  }
+  g.step(1 / 60);
+  g.step(1 / 60);
+  expect(b.lift).toBe(0);
+  expect(g.impact?.time).toBeCloseTo(g.t, 1);
+  expect(landingKick(0, 5)).toBeGreaterThan(landingKick(0, 20));
+  expect(landingKick(0.63, 1)).toBe(0);
+  expect(landingKick(-0.1, 1)).toBe(0);
+});
+test("opening roll draws the player in and all three bosses take turns", () => {
+  const g = new Game(),
+    ids = new Set<number>();
+  let release = Infinity,
+    z = 0,
+    pulled = 0;
+  g.event = (name, x, i) => {
+    if (name === "release Roll") {
+      if (!ids.size) {
+        release = g.t;
+        z = g.p.z;
+      }
+      ids.add(i);
+    }
+  };
+  for (let n = 0; n < 60 * 60; n++) {
+    g.p.hp = 100;
+    g.step(1 / 60);
+    if (g.t - release < 1) pulled = Math.max(pulled, z - g.p.z);
+  }
+  expect(release).toBeLessThan(10);
+  expect(pulled).toBeGreaterThan(3);
+  expect(ids.size).toBe(3);
+});
+
+test("debris bounces off rotated barn walls and roof", () => {
+  const side = world(barn.w + 0.05, 0);
+  const p = new Vector3(side.x, 2, side.z);
+  const v = new Vector3(-8, 0, 0);
+  deflect(p, v, 0.24);
+  expect(v.x).toBeGreaterThan(0);
+  expect(inside(p, 0.23)).toBe(false);
+  p.set(barn.x, barn.ridge + 0.05, barn.z);
+  v.set(0, -10, 0);
+  deflect(p, v, 0.24);
+  expect(p.y).toBeCloseTo(barn.ridge + 0.24);
+  expect(v.y).toBeGreaterThan(0);
+});

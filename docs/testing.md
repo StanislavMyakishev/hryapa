@@ -1,0 +1,39 @@
+# Testing Triple Trouble
+
+From the repository root on macOS or Linux, install the locked packages and the two Playwright browsers.
+
+```sh
+npm ci
+npx playwright install chromium webkit
+npm run test:all
+```
+
+On Linux machines missing browser libraries, use `npx playwright install --with-deps chromium webkit`. The full runner needs WebGL 2, local loopback ports and a writable `/tmp`. It builds the game, runs the simulation, starts a Vite preview for the production tests and finally starts a dev server for the instrumented death sequence. It closes the servers when the tests finish. Screenshots and recordings go to `/tmp` and can be overwritten by the next run.
+
+## Run one check
+
+Run `npm run build` first for the offline and production tests. For checks marked preview, start `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort` in another terminal. For the death sequence only, use `npm run dev -- --host 127.0.0.1 --port 5181 --strictPort`.
+
+| Command | Target | What to check |
+| --- | --- | --- |
+| `npm run typecheck` | TypeScript | Source types and module paths |
+| `npm test` | [Simulation](../tests/sim.spec.ts) | All six kill orders, armor, range, reload, ordinary play, defeat, reset, jumping, turning, suction, acid, cover and debris collisions |
+| `npm run test:e2e` | [Offline desktop and touch preview](../tests/browser.spec.ts) | Start, move, fire, zoom, pause, resume and return to menu |
+| `node tests/sky.mjs` | Offline | Count black pixels in the sky near the fence. Inspect `sky.png` on failure. |
+| `node tests/webkit.mjs` | Preview | Rapid taps, firing, viewport scale and pause in mobile WebKit |
+| `node tests/shooting.mjs` | Preview | One click spends one round and plays the revolver sample. Review `shot.webm`, `shot.png`, `impact33.png` and `drip.png`. |
+| `node tests/poses.mjs` | Preview | Jump, landing, roll and shockwave cues. Inspect `jump.png`, `impact.png`, `roll.png`, `wave.png` and their mobile counterparts. |
+| `node tests/check.mjs` | Preview | Capture `title.png` and `fight.png` for visual review. This is a capture tool. |
+| `node tests/death.mjs` | Dev only | Three cries, 36 pieces per kill, delayed victory, clean replay and one music loop. Inspect `burst34.png`, `settled34.png` and `death34.webm`. |
+
+For a deployed site, use the [production checks](../README.md#deploy). Setting `GAME_URL` on an individual browser test overrides its default target. The death test imports development modules and needs the dev server.
+
+## Manual release checks
+
+- [ ] On a physical iPhone in Safari, rotate to landscape and hold movement while aiming, tapping Fire and jumping. Verify that controls remain reachable and page scale stays fixed.
+- [ ] On Android, check the same gestures and try a headset. Listen through a full music loop and a kill. Pause, resume, mute and restart.
+- [ ] On desktop, check pointer capture, Escape, fallback arrow aiming and the downloaded offline HTML with networking disabled.
+- [ ] Test reduced motion, a jump near the fence and gunfire from behind the barn. Check close and distant hit feedback.
+- [ ] Play several rounds on a phone to look for heat, frame drops, audio stacking and debris left after restart.
+
+Emulated browser tests do not establish physical-device performance. The source of the gameplay goals and the separate reference checklist are in [the concept brief](concept.md).

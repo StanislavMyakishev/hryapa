@@ -1,0 +1,854 @@
+import { remains } from "./remains";
+import { flight, width, depth } from "./yard";
+import { raster, surface } from "./retro";
+import * as T from "three";
+import { farm, pig, revolver, V } from "./art";
+import {
+  landingKick,
+  waveSpeed,
+  waveLags,
+  pullReach,
+  Game,
+  roll,
+  beam,
+  zone,
+  offset,
+  clamp,
+} from "./sim";
+export const scene = new T.Scene(),
+  cam = new T.PerspectiveCamera(62, 1, 0.028, 145);
+if (!document.createElement("canvas").getContext("webgl2")) {
+  document.body.innerHTML =
+    '<p style="padding:10vw">This game needs WebGL 2. Enable hardware acceleration or try an updated browser.</p>';
+  throw new Error("WebGL 2 unavailable");
+}
+export const render = new T.WebGLRenderer({
+  antialias: false,
+  powerPreference: "high-performance",
+});
+document.body.prepend(render.domElement);
+scene.add(cam);
+const { rotor, cover, terrain } = farm(scene),
+  { arm, cylinder } = revolver(cam);
+const flare = new T.PointLight(0xffac59, 0, 4);
+arm.add(flare);
+flare.position.set(0, 0.01, -0.43);
+
+// Deform the actual mud plane. Restore just the vertices touched on the previous frame.
+const disturbed: number[] = [];
+const pos = terrain.attributes.position,
+  norm = terrain.attributes.normal;
+const stones = new T.InstancedMesh(
+  new T.DodecahedronGeometry(1, 0),
+  new T.MeshStandardMaterial({ color: 0x684930, flatShading: true }),
+  480,
+);
+stones.frustumCulled = false;
+scene.add(stones);
+const pose = new T.Object3D();
+function earth(g: Game, menu: boolean) {
+  const changed = disturbed.length > 0;
+  for (const i of disturbed) {
+    pos.setZ(i, 0);
+    norm.setXYZ(i, 0, 0, 1);
+  }
+  disturbed.length = 0;
+  stones.count = 0;
+  const boss = g.bs[0];
+  if (!menu && !boss.dead && boss.act === "Shockwave" && boss.time >= 0) {
+    const { x, z } = boss;
+    const radii = waveLags(boss.level)
+      .map((lag) => (boss.time - lag) * waveSpeed)
+      .filter((r) => r > 0);
+    for (let i = 0; i < pos.count; i++) {
+      const dx = pos.getX(i) - x,
+        dz = -pos.getY(i) - z,
+        d = Math.sqrt(dx * dx + dz * dz);
+      if (d < 0.1) continue;
+      for (const r of radii) {
+        if (Math.abs(d - r) > 2.1) continue;
+        const noise = Math.sin(i * 37.31) * Math.cos(i * 13.7);
+        const s = (d - r + 0.22 * noise) / (d > r ? 1.12 : 1.75);
+        if (Math.abs(s) >= 1) continue;
+        const h = (0.79 + 0.2 * noise) * (1 - s * s) ** 2;
+        pos.setZ(i, h);
+        disturbed.push(i);
+        const slope = 3 * s * (1 - s * s),
+          len = Math.sqrt(1 + slope * slope);
+        norm.setXYZ(
+          i,
+          ((dx / d) * slope) / len,
+          ((-dz / d) * slope) / len,
+          1 / len,
+        );
+      }
+    }
+    for (const r of radii) {
+      const n = Math.min(240, Math.ceil(r * 9));
+      for (let i = 0; i < n; i++) {
+        const a = i * 2.39996,
+          u = (boss.time * 2.75 + i * 0.618) % 1,
+          rr = r - 0.9 * u + 0.34 * Math.sin(i * 24);
+        const size =
+          (0.07 + 0.14 * Math.abs(Math.sin(i * 15))) * Math.sin(Math.PI * u);
+        pose.position.set(
+          x + Math.sin(a) * rr,
+          0.45 + 4 * u * (1 - u) * (0.57 + 0.57 * Math.sin(i * 18)),
+          z + Math.cos(a) * rr,
+        );
+        pose.rotation.set(i, u * 7, a);
+        pose.scale.set(size * 1.35, size, size * 0.8);
+        pose.updateMatrix();
+        stones.setMatrixAt(stones.count++, pose.matrix);
+      }
+    }
+    stones.instanceMatrix.needsUpdate = true;
+  }
+  if (changed || disturbed.length) pos.needsUpdate = norm.needsUpdate = true;
+}
+const sphere = new T.SphereGeometry(1, 7, 5),
+  ridge = new T.CylinderGeometry(1, 0.93, 1, 56, 1, true),
+  pipe = new T.CylinderGeometry(1, 1, 1, 9),
+  ring = new T.RingGeometry(0.93, 1, 56),
+  circle = new T.CircleGeometry(1, 36);
+const pool: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[] = [];
+let count = 0;
+function obj(
+  geo: T.BufferGeometry,
+  c: number,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  alpha = 1,
+) {
+  const n = count++;
+  if (!pool[n]) {
+    const m = new T.Mesh(
+      sphere,
+      new T.MeshBasicMaterial({
+        transparent: true,
+        side: T.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    scene.add(m);
+    pool[n] = m;
+  }
+  const m = pool[n];
+  m.visible = true;
+  m.geometry = geo;
+  m.material.color.setHex(c);
+  m.material.opacity = alpha;
+  m.scale.setScalar(r);
+  m.position.set(x, y, z);
+  m.rotation.set(0, 0, 0);
+  if (geo === ring || geo === circle) m.rotation.x = -Math.PI / 2;
+  return m;
+}
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const up = new V(0, 1, 0);
+function line(a: T.Vector3, b: T.Vector3, c: number, r: number, opacity = 1) {
+  const m = obj(
+    pipe,
+    c,
+    (a.x + b.x) / 2,
+    (a.y + b.y) / 2,
+    (a.z + b.z) / 2,
+    r,
+    opacity,
+  );
+  m.scale.y = a.distanceTo(b);
+  m.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
+}
+const actors = [0, 1, 2].map((i) => pig(scene, i));
+// Keep wounds on the skin through changes in pose, even when upside down.
+export const ready = Promise.all(actors.map((a) => a.rig.ready));
+const original = actors.map((a) =>
+  a.mesh.geometry.getAttribute("color").array.slice(),
+);
+// Each outlet follows a vertex of the animated skin until the flow subsides.
+const leaks: {
+  id: number;
+  skin: T.Mesh;
+  vertex: number;
+  age: number;
+  next: number;
+  duration: number;
+  out: T.Vector3;
+}[] = [];
+const ray = new T.Raycaster();
+function bleed(g: Game, dt: number) {
+  for (let j = leaks.length - 1; j >= 0; j--) {
+    const w = leaks[j];
+    w.age += dt;
+    if (g.bs[w.id].dead || w.age > w.duration) {
+      leaks.splice(j, 1);
+      continue;
+    }
+    const pressure = 1 - w.age / w.duration;
+    const start = w.skin.localToWorld(
+      w.skin.getVertexPosition(w.vertex, new V()),
+    );
+    const out = w.out.clone().transformDirection(w.skin.matrixWorld);
+    const radius = 0.017 * Math.sqrt(pressure);
+    const mid = start.clone().addScaledVector(out, 0.045 + 0.066 * pressure);
+    mid.y -= 0.03;
+    const tip = mid.clone().addScaledVector(out, 0.044 * pressure);
+    tip.y -= 0.09 + 0.18 * pressure + 0.04 * Math.sin(w.age * 28);
+    line(start, mid, 0x640004, radius * 1.35);
+    const neck = mid.clone().lerp(tip, 0.64);
+    neck.x += Math.sin(w.age * 12 + w.vertex) * 0.009;
+    line(mid, neck, 0x740009, radius * 0.92);
+    line(neck, tip, 0x91020a, radius * 0.67);
+    obj(
+      sphere,
+      0x680006,
+      tip.x,
+      tip.y,
+      tip.z,
+      radius * (1.1 + Math.max(0, 1 - (w.next - w.age) * 8) * 0.6),
+    ).scale.y *= 1.44;
+    if (w.age >= w.next && debris.length < 256) {
+      w.next = w.age + 0.071 + 0.18 * (1 - pressure);
+      debris.push({
+        p: tip,
+        v: out.multiplyScalar(0.44 * pressure).add(new V(0, -1.15, 0)),
+        c: 0x9b0307,
+        life: 2,
+        radius: radius * 1.2,
+        chunk: false,
+        landed: false,
+      });
+    }
+  }
+}
+export function mark(
+  id: number,
+  x: number,
+  y: number,
+  z: number,
+  critical: boolean,
+) {
+  const { mesh, pivot } = actors[id];
+  const target = new V(x, y, z),
+    toward = target.clone().sub(cam.position).normalize();
+  ray.set(cam.position, toward);
+  const body = pivot.getObjectByName("hog") as T.SkinnedMesh;
+  const hit = ray.intersectObjects([mesh, body], false)[0];
+  const skin = (hit?.object ?? mesh) as T.Mesh;
+  const point = hit?.point ?? target;
+  const p = skin.worldToLocal(point.clone());
+  const { position, color } = skin.geometry.attributes;
+  let nearest = Infinity,
+    idx = 0;
+  const v = new V();
+  const face = hit?.face;
+  const candidates = face ? [face.a, face.b, face.c] : null;
+  for (let n = 0; n < (candidates?.length ?? position.count); n++) {
+    const j = candidates ? candidates[n] : n;
+    const d = skin.getVertexPosition(j, v).distanceToSquared(p);
+    if (d < nearest) {
+      nearest = d;
+      idx = j;
+    }
+  }
+  if (leaks.length >= 8) leaks.shift();
+  leaks.push({
+    id,
+    skin,
+    vertex: idx,
+    age: 0,
+    next: 0.086,
+    duration: critical ? 2.45 : 1.75,
+    out: toward.negate().transformDirection(skin.matrixWorld.clone().invert()),
+  });
+  if (skin !== mesh) return point;
+  p.fromBufferAttribute(position, idx);
+  for (let j = 0; j < position.count; j++) {
+    const d =
+      (position.getX(j) - p.x) ** 2 +
+      (position.getY(j) - p.y) ** 2 +
+      (position.getZ(j) - p.z) ** 2;
+    const run = p.y - position.getY(j);
+    const streak =
+      run > 0 &&
+      run < (critical ? 1.18 : 0.72) &&
+      d - run * run < 0.027 * (1 - run * 0.7);
+    if (
+      streak ||
+      d < (critical ? 0.23 : 0.085) + Math.random() * 0.09 ||
+      (d < 1.6 && Math.random() < 0.05)
+    )
+      color.setXYZ(
+        j,
+        d < 0.035 ? 0.035 : 0.14 + Math.random() * 0.34,
+        0.002,
+        0.001,
+      );
+  }
+  color.needsUpdate = true;
+  return point;
+}
+const debris: {
+  p: T.Vector3;
+  v: T.Vector3;
+  c: number;
+  life: number;
+  radius: number;
+  chunk: boolean;
+  landed: boolean;
+}[] = [];
+const drops = new T.InstancedMesh(
+  new T.IcosahedronGeometry(1, 0),
+  new T.MeshStandardMaterial({ roughness: 0.31, flatShading: true }),
+  256,
+);
+drops.frustumCulled = false;
+scene.add(drops);
+const tint = new T.Color(),
+  direction = new V();
+const stains = document.createElement("canvas");
+stains.width = stains.height = 1024;
+const paint = stains.getContext("2d")!,
+  map = surface(new T.CanvasTexture(stains));
+map.colorSpace = T.SRGBColorSpace;
+const dirt = new T.Mesh(
+  new T.PlaneGeometry(width * 2, depth * 2),
+  new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
+);
+dirt.rotation.x = -Math.PI / 2;
+dirt.position.y = 0.009;
+scene.add(dirt);
+let lastGame: Game,
+  dirty = false;
+function stain(x: number, z: number, c: string, size: number) {
+  paint.fillStyle = c;
+  for (let k = 0; k < 15; k++) {
+    paint.beginPath();
+    paint.arc(
+      512 + (x * 512) / width + (Math.random() - 0.5) * size * 2,
+      512 + (z * 512) / depth + (Math.random() - 0.5) * size * 2,
+      Math.random() * size * (k ? 0.32 : 1),
+      0,
+      7,
+    );
+    paint.fill();
+  }
+  dirty = true;
+}
+const meat = remains(scene, stain);
+const exploded = new Set<number>();
+export function burst(
+  x: number,
+  y: number,
+  z: number,
+  kind: "dust" | "hit" | "far" | "crit" | "gib",
+  eye: { x: number; y: number; z: number },
+) {
+  const dust = kind === "dust",
+    gib = kind === "gib",
+    critical = kind === "crit";
+  const count = gib ? 144 : critical ? 62 : dust ? 13 : 32;
+  const back = new V(eye.x - x, eye.y + 1.85 - y, eye.z - z).normalize();
+  if (debris.length + count > 256)
+    debris.splice(0, debris.length + count - 256);
+  for (let j = 0; j < count; j++) {
+    const chunk = !dust && kind !== "far" && j % (gib ? 3 : 8) === 0;
+    const spread = gib ? 12 : dust ? 3 : j % 3 === 0 ? 6 : 2.5;
+    const v = new V(
+      (Math.random() * 2 - 1) * spread,
+      Math.random() * spread * 1.35,
+      (Math.random() * 2 - 1) * spread,
+    );
+    if (!gib)
+      v.addScaledVector(
+        back,
+        (dust ? 1 : 3) + Math.random() * (critical ? 10 : 6),
+      );
+    debris.push({
+      p: new V(x, y, z),
+      v,
+      c: dust
+        ? 0x95693c
+        : kind === "far"
+          ? 0x190f0c
+          : chunk
+            ? j % 5
+              ? 0x520306
+              : 0xdb9578
+            : [0x85000a, 0xd21008, 0x520005][j % 3],
+      life: dust ? 0.39 : 2.3,
+      radius:
+        (chunk ? 0.105 : 0.024) * (1 + Math.random() * 1.34) * (gib ? 1.45 : 1),
+      chunk,
+      landed: false,
+    });
+  }
+}
+let scale = 1,
+  avg = 0.017;
+export function resize() {
+  const w = innerWidth,
+    h = innerHeight;
+  cam.aspect = w / h;
+  raster(render, w, h, scale);
+  cam.updateProjectionMatrix();
+}
+resize();
+addEventListener("resize", resize);
+export function draw(g: Game, menu: boolean, dt: number) {
+  const p = g.p,
+    t = g.t;
+  avg += 0.04 * (dt - avg);
+  if (!menu && avg > 0.038 && scale > 0.68) {
+    scale -= 0.1;
+    resize();
+    avg = 0.02;
+  }
+  if (menu && scale < 1) {
+    scale = 1;
+    resize();
+    avg = 0.017;
+  }
+  if (g !== lastGame) {
+    actors.forEach(({ mesh }, id) => {
+      const attr = mesh.geometry.attributes.color;
+      attr.array.set(original[id]);
+      attr.needsUpdate = true;
+    });
+    lastGame = g;
+    paint.clearRect(0, 0, 1024, 1024);
+    dirty = true;
+    debris.length = 0;
+    meat.reset();
+    exploded.clear();
+    leaks.length = 0;
+  }
+  if (
+    dirty &&
+    (g.phase === "won" || Math.floor(t * 12) !== Math.floor((t - dt) * 12))
+  ) {
+    map.needsUpdate = true;
+    dirty = false;
+  }
+  dirt.visible = !menu;
+  count = 0;
+  earth(g, menu);
+  cover.visible = !menu;
+  rotor.rotation.z = t * 0.2;
+  arm.visible = !menu;
+  if (menu) {
+    const dst = Math.max(19, 25 / cam.aspect);
+    cam.fov = 52;
+    cam.position.set(0, 2.52, dst);
+    cam.lookAt(0, 3.62, 0);
+  } else {
+    cam.fov = 72;
+    const age = g.impact ? t - g.impact.time : 0;
+    const force =
+      g.impact && !reduced.matches ? landingKick(age, g.impact.distance) : 0;
+    // A downward punch followed by damped ground vibration. Leave aim and HUD alone.
+    const sway = force * 0.35 * Math.sin(74 * age);
+    cam.position.set(
+      p.x + sway * Math.cos(p.yaw),
+      p.y + 1.85 - force * (Math.cos(49 * age) + 0.27 * Math.sin(93 * age)),
+      p.z + sway * Math.sin(p.yaw),
+    );
+    const shotAge = 0.31 - p.cd;
+    const kick =
+      p.cd > 0
+        ? Math.exp(-shotAge * 13) * (1.35 * Math.sin(shotAge * 28) + 0.42)
+        : 0;
+    const reload = 1 - p.reload / 1.28,
+      load = Math.sin(reload * Math.PI);
+    cam.rotation.set(
+      p.pitch + (reduced.matches ? 0 : kick * 0.044),
+      -p.yaw,
+      0,
+      "YXZ",
+    );
+    arm.position.set(
+      0.248 - load * 0.075,
+      -0.203 - load * 0.096 + Math.sin(t * 3) * 0.004,
+      -0.534 + kick * 0.069 + load * 0.05,
+    );
+    arm.rotation.set(
+      kick * 0.32 + load * 0.55,
+      -0.165 + load * 0.32,
+      load * 0.86 - kick * 0.077,
+    );
+    cylinder.rotation.z =
+      ((6 - p.ammo - clamp(p.cd / 0.15, 0, 1)) * Math.PI) / 3 + load * 2;
+    cylinder.position.x = -0.136 * clamp(load * 2 - 0.48, 0, 1);
+    const flash = p.cd > 0.244 ? 1 - shotAge / 0.067 : 0;
+    flare.intensity = reduced.matches ? 0 : flash * 1.9;
+    if (p.cd > 0) {
+      const f = arm.localToWorld(new V(0, 0.011, -0.37));
+      if (flash > 0) {
+        for (let j = 0; j < 6; j++) {
+          const a = j * 2.4 + t * 63,
+            r = j ? 0.075 : 0;
+          const tip = arm.localToWorld(
+            new V(r * Math.cos(a), 0.011 + r * Math.sin(a), j ? -0.47 : -0.65),
+          );
+          line(
+            f,
+            tip,
+            j ? 0xff9030 : 0xfff4bc,
+            (j ? 0.015 : 0.039) * flash,
+            flash,
+          );
+        }
+      }
+      const u = shotAge / 0.31;
+      for (let j = 0; j < 4; j++)
+        obj(
+          sphere,
+          0xbfb5ac,
+          f.x + 0.055 * u * Math.sin(j * 4),
+          f.y + u * (0.21 + j * 0.024),
+          f.z - u * j * 0.055,
+          0.022 + 0.067 * u,
+          0.098 * (1 - u),
+        );
+    }
+  }
+  cam.updateProjectionMatrix();
+  for (const b of g.bs) {
+    const { root, head, mesh, rig, pivot, rear, wound } = actors[b.i],
+      i = b.i;
+    const x = menu ? (i - 1) * 7.67 : b.x,
+      z = menu ? (i === 1 ? 1 : -1) : b.z;
+    const act = b.act,
+      h = b.time,
+      alive = !b.dead,
+      finish = act === "Finish";
+    root.position.set(x, b.lift, z);
+    root.rotation.y = menu
+      ? (1 - i) * 0.81 + Math.sin(t * 0.38 + i) * 0.12
+      : b.face;
+    root.scale.setScalar(alive ? 1 : 1 + Math.min(0.1, b.dead * 0.86));
+    root.visible = b.dead < 0.115;
+    if (!root.visible && !exploded.has(i)) {
+      exploded.add(i);
+      meat.explode(x, 3 + b.lift, z, b.face);
+      burst(x, 3 + b.lift, z, "gib", p);
+    }
+    if (!root.visible) continue;
+    pivot.rotation.z = roll(b);
+    const bend = rig.animate(
+      b.stride,
+      b.lift,
+      h,
+      act === "Slam" || act === "Shockwave",
+      t,
+    );
+    head.position.y = -0.38 * bend + 0.045 * Math.sin(t * 3 + i);
+    const blasting = act === "Rear blast",
+      active = act.includes("spray") || act === "Spray" || act === "Acid rain";
+    rear.scale.z = blasting
+      ? clamp((h + 1.1) * 1.6, 0.15, 1.25) + 0.12 * Math.sin(26 * t)
+      : 0.14;
+    head.position.z = 2.25 + (blasting && h > 0 ? 0.11 * Math.sin(h * 21) : 0);
+    const morph = mesh.morphTargetInfluences!;
+    morph[0] = (t + i * 0.55) % 3 < 0.11 ? 1 : active && h > 0 ? 0.56 : 0;
+    morph[1] = active
+      ? clamp(-h, 0, 1)
+      : menu
+        ? 0.2 + 0.19 * Math.sin(t * 3 + i)
+        : 0.7 + 0.2 * Math.sin(t * 5 + i);
+    morph[2] = active && h < 0 ? clamp(h + 1.5, 0, 1) : 0;
+    wound.visible = !b.armor && !menu;
+    wound.position.set(0, i === 1 ? -1 : -0.78, 2.96);
+    head.rotation.x = menu
+      ? 0.037 * Math.sin(t * 2 + i)
+      : act === "Idle"
+        ? 0.022 * Math.cos(b.stride * 2.7)
+        : 0;
+    head.rotation.z = menu ? 0.052 * Math.sin(t * 1.8 + i) : 0;
+    if (!menu) head.rotation.x -= Math.max(0, b.flash) * 1.12;
+    mesh.material.emissive.setHex(
+      b.flash > 0 ? 0x380304 : b.level ? 0x4d0800 : 0,
+    );
+    const shadow = obj(
+      circle,
+      0x1e130a,
+      x,
+      0.018,
+      z,
+      1,
+      0.48 / (1 + b.lift * 0.15),
+    );
+    shadow.scale.set(2.56, 4.45, 1);
+    shadow.rotation.z = b.face;
+    obj(circle, 0x150f08, x, 0.021, z, 2.1, 0.34 / (1 + b.lift));
+    if (menu || !alive) continue;
+    const q = zone(b);
+    if (finish && h < 0) continue;
+    const marker = obj(
+      sphere,
+      finish ? 0xff2138 : b.armor ? 0xffc124 : 0xff4031,
+      q.x,
+      q.y,
+      q.z,
+      finish ? 0.65 : b.armor ? 0.14 : 0.24,
+      finish ? 0.96 : 0.63,
+    );
+    marker.scale.multiplyScalar(1 + 0.12 * Math.sin(t * 9));
+    const halo = obj(
+      ring,
+      finish ? 0xffffff : b.armor ? 0xffdf55 : 0xffefdf,
+      q.x,
+      q.y,
+      q.z,
+      finish ? 0.93 : 0.45,
+    );
+    halo.lookAt(cam.position);
+    if (finish || act === "Idle") continue;
+    const warn = h < 0;
+    if (act === "Roll") {
+      const toward = Math.atan2(p.x - x, p.z - z);
+      for (let j = 0; j < 36; j++) {
+        const u = (j * 0.618 + t * (warn ? 0.57 : 1.15)) % 1;
+        const r = 3 + (1 - u) * (j % 2 ? pullReach - 3 : 11);
+        const a =
+          toward + (j % 2 ? 0.69 * Math.sin(j * 32) : j * 2.4) + u * 0.43;
+        const y = 0.14 + (1 + Math.sin(j * 3.1)) * 0.68 * u;
+        const start = new V(x + r * Math.sin(a), y, z + r * Math.cos(a));
+        const end = new V(
+          x + (r + 1.6) * Math.sin(a - 0.053),
+          y * 0.86,
+          z + (r + 1.6) * Math.cos(a - 0.053),
+        );
+        line(start, end, 0xe1d6b9, 0.027, Math.sin(Math.PI * u) * 0.64);
+        const mud = obj(
+          pipe,
+          0x69462b,
+          start.x,
+          y,
+          start.z,
+          0.108 + 0.053 * Math.sin(j),
+        );
+        mud.rotation.z = t * 9 + j;
+      }
+    } else if (act === "Shockwave" || act === "Slam") {
+      const at = b.landing,
+        slam = act === "Slam";
+      if (warn) {
+        const radius = 7;
+        if (slam) {
+          obj(ring, 0xffcb49, at.x, 0.063, at.z, radius, 0.82);
+          obj(
+            ring,
+            0xff7624,
+            at.x,
+            0.075,
+            at.z,
+            radius * (1 + Math.min(1, -h) * 0.48),
+            0.64,
+          );
+        }
+        if (slam)
+          obj(
+            circle,
+            0xdf3e11,
+            at.x,
+            0.035,
+            at.z,
+            radius,
+            0.105 + 0.055 * Math.cos(h * 14),
+          );
+      } else {
+        // The brown pressure front is cosmetic. Nastya's wave travels through the terrain.
+        if (h < 0.78) {
+          const u = h / 0.78,
+            fade = (1 - u) ** 1.15;
+          const radius = 1.6 + 5.4 * (1 - (1 - u) ** 3);
+          if (slam)
+            for (let j = 0; j < 3; j++) {
+              const r = radius - j * (0.3 + u * 0.88);
+              obj(
+                ring,
+                j === 0 ? 0xffdda4 : 0xad835a,
+                x,
+                0.11 + j * 0.055,
+                z,
+                r,
+                fade * (j === 0 ? 1 : 0.76),
+              );
+              if (j === 0) {
+                const lip = obj(ridge, 0xd4a26b, x, 0.13, z, r, fade * 0.9);
+                lip.scale.y = 0.39 * fade;
+              }
+            }
+          for (let k = 0; k < 22; k++) {
+            const a = k * 2.4,
+              r = radius * (0.86 + 0.12 * Math.sin(k * 57));
+            const cloud = obj(
+              sphere,
+              k % 3 ? 0xab9375 : 0x89765a,
+              x + Math.sin(a) * r,
+              0.11 + u * 0.5,
+              z + Math.cos(a) * r,
+              1,
+              0.48 * fade,
+            );
+            cloud.scale.set(
+              0.86 + u * 1.25,
+              0.17 + u * (1 + 0.45 * Math.sin(k)),
+              0.85 + u,
+            );
+            const f = clamp(h / (0.42 + 0.015 * k), 0, 1);
+            if (f < 1) {
+              const d = 2 + f * (3.3 + 1.5 * Math.sin(k * 35));
+              const clod = obj(
+                pipe,
+                k % 2 ? 0x492c1c : 0x69513a,
+                x + Math.sin(a) * d,
+                4 * f * (1 - f) * (1.7 + 0.9 * Math.cos(k)),
+                z + Math.cos(a) * d,
+                0.065 + 0.08 * Math.abs(Math.sin(k * 9)),
+              );
+              clod.rotation.set(k + f * 9, f * 6, k);
+            }
+          }
+        }
+      }
+    } else if (act === "Acid rain") {
+      for (const path of b.paths) {
+        if (!path.blocked && h < 1.23)
+          obj(ring, 0xdbff16, path.b.x, 0.06, path.b.z, 2.05);
+        if (warn) continue;
+        const u = h / 1.23;
+        if (u <= path.u) {
+          const p = flight(path.start, path.b, u, path.height);
+          obj(sphere, 0xb4ca16, p.x, p.y, p.z, 0.48);
+        } else if (path.blocked && u < path.u + 0.2) {
+          const p = path.impact;
+          obj(sphere, 0x9ca10d, p.x, p.y, p.z, 0.85, 0.66);
+        }
+      }
+    } else {
+      const laser = act === "Laser eyes";
+      for (const side of laser ? [-1, 1] : [0]) {
+        const { o, end, len } = beam(b, side);
+        const start = new V(
+            o.x,
+            laser ? 4.26 : blasting ? 3.12 : i === 1 ? 2.61 : 2.78,
+            o.z,
+          ),
+          stop = new V(end.x, laser ? 1.67 : 0.15, end.z);
+        const color = laser ? 0xff143c : blasting ? 0x774213 : 0xa7a414;
+        if (warn) {
+          obj(sphere, color, o.x, start.y, o.z, 0.4 + 0.16 * Math.sin(t * 20));
+          line(start, stop, color, 0.036, 0.68);
+          if (!laser)
+            obj(
+              ring,
+              color,
+              o.x + Math.sin(b.angle) * Math.min(len, 8),
+              0.07,
+              o.z + Math.cos(b.angle) * Math.min(len, 8),
+              1.9,
+            );
+        } else {
+          if (laser) line(start, stop, color, 0.21, 0.95);
+          else {
+            for (let j = 0; j < 13; j++) {
+              const l = start.clone().lerp(stop, j / 13),
+                r = start.clone().lerp(stop, (j + 1) / 13);
+              line(
+                l,
+                r,
+                j % 2 ? color : blasting ? 0x522810 : 0x888215,
+                0.35 + 0.105 * Math.cos(j - t * 28),
+              );
+            }
+          }
+          line(
+            start,
+            stop,
+            laser ? 0xfff9bf : blasting ? 0xc57926 : 0xdfda35,
+            laser ? 0.084 : 0.17,
+          );
+          obj(sphere, color, stop.x, stop.y, stop.z, 0.55);
+          if (!laser && Math.floor(h * 12) !== Math.floor((h - dt) * 12)) {
+            const m = start.clone().lerp(stop, Math.random());
+            stain(m.x, m.z, blasting ? "#562c0eee" : "#99860cb9", 16);
+          }
+          if (!laser)
+            for (let k = 0; k < 12; k++) {
+              const a = start.clone().lerp(stop, (t * 1.72 + k / 12) % 1);
+              obj(
+                sphere,
+                blasting ? 0x623411 : k % 2 ? 0xb5af08 : 0x85850d,
+                a.x + 0.5 * Math.sin(k * 27),
+                a.y + 0.4 * Math.cos(k * 26),
+                a.z,
+                0.13 + 0.24 * Math.abs(Math.sin(k * 17)),
+                0.94,
+              );
+            }
+        }
+      }
+    }
+  }
+  for (const q of g.pools) {
+    obj(circle, 0x85e015, q.x, 0.035, q.z, 2.05, clamp(q.life, 0, 0.91));
+    obj(ring, 0xeaff45, q.x, 0.052, q.z, 2.05);
+  }
+  if (!menu && leaks.length) {
+    for (const a of actors) a.root.updateMatrixWorld(true);
+    bleed(g, dt);
+  }
+  meat.draw(dt);
+  drops.count = 0;
+  for (let i = debris.length - 1; i >= 0; i--) {
+    const d = debris[i];
+    d.life -= dt;
+    if (d.life <= 0 || menu) {
+      debris.splice(i, 1);
+      continue;
+    }
+    d.p.addScaledVector(d.v, dt);
+    d.v.y -= 19 * dt;
+    if (d.p.y < 0.035) {
+      if (!d.landed && d.c !== 0x95693c)
+        stain(
+          d.p.x,
+          d.p.z,
+          d.c === 0x190f0c ? "#20120dcc" : "#5a0000de",
+          d.chunk ? 10 : 1 + Math.random() * 2.9,
+        );
+      if (!d.chunk) {
+        debris.splice(i, 1);
+        continue;
+      }
+      d.landed = true;
+      d.p.y = 0.04;
+      d.v.y = Math.abs(d.v.y) * 0.21;
+      d.v.x *= 0.54;
+      d.v.z *= 0.54;
+    }
+    const size = d.radius * Math.min(1, d.life * 6);
+    pose.position.copy(d.p);
+    if (d.chunk) pose.rotation.set(d.life * 9, i, d.life * 5);
+    else
+      pose.quaternion.setFromUnitVectors(up, direction.copy(d.v).normalize());
+    pose.scale.set(
+      size,
+      d.chunk ? size * 1.5 : size * (1 + d.v.length() * 0.34),
+      size * 0.78,
+    );
+    pose.updateMatrix();
+    drops.setMatrixAt(drops.count, pose.matrix);
+    drops.setColorAt(drops.count++, tint.setHex(d.c));
+  }
+  if (drops.count) {
+    drops.instanceMatrix.needsUpdate = true;
+    drops.instanceColor!.needsUpdate = true;
+  }
+  for (let i = count; i < pool.length; i++) pool[i].visible = false;
+  render.render(scene, cam);
+}
