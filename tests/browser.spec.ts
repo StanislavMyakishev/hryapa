@@ -1,5 +1,36 @@
 import { test, expect } from "@playwright/test";
 import { pathToFileURL } from "node:url";
+
+// Keep real inputs but step the ambush between them. On slow software WebGL
+// runners the next volley can land while Playwright is finding the button.
+async function controlFrames(page: import("@playwright/test").Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((ready) => {
+        const next = requestAnimationFrame.bind(window);
+        let frames: FrameRequestCallback[] = [];
+        window.requestAnimationFrame = (fn) => frames.push(fn);
+        next((time) => {
+          Object.assign(window, {
+            advance(count: number) {
+              for (let i = 0; i < count; i++) {
+                const pending = frames;
+                frames = [];
+                time += 100;
+                for (const fn of pending) fn(time);
+              }
+            },
+          });
+          ready();
+        });
+      }),
+  );
+  return (count: number) =>
+    page.evaluate(
+      (n) => (window as Window & { advance(count: number): void }).advance(n),
+      count,
+    );
+}
 test.setTimeout(180_000);
 test.use({ launchOptions: { args: ["--enable-unsafe-swiftshader"] } });
 for (const touch of [false, true])
@@ -134,11 +165,16 @@ for (const touch of [false, true])
           [phase, left],
           { timeout: 15_000 },
         );
-      const checkCigarette = async (edition: "winter" | "classic") => {
+      const checkCigarette = async (
+        edition: "winter" | "classic",
+        advance?: (frames: number) => Promise<void>,
+      ) => {
         await expect(smoke).toHaveAttribute("data-lit", "false");
         await light();
+        await advance?.(1);
         await expect(smoke).toHaveAttribute("data-lit", "true");
         await expect(smoke).toHaveAttribute("data-phase", "lighting");
+        await advance?.(28);
         await waitForHand("hold", "3");
         await expect(smoke).toHaveAttribute("data-left", "3");
         await expect(page.locator("#ember")).toBeVisible({
@@ -158,12 +194,14 @@ for (const touch of [false, true])
           await page.keyboard.down("KeyA");
           await page.keyboard.down("KeyC");
         }
+        await advance?.(8);
         await waitForHand("puff", "2");
         if (touch) await send("touchEnd", []);
         else {
           await page.keyboard.up("KeyC");
           await page.keyboard.up("KeyA");
         }
+        await advance?.(7);
         await waitForHand("hold", "2");
         await expect(page.locator("#ammo")).toHaveText("6 / 6");
       };
@@ -223,10 +261,16 @@ for (const touch of [false, true])
       const classic = page.getByRole("button", { name: "Classic" });
       if (touch) await classic.tap();
       else await classic.click();
+      await expect(page.locator("#arrival")).toBeVisible();
+      await expect(smoke).toBeHidden();
+      if (touch) await page.locator("#skip-trip").tap();
+      else await page.keyboard.press("Space");
       await expect(page.locator("#hud")).toHaveAttribute(
         "data-phase",
         "feeding",
+        { timeout: 15_000 },
       );
+      await expect(smoke).toBeVisible();
       await expect(page.locator("#ammo")).toBeHidden();
       await expect(page.locator("#objective")).toHaveText("Feed the pigs");
       await expect(page.locator("#notice")).toHaveText(
@@ -236,6 +280,7 @@ for (const touch of [false, true])
       if (touch) await page.locator("#pause").tap();
       else await page.keyboard.press("KeyP");
       const skip = page.getByRole("button", { name: "SKIP INTRO" });
+      const advance = await controlFrames(page);
       if (touch) await skip.tap();
       else await skip.click();
       // Step off the line of the opening jet before lighting up.
@@ -243,13 +288,14 @@ for (const touch of [false, true])
         await send("touchStart", [{ id: 1, x: 110, y: 303 }]);
         await send("touchMove", [{ id: 1, x: 70, y: 303 }]);
       } else await page.keyboard.down("KeyA");
+      await advance(12);
       await expectFight("classic");
       await expect(page.locator("#objective")).toBeHidden();
       await expect(smoke).toBeVisible({ timeout: 15_000 });
       if (touch) await send("touchEnd", []);
       else await page.keyboard.up("KeyA");
       await expect(page.locator("#coins")).toHaveText("0 / 3");
-      await checkCigarette("classic");
+      await checkCigarette("classic", advance);
       await page.keyboard.press("KeyP");
       await expect(page.locator("h2")).toHaveText("PAUSED");
       await expect(page.locator("#info")).not.toContainText("VIOLENT NIGHT");
