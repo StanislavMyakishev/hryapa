@@ -1,16 +1,38 @@
+# Dependencies, caches and build output
 node_modules/
+.vite/
+*.tsbuildinfo
 dist/
-test-results/
+Triple Trouble.html
+SHA256SUMS.txt
 *.zip
+*.log
 
+# Playwright and coverage
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+coverage/
+
+# Local tools and secrets
 .sound/
 .wrangler/
 .env
 .env.*
+!.env.example
 .dev.vars*
-.DS_Store
-playwright-report/
-Triple Trouble.html
-SHA256SUMS.txt
+!.dev.vars.example
 *.pem
 *.key
+
+# Editors and OS metadata
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.swo
+.DS_Store
+._*
+Thumbs.db
