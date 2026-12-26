@@ -1,8 +1,33 @@
-# Triple Trouble performance baseline
+# Triple Trouble performance
 
-Measured at `ca10e67` on an Apple M4 Pro with Node 26.13.1 and Playwright WebKit 26.0. The game used its existing mobile detail settings, a landscape 844 × 390 CSS viewport, DPR 3 and an 896 × 414 drawing buffer. These are Mac measurements under touch emulation. Physical iPhone frame pacing, sustained GPU time, thermal throttling and memory pressure remain unmeasured.
+The comparison uses `ca10e67` as the baseline on an Apple M4 Pro with Node 26.13.1 and Playwright WebKit 26.0. Both builds used the same mobile detail settings, a landscape 844 × 390 CSS viewport, DPR 3 and an 896 × 414 drawing buffer. Physical iPhone frame pacing, sustained GPU time, thermal throttling and memory pressure remain unmeasured.
 
-## Priorities
+## Results
+
+| Measurement | Baseline | Optimized |
+| --- | ---: | ---: |
+| Close-range hit, median of 50 warm calls | 15 ms | 7 ms |
+| Close-range hit, p95 | 16 ms | 8 ms |
+| Triangles submitted in the car | 202,014 | 129,750 |
+| Triangles submitted inside the barn | 244,814 | 155,078 |
+| Triangles submitted in Classic combat | 313,314 | 295,290 |
+| Triangles submitted in Winter combat | 396,580 | 374,860 |
+| Menu requests before selection, uncompressed | 5.95 MB | 3.29 MB |
+| Decoded Classic audio | 24.2 MiB | 22.2 MiB |
+| Peak across the Classic drive | 75 ms | 36 ms |
+| First Classic barn frame during the drive | 75 ms | 15 ms |
+| Peak during the camera turn around 10 s | 66 ms | 28 ms |
+| First Winter fight frame | 190 ms | 92 ms |
+
+The last four rows measure work inside a single animation callback in a fresh local production session. Shader preparation now runs across menu and approach frames. The new drive peak occurs during photo upload at about 5 s. The first menu and Winter frames still exceed a 60 Hz frame budget. Callback durations vary with driver and cache state.
+
+The renderer skips geometry outside the camera, reuses posed vertices within a single hit and updates the affected terrain bands and active particle buffers. It keeps the same models, textures, resolution policy, simulation rate and effects. The barn prepares only the selected vehicle and builds any missing parts immediately on Skip.
+
+We compared rendered WebGL canvases with a fixed random seed, camera and game state in 22 views on both landscape touch and desktop WebKit. We also compared 25 full screens per viewport with CSS transitions and animations disabled. These included the six Winter weapons, reload, photo, both dashboards and a Classic to Winter switch. All 44 canvas captures and 50 full screens matched byte for byte. The wave calculation also matched the original heights and normals across 960 sampled frames on the two terrain grids.
+
+## Baseline investigation
+
+The following observations and experiments describe the original build.
 
 ### 1. Reuse posed vertices within one hit
 
