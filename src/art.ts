@@ -187,6 +187,40 @@ function mudPlane(mobile: boolean) {
   return terrain;
 }
 
+function indexCount(root: T.Group) {
+  let count = 0;
+  root.traverse((part) => {
+    if (part instanceof T.Mesh) count += part.geometry.index.count;
+  });
+  return count;
+}
+
+// Keep the original merged buffers and triangle order. When the drive is
+// behind the camera, draw only the ranges on either side of the roadside.
+function bakeLandscape(
+  root: T.Group,
+  start: number,
+  end: number,
+  bounds: T.Box3,
+) {
+  const mesh: T.Mesh = bake(root);
+  const { geometry, material } = mesh;
+  const index = geometry.index!;
+  const vertex = new T.Vector3();
+  for (let i = start; i < end; i++) {
+    vertex.fromBufferAttribute(geometry.attributes.position, index.getX(i));
+    bounds.expandByPoint(vertex);
+  }
+  // Three draws the whole buffer with a single material and respects
+  // geometry groups with a material array. Both paths use the same shader.
+  geometry.addGroup(0, start);
+  geometry.addGroup(end, index.count - end);
+  const clipped = Array.isArray(material) ? material : [material];
+  return (visible: boolean) => {
+    mesh.material = visible ? material : clipped;
+  };
+}
+
 export function farm(scene: T.Scene, mobile = false) {
   const g = group(scene),
     cover = group(scene),
@@ -215,7 +249,8 @@ export function farm(scene: T.Scene, mobile = false) {
   );
   // Direction only. Camera translation must never clip the sky at the fence.
   sky.frustumCulled = false;
-  sky.renderOrder = -100;
+  // At far depth the sky only needs to shade pixels left by opaque meshes.
+  sky.renderOrder = 100;
   scene.add(sky);
   const fog = (scene.fog = new T.FogExp2(0xb6c4d2, 0.017));
   const loader = new T.TextureLoader();
@@ -277,7 +312,11 @@ export function farm(scene: T.Scene, mobile = false) {
     for (let j = 0; j < 3; j++)
       tip(g, 0x283430, x, 3 + j * 1.86, z, 2.95 - j * 0.46, 6);
   }
+  const roadStart = indexCount(g),
+    snowStart = indexCount(snowCover);
   roadside(g, snowCover);
+  const roadEnd = indexCount(g),
+    snowEnd = indexCount(snowCover);
   for (let j = 0; j < 240; j++) {
     const x = rnd() * 74 - 37,
       z = rnd() * 62 - 31;
@@ -442,10 +481,20 @@ export function farm(scene: T.Scene, mobile = false) {
   const setGate = (opening: number) => {
     for (const slide of doors) slide(opening);
   };
-  bake(g);
+  const bounds = new T.Box3();
+  const road = bakeLandscape(g, roadStart, roadEnd, bounds);
   bake(rotor);
   bake(cover);
-  bake(snowCover);
+  const snow = bakeLandscape(snowCover, snowStart, snowEnd, bounds);
+  bounds.expandByScalar(0.01);
+  const frustum = new T.Frustum();
+  const clip = new T.Matrix4();
+  function cullRoadside(camera: T.PerspectiveCamera) {
+    clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const visible = frustum.setFromProjectionMatrix(clip).intersectsBox(bounds);
+    road(visible);
+    snow(visible);
+  }
   bake(snowFence);
   cover.add(snowFence);
   const gatePose = farmGate(cover);
@@ -470,6 +519,7 @@ export function farm(scene: T.Scene, mobile = false) {
     cover,
     terrain,
     snowCover,
+    cullRoadside,
     setWinter,
     setGate,
     setExit,

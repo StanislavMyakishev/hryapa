@@ -475,9 +475,12 @@ function frame(now: number) {
       g.input.x = +keys.has("KeyD") - +keys.has("KeyA");
       g.input.z = +keys.has("KeyW") - +keys.has("KeyS");
     }
-    const active = [...pointers.values()];
-    g.input.fire = tap || mouse || active.some((p) => p.id === "fire");
-    g.input.smoke = keys.has("KeyC") || active.some((p) => p.id === "smoke");
+    g.input.fire = tap || mouse;
+    g.input.smoke = keys.has("KeyC");
+    for (const pointer of pointers.values()) {
+      if (pointer.id === "fire") g.input.fire = true;
+      if (pointer.id === "smoke") g.input.smoke = true;
+    }
     acc += dt;
     while (acc >= 1 / 60) {
       g.step(1 / 60);

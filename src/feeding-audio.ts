@@ -35,6 +35,7 @@ export function feedingAudio(ctx: AudioContext, output: AudioNode, game: Game) {
     node.connect(level).connect(mix);
     playing.add(node);
     node.onended = () => {
+      if (road === node) road = undefined;
       playing.delete(node);
       node.disconnect();
       level.disconnect();

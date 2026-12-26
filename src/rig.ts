@@ -26,7 +26,11 @@ export function mount(pivot: T.Group, id: number) {
     >;
     body.material = body.material.clone();
     body.material.color.setHex([0xbd8677, 0xd39883, 0xce876e][id]);
-    body.frustumCulled = false;
+    // The pelvis is fixed. For every joint influencing hog.glb, the distance
+    // to its first rotating ancestor + remaining bone lengths + longest
+    // bind-space vertex offset is at most 6.91 m from this center. Blended
+    // positions stay inside the sphere through every stride, tuck and jump.
+    body.boundingSphere = new T.Sphere(new T.Vector3(0, 3.55, -0.5), 7);
     const mixer = new T.AnimationMixer(model);
     mixer.clipAction(animations[0]).play();
     const spine = model.getObjectByName("spine")!,
@@ -35,11 +39,12 @@ export function mount(pivot: T.Group, id: number) {
       model.getObjectByName("upper" + j)!,
       model.getObjectByName("lower" + j)!,
     ]);
-    const gait = limbs.flat().map((j) => j.quaternion.clone());
+    const joints = limbs.flat();
+    const gait = joints.map((j) => j.quaternion.clone());
     pose = (stride, air, bend, t, roll) => {
-      limbs.flat().forEach((j, k) => j.quaternion.copy(gait[k]));
+      joints.forEach((j, k) => j.quaternion.copy(gait[k]));
       mixer.setTime((stride / 2.42) % 1);
-      limbs.flat().forEach((j, k) => gait[k].copy(j.quaternion));
+      joints.forEach((j, k) => gait[k].copy(j.quaternion));
       spine.rotation.x = 0.021 * Math.sin(t * 3) + 0.052 * bend;
       neck.rotation.x = -0.14 * air;
       spine.rotation.z = roll.twist;

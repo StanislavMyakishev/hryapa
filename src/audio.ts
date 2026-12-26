@@ -12,7 +12,7 @@ let ctx: AudioContext | undefined,
   hog: AudioBuffer | undefined,
   report: AudioBuffer | undefined,
   noise: AudioBuffer;
-let festive: AudioBuffer | undefined;
+let festive: { clip?: AudioBuffer } | undefined;
 let music: BattleMusic | undefined,
   howl: AudioBuffer | undefined,
   effects: GainNode,
@@ -36,17 +36,17 @@ function stopFeeding() {
   feeding = undefined;
 }
 
-function loadDeathVoice(c: AudioContext) {
-  // Keep the decode local so a late response can't enable speech in Winter.
-  const line: DeathVoice = {};
-  fetch(new URL("./assets/audio/hryapa-cry.mp3", import.meta.url))
+function loadVoice(c: AudioContext, url: URL) {
+  // Keep the decode local so a late response can't enable another edition's cues.
+  const line: { clip?: AudioBuffer } = {};
+  fetch(url)
     .then((r) => {
       if (!r.ok) throw new Error("Voice HTTP " + r.status);
       return r.arrayBuffer();
     })
     .then((bytes) => c.decodeAudioData(bytes))
     .then((clip) => (line.clip = clip))
-    .catch(() => console.warn("Death voice unavailable"));
+    .catch(() => console.warn("Voice clip unavailable"));
   return line;
 }
 
@@ -110,7 +110,7 @@ export function stopEffects() {
 export function endAudio(menu: boolean) {
   music?.stop(menu);
   if (menu || ride) stopEffects();
-  if (menu) voice = undefined;
+  if (menu) voice = festive = undefined;
 }
 export function updateRideAudio(g: Game, muted: boolean) {
   if (!ctx || muted || g.phase !== "ride" || !g.ride) {
@@ -147,11 +147,6 @@ export function playAudio(edition: Edition, game: Game, fresh: boolean) {
     level.gain.value = 0.29;
     level.connect(bus);
     music = new BattleMusic(c, level);
-    fetch(new URL("./assets/audio/violent-night.mp3", import.meta.url))
-      .then((r) => r.arrayBuffer())
-      .then((raw) => c.decodeAudioData(raw))
-      .then((clip) => (festive = clip))
-      .catch(() => console.warn("Winter cues unavailable"));
     fetch(new URL("./assets/audio/revolver.mp3", import.meta.url))
       .then((r) => r.arrayBuffer())
       .then((a) => c.decodeAudioData(a))
@@ -164,8 +159,19 @@ export function playAudio(edition: Edition, game: Game, fresh: boolean) {
       .catch(() => console.warn("Animal sample unavailable"));
   }
   if (fresh) stopEffects();
-  if (edition === "classic") voice ??= loadDeathVoice(ctx);
-  else voice = undefined;
+  if (edition === "classic") {
+    festive = undefined;
+    voice ??= loadVoice(
+      ctx,
+      new URL("./assets/audio/hryapa-cry.mp3", import.meta.url),
+    );
+  } else {
+    voice = undefined;
+    festive ??= loadVoice(
+      ctx,
+      new URL("./assets/audio/violent-night.mp3", import.meta.url),
+    );
+  }
   void ctx.resume();
   if (game.afterFight) return;
   if (game.feeding && game.feeding.stage !== "wake") {
@@ -277,10 +283,10 @@ export function sound(
       rate = 1,
       pa = false,
     ) {
-      if (!festive) return;
+      if (!festive?.clip) return;
       const src = c.createBufferSource(),
         amp = c.createGain();
-      src.buffer = festive;
+      src.buffer = festive.clip;
       src.playbackRate.value = rate;
       amp.gain.value = volume;
       if (pa) {

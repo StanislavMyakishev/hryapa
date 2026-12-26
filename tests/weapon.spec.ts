@@ -7,8 +7,75 @@ import { revolver } from "../src/weapon";
 import { smokingHand } from "../src/smoking";
 import { carryApples } from "../src/apples";
 import { barn, world } from "../src/yard";
+import { headDetail, skull } from "../src/retro";
+import { woundHit } from "../src/wound-hit";
 
 const frame = 1 / 60;
+
+test("a wound query poses each shared vertex once and releases the pose immediately", () => {
+  const plane = new T.PlaneGeometry(2, 2);
+  const weights = new T.Float32BufferAttribute(new Float32Array(16), 4);
+  for (let i = 0; i < 4; i++) weights.setX(i, 1);
+  plane.setAttribute(
+    "skinIndex",
+    new T.Uint16BufferAttribute(new Uint16Array(16), 4),
+  );
+  plane.setAttribute("skinWeight", weights);
+  const body = new T.SkinnedMesh(plane);
+  const bone = new T.Bone();
+  body.add(bone);
+  body.bind(new T.Skeleton([bone]));
+  body.boundingSphere = new T.Sphere(new T.Vector3(), 7);
+  const ray = new T.Raycaster(new T.Vector3(0, 0, 3), new T.Vector3(0, 0, -1));
+  const calls = [0, 0, 0, 0];
+  const read = body.getVertexPosition.bind(body);
+  const pose = (i: number, v: T.Vector3) => {
+    calls[i]++;
+    return read(i, v);
+  };
+  body.getVertexPosition = pose;
+  for (const z of [0.374923196, -0.5]) {
+    bone.position.z = z;
+    body.updateMatrixWorld();
+    const expected = ray.intersectObject(body, false)[0];
+    calls.fill(0);
+    const hit = woundHit(ray, [body])!;
+    expect(calls).toEqual([1, 1, 1, 1]);
+    expect(hit.faceIndex).toBe(expected.faceIndex);
+    expect(hit.point.toArray()).toEqual(expected.point.toArray());
+    expect(body.getVertexPosition).toBe(pose);
+    expect(body.boundingSphere.radius).toBe(7);
+  }
+});
+
+test("wound picking matches the nearest face across detail, cheek and pose changes", () => {
+  const head = skull(1);
+  const cheek = skull(2);
+  cheek.position.set(1, 0, 2);
+  cheek.rotation.y = 0.48;
+  cheek.updateMatrixWorld();
+  const ray = new T.Raycaster(
+    new T.Vector3(0.1, 0.2, 12),
+    new T.Vector3(0, 0, -1),
+  );
+  for (const distance of [12, 24, 10]) {
+    headDetail(head.geometry, distance ** 2);
+    head.morphTargetInfluences![1] = distance / 25;
+    head.rotation.z = distance / 3;
+    head.updateMatrixWorld();
+    for (const targets of [[head], [head, cheek], [cheek, head]]) {
+      const expected = ray.intersectObjects(targets, false)[0];
+      const hit = woundHit(ray, targets)!;
+      expect(hit.object).toBe(expected.object);
+      expect(hit.faceIndex).toBe(expected.faceIndex);
+      expect(hit.distance).toBe(expected.distance);
+      expect(hit.point.toArray()).toEqual(expected.point.toArray());
+    }
+  }
+  ray.ray.direction.negate();
+  expect(woundHit(ray, [head, cheek])).toBeUndefined();
+});
+
 function rig(edition: Edition = "classic") {
   const g = new Game(edition);
   const camera = new T.PerspectiveCamera(72);

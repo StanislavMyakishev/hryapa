@@ -3,6 +3,9 @@ import { makeHogCabinet } from "./cabinet";
 import { contacts, rollPose } from "./roll";
 import { splodge } from "./pixels";
 import { liquid } from "./liquid";
+import { woundHit } from "./wound-hit";
+import { terrainWave } from "./terrain-wave";
+import { uploadInstances } from "./shapes";
 import { spraying } from "./spray";
 import { holiday } from "./holiday";
 import { snowfall } from "./winter";
@@ -13,7 +16,7 @@ import * as T from "three";
 import { farm, pig } from "./art";
 import { barnInterior, revealBarn, rideCamera } from "./barn";
 import { keepScene, lookDown } from "./keepsake";
-import { photoTexture } from "./photo";
+import { photoTexture, preparePhoto } from "./photo";
 import { Vector3 as V } from "three";
 import { revolver } from "./weapon";
 import { smokingHand } from "./smoking";
@@ -50,6 +53,7 @@ const {
   cover,
   terrain,
   snowCover,
+  cullRoadside,
   setWinter,
   setGate,
   setExit,
@@ -76,10 +80,8 @@ const flare = new T.PointLight(0xffac59, 0, 4);
 weapon.arm.add(flare);
 flare.position.set(0, 0.01, -0.43);
 
-// Deform the actual mud plane. Restore just the vertices touched on the previous frame.
-const disturbed: number[] = [];
-const pos = terrain.attributes.position,
-  norm = terrain.attributes.normal;
+const deformGround = terrainWave(terrain);
+const noWaves: readonly number[] = [];
 const stones = new T.InstancedMesh(
   new T.DodecahedronGeometry(1, 0),
   new T.MeshStandardMaterial({ color: 0x684930, flatShading: true }),
@@ -89,12 +91,6 @@ stones.frustumCulled = false;
 scene.add(stones);
 const pose = new T.Object3D();
 function earth(g: Game, menu: boolean) {
-  const changed = disturbed.length > 0;
-  for (const i of disturbed) {
-    pos.setZ(i, 0);
-    norm.setXYZ(i, 0, 0, 1);
-  }
-  disturbed.length = 0;
   stones.count = 0;
   const boss = g.bs[0];
   if (!menu && !boss.dead && boss.act === "Shockwave" && boss.time >= 0) {
@@ -102,29 +98,7 @@ function earth(g: Game, menu: boolean) {
     const radii = waveLags(boss.level)
       .map((lag) => (boss.time - lag) * waveSpeed)
       .filter((r) => r > 0);
-    for (let i = 0; i < pos.count; i++) {
-      const dx = pos.getX(i) - x,
-        dz = -pos.getY(i) - z,
-        d = Math.sqrt(dx * dx + dz * dz);
-      if (d < 0.1) continue;
-      for (const r of radii) {
-        if (Math.abs(d - r) > 2.1) continue;
-        const noise = Math.sin(i * 37.31) * Math.cos(i * 13.7);
-        const s = (d - r + 0.22 * noise) / (d > r ? 1.12 : 1.75);
-        if (Math.abs(s) >= 1) continue;
-        const h = (0.79 + 0.2 * noise) * (1 - s * s) ** 2;
-        pos.setZ(i, h);
-        disturbed.push(i);
-        const slope = 3 * s * (1 - s * s),
-          len = Math.sqrt(1 + slope * slope);
-        norm.setXYZ(
-          i,
-          ((dx / d) * slope) / len,
-          ((-dz / d) * slope) / len,
-          1 / len,
-        );
-      }
-    }
+    deformGround(x, z, radii);
     for (const r of radii) {
       const n = Math.min(240, Math.ceil(r * 9));
       for (let i = 0; i < n; i++) {
@@ -144,9 +118,8 @@ function earth(g: Game, menu: boolean) {
         stones.setMatrixAt(stones.count++, pose.matrix);
       }
     }
-    stones.instanceMatrix.needsUpdate = true;
-  }
-  if (changed || disturbed.length) pos.needsUpdate = norm.needsUpdate = true;
+    uploadInstances(stones);
+  } else deformGround(boss.x, boss.z, noWaves);
 }
 const sphere = new T.SphereGeometry(1, 7, 5),
   ridge = new T.CylinderGeometry(1, 0.93, 1, 56, 1, true),
@@ -180,6 +153,8 @@ function obj(
   const m = pool[n];
   m.visible = true;
   m.geometry = geo;
+  // Each planar marker has only one visible side from any viewpoint.
+  m.material.forceSinglePass = geo === ring || geo === circle;
   m.material.color.setHex(c);
   m.material.opacity = alpha;
   m.scale.setScalar(r);
@@ -190,6 +165,9 @@ function obj(
 }
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const up = new V(0, 1, 0);
+const lineDirection = new V();
+const streakStart = new V(),
+  streakEnd = new V();
 function line(a: T.Vector3, b: T.Vector3, c: number, r: number, opacity = 1) {
   const m = obj(
     pipe,
@@ -201,7 +179,10 @@ function line(a: T.Vector3, b: T.Vector3, c: number, r: number, opacity = 1) {
     opacity,
   );
   m.scale.y = a.distanceTo(b);
-  m.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
+  m.quaternion.setFromUnitVectors(
+    up,
+    lineDirection.subVectors(b, a).normalize(),
+  );
 }
 const actors = [0, 1, 2].map((i) => pig(scene, i));
 const updateSleepMarks = sleepMarks(actors);
@@ -275,7 +256,18 @@ const leaks: {
   out: T.Vector3;
 }[] = [];
 const ray = new T.Raycaster();
+const woundStart = new V(),
+  woundOut = new V(),
+  tangent = new V(),
+  bitangent = new V();
+const woundBasis = new T.Matrix4(),
+  normalMatrix = new T.Matrix3();
+const forward = new V(0, 0, 1),
+  mid = new V(),
+  tip = new V(),
+  neck = new V();
 function bleed(g: Game, dt: number) {
+  let updated = 0;
   for (let j = leaks.length - 1; j >= 0; j--) {
     const w = leaks[j];
     w.age += dt;
@@ -283,41 +275,45 @@ function bleed(g: Game, dt: number) {
       leaks.splice(j, 1);
       continue;
     }
+    // Sample all wounds on this pig from one update of its bone hierarchy.
+    const mask = 1 << w.id;
+    if (!(updated & mask)) {
+      actors[w.id].root.updateMatrixWorld(true);
+      updated |= mask;
+    }
     const tri = sampleTriangle(w.skin, w.indices);
-    const start = new V()
+    const start = woundStart
+      .set(0, 0, 0)
       .addScaledVector(tri.a, w.weights.x)
       .addScaledVector(tri.b, w.weights.y)
       .addScaledVector(tri.c, w.weights.z)
       .applyMatrix4(w.skin.matrixWorld);
-    const out = tri.getNormal(new V());
+    const out = tri.getNormal(woundOut);
     if (!out.lengthSq()) out.copy(w.out);
-    out.applyNormalMatrix(new T.Matrix3().getNormalMatrix(w.skin.matrixWorld));
+    out.applyNormalMatrix(normalMatrix.getNormalMatrix(w.skin.matrixWorld));
     patch.position.copy(start).addScaledVector(out, 0.016);
-    const tangent = tri.b
-      .clone()
-      .sub(tri.a)
-      .transformDirection(w.skin.matrixWorld);
+    tangent.subVectors(tri.b, tri.a).transformDirection(w.skin.matrixWorld);
     if (tangent.lengthSq())
       patch.quaternion.setFromRotationMatrix(
-        new T.Matrix4().makeBasis(
+        woundBasis.makeBasis(
           tangent,
-          new V().crossVectors(out, tangent),
+          bitangent.crossVectors(out, tangent),
           out,
         ),
       );
-    else patch.quaternion.setFromUnitVectors(new V(0, 0, 1), out);
+    else patch.quaternion.setFromUnitVectors(forward, out);
     patch.scale.setScalar(w.size);
     patch.updateMatrix();
     holes.setMatrixAt(holes.count++, patch.matrix);
     if (w.age >= w.duration) continue;
     const pressure = 1 - w.age / w.duration;
     const radius = 0.048 * Math.sqrt(pressure);
-    const mid = start.clone().addScaledVector(out, 0.045 + 0.066 * pressure);
+    mid.copy(start).addScaledVector(out, 0.045 + 0.066 * pressure);
     mid.y -= 0.03;
-    const tip = mid.clone().addScaledVector(out, 0.044 * pressure);
+    tip.copy(mid).addScaledVector(out, 0.044 * pressure);
     tip.y -= 0.045 + 0.34 * pressure ** 2 + 0.04 * Math.sin(w.age * 28);
     line(start, mid, 0x640004, radius * 1.35);
-    const neck = mid.clone().lerp(tip, 0.64);
+    neck.copy(mid).lerp(tip, 0.64);
     neck.x += Math.sin(w.age * 12 + w.vertex) * 0.009;
     line(mid, neck, 0x740009, radius * 0.92);
     line(neck, tip, 0x91020a, radius * 0.67);
@@ -332,8 +328,8 @@ function bleed(g: Game, dt: number) {
     if (w.age >= w.next && debris.length < 256) {
       w.next = w.age + 0.092 + 0.86 * (1 - pressure) ** 2;
       debris.push({
-        p: tip,
-        v: out.multiplyScalar(0.44 * pressure).add(new V(0, -1.15, 0)),
+        p: tip.clone(),
+        v: new V(0, -1.15, 0).addScaledVector(out, 0.44 * pressure),
         c: 0x9b0307,
         life: 2,
         radius: radius * 1.2,
@@ -355,13 +351,12 @@ export function mark(
     toward = target.clone().sub(cam.position).normalize();
   ray.set(cam.position, toward);
   const body = pivot.getObjectByName("hog") as T.SkinnedMesh;
-  body.computeBoundingSphere();
-  const targets: T.Object3D[] = [mesh, body];
+  const targets: T.Mesh[] = [mesh, body];
   pivot.traverseVisible((o) => {
-    if (o.name === "Santa cheek") targets.push(o);
+    if (o.name === "Santa cheek" && o instanceof T.Mesh) targets.push(o);
   });
-  const hit = ray.intersectObjects(targets, false)[0];
-  const skin = (hit?.object ?? mesh) as T.Mesh;
+  const hit = woundHit(ray, targets);
+  const skin = hit?.object ?? mesh;
   const point = hit?.point ?? target;
   const p = skin.worldToLocal(point.clone());
   const { position, color } = skin.geometry.attributes;
@@ -454,6 +449,7 @@ dirt.position.y = 0.009;
 dirt.name = "Ground stains";
 scene.add(dirt);
 let lastGame: Game,
+  painted = false,
   dirty = false;
 function stain(x: number, z: number, c: string, size: number) {
   paint.fillStyle = c;
@@ -468,7 +464,7 @@ function stain(x: number, z: number, c: string, size: number) {
     );
     paint.fill();
   }
-  dirty = true;
+  painted = dirty = true;
 }
 const meat = remains(scene, stain);
 const drawLiquid = liquid(scene, (x, z, c, size) => {
@@ -484,7 +480,7 @@ const drawLiquid = liquid(scene, (x, z, c, size) => {
       c,
       2,
     );
-  dirty = true;
+  painted = dirty = true;
 });
 const exploded = new Set<number>();
 export function burst(
@@ -602,6 +598,11 @@ export function draw(g: Game, menu: boolean, dt: number) {
   updateViewport(dt, menu);
   if (trip?.inCar) arrival ??= arrivalView(scene);
   if (arrival) arrival.car.visible = !!trip?.inCar;
+  if (!menu && g !== lastGame) preparePhoto(snapshot);
+  if (!menu && ((trip?.inCar && trip.progress > 0.18) || g.phase === "won")) {
+    workshop ??= barnInterior(boards, snapshot);
+    workshop.prepareStep(g.edition);
+  }
   if (g !== lastGame) {
     actors.forEach(({ mesh }, id) => {
       const attr = mesh.geometry.attributes.color;
@@ -612,6 +613,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
     trail.clear();
     weapon.reset();
     paint.clearRect(0, 0, 1024, 1024);
+    painted = false;
     dirty = true;
     debris.length = 0;
     meat.reset();
@@ -625,7 +627,6 @@ export function draw(g: Game, menu: boolean, dt: number) {
     map.needsUpdate = true;
     dirty = false;
   }
-  dirt.visible = !menu;
   count = 0;
   earth(g, menu);
   updateCabinet(g, menu);
@@ -873,8 +874,12 @@ export function draw(g: Game, menu: boolean, dt: number) {
         const a =
           toward + (j % 2 ? 0.69 * Math.sin(j * 32) : j * 2.4) + u * 0.43;
         const y = 0.14 + (1 + Math.sin(j * 3.1)) * 0.68 * u;
-        const start = new V(x + r * Math.sin(a), y, z + r * Math.cos(a));
-        const end = new V(
+        const start = streakStart.set(
+          x + r * Math.sin(a),
+          y,
+          z + r * Math.cos(a),
+        );
+        const end = streakEnd.set(
           x + (r + 1.6) * Math.sin(a - 0.053),
           y * 0.86,
           z + (r + 1.6) * Math.cos(a - 0.053),
@@ -1013,9 +1018,8 @@ export function draw(g: Game, menu: boolean, dt: number) {
   if (g.night && !menu && g.canMove) effectsNight(g);
   holes.count = 0;
   if (!menu && leaks.length) {
-    for (const a of actors) a.root.updateMatrixWorld(true);
     bleed(g, dt);
-    holes.instanceMatrix.needsUpdate = true;
+    uploadInstances(holes);
   }
   drawLiquid(g, scale < 0.9 || render.domElement.height < 340);
   meat.draw(dt);
@@ -1062,10 +1066,8 @@ export function draw(g: Game, menu: boolean, dt: number) {
     drops.setMatrixAt(drops.count, pose.matrix);
     drops.setColorAt(drops.count++, tint.setHex(d.c));
   }
-  if (drops.count) {
-    drops.instanceMatrix.needsUpdate = true;
-    drops.instanceColor!.needsUpdate = true;
-  }
+  uploadInstances(drops);
+  dirt.visible = !menu && painted;
   for (let i = count; i < pool.length; i++) pool[i].visible = false;
   snow(
     dt,
@@ -1073,7 +1075,8 @@ export function draw(g: Game, menu: boolean, dt: number) {
     reduced.matches,
     g.night && !g.afterFight ? g.bs.filter((b) => b.dead).length : 0,
   );
-  cam.updateMatrixWorld();
+  cam.updateWorldMatrix(true, false);
+  cullRoadside(cam);
   render.render(scene, cam);
   if (g.afterFight || (feeding && (!trip?.inCar || trip.progress > 0.65))) {
     if (g.ride && g.ride.distance > barn.h + 0.5) return;
@@ -1138,7 +1141,7 @@ function effectsNight(g: Game) {
       paint.fillRect(k * (i ? 16 : 2), 0, i ? 6 : 3, i ? 9 : 5);
       if (i) paint.fillRect(k * 16, 33, 6, 9);
       paint.restore();
-      dirty = true;
+      painted = dirty = true;
     }
   }
   // Keep leaving footprints on the walk to the barn. The combat clock

@@ -7,15 +7,16 @@ import { barn } from "./yard";
 const width = 720,
   height = 208,
   rows = 216;
-function strip(url: URL) {
+const views: Partial<Record<Edition, HTMLImageElement>> = {};
+export function prepareCockpit(edition: Edition) {
+  if (views[edition]) return;
   const img = new Image();
-  img.src = url.href;
-  return img;
+  img.src =
+    edition === "winter"
+      ? new URL("./assets/textures/sleigh.png", import.meta.url).href
+      : new URL("./assets/textures/handlebars.png", import.meta.url).href;
+  views[edition] = img;
 }
-const views = {
-  classic: strip(new URL("./assets/textures/handlebars.png", import.meta.url)),
-  winter: strip(new URL("./assets/textures/sleigh.png", import.meta.url)),
-};
 
 type Context = CanvasRenderingContext2D;
 const digits = ["75557", "26227", "71747", "71717", "55711", "74717", "74757"];
@@ -123,7 +124,7 @@ export function makeCockpit(canvas: HTMLCanvasElement) {
   c.imageSmoothingEnabled = false;
   return (edition: Edition, ride: Departure, reduced: boolean) => {
     const img = views[edition];
-    if (!img.naturalWidth || !ride.dashboard) return;
+    if (!img?.naturalWidth || !ride.dashboard) return;
     const winter = edition === "winter";
     const t = reduced ? 0 : ride.time;
     const bob = Math.round(

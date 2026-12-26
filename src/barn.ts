@@ -9,6 +9,7 @@ import { familyPhoto } from "./photo";
 import { appleCrate } from "./apples";
 import { gateDistance, rideTiming, type Departure } from "./departure";
 import { reveal, wrap, type Game } from "./sim";
+import type { Edition } from "./edition";
 
 // Camera only. The player's position and aim survive the cut unchanged.
 export function revealBarn(
@@ -252,29 +253,52 @@ export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
   const scene = new T.Scene();
   const root = group(scene, barn.x, 0.085, barn.z);
   root.rotation.y = barn.yaw;
-  carpentry(root, boards);
-  barnProps(root);
-  const photo = familyPhoto(root, snapshot);
-  const apples = appleCrate(root);
-  const vehicles = { classic: motorcycle(root), winter: sleigh(root) };
-  for (const model of Object.values(vehicles)) {
+  const vehicles: Partial<Record<Edition, T.Group>> = {};
+  let parked: T.Group | undefined;
+  function vehicle(edition: Edition) {
+    const model = edition === "winter" ? sleigh(root) : motorcycle(root);
     model.rotation.y = -Math.PI / 2;
+    model.visible = false;
     model.traverse((o) => {
       if (o instanceof T.Mesh) o.castShadow = true;
     });
+    return model;
   }
-  const light = lamp(root);
+
+  // Spread the batches across approach frames. The first draw also handles
+  // a skipped drive or a switch to an edition with no prepared vehicle.
+  let photo: ReturnType<typeof familyPhoto>;
+  let apples: ReturnType<typeof appleCrate>;
+  let light: ReturnType<typeof lamp>;
+  const batches = [
+    () => carpentry(root, boards),
+    () => barnProps(root),
+    () => {
+      photo = familyPhoto(root, snapshot);
+      apples = appleCrate(root);
+      light = lamp(root);
+    },
+  ];
+  function prepareStep(edition: Edition) {
+    const batch = batches.shift();
+    if (batch) batch();
+    else vehicles[edition] ??= vehicle(edition);
+  }
+
   function update(g: Game, reduced: boolean) {
+    while (batches.length) prepareStep(g.edition);
     apples.crate.visible = !!g.feeding;
     apples.pickup.visible = g.feeding?.stage === "fetch";
-    const parked = !g.ride || g.ride.boarding;
-    const classic = parked && g.edition === "classic";
-    const winter = parked && g.edition === "winter";
-    const changed =
-      classic !== vehicles.classic.visible ||
-      winter !== vehicles.winter.visible;
-    vehicles.classic.visible = classic;
-    vehicles.winter.visible = winter;
+    const next =
+      !g.ride || g.ride.boarding
+        ? (vehicles[g.edition] ??= vehicle(g.edition))
+        : undefined;
+    const changed = parked !== next;
+    if (changed) {
+      if (parked) parked.visible = false;
+      parked = next;
+      if (parked) parked.visible = true;
+    }
     const time = reduced
       ? 0
       : (g.feeding?.time ?? g.barnTime + (g.ride?.time ?? 0));
@@ -285,5 +309,5 @@ export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
   const fill = new T.DirectionalLight(0xb7dcff, 0.78);
   fill.position.set(1, 2.3, 4);
   scene.add(fill);
-  return { scene, update };
+  return { scene, prepareStep, update };
 }

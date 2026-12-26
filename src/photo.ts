@@ -42,12 +42,18 @@ export function photoTexture(snapshot: HTMLImageElement) {
   const map = new T.Texture(snapshot);
   map.colorSpace = T.SRGBColorSpace;
   map.magFilter = T.NearestFilter;
-  if (snapshot.complete) map.needsUpdate = true;
-  else
-    snapshot.addEventListener("load", () => (map.needsUpdate = true), {
-      once: true,
-    });
   return map;
+}
+
+// Start on game entry so the print can load during the drive or fight.
+// An image without a source reports complete even before its first request.
+export function preparePhoto(map: T.Texture) {
+  const image = map.image as HTMLImageElement;
+  if (image.hasAttribute("src")) return;
+  image.addEventListener("load", () => (map.needsUpdate = true), {
+    once: true,
+  });
+  image.src = new URL("./assets/textures/piglets.png", import.meta.url).href;
 }
 
 export function familyPhoto(root: T.Group, map: T.Texture) {

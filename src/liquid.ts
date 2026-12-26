@@ -1,4 +1,5 @@
 import { pixelDrop } from "./pixels";
+import { uploadInstances } from "./shapes";
 import * as T from "three";
 import { outlet, spraying } from "./spray";
 import type { Game } from "./sim";
@@ -199,9 +200,6 @@ export function liquid(
         );
       }
     }
-    if (mesh.count) {
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.instanceColor!.needsUpdate = true;
-    }
+    uploadInstances(mesh);
   };
 }
