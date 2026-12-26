@@ -94,15 +94,9 @@ function event(name: string, x = 0, y = 0, z = 0, id = -1) {
     notice = 0;
     $("notice").textContent = "";
   }
-  if (name === "ouch")
-    splat(
-      g.bs.some((b) => b.act === "Rear blast" && b.time >= 0)
-        ? "#6b3809db"
-        : g.bs.some((b) => b.act.includes("pray") && b.time >= 0)
-          ? "#888609ce"
-          : "#780901cd",
-    );
-
+  if (name === "drenched") splat("#888609ce");
+  if (name === "soiled") splat("#6b3809db");
+  if (name === "ouch") splat("#780901cd");
   if (!mute) sound(name, g, x, id >= 0 ? id : y, z, y);
 }
 function clear() {

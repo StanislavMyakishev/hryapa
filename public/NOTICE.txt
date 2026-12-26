@@ -310,3 +310,9 @@ https://creativecommons.org/publicdomain/zero/1.0/
 
 Revolver report generated for Triple Trouble using OpenAI Sound.
 Original instrumental score and additional boar calls generated with OpenAI Sound.
+
+Christmas update · Pig Bells
+Public-domain Jingle Bells chorus, 19th-century score reference
+Library of Congress, Jingle Bells (1880), https://www.loc.gov/item/2023838067/
+Original metal arrangement and boar samples generated with OpenAI Sound.
+The lead instrument uses individually tuned pig calls.

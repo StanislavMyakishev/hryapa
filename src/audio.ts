@@ -1,3 +1,4 @@
+import { pressure } from "./spray";
 import type { Game } from "./sim";
 let ctx: AudioContext | undefined,
   bus: DynamicsCompressorNode,
@@ -48,7 +49,7 @@ export function unlock() {
       .then((a) => c.decodeAudioData(a))
       .then((b) => (howl = b))
       .catch(() => console.warn("Howl unavailable"));
-    fetch(new URL("./assets/audio/stampede.mp3", import.meta.url))
+    fetch(new URL("./assets/audio/pig-bells.mp3", import.meta.url))
       .then((r) => r.arrayBuffer())
       .then((a) => c.decodeAudioData(a))
       .then((b) => {
@@ -98,7 +99,7 @@ export function sound(
     p = g.p;
   const impact = ["hit", "crit", "gib", "far", "dust"].includes(type);
   const distance = Math.hypot(x - p.x, z - p.z);
-  if (boss || impact)
+  if (boss || impact || type === "splash")
     pan.pan.value = Math.tanh(
       ((x - p.x) * Math.cos(p.yaw) + (z - p.z) * Math.sin(p.yaw)) / 7,
     );
@@ -145,7 +146,43 @@ export function sound(
       cue(hog, 0, d, level, 7600, 3800, offset, rate, Math.min(0.22, d * 0.34));
     else cue(noise, 0, d, 0.35, 220, 1700, 0, 1, 0.2);
   }
-  if (type === "gib") {
+  if (release && attack === "Rear blast") {
+    for (let j = 0; j < 14; j++) {
+      const t = j * 0.078,
+        force = pressure(t);
+      cue(noise, t, 0.205, 0.08 + 0.39 * force, 340 + 1800 * force, 165);
+      cue(null, t, 0.12, 0.038 + 0.125 * force, 70 + 65 * force, 39);
+    }
+  } else if (type === "splash" || type === "drenched" || type === "soiled") {
+    const vol = type !== "splash" ? 0.7 : 0.42 / (1 + 0.08 * distance);
+    cue(noise, 0, 0.26, vol, 4300, 380);
+    for (let j = 0; j < 4; j++)
+      cue(
+        null,
+        0.017 * j,
+        0.08,
+        vol * 0.19,
+        210 + Math.random() * 180,
+        610 + Math.random() * 290,
+      );
+  } else if (release && (attack === "Spray" || attack === "Triple spray")) {
+    const gain = (attack === "Spray" ? 0.68 : 0.38) / (1 + distance * 0.029);
+    for (let i = 0; i < 3; i++) {
+      const start = (i * 11) / 30;
+      cue(noise, start, 0.41, gain, 1550, 270, 0, 1, 0.083);
+      for (let j = 0; j < 6; j++) {
+        const tone = 100 + Math.random() * 120;
+        cue(
+          null,
+          start + j * 0.046,
+          0.107,
+          gain * 0.24,
+          tone,
+          tone * (1.1 + Math.random() * 1.7),
+        );
+      }
+    }
+  } else if (type === "gib") {
     if (level) {
       level.gain.cancelScheduledValues(now);
       level.gain.setTargetAtTime(0.08, now, 0.04);

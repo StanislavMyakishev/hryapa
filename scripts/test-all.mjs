@@ -26,7 +26,7 @@ try {
     { PREVIEW_URL: url },
   );
   await run("tests/sky.mjs");
-  for (const name of ["webkit", "shooting", "poses", "check"])
+  for (const name of ["webkit", "shooting", "poses", "check", "christmas"])
     await run("tests/" + name + ".mjs", [], { GAME_URL: url });
 } finally {
   await production.close();
@@ -34,6 +34,7 @@ try {
 const dev = await createServer({ server: { host, port: 0 } });
 try {
   await dev.listen();
+  await run("tests/liquid.mjs", [], { GAME_URL: dev.resolvedUrls.local[0] });
   await run("tests/death.mjs", [], { GAME_URL: dev.resolvedUrls.local[0] });
 } finally {
   await dev.close();

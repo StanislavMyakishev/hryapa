@@ -354,3 +354,108 @@ test("debris bounces off rotated barn walls and roof", () => {
   expect(p.y).toBeCloseTo(barn.ridge + 0.24);
   expect(v.y).toBeGreaterThan(0);
 });
+
+function sprayFixture(rear = false) {
+  const g = new Game(),
+    b = g.bs[1];
+  g.opening = false;
+  g.next = g.trio = g.nextJump = g.nextRoll = 100;
+  g.p.z = 19;
+  b.face = rear ? Math.PI : 0;
+  g.start(b, rear ? "Rear blast" : "Spray");
+  b.time = -0.01;
+  const step = (frames: number) => {
+    for (let j = 0; j < frames; j++) g.step(1 / 60);
+  };
+  return { g, b, step };
+}
+test("vomit travels before dealing contact damage", () => {
+  const { g, step } = sprayFixture();
+  step(20);
+  expect(g.spray.packets.length).toBeGreaterThan(0);
+  expect(g.p.hp).toBe(100);
+  step(32);
+  expect(g.p.hp).toBe(90);
+  expect(g.spray.contacts.some((q) => q.kind === "player")).toBe(true);
+});
+test("sidestepping after release dodges the locked trajectory", () => {
+  const { g, b, step } = sprayFixture();
+  step(5);
+  const heading = b.face;
+  g.input.x = 1;
+  step(45);
+  expect(b.face).toBe(heading);
+  g.input.x = 0;
+  step(90);
+  expect(g.p.hp).toBe(100);
+  expect(g.spray.contacts.some((q) => q.kind === "ground")).toBe(true);
+  expect(g.spray.packets).toHaveLength(0);
+});
+for (const rear of [false, true])
+  test((rear ? "rear jet" : "mouth spray") + " splashes against cover", () => {
+    const { g, b, step } = sprayFixture(rear);
+    Object.assign(b, world(0, -12));
+    Object.assign(g.p, world(0, 9));
+    b.face = barn.yaw + (rear ? Math.PI : 0);
+    step(66);
+    expect(g.spray.contacts.some((q) => q.kind === "barn")).toBe(true);
+    expect(g.p.hp).toBe(100);
+  });
+test("rear pressure drops without slowing liquid already in flight", () => {
+  const { g, step } = sprayFixture(true);
+  g.p.z = 29;
+  step(23);
+  const fast = g.spray.packets.at(-1)!;
+  const v = fast.vz;
+  expect(v).toBeGreaterThan(40);
+  g.p.x = 6;
+  step(33);
+  const last = g.spray.packets.at(-1)!;
+  expect(last.vz).toBeLessThan(6);
+  expect(fast.vz).toEqual(v);
+  expect(last.r).toBeLessThan(fast.r);
+  expect(g.spray.packets.length).toBeLessThanOrEqual(64);
+  step(34);
+  expect(g.spray.contacts.some((q) => q.kind === "ground" && q.z < 8)).toBe(
+    true,
+  );
+});
+test("killing the source stops emission but launched fluid falls", () => {
+  const { g, b, step } = sprayFixture();
+  step(8);
+  const count = g.spray.packets.length;
+  expect(count).toBeGreaterThan(0);
+  g.damage(b, 160);
+  step(5);
+  expect(g.spray.packets).toHaveLength(count);
+  step(75);
+  expect(g.spray.packets).toHaveLength(0);
+});
+test("a lethal spray clears all packets without further hits", () => {
+  const { g, step } = sprayFixture();
+  g.p.hp = 10;
+  step(80);
+  expect(g.phase).toBe("lost");
+  expect(g.spray.packets.length + g.spray.contacts.length).toBe(0);
+});
+test("a low glob passes under a jumping player", () => {
+  for (const y of [0, 1.8]) {
+    const { g } = sprayFixture();
+    const b = g.bs[1];
+    b.time = 0.001;
+    b.aim = { x: g.p.x, z: g.p.z };
+    g.spray.emit(b, -0.01, 0);
+    // Isolate height from the random-looking lateral wobble and launch angle.
+    Object.assign(g.spray.packets[0], { vx: 0, vz: 20, vy: 3.6, r: 0.23 });
+    let hits = 0;
+    for (let i = 1; i <= 110; i++)
+      g.spray.advance(
+        1 / 60,
+        i / 60,
+        { x: g.p.x, z: g.p.z, y },
+        () => hits++,
+        () => {},
+      );
+    expect(hits).toBe(y ? 0 : 1);
+  }
+});

@@ -1,3 +1,6 @@
+import { liquid } from "./liquid";
+import { spraying } from "./spray";
+import { snowfall } from "./winter";
 import { remains } from "./remains";
 import { flight, width, depth } from "./yard";
 import { raster, surface } from "./retro";
@@ -30,6 +33,7 @@ document.body.prepend(render.domElement);
 scene.add(cam);
 const { rotor, cover, terrain } = farm(scene),
   { arm, cylinder } = revolver(cam);
+const snow = snowfall(scene);
 const flare = new T.PointLight(0xffac59, 0, 4);
 arm.add(flare);
 flare.position.set(0, 0.01, -0.43);
@@ -338,6 +342,7 @@ function stain(x: number, z: number, c: string, size: number) {
   dirty = true;
 }
 const meat = remains(scene, stain);
+const drawLiquid = liquid(scene, stain);
 const exploded = new Set<number>();
 export function burst(
   x: number,
@@ -558,6 +563,8 @@ export function draw(g: Game, menu: boolean, dt: number) {
       : menu
         ? 0.2 + 0.19 * Math.sin(t * 3 + i)
         : 0.7 + 0.2 * Math.sin(t * 5 + i);
+    if (!blasting && spraying(b) && h >= 0)
+      head.position.z += 0.13 * Math.sin(h * 17);
     morph[2] = active && h < 0 ? clamp(h + 1.5, 0, 1) : 0;
     wound.visible = !b.armor && !menu;
     wound.position.set(0, i === 1 ? -1 : -0.78, 2.96);
@@ -729,67 +736,25 @@ export function draw(g: Game, menu: boolean, dt: number) {
           obj(sphere, 0x9ca10d, p.x, p.y, p.z, 0.85, 0.66);
         }
       }
-    } else {
-      const laser = act === "Laser eyes";
-      for (const side of laser ? [-1, 1] : [0]) {
-        const { o, end, len } = beam(b, side);
-        const start = new V(
-            o.x,
-            laser ? 4.26 : blasting ? 3.12 : i === 1 ? 2.61 : 2.78,
-            o.z,
-          ),
-          stop = new V(end.x, laser ? 1.67 : 0.15, end.z);
-        const color = laser ? 0xff143c : blasting ? 0x774213 : 0xa7a414;
+    } else if (act === "Laser eyes") {
+      for (const side of [-1, 1]) {
+        const { o, end } = beam(b, side);
+        const start = new V(o.x, 4.26, o.z),
+          stop = new V(end.x, 1.67, end.z);
         if (warn) {
-          obj(sphere, color, o.x, start.y, o.z, 0.4 + 0.16 * Math.sin(t * 20));
-          line(start, stop, color, 0.036, 0.68);
-          if (!laser)
-            obj(
-              ring,
-              color,
-              o.x + Math.sin(b.angle) * Math.min(len, 8),
-              0.07,
-              o.z + Math.cos(b.angle) * Math.min(len, 8),
-              1.9,
-            );
-        } else {
-          if (laser) line(start, stop, color, 0.21, 0.95);
-          else {
-            for (let j = 0; j < 13; j++) {
-              const l = start.clone().lerp(stop, j / 13),
-                r = start.clone().lerp(stop, (j + 1) / 13);
-              line(
-                l,
-                r,
-                j % 2 ? color : blasting ? 0x522810 : 0x888215,
-                0.35 + 0.105 * Math.cos(j - t * 28),
-              );
-            }
-          }
-          line(
-            start,
-            stop,
-            laser ? 0xfff9bf : blasting ? 0xc57926 : 0xdfda35,
-            laser ? 0.084 : 0.17,
+          obj(
+            sphere,
+            0xff143c,
+            o.x,
+            start.y,
+            o.z,
+            0.4 + 0.16 * Math.sin(t * 20),
           );
-          obj(sphere, color, stop.x, stop.y, stop.z, 0.55);
-          if (!laser && Math.floor(h * 12) !== Math.floor((h - dt) * 12)) {
-            const m = start.clone().lerp(stop, Math.random());
-            stain(m.x, m.z, blasting ? "#562c0eee" : "#99860cb9", 16);
-          }
-          if (!laser)
-            for (let k = 0; k < 12; k++) {
-              const a = start.clone().lerp(stop, (t * 1.72 + k / 12) % 1);
-              obj(
-                sphere,
-                blasting ? 0x623411 : k % 2 ? 0xb5af08 : 0x85850d,
-                a.x + 0.5 * Math.sin(k * 27),
-                a.y + 0.4 * Math.cos(k * 26),
-                a.z,
-                0.13 + 0.24 * Math.abs(Math.sin(k * 17)),
-                0.94,
-              );
-            }
+          line(start, stop, 0xff143c, 0.036, 0.68);
+        } else {
+          line(start, stop, 0xff143c, 0.21, 0.95);
+          line(start, stop, 0xfff9bf, 0.084);
+          obj(sphere, 0xff143c, stop.x, stop.y, stop.z, 0.55);
         }
       }
     }
@@ -802,6 +767,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
     for (const a of actors) a.root.updateMatrixWorld(true);
     bleed(g, dt);
   }
+  drawLiquid(g, scale < 0.9 || render.domElement.height < 340);
   meat.draw(dt);
   drops.count = 0;
   for (let i = debris.length - 1; i >= 0; i--) {
@@ -850,5 +816,6 @@ export function draw(g: Game, menu: boolean, dt: number) {
     drops.instanceColor!.needsUpdate = true;
   }
   for (let i = count; i < pool.length; i++) pool[i].visible = false;
+  snow(dt, render.domElement.height, reduced.matches);
   render.render(scene, cam);
 }

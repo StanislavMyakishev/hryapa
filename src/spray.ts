@@ -1,0 +1,205 @@
+import { wall, type Pt } from "./yard";
+import type { Boss } from "./sim";
+
+export const spraying = (b: Boss) =>
+  b.act === "Spray" || b.act === "Triple spray" || b.act === "Rear blast";
+export function pressure(t: number) {
+  const u = clamp((t - 0.4) / 0.57, 0, 1);
+  return 1 - u * u * (3 - 2 * u);
+}
+export function outlet(b: Boss) {
+  if (b.act === "Rear blast") {
+    const reach = 4.18 + 0.68 * clamp((b.time + 1.1) * 1.6, 0.15, 1.25);
+    return {
+      x: b.x + reach * Math.sin(b.angle),
+      y: 3.12,
+      z: b.z + reach * Math.cos(b.angle),
+    };
+  }
+  return {
+    x: b.x + 4.08 * Math.sin(b.face),
+    y: b.i === 1 ? 2.61 : 2.78,
+    z: b.z + 4.08 * Math.cos(b.face),
+  };
+}
+type Point = Pt & { y: number };
+type Packet = Point & {
+  rear: boolean;
+  vx: number;
+  vy: number;
+  vz: number;
+  r: number;
+  owner: number;
+  born: number;
+  seed: number;
+  distance: number;
+};
+type Contact = Point & {
+  rear: boolean;
+  kind: "ground" | "barn" | "player";
+  time: number;
+  seed: number;
+  angle: number;
+  r: number;
+};
+const gravity = 16;
+const clamp = (x: number, lo: number, hi: number) =>
+  Math.max(lo, Math.min(x, hi));
+
+// Intersect the swept packet with the player's vertical cylinder. Return the
+// earliest fraction of this simulation step, including an initial overlap.
+function intercept(q: Packet, p: Point, dx: number, dy: number, dz: number) {
+  const x = q.x - p.x,
+    z = q.z - p.z,
+    rr = 0.39 + q.r;
+  const a = dx * dx + dz * dz,
+    h = x * dx + z * dz,
+    disc = h * h - a * (x * x + z * z - rr * rr);
+  if (disc < 0) return Infinity;
+  const root = Math.sqrt(disc);
+  const bottom = (p.y - q.r - q.y) / (dy || 1e-10),
+    top = (p.y + 2.03 + q.r - q.y) / (dy || 1e-10);
+  const enter = Math.max(0, (-h - root) / a, Math.min(bottom, top));
+  return enter <= Math.min(1, (-h + root) / a, Math.max(bottom, top))
+    ? enter
+    : Infinity;
+}
+
+export class Spray {
+  packets: Packet[] = [];
+  contacts: Contact[] = [];
+  private nextSound = 0;
+  private serial = 0;
+  // Three distinct heaves. Aim is sampled once at release, never in flight.
+  emit(b: Boss, previous: number, now: number) {
+    const rear = b.act === "Rear blast",
+      hz = rear ? 60 : 30;
+    const index = Math.floor(b.time * hz + 1e-6);
+    if (index === Math.floor(previous * hz + 1e-6) || index > hz) return;
+    const phase = index % 11;
+    if (!rear && phase >= 9) return;
+    const origin = outlet(b);
+    const pulse = rear
+      ? pressure(b.time)
+      : Math.sin((Math.PI * (phase + 0.5)) / 9);
+    // A waning jet sputters before the last heavy drops leave the outlet.
+    if (rear && pulse < 0.29 && index % 5 !== 0 && index % 5 !== 1) return;
+    const k = index + 17 * b.i;
+    const angle =
+      b.angle +
+      (rear ? 0.022 + 0.095 * (1 - pulse) : 0.046) *
+        Math.sin(k * (rear ? 0.34 : 0.73)) +
+      0.009 * Math.sin(k * 3.1);
+    const target = clamp(
+      Math.hypot(b.aim.x - origin.x, b.aim.z - origin.z),
+      1,
+      30,
+    );
+    const speed = rear
+      ? 2.3 + 42 * pulse
+      : Math.min(22, 14 + target * 0.32) +
+        4 * pulse +
+        0.65 * Math.cos(k * 1.35);
+    // Keep the rear nozzle's pitch fixed as pressure falls. Aiming again at
+    // lower speed would lift the tail back up and artificially preserve range.
+    const flight = target / (rear ? 44.3 : speed);
+    const launch = clamp(
+      (1.22 - origin.y) / flight + gravity * flight * 0.5,
+      rear ? -23 : -15,
+      7.6,
+    );
+    const vy = Math.min(
+      (gravity * 16) / speed - (origin.y * speed) / 32,
+      rear
+        ? (launch * speed) / 44.3 -
+            3.4 * (1 - pulse) +
+            0.52 * Math.sin(k * 0.39)
+        : launch + 0.74 * Math.sin(k * 0.88),
+    );
+    this.packets.push({
+      ...origin,
+      rear,
+      owner: b.i,
+      born: now,
+      seed: this.serial++,
+      distance: 0,
+      vx: speed * Math.sin(angle),
+      vz: speed * Math.cos(angle),
+      vy,
+      r: rear
+        ? 0.09 + 0.205 * pulse + 0.052 * Math.sin(k * 0.75)
+        : 0.165 + 0.265 * pulse + 0.025 * Math.sin(k),
+    });
+  }
+  // Sample the packets at the time the player would reach an escape point.
+  threatens(p: Pt, after: number) {
+    return this.packets.some((q) => {
+      const dx = q.vx * after,
+        dz = q.vz * after,
+        d = Math.hypot(dx, dz);
+      if (d === 0 || q.distance + d > 32) return false;
+      const height = q.y + q.vy * after - gravity * after * after * 0.5;
+      return (
+        height > 0 &&
+        height < 2.03 + q.r &&
+        Math.hypot(p.x - q.x - dx, p.z - q.z - dz) < 0.98 + q.r &&
+        wall(q, dx / d, dz / d, 90, q.r * 0.65) > d
+      );
+    });
+  }
+  clear() {
+    this.packets.length = this.contacts.length = 0;
+  }
+  advance(
+    dt: number,
+    now: number,
+    p: Point,
+    hit: (rear: boolean) => void,
+    splash: (x: number, z: number) => void,
+  ) {
+    while (this.contacts.length && now - this.contacts[0].time > 1.3)
+      this.contacts.shift();
+    for (let i = this.packets.length - 1; i >= 0; i--) {
+      const q = this.packets[i],
+        dx = q.vx * dt,
+        dz = q.vz * dt,
+        dy = (q.vy - gravity * dt * 0.5) * dt;
+      const length = Math.hypot(dx, dz);
+      // Peak height stays below the lowest eave even on the longest shot.
+      const building =
+        wall(q, dx / length, dz / length, 90, q.r * 0.65) / length;
+      const floor = dy < 0 ? (q.y - 0.045) / -dy : Infinity;
+      const player = intercept(q, p, dx, dy, dz);
+      const stop = Math.min(floor, building, player);
+      const fraction = Math.min(stop, 1);
+      q.x += dx * fraction;
+      q.z += dz * fraction;
+      q.y += dy * fraction;
+      q.vy -= gravity * dt;
+      q.distance += length * fraction;
+      if (stop <= 1) {
+        const kind =
+          building === stop ? "barn" : floor === stop ? "ground" : "player";
+        this.contacts.push({
+          kind,
+          rear: q.rear,
+          x: q.x,
+          y: q.y,
+          z: q.z,
+          r: q.r,
+          angle: Math.atan2(dx, dz),
+          seed: q.seed,
+          time: now,
+        });
+        if (kind === "player") {
+          hit(q.rear);
+          if (!this.packets.length) return;
+        } else if (now >= this.nextSound) {
+          this.nextSound = now + 0.115;
+          splash(q.x, q.z);
+        }
+      }
+      if (stop <= 1 || q.distance >= 32) this.packets.splice(i, 1);
+    }
+  }
+}

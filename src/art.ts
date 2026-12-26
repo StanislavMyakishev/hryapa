@@ -1,3 +1,4 @@
+import { capGeometry, frost } from "./winter";
 import { mount } from "./rig";
 import { breadth, skull, grit, surface, grade } from "./retro";
 import * as T from "three";
@@ -131,7 +132,8 @@ export function pig(parent: T.Object3D, i: number) {
     mesh = skull(i);
   head.scale.set(0.68, 0.76, 0.61);
   head.add(mesh);
-  const features = group(head);
+  const features = group(head),
+    tilt = [0.14, -0.07, -0.19][i];
   for (const side of [-1, 1]) {
     const ear = group(features, side * 2.14, 1.87, 0.69);
     ear.rotation.z = -side * 0.84;
@@ -148,6 +150,11 @@ export function pig(parent: T.Object3D, i: number) {
           side * (breadth(Math.cos(a), i) * Math.sqrt(1 - (d * d) / 10) + 0.11),
           2.68 * Math.cos(a) + 0.1,
           d,
+        );
+        // Tuck the hair under the inclined fur brim.
+        strand.position.y = Math.min(
+          strand.position.y,
+          1.73 + strand.position.x * Math.tan(tilt),
         );
         strand.rotation.z = side * (1.15 - a * 0.74);
         const tint = j % 4 ? hair : i ? 0xb06238 : 0x442f25;
@@ -166,6 +173,26 @@ export function pig(parent: T.Object3D, i: number) {
     }
   }
   if (i === 0) ring(features, 0xf4eee2, 0, 0.425, 3.588, 0.16, 0.029);
+  const side = i === 0 ? -1 : 1,
+    cap = group(features, 0, i === 1 ? -0.22 : 0.02, 0);
+  cap.rotation.z = tilt;
+  shape(cap, capGeometry(side), 0xc20c18, 0, 0, 0, 1, 1, 1);
+  const fur = 0xfff8ec;
+  cyl(cap, fur, 0, 2.21, 0, 2.34, 0.49, 2.33);
+  for (let n = 0; n < 28; n++) {
+    const a = (2 * Math.PI * n) / 28;
+    orb(
+      cap,
+      n % 3 ? fur : 0xe9e6df,
+      2.18 * Math.cos(a),
+      2.21 + 0.047 * Math.sin(5 * a),
+      2.18 * Math.sin(a),
+      0.345,
+      0.327,
+      0.35,
+    );
+  }
+  orb(cap, fur, side * 2.42, 2.94, 0.5, 0.5, 0.51, 0.51);
   bake(features);
   const rear = group(pivot, 0, -0.25, -4.18);
   for (let k = 0; k < 6; k++)
@@ -211,7 +238,7 @@ export function farm(scene: T.Scene) {
  void main(){vec3 n=normalize(v);float h=max(0.,n.y);
  vec2 p=n.xz/(h+.12);float f=0.;
  for(int j=0;j<5;j++){f+=sin(p.x+sin(p.y*1.5))*cos(p.y+sin(p.x*.8))/float(j+1);p=mat2(1.7,-1.1,1.1,1.7)*p;}
- vec3 c=mix(vec3(.74,.725,.67),vec3(.21,.26,.29),smoothstep(.0,.8,h))+f*.052;
+ vec3 c=mix(vec3(.72,.79,.84),vec3(.17,.24,.34),smoothstep(.0,.8,h))+f*.052;
  c+=vec3(.32,.27,.19)*exp(-distance(n,normalize(vec3(-.51,.32,-1.)))*5.);
  gl_FragColor=vec4(c,1.);}`,
     }),
@@ -220,10 +247,14 @@ export function farm(scene: T.Scene) {
   sky.frustumCulled = false;
   sky.renderOrder = -100;
   scene.add(sky);
-  scene.fog = new T.FogExp2(0xb6b4a7, 0.014);
+  scene.fog = new T.FogExp2(0xb6c4d2, 0.017);
   const loader = new T.TextureLoader();
-  const tex = loader.load(new URL("./assets/textures/mud.jpg", import.meta.url).href);
-  const boards = loader.load(new URL("./assets/textures/planks.jpg", import.meta.url).href);
+  const tex = loader.load(
+    new URL("./assets/textures/mud.jpg", import.meta.url).href,
+  );
+  const boards = loader.load(
+    new URL("./assets/textures/planks.jpg", import.meta.url).href,
+  );
   for (const image of [tex, boards]) {
     image.colorSpace = T.SRGBColorSpace;
     image.wrapS = image.wrapT = T.RepeatWrapping;
@@ -271,6 +302,7 @@ export function farm(scene: T.Scene) {
       }),
     ),
   );
+  frost(ground.material);
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
   for (let j = 0; j < 4; j++) {
@@ -280,6 +312,7 @@ export function farm(scene: T.Scene) {
       off = j % 2 ? width : depth;
     for (let x = -length; x <= length; x += 2)
       box(fence, 0x553229, x, 0.87, -off, 0.23, 1.74, 0.23);
+    box(fence, 0xe0edf6, 0, 1.385, -off, length * 2, 0.081, 0.17);
     for (const y of [0.5, 1.24])
       box(fence, 0x87513a, 0, y, -off, length * 2, 0.22, 0.11);
   }
@@ -290,6 +323,7 @@ export function farm(scene: T.Scene) {
       z = r * Math.cos(a);
     if (i % 4 === 0) orb(g, 0x374136, x, 0, z, 12, 4 + rnd() * 6, 9);
     cyl(g, brown, x, 2, z, 0.36, 5);
+    tip(g, 0xb7ccd9, x, 8.29, z, 1.04, 3.36);
     for (let j = 0; j < 3; j++)
       tip(g, 0x283430, x, 3 + j * 1.86, z, 2.95 - j * 0.46, 6);
   }
@@ -389,6 +423,8 @@ export function farm(scene: T.Scene) {
   for (let j = -5; j <= 5; j++) box(barn, 0x312c26, j, 3, 4.55, 0.09, 6, 0.1);
   box(barn, 0x48212a, 0, 2.3, 4.62, 5.6, 4.6, 0.2);
   for (let s of [-1, 1]) {
+    box(barn, 0xdbe8ed, s * 3, 7.53, 0, 7.1, 0.19, 10.12).rotation.z =
+      -s * 0.46;
     box(barn, 0x303636, s * 3, 7.23, 0, 7, 0.45, 10).rotation.z = -s * 0.46;
     box(barn, ivory, 0, 2.31, 4.77, 0.23, 7, 0.18).rotation.z = s * 0.87;
     box(barn, ivory, s * 2.83, 2.4, 4.79, 0.26, 4.8, 0.18);

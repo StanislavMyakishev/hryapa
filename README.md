@@ -2,11 +2,15 @@
 
 [**Play on Cloudflare Pages**](https://triple-trouble-piglets.pages.dev/) · [Game concept](docs/concept.md) · [Assets and credits](src/assets/README.md) · [Testing](docs/testing.md)
 
+**Liquid attacks · v3.6** — Dodge the three arcing bursts. The rear jet starts at full pressure, then sputters and falls short. [Mechanics and screenshots](docs/liquid-spray.md)
+
+**Christmas update · v3.5** — Santa hats, falling snow, a frosted barn and a metal version of Jingle Bells led by pig honks. [Winter rendering](src/winter.ts) slows down snowfall when reduced motion is enabled.
+
 One revolver, three giant pigs and a barn. Close the distance to break the gold targets, then decide which special attack you want to face in the last round. Each kill makes the survivors angrier. The final pig needs a precise shot at the pulsing red target.
 
 A single-player WebGL 2 shooter for desktop and landscape phones. Contains graphic gore, loud gunfire and animal screams.
 
-![The farm during a high jump](previews/fight.png)
+![The Christmas farm](previews/christmas.png)
 
 ## Controls
 
@@ -21,7 +25,7 @@ A single-player WebGL 2 shooter for desktop and landscape phones. Contains graph
 
 Black blood means you are outside damage range. Get within ten units of a boss's center. Back away when a pig starts rolling. Use the barn against lasers and spray. Jump over the rising dirt when Nastya lands.
 
-[Open the phone QR code](previews/play-qr.png) · [Mobile screenshot](previews/phone.png)
+[Open the phone QR code](previews/play-qr.png) · [Mobile screenshot](previews/christmas-mobile.png)
 
 ## Run locally
 
@@ -43,7 +47,7 @@ npx playwright install chromium webkit
 npm run test:all
 ```
 
-The runner builds both versions, runs 26 simulation and physics cases, opens the game in browsers and checks controls, attacks, audio playback and replay. It starts and closes its own local servers. See [the test guide](docs/testing.md) for individual commands, capture paths and physical phone checks.
+The runner builds both versions, runs 34 simulation and physics cases, opens the game in browsers and checks controls, attacks, audio playback and replay. It starts and closes its own local servers. See [the test guide](docs/testing.md) for individual commands, capture paths and physical phone checks.
 
 ## Project map
 

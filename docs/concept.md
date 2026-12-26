@@ -35,6 +35,10 @@ The supplied concept showed three human faces on pig bodies, a first-person revo
 
 </details>
 
+## Seasonal releases
+
+The Christmas build adds fitted Santa hats, drifting snow and a rendition of Jingle Bells with the lead notes played on sampled pig honks. The [liquid update](liquid-spray.md) gives vomit a travel time and makes the rear jet lose pressure near the end. The attacks share gravity and cover rules while keeping distinct silhouettes and sounds.
+
 ## Comparison checklist
 
 For a reference review, capture the same action from a stationary camera and a moving player. Note the wind-up, release, travel, recovery and available escape route. Record observed timings separately from this game's tuning.

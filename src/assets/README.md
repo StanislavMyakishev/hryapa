@@ -11,7 +11,8 @@ Vite resolves these assets at build time. The hosted build emits hashed filename
 | [audio/hog.mp3](audio/hog.mp3) | Pig vocalizations sampled at different offsets and pitches for attacks and hits. |
 | [audio/howl.mp3](audio/howl.mp3) | Death cry edited from squeals and additional boar calls. |
 | [audio/revolver.mp3](audio/revolver.mp3) | Trimmed revolver report with outdoor reflections. |
-| [audio/stampede.mp3](audio/stampede.mp3) | Original 30-second metal loop with rhythmic pig calls, crossfaded at the seam. |
+| [audio/pig-bells.mp3](audio/pig-bells.mp3) | Christmas battle loop. The [public-domain chorus](https://www.loc.gov/item/2023838067/) is played by pitched pig honks, doubled an octave higher on the second pass. |
+| [audio/stampede.mp3](audio/stampede.mp3) | Previous 30-second metal loop with rhythmic pig calls, crossfaded at the seam. |
 
 The recordings and music use OpenAI Sound. [Web Audio](../audio.ts) adds the mechanical, impact and movement layers. [Third-party notices](../../public/NOTICE.txt) ship with both builds. The typography uses Jersey 10. License terms for individual dependencies and media are separate.
 

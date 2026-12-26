@@ -1,3 +1,4 @@
+import { Spray, spraying } from "./spray";
 import {
   type Pt,
   width,
@@ -121,27 +122,15 @@ function move(o: Pt, dx: number, dz: number, r: number) {
   if (!ok()) o.z = z;
 }
 export function beam(b: Boss, side: number) {
-  const laser = b.act === "Laser eyes",
-    a =
-      b.angle +
-      (laser
-        ? clamp(b.time / (b.level ? 1.32 : 1.7), 0, 1) *
-            (b.level ? 1.7 : 1.18) -
-          (b.level ? 0.85 : 0.59)
-        : 0);
-  const o = offset(
-    offset(
-      b,
-      b.act === "Rear blast" ? b.angle : b.face,
-      laser ? 4.02 : b.act === "Rear blast" ? 4.86 : 4.03,
-    ),
-    b.face + Math.PI / 2,
-    side * 0.61,
-  );
-  const len = wall(o, Math.sin(a), Math.cos(a), laser ? 48 : 32);
+  const sweep = b.level ? 1.7 : 1.18;
+  const a =
+    b.angle + (clamp(b.time / (b.level ? 1.32 : 1.7), 0, 1) - 0.5) * sweep;
+  const o = offset(offset(b, b.face, 4.02), b.face + Math.PI / 2, side * 0.61);
+  const len = wall(o, Math.sin(a), Math.cos(a), 48);
   return { o, a, len, end: offset(o, a, len) };
 }
 export class Game {
+  spray = new Spray();
   p = player();
   bs = [0, 1, 2].map(boss);
   input = controls();
@@ -163,6 +152,7 @@ export class Game {
       if (weak && b.time >= 0) {
         b.dead = 0.001;
         this.phase = "won";
+        this.spray.clear();
         this.pools = [];
         this.event("gib", b.x, 3 + b.lift, b.z, b.i);
         this.event("win");
@@ -271,14 +261,15 @@ export class Game {
     );
     if (victim && !far) this.damage(victim, 10, weak);
   }
-  hurt(n: number) {
+  hurt(n: number, source = "ouch") {
     const p = this.p;
     if (p.ifr > 0 || this.phase !== "fight") return;
     p.hp = Math.max(0, p.hp - n);
     p.ifr = 0.72;
-    this.event("ouch");
+    this.event(source);
     if (!p.hp) {
       this.phase = "lost";
+      this.spray.clear();
       this.event("lose");
     }
   }
@@ -371,9 +362,16 @@ export class Game {
           break;
         }
         if (j >= 4) {
+          if (this.spray.threatens(q, j / 8.8)) continue;
           const angle = Math.atan2(q.x - b.x, q.z - b.z);
           const behind = wall(b, Math.sin(angle), Math.cos(angle)) < dist(q, b);
           const delta = Math.atan2(p.x - b.x, p.z - b.z) - angle;
+          if (
+            !behind &&
+            (act === "Spray" || act === "Rear blast") &&
+            Math.abs(Math.sin(delta)) * dist(b, q) < 1.9
+          )
+            continue;
           if (act === "Laser eyes" && !behind && Math.sin(delta) > 0.28)
             continue;
           if (act === "Acid rain" && Math.abs(Math.cos(yaw - angle)) < 0.6)
@@ -496,7 +494,7 @@ export class Game {
         (!hidden && b.act !== "Roll" && (!jump || b.time < -jumpMotion.air));
       const wanted = canAim ? clamp(delta * 4, -limit, limit) : 0;
       b.yawSpeed += clamp(wanted - b.yawSpeed, -dt * 3.1, dt * 3.1);
-      if (canAim) b.face += b.yawSpeed * dt;
+      if (canAim && !(spraying(b) && b.time >= 0)) b.face += b.yawSpeed * dt;
       b.angle = b.face + (rear ? Math.PI : 0);
       if (b.time < 0 && !hidden && b.act === "Acid rain") {
         b.aim = offset(b, b.face, d);
@@ -566,7 +564,10 @@ export class Game {
           if (
             (act === "Laser eyes" ||
               act === "Acid rain" ||
-              this.pools.length > 0) &&
+              act === "Spray" ||
+              act === "Rear blast" ||
+              this.pools.length > 0 ||
+              this.spray.packets.length > 0) &&
             !this.hasExit(b, act) &&
             this.t - this.next < 2
           ) {
@@ -596,7 +597,10 @@ export class Game {
         this.impact = { time: this.t, distance: dist(p, b) };
       if (prev < 0) this.event("release " + b.act, b.x, b.i, b.z);
       if (b.act === "Roll") end = rollTime;
-      else if (b.act === "Shockwave") {
+      else if (spraying(b)) {
+        if (prev < 0) b.aim = { x: p.x, z: p.z };
+        this.spray.emit(b, prev, this.t);
+      } else if (b.act === "Shockwave") {
         end = b.level ? 3.5 : 2.4;
         for (const lag of waveLags(b.level))
           if (
@@ -615,10 +619,9 @@ export class Game {
             const life = b.level ? 6 : 3.4;
             this.pools.push({ ...path.impact, life, max: life, owner: b.i });
           }
-      } else {
-        const laser = b.act === "Laser eyes";
-        if (laser) end = b.level ? 1.32 : 1.7;
-        for (const side of laser ? [-1, 1] : [0]) {
+      } else if (b.act === "Laser eyes") {
+        end = b.level ? 1.32 : 1.7;
+        for (const side of [-1, 1]) {
           const { o, a, len } = beam(b, side),
             x = p.x - o.x,
             z = p.z - o.z,
@@ -627,9 +630,9 @@ export class Game {
             !hidden &&
             r >= 0 &&
             r < len &&
-            Math.abs(x * Math.cos(a) - z * Math.sin(a)) < (laser ? 0.6 : 1.27)
+            Math.abs(x * Math.cos(a) - z * Math.sin(a)) < 0.6
           )
-            this.hurt(laser ? 13 : b.act === "Rear blast" ? 15 : 10);
+            this.hurt(13);
         }
       }
       if (t > end) {
@@ -637,6 +640,14 @@ export class Game {
         b.wait = (b.level === 2 ? 0.55 : 1.45) + b.i * 0.23;
       }
     }
+    if (this.phase === "fight")
+      this.spray.advance(
+        dt,
+        this.t,
+        p,
+        (rear) => this.hurt(rear ? 15 : 10, rear ? "soiled" : "drenched"),
+        (x, z) => this.event("splash", x, 0, z),
+      );
     this.pools = this.pools.filter((q) => (q.life -= dt) > 0);
     if (!p.y && this.pools.some((q) => dist(q, p) < 2.05)) this.hurt(8);
   }
