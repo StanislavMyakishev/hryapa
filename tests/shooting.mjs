@@ -20,10 +20,26 @@ try {
         for (const f of callbacks) f(now);
       }
     };
-    window.samples = [];
+    // The test clock can advance four seconds before the browser finishes
+    // decoding the revolver. Track the actual clip through Web Audio.
+    const bytes = Response.prototype.arrayBuffer;
+    const decode = AudioContext.prototype.decodeAudioData;
+    let revolver;
+    Response.prototype.arrayBuffer = async function () {
+      const data = await bytes.call(this);
+      if (/\/revolver(?:-[^/]+)?\.mp3$/.test(this.url)) revolver = data;
+      return data;
+    };
+    AudioContext.prototype.decodeAudioData = async function (data) {
+      const clip = await decode.call(this, data);
+      if (data === revolver) window.revolver = clip;
+      return clip;
+    };
+    window.shots = [];
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
-      window.samples.push(this.buffer.duration);
+      if (this.buffer === window.revolver)
+        window.shots.push(this.buffer.duration);
       return start.apply(this, args);
     };
     const make = AudioContext.prototype.createDynamicsCompressor;
@@ -54,6 +70,10 @@ try {
   await p.evaluate(() => window.advance(26));
   await p.keyboard.up("w");
   await p.evaluate(() => window.advance(14));
+  await p.waitForFunction(() => !!window.revolver, null, {
+    polling: 50,
+    timeout: 30000,
+  });
   await p.evaluate(() => {
     window.recorder.start();
     const target = document.querySelector("canvas");
@@ -67,8 +87,9 @@ try {
   await p.screenshot({ path: "/tmp/impact33.png" });
   await p.evaluate(() => window.advance(6));
   await p.screenshot({ path: "/tmp/drip.png" });
-  const samples = await p.evaluate(() => window.samples);
-  assert(samples.some((d) => d > 1.3 && d < 1.5));
+  const shots = await p.evaluate(() => window.shots);
+  assert.equal(shots.length, 1);
+  assert(shots[0] > 1.3 && shots[0] < 1.5);
   assert.deepEqual(errors, []);
   const bytes = await p.evaluate(() => {
     window.recorder.stop();
