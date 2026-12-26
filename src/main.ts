@@ -8,6 +8,7 @@ import {
   sound,
 } from "./audio";
 import { hud } from "./hud";
+import { setupFullscreen } from "./fullscreen";
 import type { Edition } from "./edition";
 import { slotRules } from "./slots";
 import { Game, clamp, controls, range } from "./sim";
@@ -128,6 +129,7 @@ function mode(s: Screen) {
   }
   state = s;
   document.body.dataset.state = s;
+  $("screen-note").hidden = true;
   clear();
   $("shade").style.boxShadow = "";
   $("panel").hidden = s === "menu" || s === "play";
@@ -191,6 +193,7 @@ function selectEdition(next: Edition) {
   document.body.dataset.edition = next;
   setEdition(next);
 }
+setupFullscreen();
 selectEdition(edition);
 for (const [id, next] of [
   ["start", "winter"],

@@ -6,7 +6,18 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <title>Triple Trouble · Three Piglets</title>
+    <title>Triple Trouble</title>
+    <meta name="theme-color" content="#160f09" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <meta name="apple-mobile-web-app-title" content="Triple Trouble" />
+    <link rel="icon" type="image/svg+xml" href="/snout.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/snout-180.png" />
+    <link rel="manifest" href="/game.webmanifest" />
   </head>
   <body data-state="menu">
     <div id="shade"></div>
@@ -135,18 +146,39 @@
         ><button id="reload">RELOAD</button>
       </div>
     </div>
-    <button id="sound" aria-label="Toggle sound">
-      <svg viewBox="0 0 24 24">
-        <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" />
-        <path
-          id="wav"
-          d="M15 8q4 4 0 8M18 5q7 7 0 14"
-          stroke="currentColor"
+    <div id="options">
+      <button
+        id="fullscreen"
+        type="button"
+        aria-label="Enter fullscreen"
+        aria-pressed="false"
+        tabindex="-1"
+      >
+        <svg
+          viewBox="0 0 24 24"
           fill="none"
-          stroke-width="2"
-        />
-      </svg>
-    </button>
+          stroke="currentColor"
+          stroke-width="2.4"
+          aria-hidden="true"
+        >
+          <path class="expand" d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6" />
+          <path class="shrink" d="M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6" />
+        </svg>
+      </button>
+      <button id="sound" aria-label="Toggle sound">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" />
+          <path
+            id="wav"
+            d="M15 8q4 4 0 8M18 5q7 7 0 14"
+            stroke="currentColor"
+            fill="none"
+            stroke-width="2"
+          />
+        </svg>
+      </button>
+      <div id="screen-note" role="status" hidden></div>
+    </div>
     <div id="panel" hidden>
       <section>
         <h2></h2>

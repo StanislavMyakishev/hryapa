@@ -10,6 +10,8 @@ Vite resolves these assets at build time. The hosted build emits hashed filename
 | [textures/planks.jpg](textures/planks.jpg) | Barn siding from [Poly Haven Weathered Planks](https://polyhaven.com/a/weathered_planks), CC0. |
 | [audio/hog.mp3](audio/hog.mp3) | Pig vocalizations sampled at different offsets and pitches for attacks and hits. |
 | [audio/howl.mp3](audio/howl.mp3) | Death cry edited from squeals and additional boar calls. |
+| [audio/hryapa-cry.mp3](audio/hryapa-cry.mp3) | Spoken line from the supplied Hryapa-2 build, played on boss death in Classic only. |
+| [snout.svg](../../public/snout.svg) | Supplied Hryapa-2 icon. The PNG exports in `public/` cover Apple touch icons and Android home screen sizes. |
 | [audio/revolver.mp3](audio/revolver.mp3) | Trimmed revolver report with outdoor reflections. |
 | [audio/pig-bells.mp3](audio/pig-bells.mp3) | Christmas battle loop. The [public-domain chorus](https://www.loc.gov/item/2023838067/) is played by pitched pig honks, doubled an octave higher on the second pass. |
 | [audio/stampede.mp3](audio/stampede.mp3) | Previous 30-second metal loop with rhythmic pig calls, crossfaded at the seam. |

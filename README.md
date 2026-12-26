@@ -27,6 +27,9 @@ A single-player WebGL 2 shooter for desktop and landscape phones. Contains graph
 | Jump | Space | Jump |
 | Spin at the machine | E | SPIN |
 | Pause | P or Escape | Pause button |
+| Fullscreen | Click the icon in the menu or on pause | Tap the same icon |
+
+For landscape play from the home screen, add **Triple Trouble** from your phone’s browser. On iPhone, use **Share → Add to Home Screen** in Safari and launch the game from the pig icon.
 
 Collect three coins and face the machine left of the barn doors. Jump for coins with blue arrows. Hearts restore up to 40 HP, lightning doubles damage for 10 seconds, and a mixed row pays nothing. The fight continues while the reels turn.
 

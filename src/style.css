@@ -57,7 +57,11 @@ body > canvas,
 }
 body:not([data-state="menu"]) #menu,
 body:not([data-state="play"]) #hud,
-[data-state="play"] #sound,
+[data-state="play"] #options,
+body:not([data-state="menu"], [data-state="pause"]) #fullscreen,
+body:not([data-state="menu"], [data-state="pause"]) #screen-note,
+#fullscreen[aria-pressed="false"] .shrink,
+#fullscreen[aria-pressed="true"] .expand,
 [hidden],
 #rotate,
 #touch {
@@ -201,11 +205,19 @@ small {
 #how {
   padding: 0.1em 0.6em;
 }
-#sound,
+#options,
 #pause {
   position: absolute;
   right: max(2.4vw, env(safe-area-inset-right));
   top: max(3.3vh, env(safe-area-inset-top));
+}
+#options {
+  z-index: 1;
+  display: flex;
+  gap: 9px;
+}
+#options button,
+#pause {
   border: 2px solid #aca38b;
   background: #16120fc2;
   width: 46px;
@@ -214,11 +226,21 @@ small {
   display: grid;
   place-items: center;
 }
-#sound {
-  z-index: 1;
-}
-#sound svg {
+#options svg {
   width: 26px;
+}
+#screen-note {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(330px, 85vw);
+  background: #160f09f5;
+  border: 2px solid #967a44;
+  padding: 12px;
+  font:
+    600 15px/1.35 system-ui,
+    sans-serif;
+  pointer-events: none;
 }
 #tag,
 small {
@@ -429,13 +451,15 @@ h2 {
   }
 }
 
-@media (max-height: 540px) {
-  #sound,
+@media (max-height: 540px), (max-width: 760px) {
+  #options button,
   #pause {
     width: 36px;
     height: 36px;
     padding: 4px;
   }
+}
+@media (max-height: 540px) {
   section {
     padding: 1vh 3vw;
   }
@@ -444,6 +468,12 @@ h2 {
   }
   #back {
     margin-top: 1vh;
+  }
+}
+@media (max-aspect-ratio: 3/2), (max-width: 680px) {
+  #fullscreen {
+    position: fixed;
+    left: max(2.4vw, env(safe-area-inset-left));
   }
 }
 @media (max-aspect-ratio: 5/4) {

@@ -18,14 +18,14 @@ Run `npm run build` first for the offline and production tests. For checks marke
 | --- | --- | --- |
 | `npm run typecheck` | TypeScript | Source types and module paths |
 | `npm test` | [Simulation](../tests/sim.spec.ts), [slots](../tests/slots.spec.ts), [weapon](../tests/weapon.spec.ts) and [music](../tests/music.spec.ts) | Coin routes, payouts, hand stages, sight clearance, music transitions and cleanup. All six kill orders, armor, range, reload, ordinary play, defeat, reset, jumping, turning, suction, acid, cover and debris collisions |
-| `npm run test:e2e` | [Offline desktop and touch preview](../tests/browser.spec.ts) | Start, move, fire, zoom, pause, resume and return to menu |
+| `npm run test:e2e` | [Offline desktop and touch preview](../tests/browser.spec.ts) | Title, fullscreen by icon, mobile manifest and icons, start, move, fire, zoom, pause, resume and return to menu |
 | `node tests/sky.mjs` | Offline | Count black pixels in the sky near the fence. Inspect `sky.png` on failure. |
 | `node tests/webkit.mjs` | Preview | Rapid taps, firing, viewport scale and pause in mobile WebKit |
 | `node tests/shooting.mjs` | Preview | One click spends one round and plays the revolver sample. Review `shot.webm`, `shot.png`, `impact33.png` and `drip.png`. |
 | `node tests/poses.mjs` | Preview | Jump, landing, roll and shockwave cues. Inspect `jump.png`, `impact.png`, `roll.png`, `wave.png` and their mobile counterparts. |
 | `node tests/check.mjs` | Preview | Capture `title.png` and `fight.png` for visual review. This is a capture tool. |
 | `node tests/christmas.mjs` | Preview | Check the seasonal title capture and one 32-second pig-honk music loop. |
-| `node tests/editions.mjs` | Dev only | Desktop and touch Classic launch, music and snow isolation, coin pickup, E and SPIN controls, pause, healing, lightning and restart in Winter. Inspect `/tmp/hryapa-*.png`. |
+| `node tests/editions.mjs` | Dev only | Desktop and touch Classic launch, music and snow isolation, coin pickup, E and SPIN controls, pause, healing, lightning, a single voice line for simultaneous kills and silence from that voice after restarting in Winter. Inspect `/tmp/hryapa-*.png`. |
 | `node tests/roll.mjs` | Dev only | Measure hoof and body clearance, knee movement and reset. Inspect front and side captures in `/tmp/roll37-*.png`. |
 | `node tests/liquid.mjs` | Dev only | Capture the triple spray and compare jet speed at full pressure and cutoff. Inspect `spray-front.png`, `spray-side.png`, `spray-floor.png`, `rear-pressure.png`, `rear-tail.png` and `rear-runoff.png`. |
 | `node tests/death.mjs` | Dev only | Three cries, 36 pieces per kill, delayed victory, clean replay and one music loop. Inspect `burst34.png`, `settled34.png` and `death34.webm`. |

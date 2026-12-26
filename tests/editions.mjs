@@ -40,9 +40,25 @@ try {
         }
       };
       window.songs = [];
+      window.lines = [];
+      // Follow the voice clip through decoding, independently of MP3 padding.
+      const bytes = Response.prototype.arrayBuffer;
+      const decode = AudioContext.prototype.decodeAudioData;
+      let voiceBytes;
+      Response.prototype.arrayBuffer = async function () {
+        const data = await bytes.call(this);
+        if (this.url.includes("hryapa-cry")) voiceBytes = data;
+        return data;
+      };
+      AudioContext.prototype.decodeAudioData = async function (data) {
+        const clip = await decode.call(this, data);
+        if (data === voiceBytes) window.voiceClip = clip;
+        return clip;
+      };
       const start = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function (...args) {
         if (this.buffer.duration > 20) songs.push(this);
+        if (this.buffer === window.voiceClip) lines.push(this);
         return start.apply(this, args);
       };
     });
@@ -154,6 +170,12 @@ try {
       "2× DMG · 10s",
     );
     await capture("power");
+    await wait(() => !!window.voiceClip);
+    await page.evaluate(() => {
+      game.damage(game.bs[0], 160);
+      game.damage(game.bs[1], 160);
+    });
+    assert.equal(await page.evaluate(() => lines.length), 1);
     await page.keyboard.press("p");
     await page.evaluate(() => {
       document.getElementById("back").click();
@@ -165,6 +187,12 @@ try {
     assert.equal(await page.locator("#coins").textContent(), "0 / 3");
     assert.equal(await page.locator("#hp").textContent(), "100");
     assert(await page.locator("#boost-time").isHidden());
+    await page.evaluate(() => game.damage(game.bs[1], 160));
+    assert.equal(
+      await page.evaluate(() => lines.length),
+      1,
+      "Classic voice leaked into Winter",
+    );
     assert.deepEqual(errors, []);
     console.log(
       mobile ? "Touch" : "Desktop",
