@@ -37,11 +37,14 @@ export function snowfall(scene: T.Group) {
   );
   flakes.frustumCulled = false;
   scene.add(flakes);
-  return (dt: number, height: number, reduced: boolean) => {
+  return (dt: number, height: number, reduced: boolean, rage = 0) => {
     if (!scene.visible) return;
-    uniforms.time.value += dt * (reduced ? 0.35 : 1);
+    uniforms.time.value += dt * (reduced ? 0.35 : 1 + rage * 0.55);
     uniforms.resolution.value = height;
-    geometry.setDrawRange(0, reduced ? 950 : height < 330 ? 2650 : 4200);
+    geometry.setDrawRange(
+      0,
+      reduced ? 950 : Math.min(4200, (height < 330 ? 1800 : 2600) + rage * 700),
+    );
   };
 }
 

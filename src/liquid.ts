@@ -61,9 +61,9 @@ export function liquid(
     }
     const last: ((typeof g.spray.packets)[number] | undefined)[] = [];
     for (const q of g.spray.packets) {
-      const olive = q.rear ? 0x784018 : 0x999418,
-        foam = q.rear ? 0xc68538 : 0xd3c741,
-        sludge = q.rear ? 0x411d0b : 0x68600c;
+      const olive = q.rear ? 0x784018 : g.night ? 0xd4b259 : 0x999418,
+        foam = q.rear ? 0xc68538 : g.night ? 0xffefb8 : 0xd3c741,
+        sludge = q.rear ? 0x411d0b : g.night ? 0x853411 : 0x68600c;
       const age = g.t - q.born,
         k = q.seed,
         r = q.r * (1 - 0.23 * age);
@@ -143,9 +143,9 @@ export function liquid(
       );
     }
     for (const q of g.spray.contacts) {
-      const olive = q.rear ? 0x784018 : 0x999418,
-        foam = q.rear ? 0xc68538 : 0xd3c741,
-        sludge = q.rear ? 0x411d0b : 0x68600c;
+      const olive = q.rear ? 0x784018 : g.night ? 0xd4b259 : 0x999418,
+        foam = q.rear ? 0xc68538 : g.night ? 0xffefb8 : 0xd3c741,
+        sludge = q.rear ? 0x411d0b : g.night ? 0x853411 : 0x68600c;
       const age = g.t - q.time;
       if (q.kind === "player") continue;
       const wall = q.kind === "barn",

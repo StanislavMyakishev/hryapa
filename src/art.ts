@@ -148,8 +148,8 @@ export function farm(scene: T.Scene) {
  void main(){vec3 n=normalize(v);float h=max(0.,n.y);
  vec2 p=n.xz/(h+.12);float f=0.;
  for(int j=0;j<5;j++){f+=sin(p.x+sin(p.y*1.5))*cos(p.y+sin(p.x*.8))/float(j+1);p=mat2(1.7,-1.1,1.1,1.7)*p;}
- vec3 horizon=mix(vec3(.74,.725,.67),vec3(.72,.79,.84),winter);
- vec3 zenith=mix(vec3(.21,.26,.29),vec3(.17,.24,.34),winter);
+ vec3 horizon=mix(vec3(.74,.725,.67),vec3(.47,.52,.62),winter);
+ vec3 zenith=mix(vec3(.21,.26,.29),vec3(.04,.07,.17),winter);
  vec3 c=mix(horizon,zenith,smoothstep(.0,.8,h))+f*.052;
  c+=vec3(.32,.27,.19)*exp(-distance(n,normalize(vec3(-.51,.32,-1.)))*5.);
  gl_FragColor=vec4(c,1.);}`,
@@ -387,6 +387,8 @@ export function farm(scene: T.Scene) {
   cover.add(snowFence);
   function setWinter(enabled: boolean) {
     winter.value = Number(enabled);
+    sun.color.setHex(enabled ? 0xdbcac6 : 0xfff0d7);
+    sun.intensity = enabled ? 1.17 : 1.92;
     fog.color.setHex(enabled ? 0xb6c4d2 : 0xb6b4a7);
     fog.density = enabled ? 0.017 : 0.014;
     snowCover.visible = snowFence.visible = enabled;

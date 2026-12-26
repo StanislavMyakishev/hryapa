@@ -73,6 +73,12 @@ for (const touch of [false, true])
       await page.locator("#ok").click();
       await expect(page.locator("#ammo")).toHaveText("6 / 6");
       await expect(fullscreen).toBeHidden();
+      const arsenal = page.locator("#arsenal");
+      if (touch) await arsenal.tap();
+      else await page.keyboard.press("2");
+      await expect(arsenal).toContainText("CANDY");
+      await page.keyboard.press("1");
+      await expect(arsenal).toContainText("REVOLVER");
       if (touch) await page.locator("#smoke").tap();
       else await page.keyboard.press("c");
       await expect(page.locator("#ember")).toBeVisible();
@@ -131,6 +137,7 @@ for (const touch of [false, true])
         "data-edition",
         "classic",
       );
+      await expect(arsenal).toBeHidden();
       await expect(page.locator("#ember")).toBeHidden();
       await expect(page.locator("#coins")).toHaveText("0 / 3");
       await expect(page.locator("#ammo")).toHaveText("6 / 6");

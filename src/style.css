@@ -546,3 +546,31 @@ h2 {
     height: 40px;
   }
 }
+#arsenal {
+  position: absolute;
+  right: max(2.4vw, env(safe-area-inset-right));
+  top: calc(max(3.3vh, env(safe-area-inset-top)) + 108px);
+  background: #20140de6;
+  color: var(--gold);
+  font-size: clamp(16px, 3.8vh, 22px);
+  border: 2px solid #977655;
+  padding: 5px 10px;
+  min-height: 40px;
+}
+@media (max-height: 540px), (max-width: 760px) {
+  #arsenal {
+    top: calc(max(3.3vh, env(safe-area-inset-top)) + 87px);
+  }
+}
+[data-edition="classic"] .violent {
+  display: none;
+}
+.violent {
+  color: #ffcb6e;
+}
+@media (max-aspect-ratio: 17/10) {
+  .eyebrow:has(.violent) {
+    font-size: min(3.9vh, 2.1vw);
+    letter-spacing: 0.13em;
+  }
+}

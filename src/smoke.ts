@@ -11,10 +11,36 @@ export function drawSmoke(g: Game) {
     wet = g.t - g.wetAt;
   const lit = Number.isFinite(age);
   if (btn.dataset.lit !== String(lit)) btn.dataset.lit = String(lit);
-  const hide = g.phase !== "fight" || (!lit && wet > 0.62);
+  const winter = !!g.night;
+  const hide = g.phase !== "fight" || (!winter && !lit && wet > 0.62);
   if (canvas.hidden !== hide) canvas.hidden = hide;
   if (canvas.hidden) return;
   ctx.clearRect(0, 0, 160, 128);
+  if (winter) {
+    const t = g.t % 4;
+    if (t < 1.6)
+      for (let j = 0; j < 20; j++) {
+        const a = t - j * 0.035;
+        if (a < 0) continue;
+        ctx.globalAlpha = Math.max(0, 0.15 * (1 - a / 1.6));
+        const r = 4 + Math.floor(a * 10);
+        block(
+          "#e2e8eb",
+          145 - 38 * a + Math.sin(j) * a * 7,
+          122 - 42 * a + Math.sin(j * 4) * 6,
+          r,
+          r,
+        );
+      }
+    ctx.globalAlpha = 1;
+    if (!lit && wet > 0.62) return;
+    if (age < 0.56) {
+      const y = 95 + Math.max(0, age - 0.31) * 155;
+      block("#8a0f16", 25, y, 29, 39);
+      block("#eee3be", 25, y + 8, 29, 13);
+      for (let j = 0; j < 4; j++) block("#b32521", 28 + 6 * j, y + 11, 3, 7);
+    }
+  }
   const puff = lit
     ? Math.pow(Math.max(0, Math.cos(((age % 4.6) - 1.1) * 1.366)), 5)
     : 0;
@@ -66,6 +92,9 @@ export function drawSmoke(g: Game) {
         1,
       );
   }
+  if (winter && lit)
+    for (let i = 0; i < Math.min(17, age); i++)
+      block("#f6f7ff", 8 + i * 3, -6 - Math.sin(i * 9), 4, 2);
   ctx.restore();
   if (lit && age < 0.68) {
     const dy = 65 * Math.max(0, 1 - age * 9, (age - 0.44) * 4.5);
