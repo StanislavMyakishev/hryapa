@@ -70,10 +70,29 @@ for (const touch of [false, true])
       await expect(page.locator("#info")).toContainText(
         touch ? "tap SPIN" : "press E",
       );
-      await page.locator("#ok").click();
-      await expect(page.locator("#ammo")).toHaveText("6 / 6");
-      await expect(fullscreen).toBeHidden();
       const arsenal = page.locator("#arsenal");
+      const expectFight = async (edition: "winter" | "classic") => {
+        await expect(page.locator("body")).toHaveAttribute(
+          "data-edition",
+          edition,
+        );
+        await expect(page.locator("#ammo")).toHaveText("6 / 6");
+        await expect(page.locator("#hud")).toHaveAttribute(
+          "data-phase",
+          "fight",
+        );
+        await expect(page.locator("#leftAlive:visible")).toHaveText("PIGS 3");
+        if (edition === "winter") {
+          await expect(arsenal).toBeVisible();
+          await expect(arsenal).toContainText("REVOLVER");
+        } else await expect(arsenal).toBeHidden();
+        await expect(page.locator("#ember")).toBeVisible({
+          visible: edition === "winter",
+        });
+      };
+      await page.locator("#ok").click();
+      await expectFight("winter");
+      await expect(fullscreen).toBeHidden();
       if (touch) await arsenal.tap();
       else await page.keyboard.press("2");
       await expect(arsenal).toContainText("CANDY");
@@ -133,14 +152,8 @@ for (const touch of [false, true])
       const classic = page.getByRole("button", { name: "Classic" });
       if (touch) await classic.tap();
       else await classic.click();
-      await expect(page.locator("body")).toHaveAttribute(
-        "data-edition",
-        "classic",
-      );
-      await expect(arsenal).toBeHidden();
-      await expect(page.locator("#ember")).toBeHidden();
+      await expectFight("classic");
       await expect(page.locator("#coins")).toHaveText("0 / 3");
-      await expect(page.locator("#ammo")).toHaveText("6 / 6");
       expect(errors).toEqual([]);
       await page.close();
     },

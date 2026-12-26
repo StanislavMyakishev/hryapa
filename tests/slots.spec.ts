@@ -70,6 +70,10 @@ test("raised coins require jumping and a cleared zone before respawning", () => 
   expect(q.coins[6].cool).toBeGreaterThan(0);
   advance(q, player(), 130);
   expect(q.coins[6]).toMatchObject({ cool: 0, high: true });
+  expect(q.start(atMachine(), () => {})).toBe(true);
+  expect(q.wallet).toBe(4);
+  expect(q.collected).toBe(7);
+  expect(new HogSlots().collected).toBe(0);
 });
 
 test("spin checks wallet, proximity, orientation and cannot double-charge", () => {

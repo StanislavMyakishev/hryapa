@@ -3,8 +3,15 @@ import { rollPose, rollTime } from "./roll";
 export { rollTime } from "./roll";
 import { Spray, spraying } from "./spray";
 import { HogSlots, type SlotEmitter } from "./slots";
+import type { Edition } from "./edition";
+import { Departure, rideTiming } from "./departure";
 import {
   type Pt,
+  barnBlocked,
+  local,
+  barn,
+  photoSpot,
+  world,
   width,
   depth,
   inside,
@@ -15,6 +22,9 @@ import {
 } from "./yard";
 export { type Pt, wall, width, depth } from "./yard";
 export const range = 14;
+export const reveal = { start: 0.4, open: 2.65, end: 4.3 };
+export const keepDuration = 3.8;
+const photo = world(photoSpot.x, photoSpot.z);
 export const reloadTime = 1.28;
 export const jumpMotion = { rise: 14.5, air: 2.38, crouch: 0.56 };
 export const waveSpeed = 15;
@@ -116,8 +126,14 @@ export const offset = (o: Pt, a: number, d: number) => ({
   x: o.x + Math.sin(a) * d,
   z: o.z + Math.cos(a) * d,
 });
-export function move(o: Pt, dx: number, dz: number, r: number) {
-  const ok = () => !inside(o, r);
+export function move(
+  o: Pt,
+  dx: number,
+  dz: number,
+  r: number,
+  exploring?: Edition,
+) {
+  const ok = () => (exploring ? !barnBlocked(o, r, exploring) : !inside(o, r));
   const x = o.x,
     z = o.z;
   o.x = clamp(x + dx, -width + r, width - r);
@@ -135,11 +151,12 @@ export function beam(b: Boss, side: number) {
 }
 export class Game {
   night?: Night;
-  constructor(winter = false) {
-    if (winter) this.night = new Night();
+  constructor(readonly edition: Edition = "classic") {
+    if (edition === "winter") this.night = new Night();
   }
   travel(o: Pt, x: number, z: number, r: number, dt: number) {
-    if (this.night && dt > 0) this.night.motion(o, x, z, dt, r);
+    if (this.phase === "explore") move(o, x, z, r, this.edition);
+    else if (this.night && dt > 0) this.night.motion(o, x, z, dt, r);
     else move(o, x, z, r);
   }
   spray = new Spray();
@@ -149,9 +166,23 @@ export class Game {
   p = player();
   bs = [0, 1, 2].map(boss);
   input = controls();
+  shotsFired = 0;
   t = 0;
   outro = 0;
-  phase = "fight";
+  phase:
+    | "fight"
+    | "won"
+    | "lost"
+    | "reveal"
+    | "explore"
+    | "photo"
+    | "keep"
+    | "ride"
+    | "complete" = "fight";
+  barnTime = 0;
+  photoTaken = false;
+  keepTime = 0;
+  ride: Departure | null = null;
   litAt = -Infinity;
   wetAt = -Infinity;
   smoke() {
@@ -177,6 +208,51 @@ export class Game {
   event = (name: string, x = 0, y = 0, z = 0, id = -1) => {};
   trySpin() {
     return this.phase === "fight" && this.slots.start(this.p, this.slotSound);
+  }
+  get canMove() {
+    return this.phase === "fight" || this.phase === "explore";
+  }
+  get afterFight() {
+    return (
+      this.phase !== "fight" && this.phase !== "won" && this.phase !== "lost"
+    );
+  }
+  private inReach(target: Pt, range: number) {
+    const p = this.p;
+    if (this.phase !== "explore" || p.y || dist(p, target) > range)
+      return false;
+    // Allow mounting from the side, but never offer an action behind the player.
+    return (
+      (target.x - p.x) * Math.sin(p.yaw) - (target.z - p.z) * Math.cos(p.yaw) >=
+      -0.05
+    );
+  }
+  get canTakePhoto() {
+    return !this.photoTaken && this.inReach(photo, 2.15);
+  }
+  takePhoto() {
+    if (!this.canTakePhoto) return false;
+    this.photoTaken = true;
+    this.phase = "photo";
+    this.input = controls();
+    this.event("photo");
+    return true;
+  }
+  keepPhoto() {
+    if (this.phase !== "photo") return;
+    this.phase = "keep";
+    this.event("keep");
+  }
+  get canRide() {
+    return !this.canTakePhoto && this.inReach(barn, 3.25);
+  }
+  tryRide() {
+    if (!this.canRide) return false;
+    this.ride = new Departure(this.p);
+    this.phase = "ride";
+    this.input = controls();
+    this.event("mount");
+    return true;
   }
   damage(b: Boss, n: number, weak = false) {
     if (b.dead || this.phase !== "fight") return;
@@ -229,6 +305,7 @@ export class Game {
     if (!preview) {
       if (this.night) this.night.lastGun = 0;
       p.ammo--;
+      this.shotsFired++;
       p.cd = 0.31;
       this.event("shot");
     }
@@ -482,23 +559,64 @@ export class Game {
       this.slots.result?.type !== "heal"
     );
   }
+  get gateOpening() {
+    const u = clamp(
+      (this.barnTime - reveal.start) / (reveal.open - reveal.start),
+      0,
+      1,
+    );
+    return u * u * (3 - 2 * u);
+  }
   step(dt: number) {
-    if (this.phase !== "fight") return;
-    this.t += dt;
-    this.night?.tick(this, dt);
-    if (this.phase !== "fight") return;
+    if (this.phase === "won") {
+      this.stepVictory(dt);
+      if (this.victoryComplete) {
+        this.phase = "reveal";
+        this.event("barn");
+      }
+      return;
+    }
+    if (this.phase === "reveal") {
+      this.barnTime += dt;
+      if (this.barnTime >= reveal.end) this.phase = "explore";
+      return;
+    }
+    if (this.phase === "keep") {
+      this.keepTime = Math.min(keepDuration, this.keepTime + dt);
+      if (this.keepTime >= keepDuration - 1e-8) this.phase = "explore";
+      return;
+    }
+    if (this.phase === "ride" && this.ride) {
+      const { opening } = this.ride;
+      this.ride.step(dt, this.p);
+      if (!opening && this.ride.opening) this.event("exit-gate");
+      if (this.ride.time >= rideTiming.end) this.phase = "complete";
+      return;
+    }
+    if (!this.canMove) return;
+    const exploring = this.phase === "explore";
+    if (!exploring) {
+      this.t += dt;
+      this.night?.tick(this, dt);
+      if (this.phase !== "fight") return;
+    }
     const p = this.p,
       c = this.input,
       s = Math.sin(p.yaw),
-      f = Math.cos(p.yaw),
-      v =
-        ((this.night?.freeze ? 4 : 8.8) * dt) /
-        Math.max(1, Math.hypot(c.x, c.z));
+      f = Math.cos(p.yaw);
+    let speed = !exploring && this.night?.freeze ? 4 : 8.8;
+    if (exploring) {
+      this.barnTime += dt;
+      const pos = local(p);
+      if (Math.abs(pos.x) < barn.w && Math.abs(pos.z) < barn.h + 1) speed = 3.9;
+    }
+    const v = (speed * dt) / Math.max(1, Math.hypot(c.x, c.z));
     this.travel(p, (f * c.x + s * c.z) * v, (s * c.x - f * c.z) * v, 0.38, dt);
     if (c.jump && !p.y) p.vy = 9;
     c.jump = false;
     p.vy -= 22 * dt;
     p.y = Math.max(0, p.y + p.vy * dt);
+    if (exploring) return;
     const reloading = p.reload > 0;
     this.advanceTimers(dt);
     if (!reloading) {

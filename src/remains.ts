@@ -129,7 +129,8 @@ export function remains(scene: T.Scene, stain: Stain) {
       });
     }
   }
-  function draw(dt: number) {
+  function draw(dt: number, visible = true) {
+    pieces.visible = shadows.visible = visible;
     pieces.count = shadows.count = 0;
     for (const q of list) {
       const { p, v, r } = q;

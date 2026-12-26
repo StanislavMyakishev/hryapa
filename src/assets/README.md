@@ -8,7 +8,8 @@ Vite resolves these assets at build time. The hosted build emits hashed filename
 | [textures/skin.ts](textures/skin.ts) | Face colors baked from the supplied 1672 × 941 hybrid concept, ordered Nastya, Stas, Dilyara. The source reference is described in the [brief](../../docs/concept.md). |
 | [textures/mud.jpg](textures/mud.jpg) | Ground surface from [Poly Haven Brown Mud 02](https://polyhaven.com/a/brown_mud_02), CC0. |
 | [textures/planks.jpg](textures/planks.jpg) | Barn siding from [Poly Haven Weathered Planks](https://polyhaven.com/a/weathered_planks), CC0. |
-| [audio/hog.mp3](audio/hog.mp3) | Pig vocalizations sampled at different offsets and pitches for attacks and hits. |
+| [textures/handlebars.png](textures/handlebars.png) and [textures/sleigh.png](textures/sleigh.png) | Two 720 × 216 views per vehicle, lit inside the barn and outdoors. The [cockpit](../cockpit.ts) blends them during the ride. |
+| [audio/hog.mp3](audio/hog.mp3) | Pig vocalizations sampled at different offsets and pitches for attacks, hits and the letters on the results screen. |
 | [audio/howl.mp3](audio/howl.mp3) | Death cry edited from squeals and additional boar calls. |
 | [audio/hryapa-cry.mp3](audio/hryapa-cry.mp3) | Spoken line from the supplied Hryapa-2 build, played on boss death in Classic only. |
 | [snout.svg](../../public/snout.svg) | Supplied Hryapa-2 icon. The PNG exports in `public/` cover Apple touch icons and Android home screen sizes. |
@@ -21,9 +22,17 @@ Vite resolves these assets at build time. The hosted build emits hashed filename
 
 The original Triple Trouble recordings and music use OpenAI Sound. [Web Audio](../audio.ts) adds the mechanical, impact and movement layers. [Third-party notices](../../public/NOTICE.txt) ship with both builds. The typography uses Jersey 10. License terms for individual dependencies and media are separate.
 
+## Family photo
+
+The [photograph](textures/piglets.png) on the workbench, the pickup and the keepsake on the results screen share one image. Built-in ImageGen used the [original title screen](../../previews/title.png) as a reference for the trio. The final prompt follows.
+
+> Create a new vintage family photo asset for this game, landscape 3:2, full bleed. Use the supplied game's title screen as the exact reference for the THREE fictional low-poly creature faces, left to right. Preserve these specific odd lumpy broad human-pig faces with the same actual digitized facial textures, asymmetry, tiny realistic human eyes, human noses, wide low jowls, triangular pig ears and four little trotter legs. Keep the left one's short dark hair and tiny silver septum ring, the bald center one's large black round eyeglasses and the right one's messy long copper ringlets. They are the baby versions of the EXACT SAME three hybrid pig creatures, slightly smaller bodies, chubbier heads, clumsy sweet little hooves. Each wears a separate old-fashioned off-white ruffled cloth baby bonnet tied under their chin with a bow and a large plastic ring pacifier clearly in each mouth (faded cherry red, dusty blue, faded mustard). No open mouths. Unexpectedly tender and slightly uncanny, huddled together looking right into the camera on a plaid blanket on straw inside a dark timber barn. The one in the center is just a little higher behind the others, heads almost touching, lovable awkward poses. Tight candid composition with all three faces clearly visible. A point-and-shoot camera flash and murky shadowy wood wall behind with a single dusty window. It must look like an actual circa 1999 low polygon PC game engine screenshot used as a faded photograph in an old foggy survival horror game. Angular chunky geometry, jagged unfiltered edges, low-resolution photo textures stretched over the faces, dithered vertex lighting, faded brown and grey-green palette, subdued film grain and print wear. Strong resemblance to the supplied game models is essential. No actual pig snouts, no normal piglet faces, no modern rendered gloss, NO cartoon, NO kawaii or anime, no storybook illustration or stylized pixel art. No text, logo, border, UI, photo frame, lettering, blood or weapons.
+
 ## Optional asset rebuilds
 
 Run these commands from the repository root only if changing those assets. They overwrite their respective generated files.
+
+- After `npm ci` and `npx playwright install chromium`, run `node scripts/ride-sprites.mjs` to render both dashboard sprites from the Three.js models in [ride-studio.ts](../../scripts/ride-studio.ts).
 
 - Install NumPy and supply the light GLB from the Grab3D listing to `python3 scripts/rig.py path/to/pig-light.glb`. This exporter expects that specific mesh and buffer layout.
 - After `npm ci`, supply the original concept to `node scripts/skin.cjs path/to/concept.png`. The crop coordinates depend on the layout and dimensions of that image. The raw clipboard image and personal desktop screenshots are excluded from the public source tree. Use the checked-in color data for ordinary builds.

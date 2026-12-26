@@ -1,9 +1,11 @@
 import { rollPose, rollTime, contacts } from "../src/roll";
 import { deflect } from "../src/remains";
 import { Vector3 } from "three";
-import { world, barn, inside, blocked, acidPath } from "../src/yard";
+import { world, local, barn, inside, blocked, acidPath } from "../src/yard";
+import { farmExit, roadSide } from "../src/departure";
+import type { Edition } from "../src/edition";
 import { test, expect } from "@playwright/test";
-import { landingKick, Game, zone, wall } from "../src/sim";
+import { keepDuration, landingKick, Game, zone, wall } from "../src/sim";
 for (const order of ["012", "021", "102", "120", "201", "210"])
   test("boss order " + order, () => {
     const g = new Game();
@@ -64,6 +66,211 @@ test("open yard and solid barn", () => {
   expect(blocked(world(7.1, 10), world(7.1, -10))).toBe(false);
   expect(blocked(world(6.99, 10), world(6.99, -10))).toBe(true);
 });
+
+function winAtBarn(edition: Edition = "winter") {
+  const g = new Game(edition);
+  Object.assign(g.p, world(0, barn.h + 3), { yaw: -barn.yaw, pitch: -0.19 });
+  for (const boss of g.bs) g.damage(boss, boss.hp);
+  let last = g.bs[2];
+  if (edition === "winter") {
+    last.time = 0;
+    g.damage(last, 1, true);
+    expect(g.night?.stage).toBe("quiet");
+    for (let i = 0; i < 300 && g.night?.stage === "quiet"; i++) g.step(1 / 60);
+    expect(g.night?.stage).toBe("santa");
+    expect(g.gateOpening).toBe(0);
+    last = g.bs[1];
+    g.damage(last, last.hp);
+  }
+  g.t = 42;
+  last.time = 0;
+  g.damage(last, 1, true);
+  return g;
+}
+
+function waitForExplore(g: Game) {
+  const phases = [g.phase];
+  const pose = () => [g.p.x, g.p.y, g.p.z, g.p.yaw, g.p.pitch];
+  const original = pose();
+  for (let i = 0; i < 900 && g.phase !== "explore"; i++) {
+    g.step(1 / 60);
+    if (phases.at(-1) !== g.phase) phases.push(g.phase);
+    if (pose().some((v, j) => v !== original[j]))
+      throw Error(`Player moved during ${g.phase} on frame ${i}`);
+  }
+  expect(phases).toEqual(["won", "reveal", "explore"]);
+}
+
+test("the barn opens automatically without moving the player or restarting combat", () => {
+  const g = winAtBarn();
+  const { x, z, ammo } = g.p;
+  g.event = (name) => {
+    expect(name).not.toBe("shot");
+  };
+  g.slots.coins[0] = { x, z, high: false, cool: 0 };
+  Object.assign(g.input, { fire: true, z: 1, jump: true });
+  expect(g.gateOpening).toBe(0);
+  waitForExplore(g);
+  expect(g.gateOpening).toBe(1);
+  g.input.z = 0;
+  g.input.fire = true;
+  for (let i = 0; i < 120; i++) g.step(1 / 60);
+  expect(g.t).toBe(42);
+  expect(g.slots.wallet).toBe(0);
+  expect(g.p.ammo).toBe(ammo);
+});
+
+// Follow a barn-local route with the same forward input as a human player.
+function walkTo(g: Game, x: number, z: number) {
+  const target = world(x, z);
+  g.input.z = 1;
+  for (let i = 0; i < 240; i++) {
+    const dx = target.x - g.p.x,
+      dz = target.z - g.p.z;
+    if (Math.hypot(dx, dz) < 0.1) break;
+    g.p.yaw = Math.atan2(dx, -dz);
+    g.step(1 / 60);
+  }
+  g.input.z = 0;
+  return local(g.p);
+}
+
+function followRoute(g: Game, route: [number, number][]) {
+  for (const [x, z] of route) {
+    const p = walkTo(g, x, z);
+    expect(Math.hypot(p.x - x, p.z - z)).toBeLessThan(0.1);
+  }
+}
+
+for (const edition of ["classic", "winter"] as const) {
+  test(`${edition} · walk around the vehicle, keep the photo and leave on foot`, () => {
+    const g = winAtBarn(edition);
+    waitForExplore(g);
+    expect(g.photoTaken).toBe(false);
+    expect(g.takePhoto()).toBe(false);
+    followRoute(g, [
+      [0, 2.85],
+      [-3.2, 2.85],
+      [-3.2, -2.85],
+      [-0.35, -3.1],
+    ]);
+    // Both the frame and vehicle are in reach when facing along the bench.
+    g.p.yaw = Math.PI / 2 - barn.yaw;
+    expect(g.canTakePhoto).toBe(true);
+    expect(g.canRide).toBe(false);
+    expect(g.tryRide()).toBe(false);
+    expect(g.takePhoto()).toBe(true);
+    expect(g.phase).toBe("photo");
+    const { x, y, z, yaw, pitch } = g.p;
+    g.input.z = 1;
+    for (let i = 0; i < 60; i++) g.step(1 / 60);
+    expect(g.p).toMatchObject({ x, z });
+    expect(g.takePhoto()).toBe(false);
+    g.keepPhoto();
+    expect(g.phase).toBe("keep");
+    expect(g.keepTime).toBe(0);
+    expect(g.canMove).toBe(false);
+    g.input.z = 1;
+    for (let i = 0; i < 60; i++) g.step(1 / 60);
+    g.keepPhoto();
+    expect(g.tryRide()).toBe(false);
+    expect(g.takePhoto()).toBe(false);
+    expect(g.keepTime).toBeCloseTo(1);
+    const lastFrame = Math.ceil(keepDuration * 60) - 1;
+    for (let i = 60; i < lastFrame; i++) g.step(1 / 60);
+    expect(g.keepTime).toBeCloseTo(lastFrame / 60);
+    expect(g.phase).toBe("keep");
+    expect(g.p).toMatchObject({ x, y, z, yaw, pitch });
+    expect(g.ride).toBeNull();
+    g.input.z = 0;
+    g.step(1 / 60);
+    expect(g.phase).toBe("explore");
+    expect(g.canMove).toBe(true);
+    expect(g.photoTaken).toBe(true);
+    expect(g.canTakePhoto).toBe(false);
+    expect(g.canRide).toBe(true);
+    g.p.yaw = -barn.yaw;
+    expect(g.canRide).toBe(false);
+    g.p.yaw += Math.PI;
+    expect(g.canRide).toBe(true);
+    followRoute(g, [
+      [3.2, -2.85],
+      [3.2, 2.85],
+      [0, 2.85],
+      [0, barn.h + 2],
+    ]);
+    expect(g.t).toBe(42);
+    expect(new Game(edition)).toMatchObject({ photoTaken: false, keepTime: 0 });
+  });
+
+  test(`${edition} · board from the ground and ride through the open farm gate`, () => {
+    const g = winAtBarn(edition);
+    waitForExplore(g);
+    expect(g.tryRide()).toBe(false);
+    followRoute(g, [[0, 2.85]]);
+    expect(g.canRide).toBe(true);
+    g.input.jump = true;
+    g.step(1 / 60);
+    expect(g.tryRide()).toBe(false);
+    for (let i = 0; i < 90 && g.p.y > 0; i++) g.step(1 / 60);
+
+    const events: string[] = [];
+    g.event = (name) => {
+      if (name === "mount" || name === "exit-gate") events.push(name);
+    };
+    const { x, z, ammo } = g.p;
+    expect(g.tryRide()).toBe(true);
+    expect(g.phase).toBe("ride");
+    expect(g.tryRide()).toBe(false);
+    const ride = g.ride!;
+    expect(ride.boarding).toBe(true);
+    expect(ride.opening).toBe(0);
+    g.step(1 / 60);
+    expect(g.p).toMatchObject({ x, z });
+
+    let opening = false,
+      crossed = false,
+      offRoad = 0;
+    Object.assign(g.input, { x: 1, fire: true });
+    for (let i = 0; i < 900 && g.phase === "ride"; i++) {
+      g.step(1 / 60);
+      if (ride.opening > 0 && ride.opening < 1) opening = true;
+      if (!crossed && g.p.z >= farmExit.z) {
+        expect(ride.opening).toBe(1);
+        expect(Math.abs(g.p.x - farmExit.x)).toBeLessThan(farmExit.halfWidth);
+        crossed = true;
+      }
+      if (crossed) offRoad = Math.max(offRoad, roadSide(g.p));
+    }
+    expect(opening).toBe(true);
+    expect(crossed).toBe(true);
+    expect(offRoad).toBeLessThan(0.1);
+    expect(g.p.z).toBeGreaterThan(farmExit.z + 10);
+    expect(events).toEqual(["mount", "exit-gate"]);
+    expect(g.phase).toBe("complete");
+    expect(g.t).toBe(42);
+    expect(g.p.ammo).toBe(ammo);
+    expect(new Game(edition).ride).toBeNull();
+  });
+}
+
+test("the motorcycle and walls stay solid and a new fight closes the barn", () => {
+  const g = winAtBarn("classic");
+  waitForExplore(g);
+  const front = walkTo(g, 0, 0);
+  expect(front.z).toBeLessThan(barn.h);
+  expect(front.z).toBeGreaterThan(0.5);
+  walkTo(g, 3.2, 2.4);
+  expect(walkTo(g, barn.w + 1, 2.4).x).toBeLessThan(barn.w);
+  walkTo(g, 3.2, -2.4);
+  expect(walkTo(g, 0, -barn.h - 1).z).toBeGreaterThan(-barn.h);
+  const replay = new Game();
+  expect(replay.phase).toBe("fight");
+  expect(replay.gateOpening).toBe(0);
+  Object.assign(replay.p, world(0, barn.h + 3));
+  expect(walkTo(replay, 0, 2.4).z).toBeGreaterThan(barn.h);
+});
+
 test("roof intercepts low acid while a high lob clears the ridge", () => {
   const a = world(0, -16),
     b = world(0, 16);
@@ -127,6 +334,21 @@ test("barn blocks direct damage but ground wave propagates", () => {
   b.time = 1.18;
   g.step(1 / 60);
   expect(g.p.hp).toBe(87);
+});
+test("only fired rounds count towards the level total", () => {
+  const g = new Game();
+  g.p.pitch = 1.3;
+  g.input.fire = true;
+  for (let i = 0; i < 10; i++) {
+    g.shot(true);
+    g.step(1 / 60);
+  }
+  expect(g.shotsFired).toBe(1);
+  g.input.reload = true;
+  for (let i = 0; i < 24; i++) g.step(1 / 60);
+  expect(g.p.reload).toBeGreaterThan(0);
+  expect(g.shotsFired).toBe(1);
+  expect(new Game().shotsFired).toBe(0);
 });
 test("weak spot and reload", () => {
   const g = new Game(),
@@ -525,7 +747,7 @@ for (const rear of [false, true])
   );
 
 function winterFixture() {
-  const g = new Game(true);
+  const g = new Game("winter");
   g.opening = false;
   g.next = g.trio = g.nextJump = g.nextRoll = g.night!.next = 200;
   for (const b of g.bs) b.wait = 200;
@@ -563,6 +785,7 @@ for (const gun of [1, 2, 3, 4, 5])
     g.input.fire = false;
     step(24);
     expect(g.bs[1].hp).toBeLessThan(160);
+    expect(g.shotsFired).toBe(gun === 2 || gun === 3 ? 1 : 0);
     expect(g.p.ammo).toBe(6);
     if (gun === 2) expect(n.barrels).toBe(1);
     if (gun === 3) expect(n.meat).toBe(0);

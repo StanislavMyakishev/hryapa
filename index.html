@@ -68,6 +68,25 @@
         aria-keyshortcuts="Q"
       ></button>
       <div id="leftAlive"></div>
+      <div id="barn-guide" hidden><span>↑</span><b></b></div>
+      <button id="interact" type="button" aria-keyshortcuts="E" hidden></button>
+      <div id="keepsake">
+        <figure>
+          <img
+            id="snapshot"
+            src="/src/assets/textures/piglets.png"
+            alt="Three baby piglets with bonnets and pacifiers"
+          />
+          <figcaption>
+            Nastya &nbsp;·&nbsp; Stas &nbsp;·&nbsp; Dilyara
+          </figcaption>
+        </figure>
+        <button id="keep" type="button" aria-keyshortcuts="E">
+          KEEP PHOTO
+        </button>
+      </div>
+      <canvas id="cockpit" aria-hidden="true"></canvas>
+      <div id="ride-fade"></div>
       <div id="slot-hud">
         <div id="wallet">
           <canvas
@@ -208,6 +227,7 @@
         <h2></h2>
         <div id="info"></div>
         <button class="primary" id="ok"></button
+        ><button id="restart" hidden>FIGHT AGAIN</button
         ><button id="back">MAIN MENU</button>
       </section>
     </div>

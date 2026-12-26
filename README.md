@@ -2,6 +2,8 @@
 
 [**Play on Cloudflare Pages**](https://triple-trouble-piglets.pages.dev/) · [Game concept](docs/concept.md) · [Assets and credits](src/assets/README.md) · [Testing](docs/testing.md)
 
+**Inside the barn** — The doors slide open after the third pig in Classic or after Santa in Winter Edition. When the camera returns, follow the gold arrow inside. Walk around the vehicle to find a family photo on the workbench. Take it along to see it again on the results screen. Board the motorcycle in Classic or the sleigh in Winter Edition to ride through the farm gates and finish level 1. The results show fight time, shots fired and coins collected. Each character prints with a short grunt.
+
 **Silent Night, Violent Night · v4.0** — Choose Winter Edition for five extra weapons, destructible presents, frozen ponds and a fourth boss outside the barn. [Winter weapons and survival guide](docs/violent-night.md)
 
 **Wounds and retro splashes · v3.9** — Bullet holes follow moving skin and stay until death. Bleeding tapers off over 8–12 seconds. Both editions use stepped droplets and pixelated stains. Press C or tap the cigarette below Pause to light up. A direct vomit or rear jet hit puts it out, even during damage immunity. You can relight after the hiss. Starting with v4.0, pressing the button again in Winter flicks a lit cigarette into the yard.
@@ -33,6 +35,9 @@ A single-player WebGL 2 shooter for desktop and landscape phones. Contains graph
 | Light cigarette | C or cigarette button | Cigarette button |
 | Jump | Space | Jump |
 | Spin at the machine | E | SPIN |
+| Pick up the photo | E at the workbench | TAKE PHOTO |
+| Keep the photo | E or click | Tap the photo |
+| Finish level 1 | E next to the vehicle | RIDE |
 | Pause | P or Escape | Pause button |
 | Fullscreen | Click the icon in the menu or on pause | Tap the same icon |
 
@@ -71,6 +76,8 @@ The runner builds both versions, checks combat, physics, the slot machine, weapo
 | Location | Responsibility |
 | --- | --- |
 | [sim.ts](src/sim.ts) and [yard.ts](src/yard.ts) | Fixed-step combat, damage, pathfinding and barn cover |
+| [barn.ts](src/barn.ts) and [photo.ts](src/photo.ts) | Door reveal, vehicle lighting and the family photo |
+| [departure.ts](src/departure.ts), [road.ts](src/road.ts) and [cockpit.ts](src/cockpit.ts) | Farm exit, route and pixel-art riding view |
 | [main.ts](src/main.ts), [hud.ts](src/hud.ts) and [style.css](src/style.css) | Edition selection, input, HUD, pause and replay |
 | [slots.ts](src/slots.ts), [cabinet.ts](src/cabinet.ts) and [slot-art.ts](src/slot-art.ts) | Coins, payouts, 3D cabinet, reel textures and symbols |
 | [weapon.ts](src/weapon.ts), [grip.ts](src/grip.ts) and [rewards.ts](src/rewards.ts) | Revolver, changing hands, healing and electricity |

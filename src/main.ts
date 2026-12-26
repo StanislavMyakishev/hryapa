@@ -6,11 +6,14 @@ import {
   endAudio,
   pauseAudio,
   playAudio,
+  printGrunt,
   slotSound,
   stopEffects,
   sound,
+  updateRideAudio,
 } from "./audio";
 import { hud } from "./hud";
+import { printStats } from "./stats";
 import { setupFullscreen } from "./fullscreen";
 import type { Edition } from "./edition";
 import { slotRules } from "./slots";
@@ -18,10 +21,11 @@ import { Game, clamp, controls, range } from "./sim";
 import { ready, draw, burst, render, mark, setEdition } from "./view";
 const $ = (id: string) => document.getElementById(id)!;
 const touch = matchMedia("(pointer:coarse)").matches;
-type Screen = "menu" | "play" | "how" | "pause" | "won" | "lost";
+type Screen = "menu" | "play" | "how" | "pause" | "lost" | "complete";
 let state: Screen = "menu";
+let typing: ReturnType<typeof printStats> | undefined;
 let edition: Edition = "winter";
-let g = new Game(),
+let g = new Game(edition),
   mute = false,
   notice = 0,
   hit = 0,
@@ -135,6 +139,12 @@ function event(name: string, x = 0, y = 0, z = 0, id = -1) {
     }
     burst(x, y, z, name, g.p);
   }
+  if (name === "barn") {
+    endAudio(false);
+    smear.getAnimations().forEach((a) => a.cancel());
+    $("shade").style.boxShadow = "";
+    clear();
+  }
   if (name === "launch") {
     notice = 0;
     $("notice").textContent = "";
@@ -162,13 +172,17 @@ function clear() {
   $("stick").firstElementChild!.removeAttribute("style");
 }
 function mode(s: Screen) {
+  typing = undefined;
   if (s !== "play") {
     if (s === "pause") pauseAudio();
+    // The barn reveal already stopped the battle music and cached the rematch.
+    else if (s === "complete") stopEffects();
     else endAudio(s === "menu" || s === "how");
     smear.getAnimations().forEach((a) => a.cancel());
   }
   state = s;
   document.body.dataset.state = s;
+  $("restart").hidden = s !== "pause" || g.phase !== "explore";
   $("screen-note").hidden = true;
   clear();
   $("shade").style.boxShadow = "";
@@ -178,14 +192,14 @@ function mode(s: Screen) {
   locked = false;
   if (s === "menu") {
     setEdition(edition);
-    g = new Game();
+    g = new Game(edition);
     return;
   }
   $("panel").querySelector("h2")!.textContent = {
     pause: "PAUSED",
     how: "HOW TO PLAY",
-    won: "FARM CLEARED",
     lost: "YOU DIED",
+    complete: "LEVEL 1 STATS",
   }[s];
   const guide = touch
     ? "Left pad to move · Drag right to aim · Hold FIRE and drag to shoot"
@@ -196,18 +210,42 @@ function mode(s: Screen) {
     <p>Back away from rolls, jump waves and dodge rear blasts. The barn blocks lasers and spray. Acid can clear its roof.</p>
     <p><strong>HOG SPIN</strong> · Collect ${slotRules.cost} coins. Jump for raised coins. Follow the arrow to the machine left of the barn doors.
     Face it and ${touch ? "tap SPIN" : "press E"} for a chance at +${slotRules.heal} HP or 2× damage for ${slotRules.boost}s.</p>`;
-  $("info").innerHTML =
-    s === "how" || s === "pause"
-      ? help
-      : `<p>${g.night?.stage === "santa" ? (g.phase === "won" ? 4 : 3) : g.bs.filter((b) => b.dead).length} / ${g.night ? 4 : 3} bosses down &nbsp; · &nbsp; ${Math.floor(g.t)} seconds</p>`;
+  const kills =
+    g.bs.filter((b) => b.dead).length + Number(g.night?.stage === "santa");
+  const score = `<p>${kills} / ${g.night ? 4 : 3} bosses down &nbsp; · &nbsp; ${Math.floor(g.t)} seconds</p>`;
+  const walk = touch
+    ? "Left pad to walk · Drag right to look"
+    : "WASD to walk · Mouse or arrows to look";
+  const info = $("info");
+  if (s === "complete") {
+    typing = printStats(info, g.t, g.shotsFired, g.slots.collected, (index) => {
+      if (!mute) printGrunt(index);
+    });
+    if (g.photoTaken) {
+      const photo = $("snapshot").cloneNode() as HTMLImageElement;
+      photo.removeAttribute("id");
+      info.prepend(photo);
+    }
+  } else if (g.afterFight) {
+    const action = touch ? "Tap RIDE" : "Press E";
+    info.innerHTML = g.ride
+      ? score
+      : score +
+        `<p>${walk}</p><p>${action} near the ${edition === "winter" ? "sleigh" : "motorcycle"} to leave the farm.</p>`;
+  } else info.innerHTML = s === "lost" ? score : help;
   const editionTitle = edition === "winter" ? "WINTER EDITION" : "CLASSIC";
   $("ok").textContent =
-    s === "pause" ? "RESUME" : s === "how" ? editionTitle : "FIGHT AGAIN";
+    s === "pause"
+      ? "RESUME"
+      : s === "how"
+        ? editionTitle
+        : s === "complete"
+          ? "PLAY AGAIN"
+          : "FIGHT AGAIN";
 }
-function play() {
-  const fresh = state !== "pause";
+function play(fresh = state !== "pause") {
   if (fresh) {
-    g = new Game(edition === "winter");
+    g = new Game(edition);
     g.event = event;
     g.slotSound = (kind, index) => {
       if (!mute) slotSound(kind, index);
@@ -215,6 +253,7 @@ function play() {
     acc = notice = hit = 0;
     message("Break the gold spots");
   }
+
   mode("play");
   if (!mute) playAudio(edition, g, fresh);
   if (!touch)
@@ -268,19 +307,25 @@ $("smoke").onpointerdown = (e) => {
 $("smoke").onclick = (e) => {
   if (state === "play" && e.detail === 0) g.smoke();
 };
-function spin() {
-  if (state === "play") g.trySpin();
+function interact() {
+  if (state !== "play") return;
+  if (g.phase === "fight") g.trySpin();
+  else if (g.phase === "photo") g.keepPhoto();
+  else if (g.takePhoto() || g.tryRide()) clear();
 }
-$("spin-btn").onpointerdown = (e) => {
-  if (e.button !== 0) return;
-  e.stopPropagation();
-  e.preventDefault();
-  spin();
-};
-$("spin-btn").onclick = (e) => {
-  if (e.detail === 0) spin();
-};
-$("ok").onclick = play;
+for (const id of ["spin-btn", "interact", "keep"]) {
+  $(id).onpointerdown = (e) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    interact();
+  };
+  $(id).onclick = (e) => {
+    if (e.detail === 0) interact();
+  };
+}
+$("ok").onclick = () => play();
+$("restart").onclick = () => play(true);
 $("back").onclick = () => mode("menu");
 $("how").onclick = () => mode("how");
 $("pause").onclick = pause;
@@ -305,7 +350,7 @@ addEventListener("resize", () => {
   if (touch && innerHeight > innerWidth) pause();
 });
 function look(dx: number, dy: number, k: number) {
-  if (g.phase === "won") return;
+  if (!g.canMove) return;
   g.p.yaw += dx * k;
   g.p.pitch = clamp(g.p.pitch - dy * k, -1.34, 1.34);
 }
@@ -316,6 +361,8 @@ document.onkeydown = (e) => {
   }
   if (state !== "play") return;
   e.preventDefault();
+  if (!e.repeat && e.code === "KeyE") return interact();
+  if (!g.canMove) return;
   keys.add(e.code);
   if (!e.repeat && e.code === "Space") g.input.jump = true;
   if (e.code === "KeyR") g.input.reload = true;
@@ -323,7 +370,6 @@ document.onkeydown = (e) => {
   if (!e.repeat && /^Digit[1-6]$/.test(e.code))
     g.night?.cycle(g, Number(e.code.at(-1)) - 1);
   if (!e.repeat && e.code === "KeyC") g.smoke();
-  if (!e.repeat && e.code === "KeyE") spin();
 };
 document.onkeyup = (e) => keys.delete(e.code);
 document.onmousedown = (e) => {
@@ -339,8 +385,13 @@ document.onmousemove = (e) => {
     look(e.movementX, e.movementY, 0.0024);
 };
 document.onpointerdown = (e) => {
-  if (state !== "play" || e.pointerType === "mouse") return;
+  if (state !== "play") return;
   const target = e.target as HTMLElement;
+  if (g.phase === "photo" && e.button === 0 && !target.closest("#pause")) {
+    e.preventDefault();
+    return interact();
+  }
+  if (e.pointerType === "mouse" || !g.canMove) return;
   const id = target.closest("button,#stick")?.id || "look";
   if (id === "pause" || id === "spin-btn") return;
   target.setPointerCapture(e.pointerId);
@@ -384,7 +435,7 @@ function frame(now: number) {
   const dt = clamp((now - last) / 1000, 0, 0.1);
   last = now;
   if (state === "play") {
-    if (!touch && g.phase === "fight") {
+    if (!touch && g.canMove) {
       look(
         +keys.has("ArrowRight") - +keys.has("ArrowLeft"),
         +keys.has("ArrowDown") - +keys.has("ArrowUp"),
@@ -397,16 +448,17 @@ function frame(now: number) {
       tap || mouse || [...pointers.values()].some((p) => p.id === "fire");
     acc += dt;
     while (acc >= 1 / 60) {
-      if (g.phase === "won") g.stepVictory(1 / 60);
-      else g.step(1 / 60);
+      g.step(1 / 60);
       tap = false;
       acc -= 1 / 60;
     }
+    if (g.phase === "ride") updateRideAudio(g, mute);
     hud(g, touch, hit, notice);
-    drawSmoke(g);
-    if (g.victoryComplete) mode("won");
-    else if (g.phase === "lost") mode("lost");
+    if (!g.afterFight) drawSmoke(g);
+    if (g.phase === "lost") mode("lost");
+    if (g.phase === "complete") mode("complete");
   } else if (state === "menu" || state === "how") g.t += dt;
+  else if (typing && !document.hidden && typing(dt)) typing = undefined;
   if (state === "menu" || state === "play" || state === "how")
     draw(g, state !== "play", dt);
   requestAnimationFrame(frame);

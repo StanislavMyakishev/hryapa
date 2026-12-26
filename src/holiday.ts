@@ -4,6 +4,7 @@ import { yard } from "./night";
 import type { Game } from "./sim";
 import type { pig } from "./art";
 import { barn } from "./yard";
+import { roadSide } from "./departure";
 const bone = 0xefd5a1,
   gore = 0x700912,
   snow = 0xd6e0e6,
@@ -436,7 +437,11 @@ export function holiday(scene: T.Scene, actors: ReturnType<typeof pig>[]) {
       pivot.scale.set(swell, swell, 1);
     });
     if (!winter) return;
-    const rage = santa ? 1 : g.bs.filter((b) => b.dead).length / 3;
+    // Let the storm lift during the victory pause so the gate is visible
+    // from the barn when its doors open.
+    const rage =
+      (santa ? 1 : g.bs.filter((b) => b.dead).length / 3) *
+      (1 - T.MathUtils.smoothstep(g.outro, 0, 2.8));
     (scene.fog as T.FogExp2).density = 0.017 + rage * 0.017;
     lamp.intensity =
       (quiet ? 0 : 68) *
@@ -454,14 +459,17 @@ export function holiday(scene: T.Scene, actors: ReturnType<typeof pig>[]) {
     );
     fixtures.forEach((a, i) => {
       const o = n?.props[i];
-      a.visible = !o?.broken || o.kind === "tree";
+      a.visible =
+        !o ||
+        ((!o.broken || o.kind === "tree") &&
+          (!g.afterFight || roadSide(o) > o.r + 1));
       a.rotation.z =
         o?.broken && o.kind === "tree"
           ? -Math.min(1.54, o.age * o.age * 2.3)
           : 0;
     });
     let k = 0;
-    for (const s of n?.shots ?? [])
+    for (const s of g.phase === "fight" ? (n?.shots ?? []) : [])
       if (s.kind === "gift" && k < 3) {
         const a = presents[k++];
         a.position.set(s.x, s.y, s.z);

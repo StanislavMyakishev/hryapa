@@ -7,10 +7,13 @@ import { spraying } from "./spray";
 import { holiday } from "./holiday";
 import { snowfall } from "./winter";
 import { remains } from "./remains";
-import { flight, width, depth } from "./yard";
+import { barn, flight, width, depth } from "./yard";
 import { raster, surface } from "./retro";
 import * as T from "three";
 import { farm, pig } from "./art";
+import { barnInterior, revealBarn, rideCamera } from "./barn";
+import { keepScene, lookDown } from "./keepsake";
+import { photoTexture } from "./photo";
 import { Vector3 as V } from "three";
 import { revolver } from "./weapon";
 import {
@@ -36,7 +39,21 @@ export const render = new T.WebGLRenderer({
   powerPreference: "high-performance",
 });
 document.body.prepend(render.domElement);
-const { rotor, cover, terrain, snowCover, setWinter } = farm(scene);
+const {
+  rotor,
+  cover,
+  terrain,
+  snowCover,
+  setWinter,
+  setGate,
+  setExit,
+  boards,
+} = farm(scene);
+let workshop: ReturnType<typeof barnInterior> | undefined;
+const snapshot = photoTexture(
+  document.querySelector<HTMLImageElement>("#snapshot")!,
+);
+let memory: ReturnType<typeof keepScene> | undefined;
 // Draw camera props after the farm so a fence or gate cannot cut either hand in half.
 const foreground = new T.Scene();
 foreground.add(cam);
@@ -550,7 +567,9 @@ function chargedTrace(
 }
 export function draw(g: Game, menu: boolean, dt: number) {
   const p = g.p,
-    t = g.t + g.outro;
+    t = g.t + g.outro + g.barnTime;
+  setGate(g.gateOpening);
+  setExit(g.ride?.opening ?? 0);
   avg += 0.04 * (dt - avg);
   if (!menu && avg > 0.038 && scale > 0.68) {
     scale -= 0.1;
@@ -585,7 +604,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
     map.needsUpdate = true;
     dirty = false;
   }
-  dirt.visible = !menu;
+  dirt.visible = !menu && g.phase !== "reveal" && !g.ride;
   count = 0;
   earth(g, menu);
   updateCabinet(g, menu);
@@ -596,6 +615,10 @@ export function draw(g: Game, menu: boolean, dt: number) {
     cam.fov = 52;
     cam.position.set(0, 2.52, dst);
     cam.lookAt(0, 3.62, 0);
+  } else if (g.phase === "reveal") {
+    revealBarn(cam, g.barnTime, reduced.matches);
+  } else if (g.ride) {
+    rideCamera(cam, g.ride, p, reduced.matches);
   } else {
     cam.fov = 72;
     const age = g.impact ? t - g.impact.time : 0;
@@ -623,6 +646,9 @@ export function draw(g: Game, menu: boolean, dt: number) {
       0,
       "YXZ",
     );
+    if (g.phase === "keep" && !reduced.matches) {
+      cam.rotation.x = T.MathUtils.lerp(p.pitch, -1.53, lookDown(g.keepTime));
+    }
     weapon.pose(g, t, dt, kick, reduced.matches);
     const { arm } = weapon;
     const flash =
@@ -946,7 +972,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
     obj(ring, 0xeaff45, q.x, 0.052, q.z, 2.05);
   }
   dress(g, snowy, t, reduced.matches);
-  if (g.night && !menu) effectsNight(g);
+  if (g.night && !menu && g.canMove) effectsNight(g);
   holes.count = 0;
   if (!menu && leaks.length) {
     for (const a of actors) a.root.updateMatrixWorld(true);
@@ -954,7 +980,8 @@ export function draw(g: Game, menu: boolean, dt: number) {
     holes.instanceMatrix.needsUpdate = true;
   }
   drawLiquid(g, scale < 0.9 || render.domElement.height < 340);
-  meat.draw(dt);
+  meat.draw(dt, g.phase !== "reveal" && !g.ride);
+  if (g.afterFight) debris.length = 0;
   drops.count = 0;
   for (let i = debris.length - 1; i >= 0; i--) {
     const d = debris[i];
@@ -1006,11 +1033,26 @@ export function draw(g: Game, menu: boolean, dt: number) {
     dt,
     render.domElement.height,
     reduced.matches,
-    g.night ? g.bs.filter((b) => b.dead).length : 0,
+    g.night && !g.afterFight ? g.bs.filter((b) => b.dead).length : 0,
   );
   cam.updateMatrixWorld();
   render.render(scene, cam);
-  if (!menu) {
+  if (g.afterFight) {
+    if (g.ride && g.ride.distance > barn.h + 0.5) return;
+    workshop ??= barnInterior(boards, snapshot);
+    workshop.update(g, reduced.matches);
+    render.autoClear = false;
+    render.shadowMap.enabled = true;
+    render.render(workshop.scene, cam);
+    render.shadowMap.enabled = false;
+    if (g.phase === "keep") {
+      memory ??= keepScene(snapshot);
+      const shot = memory(g.keepTime, cam.aspect, reduced.matches);
+      render.clearDepth();
+      render.render(shot.scene, shot.camera);
+    }
+    render.autoClear = true;
+  } else if (!menu) {
     render.autoClear = false;
     render.clearDepth();
     render.render(foreground, cam);
@@ -1056,6 +1098,9 @@ function effectsNight(g: Game) {
       dirty = true;
     }
   }
+  // Keep leaving footprints on the walk to the barn. The combat clock
+  // has stopped, so projectiles, tethers and pickups would hang in midair.
+  if (g.afterFight) return;
   for (const o of n.props)
     if (o.fire > 0) {
       for (let j = 0; j < 7; j++) {

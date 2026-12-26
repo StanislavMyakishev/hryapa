@@ -1,6 +1,8 @@
 import { guns } from "./night";
 import { type Game, names, reloadTime, waveSpeed, waveLags } from "./sim";
 import { slotRules } from "./slots";
+import { barn, local, world } from "./yard";
+import { makeCockpit } from "./cockpit";
 
 const $ = (id: string) => document.getElementById(id)!;
 const label = (id: string, value: string) => {
@@ -104,7 +106,44 @@ $("bosses").innerHTML = names
       '</span><div class="bar"><i></i></div></div>',
   )
   .join("");
+const gate = world(0, barn.h + 0.6);
+function barnGuide({ p }: Game) {
+  const guide = $("barn-guide");
+  const q = local(p);
+  const dx = gate.x - p.x,
+    dz = gate.z - p.z;
+  const distance = Math.hypot(dx, dz);
+  guide.hidden =
+    distance < 3 || (Math.abs(q.x) < barn.w && Math.abs(q.z) < barn.h);
+  if (guide.hidden) return;
+  guide.querySelector("span")!.style.transform =
+    "rotate(" + (Math.atan2(dx, -dz) - p.yaw) + "rad)";
+  guide.querySelector("b")!.textContent =
+    "BARN · " + Math.round(distance) + "m";
+}
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const canvas = $("cockpit") as HTMLCanvasElement;
+const cockpit = makeCockpit(canvas);
+function barnHud(g: Game, touch: boolean) {
+  const key = touch ? "" : "[E] ";
+  const action = g.canTakePhoto ? "TAKE PHOTO" : g.canRide ? "RIDE" : "";
+  $("interact").hidden = !action;
+  if (action) label("interact", key + action);
+  if (g.phase === "photo") label("keep", key + "KEEP PHOTO");
+  if (g.phase === "explore") barnGuide(g);
+  if (g.ride) {
+    const { dashboard, blackout } = g.ride;
+    cockpit(g.edition, g.ride, reduced.matches);
+    canvas.style.transform = `translate(-50%, ${100 * (1 - dashboard)}%)`;
+    $("ride-fade").style.opacity = String(blackout);
+  }
+}
 export function hud(g: Game, touch: boolean, hit: number, notice: number) {
+  const panel = $("hud");
+  if (panel.dataset.phase !== g.phase) panel.dataset.phase = g.phase;
+  if (g.afterFight) return barnHud(g, touch);
+  $("interact").hidden = true;
+  $("barn-guide").hidden = true;
   meters(g);
   const n = g.night,
     santa = n?.stage === "santa";

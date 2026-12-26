@@ -1,3 +1,5 @@
+import type { Edition } from "./edition";
+
 export type Pt = { x: number; z: number };
 export const width = 38,
   depth = 32;
@@ -9,6 +11,11 @@ export const barn = {
   yaw: -0.31,
   eave: 7.6,
   ridge: 11.05,
+  gate: 3.4, // half the clear opening
+};
+export const vehicle = {
+  classic: { length: 2.08, width: 0.59 },
+  winter: { length: 2.05, width: 0.92 },
 };
 const c = Math.cos(barn.yaw),
   s = Math.sin(barn.yaw);
@@ -21,6 +28,7 @@ export const world = (x: number, z: number) => ({
   x: barn.x + c * x + s * z,
   z: barn.z - s * x + c * z,
 });
+export const photoSpot = { x: -0.35, z: -4.18 };
 
 // Keep the cabinet flush with the left jamb. Its handle and footrail need
 // more walking clearance than the case that provides cover.
@@ -51,6 +59,18 @@ function contains(rect: typeof building, p: Pt, r: number) {
 export function inside(p: Pt, r = 0) {
   const l = local(p);
   return contains(building, l, r) || contains(rail, l, r);
+}
+
+// Combat retains its solid cover. After the fight the two sliding doors,
+// stacked supplies and parked vehicle define the walkable aisle.
+export function barnBlocked(p: Pt, radius: number, edition: Edition) {
+  const q = local(p);
+  if (contains(rail, q, radius)) return true;
+  if (!contains(building, q, radius)) return false;
+  if (q.z > barn.h - 0.45 - radius) return Math.abs(q.x) + radius >= barn.gate;
+  if (Math.abs(q.x) + radius > 4.3 || q.z - radius < -3.85) return true;
+  const { length, width } = vehicle[edition];
+  return Math.abs(q.x) < width + radius && Math.abs(q.z) < length + radius;
 }
 // Slab test in the shared barn/cabinet frame.
 function intersect(

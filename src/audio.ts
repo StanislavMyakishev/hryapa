@@ -4,6 +4,8 @@ import type { SlotSound } from "./slots";
 import { contacts } from "./roll";
 import { pressure } from "./spray";
 import type { Game } from "./sim";
+import { rideTiming } from "./departure";
+import { rideAudio } from "./ride-audio";
 let ctx: AudioContext | undefined,
   bus: DynamicsCompressorNode,
   hog: AudioBuffer | undefined,
@@ -20,6 +22,7 @@ type DeathVoice = {
   playing?: { source: AudioBufferSourceNode; gain: GainNode; start: number };
 };
 let voice: DeathVoice | undefined;
+let ride: ReturnType<typeof rideAudio> | undefined;
 
 function loadDeathVoice(c: AudioContext) {
   // Keep the decode local so a late response can't enable speech in Winter.
@@ -78,6 +81,8 @@ export function pauseAudio() {
   void ctx?.suspend();
 }
 export function stopEffects() {
+  ride?.stop();
+  ride = undefined;
   for (const n of active) n.stop();
   active.clear();
   if (voice) voice.playing = undefined;
@@ -90,10 +95,21 @@ export function stopEffects() {
 }
 export function endAudio(menu: boolean) {
   music?.stop(menu);
-  if (menu) {
-    stopEffects();
-    voice = undefined;
+  if (menu || ride) stopEffects();
+  if (menu) voice = undefined;
+}
+export function updateRideAudio(g: Game, muted: boolean) {
+  if (!ctx || muted || g.phase !== "ride" || !g.ride) {
+    if (ride) stopEffects();
+    return;
   }
+  if (ride?.ride !== g.ride) {
+    ride?.stop();
+    ride = rideAudio(ctx, effects, noise, g.edition, g.ride, (type) =>
+      sound(type, g, 0, 0, 0),
+    );
+  }
+  ride.update();
 }
 export function playAudio(edition: Edition, game: Game, fresh: boolean) {
   if (!window.AudioContext) return;
@@ -137,6 +153,7 @@ export function playAudio(edition: Edition, game: Game, fresh: boolean) {
   if (edition === "classic") voice ??= loadDeathVoice(ctx);
   else voice = undefined;
   void ctx.resume();
+  if (game.afterFight) return;
   music?.setStage(game.bs.filter((b) => b.dead).length);
   music?.play(edition);
 }
@@ -298,6 +315,81 @@ export function sound(
     cue(noise, 0, 0.052, 0.39, 7500, 500);
     cue(noise, 0.08, 0.096, 0.32, 9200, 1700);
     cue(noise, 0.13, 0.54, 0.14, 2200, 640);
+  } else if (type === "photo") {
+    // A thumb brushes the print, then the paper flexes and snaps flat.
+    cue(noise, 0, 0.19, 0.15, 1600, 6200, 0, 1, 0.042);
+    for (const t of [0.072, 0.099, 0.118, 0.168])
+      cue(noise, t, 0.052, 0.12, 7900, 1300, t * 5);
+    cue(noise, 0.142, 0.224, 0.23, 4100, 350, 1.1, 1, 0.027);
+    cue(null, 0.165, 0.061, 0.054, 370, 122);
+  } else if (type === "keep") {
+    // Breath, a sleeve brushing the cheek, then paper against the pocket lining.
+    cue(noise, 0.14, 0.96, 0.13, 420, 1630, 0.13, 0.74, 0.42);
+    cue(noise, 1.07, 0.48, 0.19, 2150, 380, 0.5, 0.94, 0.11);
+    cue(noise, 1.65, 0.71, 0.16, 1670, 260, 1.13, 0.7, 0.19);
+    cue(noise, 2.39, 0.64, 0.19, 3900, 850, 0.06, 0.8, 0.2);
+    cue(noise, 2.86, 0.37, 0.28, 1240, 150, 0.5, 1, 0.09);
+    cue(null, 2.94, 0.18, 0.07, 105, 50);
+  } else if (type === "mount") {
+    const sit = rideTiming.seated;
+    cue(noise, 0.02, 0.23, 0.35, 1830, 170);
+    cue(noise, 0.19, 0.57, 0.26, 970, 3190, 1.21, 0.85, 0.21);
+    cue(noise, sit - 0.078, 0.31, 0.48, 1450, 205);
+    cue(null, sit - 0.067, 0.26, 0.21, 137, 41);
+    if (g.edition === "classic") {
+      cue(noise, sit + 0.064, 0.19, 0.28, 5900, 540, 0.68);
+      cue(null, sit + 0.073, 0.116, 0.087, 817, 217);
+      cue(noise, sit + 0.128, 0.43, 0.27, 1540, 470, 0.25, 1, 0.22);
+    }
+  } else if (type === "bells") {
+    // Loose clappers bouncing against the inharmonic modes of a sleigh bell.
+    pan.pan.value = Math.random() - 0.5;
+    for (const t of [0, 0.041 + Math.random() * 0.038]) {
+      const pitch = 0.945 + Math.random() * 0.11;
+      const strength = t ? 0.019 : 0.032;
+      cue(noise, t, 0.044, 0.066, 7400, 1620, 0.41);
+      for (const hz of [1680, 2476, 3532, 5176]) {
+        const f = pitch * hz;
+        cue(
+          null,
+          t,
+          555 / hz,
+          (strength * 1800) / hz,
+          f,
+          f * 0.997,
+          0,
+          1,
+          0.002,
+        );
+      }
+    }
+  } else if (type === "exit-gate") {
+    cue(noise, 0, 0.17, 0.28, 5240, 730);
+    cue(null, 0.04, 0.26, 0.098, 488, 133);
+    cue(noise, 0.088, 1.55, 0.37, 720, 245, 0, 1, 0.42);
+    for (let j = 0; j < 11; j++) {
+      const t = 0.094 + 0.131 * j;
+      const hinge = 232 + Math.sin(j * 0.42) * 157;
+      cue(noise, t, 0.24, 0.23, 1520, 274, t);
+      cue(null, t, 0.227, 0.042, hinge, hinge * 0.82);
+    }
+  } else if (type === "gate-stop") {
+    for (const t of [0, 0.074]) {
+      cue(noise, t, 0.34, 0.47, 2370, 130);
+      cue(null, t, 0.31, 0.22, 111, 32);
+    }
+  } else if (type === "barn") {
+    // Latch, rolling door runners and the thud against the end stops.
+    cue(noise, 0.27, 0.23, 0.38, 4900, 360);
+    cue(null, 0.29, 0.28, 0.09, 610, 245);
+    cue(noise, 0.4, 2.3, 0.44, 690, 145, 0, 1, 0.62);
+    for (let i = 0; i < 13; i++) {
+      const t = 0.47 + (2.08 * Math.acos(1 - i / 6)) / Math.PI;
+      cue(noise, t, 0.21, 0.14, 1220, 230);
+      cue(null, t, 0.15, 0.045, 110, 63);
+    }
+    cue(noise, 2.65, 0.34, 0.58, 1600, 120);
+    cue(null, 2.65, 0.42, 0.22, 107, 34);
   } else if (release && attack === "Rear blast") {
     for (let j = 0; j < 14; j++) {
       const t = j * 0.078,
@@ -466,6 +558,34 @@ export function sound(
     if (["break", "lose", "finish"].includes(type)) squeal(0.05, 0.58, 2, 0.8);
     if (type === "ouch") squeal(3.55, 0.88, 0.53, 0.47);
   }
+}
+
+// Four short grunts from the battle sample. Each has a soft edge so the
+// next letter can start while the previous grunt is still fading out.
+const grunts = [
+  [0.211, 1.35, 0.61],
+  [3.793, 1.22, 0.44],
+  [2.106, 1.32, 0.48],
+  [3.576, 1.4, 0.51],
+];
+export function printGrunt(index: number) {
+  if (!ctx || !hog) return;
+  const [offset, rate, volume] = grunts[index % grunts.length];
+  const start = ctx.currentTime;
+  const source = ctx.createBufferSource();
+  const gain = ctx.createGain();
+  source.buffer = hog;
+  source.playbackRate.value = rate;
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(volume, start + 0.008);
+  gain.gain.setValueAtTime(volume, start + 0.05);
+  gain.gain.linearRampToValueAtTime(0, start + 0.108);
+  source.connect(gain).connect(effects);
+  active.add(source);
+  source.onended = () => active.delete(source);
+  // Some decoders trim the MP3 encoder delay.
+  source.start(start, offset - (hog.duration < 5.02 ? 0.018 : 0));
+  source.stop(start + 0.11);
 }
 
 // A coin's metal impact, a spring, reel pawls and the three brakes.

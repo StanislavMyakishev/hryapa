@@ -42,6 +42,7 @@ export type SlotEmitter = (kind: SlotSound, index?: number) => void;
 
 export class HogSlots {
   wallet = 0;
+  collected = 0;
   power = 0;
   flash = 0;
   spin: Spin | null = null;
@@ -78,6 +79,7 @@ export class HogSlots {
         (!coin.high || p.y >= 0.88)
       ) {
         this.wallet++;
+        this.collected++;
         this.flash = 0.48;
         coin.cool = 22 + this.random() * 8;
         emit("coin");

@@ -250,6 +250,7 @@ export class Night {
       p.cd = 0.35;
       return true;
     }
+    if (i === 2 || i === 3) g.shotsFired++;
     this.lastGun = i;
     p.cd = [0, 0.47, 0.54, 0.42, 1.23, 0.86][i];
     g.event(i === 2 ? "shot" : "throw");
