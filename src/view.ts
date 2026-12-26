@@ -19,6 +19,7 @@ import { revolver } from "./weapon";
 import { smokingHand } from "./smoking";
 import { carryApples } from "./apples";
 import { restingBody, restingFace, sleepMarks } from "./sleep";
+import { pigsty } from "./pigsty";
 import {
   landingKick,
   waveSpeed,
@@ -66,6 +67,7 @@ for (const child of scene.children)
 const weapon = revolver(cam);
 let smoke: ReturnType<typeof smokingHand> | undefined;
 let basket: ReturnType<typeof carryApples> | undefined;
+let updatePigsty: ReturnType<typeof pigsty> | undefined;
 const snow = snowfall(snowCover);
 const updateCabinet = makeHogCabinet(scene);
 const flare = new T.PointLight(0xffac59, 0, 4);
@@ -617,6 +619,8 @@ export function draw(g: Game, menu: boolean, dt: number) {
   count = 0;
   earth(g, menu);
   updateCabinet(g, menu);
+  if (!menu && g.edition === "classic") updatePigsty ??= pigsty(scene);
+  updatePigsty?.(g, menu, reduced.matches);
   cover.visible = !menu;
   rotor.rotation.z = t * 0.2;
   if (menu) {

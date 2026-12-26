@@ -116,12 +116,13 @@ try {
         });
         return visible;
       };
-      window.sleepMarks = () => {
-        const sleeping = new Set();
+      window.pigsty = () => scene.getObjectByName("Classic pigsty")?.visible;
+      window.sleepFrames = () => {
+        const frames = [];
         scene.traverseVisible((o) => {
-          if (o.isSprite) sleeping.add(o.parent);
+          if (o.isSprite) frames.push(o.material.map.offset.y);
         });
-        return sleeping.size;
+        return frames;
       };
       advance();
       startEdition("classic");
@@ -138,10 +139,13 @@ try {
     await wait(() => mornings[0].context.state === "suspended");
     await page.evaluate(() => document.getElementById("ok").click());
     await wait(() => mornings[0].context.state === "running");
+    const sleeping = await page.evaluate(() => sleepFrames());
+    assert.equal(sleeping.length, 3);
+    assert(await page.evaluate(() => pigsty()));
     await page.evaluate(() => advance(44));
     assert.equal(await page.evaluate(() => mornings.length), 1);
     assert(await page.evaluate(() => snores.length > 0));
-    assert.equal(await page.evaluate(() => sleepMarks()), 3);
+    assert.notDeepEqual(await page.evaluate(() => sleepFrames()), sleeping);
     assert(await page.locator("#objective").isVisible());
     assert.match(
       await page.locator("#notice").textContent(),
@@ -192,7 +196,7 @@ try {
       advance(3);
     });
     assert.equal(await page.evaluate(() => game.feeding.stage), "wake");
-    assert.equal(await page.evaluate(() => sleepMarks()), 0);
+    assert.deepEqual(await page.evaluate(() => sleepFrames()), []);
     assert(await page.locator("#objective").isHidden());
     await wait(() => window.morningEnded);
     if (mobile) await moveStick("touchMove", -42);
@@ -291,7 +295,8 @@ try {
     });
     await wait(() => songs.some((s) => s.loop));
     assert.equal(await page.evaluate(() => mornings.length), 1);
-    assert.equal(await page.evaluate(() => sleepMarks()), 0);
+    assert.deepEqual(await page.evaluate(() => sleepFrames()), []);
+    assert.equal(await page.evaluate(() => pigsty()), false);
     assert.equal(await page.evaluate(() => snowVisible()), true);
     assert.equal(await page.locator("#coins").textContent(), "0 / 3");
     assert.equal(await page.locator("#hp").textContent(), "100");

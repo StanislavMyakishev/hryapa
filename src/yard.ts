@@ -3,6 +3,11 @@ import type { Edition } from "./edition";
 export type Pt = { x: number; z: number };
 export const width = 38,
   depth = 32;
+export const pigBeds = [
+  { x: -8, z: 2 },
+  { x: 0, z: 0 },
+  { x: 8, z: 2 },
+];
 export const barn = {
   x: 17,
   z: -10,

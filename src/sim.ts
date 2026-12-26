@@ -13,6 +13,7 @@ import {
   barnBlocked,
   local,
   barn,
+  pigBeds,
   photoSpot,
   world,
   width,
@@ -79,8 +80,7 @@ export type Action =
 export function boss(i: number) {
   return {
     i,
-    x: (i - 1) * 8,
-    z: i === 1 ? 0 : 2,
+    ...pigBeds[i],
     hp: 160,
     armor: 3,
     face: 0,
