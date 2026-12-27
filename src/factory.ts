@@ -4,7 +4,9 @@ import { group, bake, orb, box, cyl, ring } from "./shapes";
 const song = new URL("./assets/pie-shift.wav", import.meta.url).href;
 
 const colors = [0xf14d45, 0x33c6fb, 0xffbc22, 0x58dd72];
-const laneX = (n: number) => (n - 1.5) * 1.75;
+const laneWidth = 1.75;
+const laneX = (n: number) => (n - 1.5) * laneWidth;
+const pieRadius = 0.67;
 // Times follow the source track so playback speed and pause stay in sync.
 const chart: number[] = [],
   beats: number[] = [];
@@ -210,7 +212,7 @@ function build() {
   bake(stream);
   const crust = group(scene);
   cyl(crust, 0x241a1c, 0, 0.05, 0, 0.73, 0.02);
-  cyl(crust, 0xb4592e, 0, 0.16, 0, 0.67, 0.2);
+  cyl(crust, 0xb4592e, 0, 0.16, 0, pieRadius, 0.2);
   cyl(crust, 0xe29d57, 0, 0.26, 0, 0.6, 0.03);
   ring(crust, 0xcc7138, 0, 0.28, 0, 0.616, 0.086).rotation.x = Math.PI / 2;
   for (let j = 0; j < 28; j++)
@@ -235,7 +237,7 @@ function build() {
       const pan = group(root);
       const mid = length / 2;
       for (const end of [0, length]) {
-        cyl(pan, 0xb4592e, 0, 0.16, end, 0.67, 0.2);
+        cyl(pan, 0xb4592e, 0, 0.16, end, pieRadius, 0.2);
         cyl(pan, 0xe29d57, 0, 0.26, end, 0.6, 0.03);
         for (let j = 0; j <= 12; j++) {
           const a = (j * Math.PI) / 12;
@@ -368,7 +370,7 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
     markIndex = 0,
     paintedUntil = 0,
     paintLane = -1;
-  const tolerance = 0.18;
+  const tolerance = pieRadius / speed;
   let active = -1;
   const progress = new Float32Array(chart.length);
   function finishHold(t: number, release = false) {
@@ -376,7 +378,7 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
     const elapsed = t - beats[active];
     const duration = durations[active];
     progress[active] = Math.min(1, Math.max(0, elapsed / duration));
-    if (elapsed >= duration - (release ? 0.11 : 0)) {
+    if (elapsed >= duration - (release ? tolerance : 0)) {
       progress[active] = 1;
       hits++;
       streak++;
@@ -407,6 +409,15 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
     held = true;
     if (!music.muted) effect.play();
     until = t + 0.16;
+    // Adjacent lanes can both be under the nozzle on fast beats.
+    if (
+      chart[next] !== lane &&
+      chart[next + 1] === lane &&
+      Math.abs(t - beats[next + 1]) <= tolerance
+    ) {
+      next++;
+      streak = 0;
+    }
     if (
       next < chart.length &&
       Math.abs(t - beats[next]) <= tolerance &&
@@ -602,15 +613,20 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
     if (done || paused) return;
     const bounds = canvas.getBoundingClientRect();
     if (active >= 0) return;
-    lane = Math.max(
-      0,
-      Math.min(
-        3,
-        Math.floor(
-          (((e.clientX - bounds.left) * 800) / bounds.width - 132) / 134,
-        ),
-      ),
-    );
+    const u = (e.clientX - bounds.left) / bounds.width;
+    const v = (e.clientY - bounds.top) / bounds.height;
+    let column = (u * 800 - 132) / 134;
+    if (v * 450 < 410) {
+      // Project the touch onto the top of the pies, accounting for perspective.
+      const ray = new T.Raycaster();
+      ray.setFromCamera(new T.Vector2(2 * u - 1, 1 - 2 * v), world.camera);
+      const point = ray.ray.intersectPlane(
+        new T.Plane(new T.Vector3(0, 1, 0), -0.3),
+        new T.Vector3(),
+      );
+      if (point) column = point.x / laneWidth + 2;
+    }
+    lane = Math.max(0, Math.min(3, Math.floor(column)));
     canvas.setPointerCapture(e.pointerId);
     pour();
   };

@@ -76,20 +76,43 @@ try {
       );
     }, time);
   }
+  // The nozzle is still over the crust 0.23 track seconds from center.
+  await seek((4 * 60) / 76 - 0.23);
+  await page.keyboard.press("Space");
+  await seek((4 * 60) / 76);
+  assert.match(await page.evaluate(() => window.score), /^1 .*x1$/);
+  await seek((5 * 60) / 76 + 0.23);
+  await page.keyboard.press("Space");
+  await seek((5 * 60) / 76 + 0.25);
+  assert.match(await page.evaluate(() => window.score), /^2 .*x2$/);
+  await seek((6 * 60) / 76 - 0.28);
+  await page.keyboard.press("3");
+  await page.keyboard.press("Space");
+  await seek((6 * 60) / 76);
+  assert.match(await page.evaluate(() => window.score), /^2 .*x0$/);
+  await seek((7 * 60) / 76);
+  const bounds = await scene.boundingBox();
+  await page.touchscreen.tap(
+    bounds.x + (bounds.width * 524) / 800,
+    bounds.y + (bounds.height * 212) / 450,
+  );
+  await seek((7 * 60) / 76 + 0.1);
+  assert.match(await page.evaluate(() => window.score), /^3 .*x1$/);
+  await page.keyboard.press("2");
   await seek(7.105);
   await page.keyboard.down("Space");
   await seek(7.9);
-  assert.match(await page.evaluate(() => window.score), /^0 \//);
+  assert.match(await page.evaluate(() => window.score), /^3 \//);
   await seek(8.72);
   await page.keyboard.up("Space");
-  assert.match(await page.evaluate(() => window.score), /^1 .*x1$/);
+  assert.match(await page.evaluate(() => window.score), /^4 .*x1$/);
   await seek(15.79);
   await page.keyboard.press("3");
   await page.keyboard.down("Space");
   await seek(16.2);
   await page.keyboard.up("Space");
   await seek(17.42);
-  assert.match(await page.evaluate(() => window.score), /^1 .*x0$/);
+  assert.match(await page.evaluate(() => window.score), /^4 .*x0$/);
   await page.locator("#factory button").last().click();
   assert(await page.locator("#classic").isVisible());
   assert.deepEqual(errors, []);
