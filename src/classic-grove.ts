@@ -1,3 +1,4 @@
+import { classicTexture } from "./classic-textures";
 import { fogShader } from "./fair-light";
 import { plantVisibility } from "./yard-visibility";
 import * as T from "three";
@@ -136,9 +137,7 @@ export function grove(
   let seed = 127;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const time = { value: 0 };
-  const map = new T.TextureLoader().load(
-    new URL("./assets/textures/fair-foliage.webp", import.meta.url).href,
-  );
+  const map = classicTexture("foliage");
   // Opaque leaf cutouts with depth testing. Each cluster has intersecting
   // layers so the tree keeps its volume when seen sideways or from the road.
   const material = new T.ShaderMaterial({

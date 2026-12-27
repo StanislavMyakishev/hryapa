@@ -1,3 +1,4 @@
+import { classicTexture } from "./classic-textures";
 import { fogShader } from "./fair-light";
 import * as T from "three";
 import { barn, width, depth } from "./yard";
@@ -43,21 +44,9 @@ export function fairYard(
   orbit: T.Vector4,
   twilight: T.Vector2,
 ) {
-  const loader = new T.TextureLoader();
-  const vista = loader.load(
-    new URL("./assets/textures/fair-vista.webp", import.meta.url).href,
-  );
-  vista.wrapS = T.MirroredRepeatWrapping;
-  const earthMap = loader.load(
-    new URL("./assets/textures/fair-soil.webp", import.meta.url).href,
-  );
-  earthMap.wrapS = earthMap.wrapT = T.RepeatWrapping;
-  earthMap.anisotropy = 4;
-  const turf = loader.load(
-    new URL("./assets/textures/fair-grass.webp", import.meta.url).href,
-  );
-  turf.wrapS = turf.wrapT = T.MirroredRepeatWrapping;
-  turf.anisotropy = 4;
+  const vista = classicTexture("sky");
+  const earthMap = classicTexture("soil");
+  const turf = classicTexture("turf");
   const uniforms = {
     fence: {
       value: new T.Vector4(width, depth, farmExit.x, farmExit.halfWidth),
@@ -257,9 +246,7 @@ export function fairYard(
 // Field strips are outside the playable fence. Leave a corridor along
 // the entire curved exit route, including the drive after the final gate.
 export function cornField(weights: T.Vector3, twilight: T.Vector2) {
-  const corn = new T.TextureLoader().load(
-    new URL("./assets/textures/fair-corn.webp", import.meta.url).href,
-  );
+  const corn = classicTexture("corn");
   const field = new T.InstancedMesh(
     new T.PlaneGeometry(),
     new T.ShaderMaterial({

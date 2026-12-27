@@ -36,3 +36,8 @@ coverage/
 .DS_Store
 ._*
 Thumbs.db
+
+# Blender recovery files and local interchange exports
+*.blend[0-9]*
+*.blend@
+/art/exports/

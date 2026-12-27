@@ -1,3 +1,4 @@
+import { handlebars } from "./assets/textures/classic";
 import type { Departure } from "./departure";
 import type { Edition } from "./edition";
 import { barn } from "./yard";
@@ -14,7 +15,7 @@ export function prepareCockpit(edition: Edition) {
   img.src =
     edition === "winter"
       ? new URL("./assets/textures/sleigh.png", import.meta.url).href
-      : new URL("./assets/textures/handlebars.png", import.meta.url).href;
+      : handlebars().href;
   views[edition] = img;
 }
 

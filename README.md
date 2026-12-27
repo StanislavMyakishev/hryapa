@@ -1,6 +1,6 @@
 # hryapa · Triple Trouble
 
-[**Play on Cloudflare Pages**](https://triple-trouble-piglets.pages.dev/) · [Game concept](docs/concept.md) · [Assets and credits](src/assets/README.md) · [Testing](docs/testing.md)
+[**Play on Cloudflare Pages**](https://triple-trouble-piglets.pages.dev/) · [Game concept](docs/concept.md) · [Blender library](art/README.md) · [Assets and credits](src/assets/README.md) · [Testing](docs/testing.md)
 
 **Feeding time in Classic** — A friend drops you off at the farm. Press **Space** or tap **Skip** to skip the drive. The three pigs are asleep on straw by the barn. Follow the arrow inside, take the basket in your right hand and bring the apples to a pig. Your left hand is free to light a cigarette. When the pig turns around, sidestep the jet while you draw your revolver. Pause and choose **Skip Intro** to go straight to the ambush. Retrying after a defeat also starts there. Winter Edition goes straight into its usual fight.
 
@@ -90,6 +90,7 @@ The runner builds both versions, checks combat, physics, the slot machine, weapo
 | [art.ts](src/art.ts), [retro.ts](src/retro.ts) and [rig.ts](src/rig.ts) | Farm, face meshes, rendering and skeletal poses |
 | [view.ts](src/view.ts) and [remains.ts](src/remains.ts) | Camera, ground waves, wounds, debris and collisions |
 | [audio.ts](src/audio.ts) and [music.ts](src/music.ts) | Web Audio effects, the winter loop and Classic playlist |
+| [art/blender](art/README.md) | Editable Classic scene, linked source libraries and GLB export |
 | [src/assets](src/assets/) and [scripts](scripts/) | Runtime media, asset preparation and test runner |
 | [tests](tests/) and [previews](previews/) | Automated checks and gameplay stills |
 

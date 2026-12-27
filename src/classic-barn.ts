@@ -1,3 +1,4 @@
+import { classicTexture } from "./classic-textures";
 import * as T from "three";
 import { grade } from "./retro";
 
@@ -95,7 +96,6 @@ const finishes = {
 };
 type Part = keyof typeof finishes;
 let tile: T.Texture | undefined;
-let atlas: T.Texture | undefined;
 const palette = new Map<Part, T.MeshStandardMaterial>();
 
 // Project in the baked mesh's coordinates, independent of box dimensions.
@@ -115,13 +115,7 @@ export function classicFinish(part: Part) {
   const base = material.onBeforeCompile;
   const outside = part === "doors" || part === "frame" || part === "siding";
   const painted = outside || part === "hay";
-  if (painted && !atlas) {
-    atlas = new T.TextureLoader().load(
-      new URL("./assets/textures/fair-barnskin.webp", import.meta.url).href,
-    );
-    atlas.colorSpace = T.SRGBColorSpace;
-    atlas.anisotropy = 4;
-  }
+  const atlas = painted ? classicTexture("barn") : undefined;
   material.customProgramCacheKey = () => "classic-" + part;
   material.onBeforeCompile = (shader, renderer) => {
     base.call(material, shader, renderer);
@@ -211,10 +205,7 @@ export function barnFinishes() {
 
 // One continuous landscape across all four panes on either side.
 function harvestGlass() {
-  const map = new T.TextureLoader().load(
-    new URL("./assets/textures/fair-vista.webp", import.meta.url).href,
-  );
-  map.colorSpace = T.SRGBColorSpace;
+  const map = classicTexture("window");
   const mat = new T.MeshBasicMaterial({ map });
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace(

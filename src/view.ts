@@ -12,12 +12,13 @@ import { holiday } from "./holiday";
 import { snowfall } from "./winter";
 import { remains } from "./remains";
 import { barn, flight, width, depth } from "./yard";
-import { headDetail, raster, Resolution, surface } from "./retro";
+import { headDetail, surface } from "./retro";
+import { Graphics, raster, worldSamples } from "./graphics";
 import * as T from "three";
 import { reactionShot } from "./reaction-shot";
 import type { Reaction } from "./reaction";
 import { fairPhase } from "./fair-light";
-import { classicMSAA } from "./classic-msaa";
+import { worldTarget } from "./world-target";
 import { farm, pig } from "./art";
 import { barnInterior, revealBarn, rideCamera } from "./barn";
 import { keepScene, lookDown } from "./keepsake";
@@ -65,13 +66,11 @@ export const render = new T.WebGLRenderer({ canvas, context });
 if (!accelerated) render.setClearAlpha(1);
 document.body.prepend(canvas);
 const compact = mobile || !accelerated;
-const maxSamples = Math.min(4, render.capabilities.maxSamples);
-// Some drivers ignore antialias or expose fewer samples on the canvas.
-// Retain the old explicit target there. Never query GPU state per frame.
-const needsMSAA =
-  !compact &&
-  maxSamples > 1 &&
-  context.getParameter(context.SAMPLES) < maxSamples;
+const maxSamples = compact ? 0 : Math.min(4, render.capabilities.maxSamples);
+// Read the driver's actual canvas coverage just once, before binding any targets.
+const nativeSamples =
+  maxSamples > 1 ? context.getParameter(context.SAMPLES) : 0;
+export const graphics = new Graphics();
 const {
   rotor,
   cover,
@@ -242,15 +241,11 @@ const updateSleepMarks = sleepMarks(actors);
 const { draw: dress, sideHeads } = holiday(scene, actors);
 const outfits = actors.map((actor, i) => winterOutfit(actor, i, sideHeads[i]));
 let reactionView: ReturnType<typeof reactionShot> | undefined;
-let msaa: ReturnType<typeof classicMSAA> | undefined;
+let msaa: ReturnType<typeof worldTarget> | undefined;
 let snowy = true;
 export function setEdition(edition: Edition) {
   document.body.dataset.edition = edition;
   const winter = edition === "winter";
-  if (winter !== snowy) {
-    requestResize();
-    if (winter) msaa?.release();
-  }
   snowy = winter;
   setWinter(winter);
   matchLight();
@@ -602,7 +597,6 @@ export function burst(
 // The canvas may change size independently of window.innerHeight in Safari.
 // Apply any pending change just before drawing, so a resize can't clear an
 // already painted frame. The camera and drawing buffer use the same CSS box.
-const resolution = new Resolution();
 let resizePending = true,
   scale = 1;
 const requestResize = () => {
@@ -611,14 +605,15 @@ const requestResize = () => {
 new ResizeObserver(requestResize).observe(render.domElement);
 addEventListener("resize", requestResize);
 function updateViewport(dt: number, menu: boolean) {
-  const next = resolution.sample(dt, menu);
+  if (!document.hidden) graphics.sample(dt, menu);
+  const next = graphics.current.scale;
   if (!resizePending && scale === next) return;
   const { width, height } = render.domElement.getBoundingClientRect();
   if (!width || !height) return;
   resizePending = false;
   scale = next;
   cam.aspect = width / height;
-  raster(render, width, height, scale, snowy, mobile, !accelerated);
+  raster(render, width, height, scale, mobile, !accelerated);
 }
 function chargedTrace(
   muzzle: T.Vector3,
@@ -844,11 +839,12 @@ export function draw(
       burst(x, 3 + b.lift, z, "gib", p);
     }
     if (!root.visible) continue;
-    if (compact)
-      headDetail(
-        mesh.geometry,
-        menu ? 0 : (x - cam.position.x) ** 2 + (z - cam.position.z) ** 2,
-      );
+    headDetail(
+      mesh.geometry,
+      !menu && (compact || graphics.current.distantHeads)
+        ? (x - cam.position.x) ** 2 + (z - cam.position.z) ** 2
+        : 0,
+    );
     const motion = feeding
       ? restingBody(i, feeding, reduced.matches)
       : rollPose(b);
@@ -1172,15 +1168,22 @@ export function draw(
   snow(
     dt,
     render.domElement.height,
+    graphics.current.scale,
     reduced.matches,
     g.night && !g.afterFight ? g.bs.filter((b) => b.dead).length : 0,
   );
   cam.updateWorldMatrix(true, false);
-  const view = updateVisibility(cam);
+  const view = updateVisibility(cam, graphics.current.groundRange);
+  const samples =
+    g.phase === "keep"
+      ? undefined
+      : worldSamples(maxSamples, nativeSamples, graphics.current.smooth);
+  if (msaa && msaa.samples !== samples) {
+    msaa.release();
+    msaa = undefined;
+  }
   const resolve =
-    needsMSAA && !snowy && g.phase !== "keep"
-      ? (msaa ??= classicMSAA(cam, maxSamples))
-      : undefined;
+    samples === undefined ? undefined : (msaa ??= worldTarget(cam, samples));
   resolve?.begin(render);
   render.render(scene, cam);
   // Leave the first menu frame alone. The extra cabinet light in combat

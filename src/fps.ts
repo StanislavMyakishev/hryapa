@@ -1,3 +1,5 @@
+import type { Graphics } from "./graphics";
+
 const interval = 250;
 const windowMs = 5000;
 const bars = windowMs / interval;
@@ -50,10 +52,12 @@ export function setupFPS() {
   const panel = document.getElementById("fps")!;
   const current = document.getElementById("fps-now")!;
   const low = document.getElementById("fps-min")!;
+  const quality = document.getElementById("fps-quality")!;
   const chart = panel.querySelector("canvas")!.getContext("2d")!;
 
   function reset() {
     meter.reset();
+    quality.hidden = true;
     if (panel.hidden) return;
     current.textContent = low.textContent = "–";
     current.style.color = low.style.color = "";
@@ -69,11 +73,16 @@ export function setupFPS() {
   return {
     toggle,
     reset,
-    frame(now: number) {
+    frame(now: number, graphics?: Graphics) {
       if (panel.hidden || document.hidden) return;
       const sample = meter.sample(now);
       if (!sample) return;
       const { fps, min, peak } = sample;
+      quality.hidden = !graphics;
+      if (graphics) {
+        const percent = Math.round(graphics.current.scale * 100);
+        quality.textContent = `AUTO ${graphics.level} · ${percent}%`;
+      }
       current.textContent = String(fps);
       current.style.color = tint(fps);
       low.textContent = String(min);
