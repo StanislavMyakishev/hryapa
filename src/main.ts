@@ -502,6 +502,7 @@ let last = performance.now(),
 function frame(now: number) {
   const dt = clamp((now - last) / 1000, 0, 0.1);
   last = now;
+  if (state === "pause" && !document.hidden) graphics.observeClock(dt, true);
   if (state === "play") {
     if (!touch && (g.canMove || g.feeding)) {
       look(

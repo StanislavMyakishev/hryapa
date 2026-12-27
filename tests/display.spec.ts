@@ -104,6 +104,67 @@ test("automatic graphics ignore a hitch and trim distance before resolution", ()
   expect(gfx.current).toBe(original);
 });
 
+test("a steady 30 Hz clock holds full quality in the menu and during play", () => {
+  for (const menuFrames of [0, 60]) {
+    const gfx = new Graphics();
+    for (let i = 0; i < menuFrames; i++) gfx.sample(1 / 30, true);
+    for (let i = 0; i < 300; i++) {
+      const dt = i === 7 ? 0.1 : i % 2 ? 0.034 : 0.033;
+      gfx.sample(dt, false);
+      expect(gfx.level).toBe(5);
+    }
+  }
+});
+
+test("a 30 Hz clock still sheds load and restores quality when 30 FPS returns", () => {
+  const gfx = new Graphics();
+  drive(gfx, 60, 30);
+  drive(gfx, 60, 28);
+  expect(gfx.level).toBe(5);
+  drive(gfx, 32, 25);
+  expect(gfx.level).toBeLessThan(5);
+  drive(gfx, 60, 15);
+  expect(gfx.level).toBe(1);
+  drive(gfx, 460, 30);
+  expect(gfx.level).toBe(5);
+  expect(gfx.current.scale).toBe(1);
+});
+
+test("a real 60 to 30 FPS drop is not mistaken for a browser limit", () => {
+  for (const initial of [60, 120]) {
+    const gfx = new Graphics();
+    for (let i = 0; i < initial; i++) gfx.sample(1 / initial, true);
+    drive(gfx, 120, 30);
+    expect(gfx.level).toBe(1);
+    drive(gfx, initial * 14, initial);
+    expect(gfx.level).toBe(5);
+  }
+});
+
+test("irregular 30 FPS and a lifted 30 Hz limit keep the 60 FPS target", () => {
+  const gfx = new Graphics();
+  for (let i = 0; i < 120; i++) gfx.sample(i % 2 ? 1 / 60 : 1 / 20, false);
+  expect(gfx.level).toBe(1);
+  gfx.sample(0, true);
+  drive(gfx, 90, 30);
+  expect(gfx.level).toBe(5);
+  drive(gfx, 90, 60);
+  gfx.observeClock(1 / 30, true);
+  drive(gfx, 120, 30);
+  expect(gfx.level).toBe(1);
+});
+
+test("the browser clock can be rechecked while rendering is paused", () => {
+  const gfx = new Graphics();
+  drive(gfx, 90, 60);
+  for (let i = 0; i < 30; i++) gfx.observeClock(1 / 30, true);
+  drive(gfx, 90, 30);
+  expect(gfx.level).toBe(5);
+  for (let i = 0; i < 60; i++) gfx.observeClock(1 / 60, true);
+  drive(gfx, 90, 30);
+  expect(gfx.level).toBe(1);
+});
+
 test("a failed upgrade backs off and the menu clears the history", () => {
   const gfx = new Graphics();
   drive(gfx, 11, 20);

@@ -28,6 +28,9 @@ const adaptive = {
 };
 
 export class Graphics {
+  private clock?: 30 | 60;
+  private steady = 0;
+  private quicker = 0;
   private step = 0;
   private elapsed = 0;
   private frames = 0;
@@ -51,8 +54,28 @@ export class Graphics {
     this.sinceUpgrade = Infinity;
   }
 
+  // Learn the callback cadence even in the menu. A slow scene on a known
+  // fast display must not lower the target. During pause there is no 3D load,
+  // so a changed power setting can be detected in either direction.
+  observeClock(dt: number, idle = false) {
+    if (dt <= 0 || (this.clock === 60 && !idle)) return;
+    this.quicker = dt < 1 / 36 ? this.quicker + 1 : 0;
+    this.steady =
+      Math.abs(dt - 1 / 30) <= 0.002
+        ? this.steady + 1
+        : Math.max(0, this.steady - 2);
+
+    // Check spacing, not just average FPS. Alternating 16 and 50 ms
+    // intervals have the same mean as a regular 30 Hz clock.
+    if (this.quicker >= 5 || this.steady >= 10) {
+      this.clock = this.quicker >= 5 ? 60 : 30;
+      this.steady = this.quicker = 0;
+    }
+  }
+
   // One sample per displayed frame, independent of fixed simulation steps.
   sample(dt: number, menu: boolean) {
+    this.observeClock(dt);
     if (menu) {
       this.reset();
       return;
@@ -65,10 +88,11 @@ export class Graphics {
     // Ignore a single hitch such as a shader compile or a tab switch.
     const mean = (this.elapsed - this.longest) / (this.frames - 1);
     this.elapsed = this.frames = this.longest = 0;
-    this.slow = mean > adaptive.slow ? this.slow + 1 : 0;
-    this.fast = mean < adaptive.fast ? this.fast + 1 : 0;
+    const budget = this.clock === 30 ? 2 : 1;
+    this.slow = mean > adaptive.slow * budget ? this.slow + 1 : 0;
+    this.fast = mean < adaptive.fast * budget ? this.fast + 1 : 0;
     this.sinceUpgrade++;
-    if (this.slow >= adaptive.slowWindows || mean > adaptive.urgent) {
+    if (this.slow >= adaptive.slowWindows || mean > adaptive.urgent * budget) {
       // If the previous step was too expensive, wait longer before probing it again.
       this.retry = this.sinceUpgrade <= 4 ? 15 : 0;
       this.sinceUpgrade = Infinity;
