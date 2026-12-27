@@ -90,7 +90,7 @@ The runner builds both versions, checks combat, physics, the slot machine, weapo
 | [art.ts](src/art.ts), [retro.ts](src/retro.ts) and [rig.ts](src/rig.ts) | Farm, face meshes, rendering and skeletal poses |
 | [view.ts](src/view.ts) and [remains.ts](src/remains.ts) | Camera, ground waves, wounds, debris and collisions |
 | [audio.ts](src/audio.ts) and [music.ts](src/music.ts) | Web Audio effects, the winter loop and Classic playlist |
-| [art/blender](art/README.md) | Editable Classic scene, linked source libraries and GLB export |
+| [art/blender](art/README.md) | Editable Classic and Winter scenes, linked source libraries and GLB export |
 | [src/assets](src/assets/) and [scripts](scripts/) | Runtime media, asset preparation and test runner |
 | [tests](tests/) and [previews](previews/) | Automated checks and gameplay stills |
 

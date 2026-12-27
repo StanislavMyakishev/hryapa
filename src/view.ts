@@ -7,7 +7,7 @@ import { woundHit } from "./wound-hit";
 import { terrainWave } from "./terrain-wave";
 import { uploadInstances } from "./shapes";
 import { spraying } from "./spray";
-import { winterOutfit } from "./winter-outfit";
+import { loadWinterOutfits, winterOutfit } from "./winter-outfit";
 import { holiday } from "./holiday";
 import { snowfall } from "./winter";
 import { remains } from "./remains";
@@ -71,6 +71,7 @@ const maxSamples = compact ? 0 : Math.min(4, render.capabilities.maxSamples);
 const nativeSamples =
   maxSamples > 1 ? context.getParameter(context.SAMPLES) : 0;
 export const graphics = new Graphics();
+const wardrobe = loadWinterOutfits();
 const {
   rotor,
   cover,
@@ -239,7 +240,9 @@ function line(a: T.Vector3, b: T.Vector3, c: number, r: number, opacity = 1) {
 const actors = [0, 1, 2].map((i) => pig(scene, i));
 const updateSleepMarks = sleepMarks(actors);
 const { draw: dress, sideHeads } = holiday(scene, actors);
-const outfits = actors.map((actor, i) => winterOutfit(actor, i, sideHeads[i]));
+const outfits = actors.map((actor, i) =>
+  winterOutfit(actor, wardrobe[i], sideHeads[i]),
+);
 let reactionView: ReturnType<typeof reactionShot> | undefined;
 let msaa: ReturnType<typeof worldTarget> | undefined;
 let snowy = true;

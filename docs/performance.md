@@ -157,3 +157,55 @@ For each run, divide 140 rendered frames by the sum of the seven timed intervals
 | Including the first car frame | 919.0 ms | 766.5 ms |
 
 The six yard files still total 2,717,282 bytes. The standalone HTML changed from 31,547,537 to 31,353,873 bytes. All 60 paired WebGL checks matched across 15 scenarios with two samples each at 1280 × 591 and 960 × 540. The scenarios include the barn windows, lighting changes, wave deformation, reaction close-up, Winter control and return to Classic.
+
+## Winter comparison
+
+Baseline [1b2f248](https://github.com/StanislavMyakishev/hryapa/commit/1b2f24804cc7b23c1cfa52652a4756ec8173d5fe) includes the shared adaptive graphics settings. Both builds use the same drawing buffer, detail level, lighting, snowfall and character animation for each comparison. The [Blender library](../art/README.md) is for editing and stays out of both builds.
+
+- The yard keeps a complete terrain grid for wave simulation. Both editions draw the visible 6 × 6 tiles using those same vertex attributes. Trees, snow caps, stones and fences are packed directly into the final buffers. Only the visible index ranges are uploaded when the view changes. The Classic material groups retain a separate, unchanged index.
+- Matching decoration meshes now share geometry. Each prop still moves and breaks independently. The ice patches keep their two radii. Santa shares the side heads' static attributes and morph targets with the trio, with independent injury colours and detail selection.
+- All three costume requests start before the yard is built. Position decoding writes directly into a typed array. Shoulder support and skin weights are calculated together. The [three Winter images](../src/assets/textures/winter/) retain their Git blob IDs. Each of the images and each of the three costume binaries occurs once in each build. The standalone HTML changed from 31,355,876 to 31,356,147 bytes.
+
+### Visual checks
+
+The benchmark compared SHA-256 digests of the full WebGL colour buffer at frames 0 and 2. All 84 Winter comparisons matched across 21 scenarios at 1280 × 591 (touch) and 960 × 540 (desktop). The scenarios include the menu, all six weapons, a fallen tree, attacks, Santa, the barn, the sleigh exit and switching editions. All 60 comparisons in the Classic suite matched too. These checks cover sampled WebGL frames. CSS and separate 2D layers such as the sleigh instrument panel are outside that buffer.
+
+The benchmark seeds procedural variation. Only the two temporary test builds give Three.js UUID generation its own random stream. This keeps changes in the number of temporary meshes from shifting unrelated visual noise. Production randomness is unchanged.
+
+### Reproduce Winter checks
+
+Install dependencies in each checkout. Run both builds through the candidate benchmark, which injects the same [Winter states](../scripts/bench-winter.mjs) into each. The command fails on a pixel mismatch or browser error.
+
+```sh
+git worktree add --detach ../winter-before 1b2f248
+(cd ../winter-before && npm ci)
+for profile in "" 1; do
+  DESKTOP=$profile WINTER=1 FRAMES=2 WARM=1 node scripts/bench-classic.mjs ../winter-before .
+  DESKTOP=$profile FRAMES=2 WARM=1 node scripts/bench-classic.mjs ../winter-before .
+done
+WINTER=1 DESKTOP=1 RUNS=4 WARM=3 FRAMES=12 SCENES=winter,near,turn,santa,barn,road \
+  node scripts/bench-classic.mjs ../winter-before . > /tmp/winter-paired.jsonl
+```
+
+### Winter measurements on the Linux runner
+
+Playwright WebKit used software rendering at 960 × 540. The two checkouts alternated order over four pairs of fresh browser contexts. Values below are medians. Each scene timed 12 animation frames after warm-up, including the final GPU readback. The renderer received a fixed 1/60 s interval to prevent adaptive resolution from changing the workload.
+
+| View | FPS before | FPS after | Triangles before | Triangles after |
+| --- | ---: | ---: | ---: | ---: |
+| Three pigs | 2.85 | 3.34 | 695,507 | 616,655 |
+| Close combat | 3.14 | 3.23 | 681,673 | 579,525 |
+| Camera turn | 3.14 | 3.71 | 713,983 | 605,299 |
+| Santa | 3.41 | 3.92 | 570,049 | 467,901 |
+| Barn | 5.39 | 6.14 | 246,162 | 110,014 |
+| Sleigh exit | 7.19 | 8.33 | 215,206 | 46,966 |
+
+For each run, divide 72 frames by the sum of the six timed intervals in seconds. The median rose from 3.72 to 4.24 FPS. The four results were 4.49, 3.81, 3.63 and 3.38 before, and 4.33, 4.59, 4.15 and 3.07 after. Other work shared the runner. The ranges overlap and the candidate was slower in two pairs. Actual throughput on a phone or a hardware-accelerated desktop remains unmeasured.
+
+| Local preview startup | Before | After |
+| --- | ---: | ---: |
+| Navigation to menu frame | 2,883 ms | 2,332.5 ms |
+| Additional time to first fight frame | 750.5 ms | 831 ms |
+| Navigation through first fight frame | 3,710 ms | 3,163.5 ms |
+
+The menu measurement includes local network requests, asset decoding, scene setup and the first rendered menu frame. The fight measurement draws the same Winter state in play mode immediately afterward. Both wait for a pixel readback. Calculate the total for each context before taking its median. The isolated fight transition was slower in this sample.

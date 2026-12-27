@@ -2,7 +2,7 @@ import * as T from "three";
 import { baseMaterial, uploadInstances } from "./shapes";
 
 // Classic and Winter share all vertex attributes, including wave normals.
-// Keep the full grid and its index intact for Winter.
+// Keep the full index intact for simulation and use one draw grid in both editions.
 export function terrainVisibility(geometry: T.PlaneGeometry) {
   const { widthSegments: w, heightSegments: h } = geometry.parameters;
   const pos = geometry.attributes.position;
@@ -33,7 +33,8 @@ export function terrainVisibility(geometry: T.PlaneGeometry) {
     }
   }
   const floor = new T.BufferGeometry();
-  floor.attributes = { ...geometry.attributes };
+  // Classic adds its growth mask lazily when the edition is first selected.
+  floor.attributes = geometry.attributes;
   floor.setIndex(new T.BufferAttribute(index, 1));
   return { geometry: floor, cull: sectionVisibility(floor, tiles) };
 }
@@ -43,7 +44,7 @@ type Section = { bounds: T.Box3; start: number; count: number };
 // Merge the indexed primitives directly into their final buffers. These
 // groups live at the origin and use the same static transforms as bake().
 // Each top-level child keeps a contiguous range in the original draw order.
-export function bakeSections(root: T.Group, material = baseMaterial) {
+export function packSections(root: T.Group, material = baseMaterial) {
   const geo = new T.BufferGeometry();
   let vertices = 0,
     indices = 0;
@@ -100,15 +101,28 @@ export function bakeSections(root: T.Group, material = baseMaterial) {
   geo.setAttribute("color", color);
   geo.setIndex(new T.BufferAttribute(index, 1));
   root.clear();
-  root.add(new T.Mesh(geo, material));
-  return sectionVisibility(geo, sections);
+  const mesh = new T.Mesh<T.BufferGeometry, T.Material | T.Material[]>(
+    geo,
+    material,
+  );
+  root.add(mesh);
+  return { mesh, sections };
+}
+
+export function bakeSections(root: T.Group, material = baseMaterial) {
+  const { mesh, sections } = packSections(root, material);
+  return sectionVisibility(mesh.geometry, sections);
 }
 
 // Keep each batch to a single draw. Preserve source order and upload only
 // the visible prefix, and only when a section enters or leaves the view.
-function sectionVisibility(geometry: T.BufferGeometry, sections: Section[]) {
-  const index = geometry.index!;
-  const source = index.array.slice();
+export function sectionVisibility(
+  geometry: T.BufferGeometry,
+  sections: Section[],
+) {
+  const source = geometry.index!.array;
+  const index = geometry.index!.clone();
+  geometry.setIndex(index);
   index.setUsage(T.DynamicDrawUsage);
   const visible = new Uint8Array(sections.length).fill(1);
   geometry.setDrawRange(0, source.length);
