@@ -10,6 +10,35 @@ npm run test:all
 
 On Linux machines missing browser libraries, use `npx playwright install --with-deps chromium webkit`. The full runner needs WebGL 2, local loopback ports and a writable `/tmp`. It builds the game, runs the simulation, starts a Vite preview for the production tests and finally starts a dev server for the instrumented sequences. It closes the servers when the tests finish. Screenshots and recordings go to `/tmp` and can be overwritten by the next run.
 
+## Hog Cup motorcycle circuit
+
+Use `npm run dev` or open the standalone `Triple Trouble.html` from
+`npm run build`. Finish Classic and ride the motorcycle through the gate.
+Choose **Continue to Level 2** on the results screen. The race has no
+separate page or menu shortcut. Check that defeat, pause, and Winter
+results offer no way to continue to the race.
+
+- Hold W or the touch throttle through the three start tones. Verify that
+  all three numbered bikes launch together, the timer starts at green, and
+  the first crossing under the arch leaves the lap counter at 1/2.
+- Verify silence from the music channel during the countdown, then listen
+  for the guitar at green. M or the music button toggles the song independently
+  of engine and hit sounds. Check quieter music during a fall or threat, pause
+  and resume, fade on finish and one new playhead after restarting.
+- Check direction and recommended speed against the track map. Slow with S,
+  turn with A or D, take the inside kerb and accelerate on exit. Check the
+  narrow bridge, the marked jump and the downhill braking zone on both laps.
+- Slipstream a rival. Close from the left, hit with Space or a primary click
+  and check that the same pig gets up and rejoins. Hold C during an overtake.
+- Let a pig hit you or strike a barrier at speed. During the fall, verify
+  the clock and the other bikes keep moving. Pause, resume, watch the rider
+  stand, run back and mount. Check brief protection and cigarette continuity.
+- Cross the timing line twice after the start. Check places, times for
+  finishers and remaining metres for riders still on course. R resets the
+  whole grid. Check the touch controls in landscape and reduced motion.
+- Run the simulation in `tests/race.spec.ts` with `npm test`. The controls
+  suite runs `tests/race.mjs` for the new entry point in WebKit.
+
 ## Profiling
 
 Run `node scripts/profile.mjs` to compare nine fixed views and the cost of a close-range hit in mobile WebKit. See the [performance baseline](performance.md) for the setup, findings and limits of the measurements.
@@ -55,6 +84,7 @@ Run `npm run build` first for the offline and production tests. For checks marke
 | `node tests/poses.mjs` | Preview | Jump, landing, roll and shockwave cues. Inspect `jump.png`, `impact.png`, `roll.png`, `wave.png` and their mobile counterparts. |
 | `node tests/check.mjs` | Preview | Capture `title.png` and `fight.png` for visual review. This is a capture tool. |
 | `node tests/christmas.mjs` | Preview | Check the seasonal title, stereo Winter master and first 16-second loop. Set `GAME_URL` to the standalone HTML file URL to check offline playback. |
+| `node tests/race.mjs` | Dev only | Classic motorcycle departure, Level 2 access, countdown, music, controls, recovery, two laps and restart in WebKit. |
 | `node tests/editions.mjs` | Dev only | Classic on desktop and touch. Check the car ride, subtitles, pause, fade to the farm, sleep animation and sound, cigarette and basket, first jet and combat music. Check the cabinet, rewards, stereo finale mixes, reaction snorts and a clean Winter restart. Inspect `/tmp/hryapa-*.png`. |
 | `node tests/wounds.mjs` | Dev only | Inspect `bleed39.png` and `smoke39.png`. Check jump, roll, persistence and cleanup. |
 | `MOBILE=1 node tests/liquid.mjs` | Dev only | Inspect the liquid captures in landscape with touch controls. |

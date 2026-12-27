@@ -709,6 +709,32 @@ h2 {
   display: block;
   margin: 2vh auto 0;
 }
+#panel #next-level {
+  display: block;
+  margin-inline: auto;
+  font-size: min(5vh, 7vw, 46px);
+  padding-inline: 0.6em;
+}
+#next-level:not([hidden]) ~ #back {
+  display: inline-block;
+  margin-left: 1.4em;
+}
+#next-level:not([hidden]) + #ok {
+  display: inline-block;
+  margin-top: 2vh;
+}
+#cup {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  background: #251822;
+  color: var(--cream);
+  overflow: hidden;
+}
 @media (pointer: coarse) {
   #hud #touch {
     display: block !important;

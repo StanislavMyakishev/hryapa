@@ -197,6 +197,9 @@ function mode(s: Screen) {
   state = s;
   if (s !== "play") document.body.removeAttribute("data-reaction");
   document.body.dataset.state = s;
+  $("next-level").textContent = "CONTINUE TO LEVEL 2";
+  $("next-level").hidden = s !== "complete" || edition !== "classic";
+  $("ok").classList.toggle("primary", $("next-level").hidden);
   $("restart").hidden = s !== "pause" || (!g.feeding && g.phase !== "explore");
   $("restart").textContent = g.feeding ? "SKIP INTRO" : "FIGHT AGAIN";
   $("screen-note").hidden = true;
@@ -353,6 +356,39 @@ for (const id of ["spin-btn", "interact", "keep"]) {
     if (e.detail === 0) interact();
   };
 }
+$("next-level").onclick = async () => {
+  if (
+    state !== "complete" ||
+    g.phase !== "complete" ||
+    edition !== "classic" ||
+    document.getElementById("cup")
+  )
+    return;
+  typing = undefined;
+  stopEffects();
+  const dialog = document.createElement("dialog");
+  dialog.id = "cup";
+  dialog.setAttribute("aria-label", "Level 2 • Hog Cup");
+  dialog.textContent = "LOADING HOG CUP…";
+  const life = new AbortController();
+  dialog.onclose = () => {
+    life.abort();
+    dialog.remove();
+    mode("menu");
+  };
+  document.body.append(dialog);
+  dialog.showModal();
+  try {
+    const { startCup } = await import("./ride/race-main");
+    if (dialog.open) await startCup(dialog, life.signal, mute);
+  } catch (error) {
+    console.error(error);
+    if (!dialog.open) return;
+    dialog.remove();
+    life.abort();
+    $("next-level").textContent = "RETRY LEVEL 2";
+  }
+};
 $("ok").onclick = () => play();
 $("restart").onclick = () => play(true);
 $("back").onclick = () => mode("menu");

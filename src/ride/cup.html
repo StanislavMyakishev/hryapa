@@ -1,0 +1,89 @@
+<div id="course">
+  <canvas aria-label="Hog Cup motorcycle race"></canvas>
+  <div id="loading">HOG CUP</div>
+  <div id="speedometer" aria-label="Speed">
+    <span id="speed">0</span><small>KM/H</small>
+    <i></i>
+  </div>
+
+  <div id="timing">
+    <div id="place"><span id="rank">4</span><small>/4</small></div>
+    <div>
+      <div id="lap">LAP 1/2</div>
+      <time id="clock">0:00.00</time>
+    </div>
+  </div>
+  <canvas
+    id="map"
+    width="360"
+    height="420"
+    aria-label="Circuit map with all four riders"
+  ></canvas>
+  <button id="grid">
+    <strong>HOG CUP</strong
+    ><span>2 LAPS &nbsp; / &nbsp; 3 RIVALS &nbsp; / &nbsp; 3.73 KM</span>
+    <b>HOLD W TO RACE</b>
+  </button>
+  <div id="lights" hidden></div>
+  <aside id="note" hidden></aside>
+  <div id="status" hidden></div>
+  <button
+    id="strike"
+    data-key="Space"
+    aria-label="Swing right with Space or left click"
+  >
+    <svg viewBox="0 0 34 32" aria-hidden="true">
+      <path
+        fill="#614027"
+        stroke="#120e18"
+        stroke-width="2"
+        d="M2 25l4 4 2-1v-3L31 8q3-4-1-6l-4 1L6 23H3z"
+      />
+      <path fill="#e69d4c" d="M9 20L26 3l4-1 2 3-2 3-18 15z" />
+      <path fill="#ffd381" d="M9 20l17-17 4-1-20 19z" />
+      <path fill="#553127" d="M21 8l5 4 2-2-5-4z" />
+      <path
+        stroke="#fdd896"
+        stroke-width="2"
+        d="M3 25l3 3m0-5 3 3m0-5 2 2"
+      /></svg
+    ><span>SPACE</span>
+  </button>
+  <button
+    id="music"
+    aria-label="Music"
+    aria-pressed="true"
+    title="Toggle music (M)"
+  >
+    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <path d="M6 4l12-2v12h-2v2h-4v-4h2v-1h2V6L8 7v9H6v2H2v-4h2v-1h2z" />
+      <path id="muted" d="M1 3L3 1l16 16-2 2z" /></svg
+    ><span>M</span>
+  </button>
+  <button id="pause" aria-label="Pause">ESC</button>
+  <button id="resume" hidden>
+    RESUME<small
+      >WASD &nbsp; RIDE &nbsp; / &nbsp; C &nbsp; SMOKE &nbsp; / &nbsp; SPACE
+      &nbsp; SWING RIGHT</small
+    >
+  </button>
+  <div id="left">
+    <button data-key="KeyA" aria-label="Steer left">←</button>
+    <button data-key="KeyD" aria-label="Steer right">→</button>
+  </div>
+  <div id="right">
+    <button data-key="KeyS" aria-label="Brake">↓</button>
+    <button data-key="KeyW" aria-label="Throttle">↑</button>
+  </div>
+  <button id="cig" data-key="KeyC" aria-label="Light cigarette or hold to draw">
+    <i></i>C<span id="draws"></span>
+  </button>
+  <section id="game-over" hidden aria-labelledby="outcome">
+    <div>
+      <h1 id="outcome"></h1>
+      <ol id="standings"></ol>
+      <button id="restart">RACE AGAIN <kbd>R</kbd></button>
+    </div>
+  </section>
+  <button id="leave">MAIN MENU</button>
+</div>
