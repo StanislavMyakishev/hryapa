@@ -100,32 +100,3 @@ export function frost(
       );
   };
 }
-
-// Rings taper along a bent crown. The last three turn down towards the pom.
-export function capGeometry(side: number) {
-  const mesh = new T.CylinderGeometry(1, 1, 1, 18, 6, true);
-  const pos = mesh.attributes.position;
-  const rings = [
-    [2.41, 3.15, 0.095, 2.38],
-    [2.3, 3.67, 0.31, 1.93],
-    [1.84, 4.1, 0.54, 1.33],
-    [1.22, 4.21, 0.88, 0.62],
-    [0.67, 3.91, 1.39, 0.23],
-    [0.28, 3.18, 1.93, 0.035],
-    [0, 2.27, 2.27, 0],
-  ];
-  for (let i = 0; i < pos.count; i++) {
-    const [offset, height, radius, tilt] = rings[Math.floor(i / 19)];
-    const x = pos.getX(i),
-      z = pos.getZ(i),
-      fold = 1 + 0.048 * Math.sin(Math.atan2(z, x) * 7 + height);
-    pos.setXYZ(
-      i,
-      side * offset + x * radius * fold * Math.cos(tilt),
-      height - x * radius * fold * Math.sin(tilt) * side,
-      z * radius * fold + 0.18 * offset,
-    );
-  }
-  mesh.computeVertexNormals();
-  return mesh;
-}

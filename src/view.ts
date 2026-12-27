@@ -7,6 +7,7 @@ import { woundHit } from "./wound-hit";
 import { terrainWave } from "./terrain-wave";
 import { uploadInstances } from "./shapes";
 import { spraying } from "./spray";
+import { winterOutfit } from "./winter-outfit";
 import { holiday } from "./holiday";
 import { snowfall } from "./winter";
 import { remains } from "./remains";
@@ -238,7 +239,8 @@ function line(a: T.Vector3, b: T.Vector3, c: number, r: number, opacity = 1) {
 }
 const actors = [0, 1, 2].map((i) => pig(scene, i));
 const updateSleepMarks = sleepMarks(actors);
-const dress = holiday(scene, actors);
+const { draw: dress, sideHeads } = holiday(scene, actors);
+const outfits = actors.map((actor, i) => winterOutfit(actor, i, sideHeads[i]));
 let reactionView: ReturnType<typeof reactionShot> | undefined;
 let msaa: ReturnType<typeof classicMSAA> | undefined;
 let snowy = true;
@@ -252,14 +254,14 @@ export function setEdition(edition: Edition) {
   snowy = winter;
   setWinter(winter);
   matchLight();
-  for (const actor of actors) actor.setWinter(winter);
+  for (const outfit of outfits) outfit.setWinter(winter);
   if (!winter && !reactionView) {
     reactionView = reactionShot(actors);
     render.compile(reactionView.scene, reactionView.camera);
   }
 }
 // Keep wounds on the skin through changes in pose, even when upside down.
-export const ready = Promise.all(actors.map((a) => a.rig.ready));
+export const ready = Promise.all(outfits.map((outfit) => outfit.ready));
 const original = actors.map((a) =>
   a.mesh.geometry.getAttribute("color").array.slice(),
 );
@@ -416,7 +418,11 @@ export function mark(
   const body = pivot.getObjectByName("hog") as T.SkinnedMesh;
   const targets: T.Mesh[] = [mesh, body];
   pivot.traverseVisible((o) => {
-    if (o.name === "Santa cheek" && o instanceof T.Mesh) targets.push(o);
+    if (
+      o instanceof T.Mesh &&
+      (o.name === "Santa cheek" || o.userData.winterOutfit)
+    )
+      targets.push(o);
   });
   const hit = woundHit(ray, targets);
   const skin = hit?.object ?? mesh;
@@ -818,8 +824,7 @@ export function draw(
   cam.updateProjectionMatrix();
   if (g.night?.stage === "santa" && !g.bs[1].dead) exploded.delete(1);
   for (const b of g.bs) {
-    const { root, head, mesh, rig, pivot, rear, wound, cap, tilt } =
-        actors[b.i],
+    const { root, head, mesh, rig, pivot, rear, wound } = actors[b.i],
       i = b.i;
     const x = menu ? (i - 1) * 7.67 : b.x,
       z = menu ? (i === 1 ? 1 : -1) : b.z;
@@ -849,10 +854,6 @@ export function draw(
       : rollPose(b);
     pivot.rotation.z = motion.angle;
     pivot.position.set(motion.side, 3.37 - motion.drop, 0);
-    const inverted = Math.max(0, -Math.cos(motion.turn));
-    cap.scale.y = 1 - 0.39 * inverted * inverted;
-    cap.rotation.z =
-      tilt - motion.twist * 0.62 + motion.impact * 0.08 * motion.direction;
     const contactX = x + motion.side * Math.cos(b.face),
       contactZ = z - motion.side * Math.sin(b.face);
     const bend = rig.animate(
@@ -863,6 +864,7 @@ export function draw(
       t,
       motion,
     );
+    if (snowy) outfits[i].pose(bend, motion.brace, motion.impact);
     head.position.y = -0.38 * bend + 0.045 * Math.sin(t * 3 + i);
     const blasting = act === "Rear blast",
       active = act.includes("spray") || act === "Spray" || act === "Acid rain";

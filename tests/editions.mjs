@@ -104,7 +104,7 @@ try {
       const { Game } = await import(loaded("/src/sim.ts"));
       const { scene, cam, render } = await import(loaded("/src/view.ts"));
       const draw = render.render.bind(render);
-      // Simulate an accessory attached separately from the winter cap.
+      // Simulate another accessory attached separately from the outfit.
       // It must never be copied into an independent Classic portrait.
       const heads = [];
       scene.traverse((o) => {
@@ -184,6 +184,19 @@ try {
           pitch: 0,
           y: 0,
         });
+      window.outfits = () => {
+        let capes = 0,
+          accessories = 0;
+        scene.traverseVisible((o) => {
+          if (o.name === "Winter headwear") accessories++;
+          if (o.name !== "Winter cape") return;
+          const hog = o.parent.parent.getObjectByName("hog");
+          if (!o.isSkinnedMesh || !hog || o.skeleton !== hog.skeleton)
+            throw new Error("Cape is detached from the pig rig");
+          capes++;
+        });
+        return { capes, accessories };
+      };
       window.snowVisible = () => {
         let visible = false;
         scene.traverseVisible((o) => {
@@ -256,6 +269,10 @@ try {
     );
     await page.evaluate(() => advance(16));
     assert.equal(await page.evaluate(() => snowVisible()), false);
+    assert.deepEqual(await page.evaluate(() => outfits()), {
+      capes: 0,
+      accessories: 0,
+    });
     assert.equal(
       await page.locator("#hud").getAttribute("data-phase"),
       "feeding",
@@ -489,6 +506,10 @@ try {
     assert.deepEqual(await page.evaluate(() => sleepFrames()), []);
     assert.equal(await page.evaluate(() => pigsty()), false);
     assert.equal(await page.evaluate(() => snowVisible()), true);
+    assert.deepEqual(await page.evaluate(() => outfits()), {
+      capes: 3,
+      accessories: 3,
+    });
     assert.equal(await page.locator("#coins").textContent(), "0 / 3");
     assert.equal(await page.locator("#hp").textContent(), "100");
     assert(await page.locator("#boost-time").isHidden());
