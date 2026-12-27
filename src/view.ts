@@ -244,14 +244,11 @@ function line(a: T.Vector3, b: T.Vector3, c: number, r: number, opacity = 1) {
 }
 const actors = [0, 1, 2].map((i) => pig(scene, i));
 const updateSleepMarks = sleepMarks(actors);
-const { draw: dress, sideHeads } = inferno(
-  scene,
-  actors,
-  sky,
-  ground,
-  sun,
-  rim,
-);
+const {
+  draw: dress,
+  sideHeads,
+  select: selectSkins,
+} = inferno(scene, actors, sky, ground, sun, rim);
 let stairs: ReturnType<typeof stairwell> | undefined;
 const outfits = actors.map((actor, i) => winterOutfit(actor, i, sideHeads[i]));
 let reactionView: ReturnType<typeof reactionShot> | undefined;
@@ -266,6 +263,8 @@ export function setEdition(edition: Edition) {
   }
   snowy = winter;
   setWinter(winter);
+  // Classic portraits clone their geometry immediately on selection.
+  selectSkins(winter);
   matchLight();
   for (const outfit of outfits) outfit.setWinter(winter);
   if (!winter && !reactionView) {

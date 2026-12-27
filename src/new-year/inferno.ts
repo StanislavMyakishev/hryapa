@@ -1,3 +1,4 @@
+import { confections } from "./confections";
 import * as T from "three";
 import { group, bake, box, orb, tip, ring, cyl } from "../shapes";
 import { barn, width, depth } from "../yard";
@@ -54,13 +55,14 @@ function mutate(actor: Actor, id: number) {
   const original = geo.attributes.color.array.slice();
   let run: Game | undefined,
     stage = 0;
-  return (g: Game, on: boolean, level: number) => {
+  function select(on: boolean) {
     const target = on ? geo : classic;
     if (mesh.geometry !== target) {
       mesh.geometry = target;
       mesh.updateMorphTargets();
     }
-    if (!on) return;
+  }
+  const paint = (g: Game, level: number) => {
     const c = geo.attributes.color;
     if (run !== g) {
       run = g;
@@ -80,6 +82,7 @@ function mutate(actor: Actor, id: number) {
       stage++;
     }
   };
+  return { select, paint };
 }
 function gluttons(actors: Actor[]) {
   const skins = actors.map(mutate);
@@ -125,8 +128,8 @@ function gluttons(actors: Actor[]) {
     const santa = on && g.night?.stage === "santa";
     beast.visible = santa;
     actors.forEach(({ mesh, head }, i) => {
-      skins[i](g, on, level);
       if (!on) return;
+      skins[i].paint(g, level);
       const b = g.bs[i],
         m = mesh.morphTargetInfluences!;
       const chew = Math.sin(t * (4.4 + i * 0.5 + level) + i * 2);
@@ -162,7 +165,8 @@ function gluttons(actors: Actor[]) {
         m[4] = 0.85;
       });
   };
-  return { draw, sideHeads: [heads[0], undefined, heads[1]] };
+  const select = (on: boolean) => skins.forEach((s) => s.select(on));
+  return { draw, select, sideHeads: [heads[0], undefined, heads[1]] };
 }
 
 function feast(parent: T.Group) {
@@ -222,6 +226,8 @@ function feast(parent: T.Group) {
     const line = group(ribs);
     line.rotation.y = (k * Math.PI) / 2;
     for (let j = -3; j <= 3; j++) {
+      // Keep the transformed snowman visible beyond the west fence.
+      if (k === 1 && j === 2) continue;
       const rib = group(line, j * 10, -0.3, -(k % 2 ? width : depth) - 1);
       rib.rotation.z = 0.16 * Math.sin(j + k);
       const length = 8 + 2 * Math.cos(j * 1.8);
@@ -302,10 +308,11 @@ export function inferno(
   sun: T.DirectionalLight,
   rim: T.DirectionalLight,
 ) {
-  const { draw: dress, sideHeads } = gluttons(actors);
+  const { draw: dress, sideHeads, select } = gluttons(actors);
   const root = group(scene);
   root.name = "The Feast";
   const transform = feast(root);
+  const decorate = confections(root);
   const baseSky = sky.material;
   const stage = { value: 0 };
   const heavens = new T.ShaderMaterial({
@@ -320,11 +327,26 @@ export function inferno(
  float h=max(.0,n.y);
  vec2 p=floor(n.xz/(h+.18)*160.)/160.;
  float clouds=floor((sin(p.x*4.+cos(p.y*4.))+cos(p.y*6.+sin(p.x*8.)))*5.)*.009;
- vec3 cold=mix(vec3(.47,.36,.56),vec3(.055,.075,.22),smoothstep(.0,.48,h));
+ vec3 cold=mix(vec3(.82,.24,.31),vec3(.025,.016,.119),smoothstep(.0,.48,h));
  vec3 red=mix(vec3(.99,.23,.06),vec3(.18,.015,.05),smoothstep(.0,.58,h));
  float d=distance(n,normalize(vec3(.23,.36,-1.)));
  vec3 c=mix(cold,red,smoothstep(.15,2.35,stage))+clouds;
  c+=vec3(.72,.12,.02)*exp(-d*6.);
+ // Carve distant spires into the horizon in angular pixel steps.
+ float az=floor(atan(n.x,n.z)*440.)/440.;
+ float tower=az*5.73;
+ float id=floor(tower);
+ float edge=abs(fract(tower)-.5);
+ float height=.085+.13*fract(sin(id*73.4)*357.62)+stage*.023;
+ float type=mod(abs(id),3.);
+ float roof=height+max(0.,.17-edge*.66);
+ if(type==1.)roof=height+.08*step(.16,edge)+.036*step(.78,fract(tower*7.));
+ if(type==2.)roof=height+.13*step(.09,edge)*step(edge,.23)+.053;
+ if(n.y<.115 && n.y>.08-.21*pow(abs(fract(tower+.5)-.5),2.))c=vec3(.17,.067,.17);
+ if(n.y<roof && edge<.32){
+   c=mix(vec3(.104,.054,.174),vec3(.15,.012,.039),stage/3.)+step(.21,edge)*.044;
+   if(edge<.19 && fract(tower*15.)<.28 && fract(n.y*29.)<.63 && n.y<height)c+=vec3(.62,.096,.018);
+ }
  if(d<.106)c=vec3(1.,.51,.19)+clouds;
  if(d<.088*max(stage-2.,0.))c=vec3(.09,.008,.024);
  gl_FragColor=vec4(max(vec3(.024),floor(c*32.)/32.),1.);
@@ -370,12 +392,27 @@ export function inferno(
    float vein=abs(sin(q.x*.74+sin(q.y*.7)+grit*.76)+cos(q.y*.48+sin(q.x*.4)));
    float glow=(1.-smoothstep(.01,.08,vein))*smoothstep(.5,1.6,corruption);
    vec3 tint=mix(vec3(.54,.65,.84),vec3(.18,.035,.057),smoothstep(.15,3.,corruption));
-   diffuseColor.rgb=tint*grit*grit+vec3(.56,.019,.004)*glow;
+   // Broken snow crust over staggered stone paving.
+   vec2 tile=q/vec2(2.,1.5);
+   tile.x+=.5*mod(floor(tile.y),2.);
+   vec2 seam=abs(fract(tile)-.5);
+   float edge=max(seam.x,seam.y);
+   float chips=floor(grit*9.)/9.;
+   float dust=texture2D(map,q/25.).r;
+   float track=abs(abs(q.x-12.+.46*q.y)-1.4);
+   float cover=smoothstep(.64,.81,dust*.65+grit*.35-.16*edge+.09*min(track,1.)-.047*corruption);
+   float value=.32+.22*fract(dot(floor(tile),vec2(.31,.77)))+.25*chips;
+   vec3 slab=vec3(.23,.18,.28)*value*(1.-.81*step(.446,edge)+.24*step(.4,edge));
+   vec3 ice=tint*(.27+.79*chips);
+   vec3 floorColor=mix(slab,ice,cover);
+   float pool=max(0.,1.-length((q-vec2(14.,2.))*vec2(.095,.12)));
+   diffuseColor.rgb=floorColor+vec3(.68,.119,.012)*pool*pool+vec3(.8,.025,.004)*glow;
+
    `,
       );
   };
   const fog = scene.fog as T.FogExp2;
-  const cold = new T.Color(0x717da5),
+  const cold = new T.Color(0x45406c),
     hot = new T.Color(0xb02318);
   const blue = new T.Color(0xb4cdff),
     fire = new T.Color(0xff6042);
@@ -390,13 +427,14 @@ export function inferno(
     sky.material = heavens;
     ground.material = snow;
     transform(level);
+    decorate(level, t, reduced);
     stage.value = level;
     fog.color.lerpColors(cold, hot, level / 3);
-    fog.density = 0.016 + level * 0.001;
+    fog.density = 0.011 + level * 0.001;
     rim.color.lerpColors(blue, fire, level / 3);
     sun.color.lerpColors(blue, fire, level * 0.21);
     lamp.intensity =
       (32 + level * 28) * (reduced ? 1 : 1 + 0.05 * Math.sin(t * 9));
   };
-  return { draw, sideHeads };
+  return { draw, sideHeads, select };
 }

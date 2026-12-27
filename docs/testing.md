@@ -60,7 +60,7 @@ Run `npm run build` first for the offline and production tests. For checks marke
 | `MOBILE=1 node tests/liquid.mjs` | Dev only | Inspect the liquid captures in landscape with touch controls. |
 | `node tests/roll.mjs` | Dev only | Measure hoof and body clearance, knee movement and reset. Inspect front and side captures in `/tmp/roll37-*.png`. |
 | `node tests/liquid.mjs` | Dev only | Capture the triple spray and compare jet speed at full pressure and cutoff. Inspect `spray-front.png`, `spray-side.png`, `spray-floor.png`, `rear-pressure.png`, `rear-tail.png` and `rear-runoff.png`. |
-| `node tests/death.mjs` | Dev only | Three cries, four music loops, a single blackout cue, Santa fight, victory sting, 144 pieces with shadows and ground stains through the exit, automatic door opening, camera return, walk inside, pause during the descent, time and shot totals, and clean replay. Inspect `burst34.png`, `settled34.png`, `santa40.png`, `death34.webm`, `barn-*.png` and `ny-stairs.png`. |
+| `node tests/death.mjs` | Dev only | Decoration transitions after each kill, three cries, four music loops, a single blackout cue, Santa fight, victory sting, 144 pieces with shadows and ground stains through the exit, automatic door opening, camera return, walk inside, pause during the descent, time and shot totals, and clean replay. Inspect `ny-blood-pig.png`, `burst34.png`, `settled34.png`, `santa40.png`, `death34.webm`, `barn-*.png` and `ny-stairs.png`. |
 
 For a deployed site, use the [production checks](../README.md#deploy). Setting `GAME_URL` on an individual browser test overrides its default target. The editions, death, roll and liquid tests import development modules and need the dev server.
 

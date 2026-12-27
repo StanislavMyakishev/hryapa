@@ -90,6 +90,15 @@ try {
     window.advance(1);
     const { scene, cam } = await import(loaded("/src/view.ts"));
     window.cam = cam;
+    window.decor = () =>
+      ["Snowman", "Blood pig", "Gingerbread", "Bleeding icing", "Maw"].filter(
+        (name) => {
+          let item = scene.getObjectByName(name);
+          if (!item) throw new Error("Missing " + name);
+          for (; item; item = item.parent) if (!item.visible) return false;
+          return true;
+        },
+      );
     window.yard = await import(loaded("/src/yard.ts"));
     window.trip = await import(loaded("/src/departure.ts"));
     window.parts = scene.children.find(
@@ -111,6 +120,9 @@ try {
     polling: 100,
     timeout: 90000,
   });
+  const decor = () => p.evaluate(() => decor());
+  const opening = ["Snowman", "Gingerbread"];
+  assert.deepEqual(await decor(), opening);
   await p.evaluate(() => {
     window.recorder.start();
     g.damage(g.bs[1], 160);
@@ -120,6 +132,7 @@ try {
   await p.screenshot({ path: "/tmp/burst34.png" });
   await p.evaluate(() => advance(19));
   await p.screenshot({ path: "/tmp/settled34.png" });
+  assert.deepEqual(await decor(), [...opening, "Bleeding icing"]);
   const bytes = await p.evaluate(() => {
     window.recorder.stop();
     return window.finish;
@@ -127,7 +140,23 @@ try {
   writeFileSync("/tmp/death34.webm", Buffer.from(bytes));
   await p.evaluate(() => {
     g.damage(g.bs[2], 160);
-    advance(4);
+    advance(8);
+  });
+  assert.deepEqual(await decor(), [
+    "Snowman",
+    "Blood pig",
+    "Gingerbread",
+    "Bleeding icing",
+    "Maw",
+  ]);
+  await p.evaluate(() => {
+    window.beforeLook = { ...g.p };
+    Object.assign(g.p, { x: -21, z: 3, yaw: -0.72, pitch: 0.19 });
+    advance(1);
+  });
+  await p.screenshot({ path: "/tmp/ny-blood-pig.png" });
+  await p.evaluate(() => {
+    Object.assign(g.p, beforeLook);
     g.damage(g.bs[0], 160);
     advance(7);
     // Scripted kills bypass shooting and pickups. Use distinct totals so
@@ -157,6 +186,7 @@ try {
     b.face = 0;
     advance(2);
   });
+  assert.deepEqual(await decor(), ["Snowman", "Blood pig", "Maw"]);
   await p.screenshot({ path: "/tmp/santa40.png" });
   const scoreTime = await p.evaluate(() => {
     g.damage(g.bs[1], 320);
@@ -246,6 +276,7 @@ try {
   });
   assert.equal(await phase(), "fight");
   assert.equal(await p.evaluate(() => g.night.deaths), 0);
+  assert.deepEqual(await decor(), opening);
   assert.equal(await p.evaluate(() => g.gateOpening), 0);
   assert.deepEqual(errors, []);
   console.log(

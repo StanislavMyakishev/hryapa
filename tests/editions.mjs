@@ -108,7 +108,7 @@ try {
       // It must never be copied into an independent Classic portrait.
       const heads = [];
       scene.traverse((o) => {
-        if (o.morphTargetInfluences?.length === 3 && o.name !== "Santa cheek")
+        if (o.morphTargetInfluences?.length === 5 && o.name !== "Santa cheek")
           heads.push(o.parent);
       });
       for (const head of heads) {
