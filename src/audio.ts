@@ -125,6 +125,25 @@ export function updateRideAudio(g: Game, muted: boolean) {
   }
   ride.update();
 }
+// Santa replaces a dead pig in the same slot. His scene takes precedence
+// over the live pig count when resuming or enabling audio mid-fight.
+function playWinter(g: Game) {
+  const night = g.night;
+  if (!night) return;
+  if (g.phase === "won") music?.play("winter", "won", g.outro);
+  else if (night.stage === "quiet")
+    music?.play("winter", "quiet", 4.2 - night.timer);
+  else if (night.stage === "santa") music?.play("winter", "santa");
+  else {
+    const alive = g.bs.filter((b) => !b.dead).length;
+    if (alive)
+      music?.play(
+        "winter",
+        alive === 3 ? "trio" : alive === 2 ? "duo" : "solo",
+      );
+  }
+}
+
 export function playAudio(edition: Edition, game: Game, fresh: boolean) {
   if (!window.AudioContext) return;
   if (!ctx) {
@@ -179,8 +198,11 @@ export function playAudio(edition: Edition, game: Game, fresh: boolean) {
     return;
   }
   stopFeeding();
-  music?.setStage(game.bs.filter((b) => b.dead).length);
-  music?.play(edition);
+  if (game.night) playWinter(game);
+  else {
+    music?.setStage(game.bs.filter((b) => b.dead).length);
+    music?.play(edition);
+  }
 }
 export function sound(
   type: string,
@@ -275,7 +297,6 @@ export function sound(
     else cue(noise, 0, d, 0.35, 220, 1700, 0, 1, 0.2);
   }
   if (g.night) {
-    music?.winterPitch(p.hp < 25);
     function sample(
       offset: number,
       duration: number,
@@ -326,28 +347,15 @@ export function sound(
       sample(6.39, 0.94, 0.52, 0.86);
       return;
     }
-    if (type === "HO… HO… HONK!") {
-      sample(0, 1.56, 1.4, 0.93);
-      if (hog) cue(hog, 1.72, 0.66, 0.94, 4500, 740, 0.04, 0.68);
+    if (type === "blackout" || type === "SANTA HRYAPA") {
+      playWinter(g);
       return;
     }
-    if (type === "blackout") {
-      level.gain.cancelScheduledValues(now);
-      level.gain.setTargetAtTime(0.0001, now, 0.06);
-      return;
-    }
-    if (type === "SANTA HRYAPA") {
-      level.gain.setTargetAtTime(0.33, now, 0.32);
-      squeal(0.05, 0.6, 1.84, 0.85);
-      return;
-    }
+    // The laugh and the answering grunt are already in the entrance cue.
+    if (type === "HO… HO… HONK!") return;
     if (boss && !release && type !== "hoof" && type !== "launch")
       sample(8, 1.49, 0.22, 0.8 + Math.random() * 0.28);
-    if (type === "gib") {
-      level.gain.cancelScheduledValues(now);
-      stopEffects();
-      level.gain.setValueAtTime(0, now);
-    }
+    if (type === "gib") stopEffects();
   }
   if (type === "hiss") {
     cue(noise, 0, 0.54, 0.42, 10500, 1800);
@@ -496,12 +504,14 @@ export function sound(
       }
     }
   } else if (type === "gib") {
-    if (g.night) cue(null, 0.11, 0.85, 0.85, 89, 25);
-    music?.setStage(g.bs.filter((b) => b.dead).length);
+    if (g.night) {
+      cue(null, 0.11, 0.85, 0.85, 89, 25);
+      playWinter(g);
+    } else music?.setStage(g.bs.filter((b) => b.dead).length);
     const voiced = playDeathVoice(c, now);
-    if (!voiced) {
+    if (!g.night && !voiced) {
       level.gain.cancelScheduledValues(now);
-      if (!g.night) level.gain.setTargetAtTime(0.08, now, 0.04);
+      level.gain.setTargetAtTime(0.08, now, 0.04);
       level.gain.setTargetAtTime(0.29, now + 1.38, 0.35);
     }
     const cry = howl ?? hog;
@@ -510,7 +520,7 @@ export function sound(
         gain = c.createGain();
       source.buffer = cry;
       source.playbackRate.value = [0.95, 0.79, 1.08][id] ?? 1;
-      gain.gain.value = voiced ? 0.24 : 0.95;
+      gain.gain.value = voiced ? 0.24 : g.night ? 0.48 : 0.95;
       source.connect(gain).connect(pan);
       active.add(source);
       source.onended = () => active.delete(source);

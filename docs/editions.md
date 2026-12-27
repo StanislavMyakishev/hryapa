@@ -12,11 +12,13 @@ Choose **Skip Intro** from the pause menu to skip both the drive and the feeding
 | --- | --- | --- |
 | Farm | Mud, wheel ruts, grass, warm skylight and light fog | Snow on the ground, roof, trees and fence, a cold sky and falling snow |
 | Bosses | Original hairstyles | Red hats with fur trim |
-| Combat music | Remixes of “Hryuk-breyk”, “Svinodab” and “Hlev na reyve” from Hryapa-2 | A 32-second loop of “Pig Bells” |
+| Combat music | Remixes of “Hryuk-breyk”, “Svinodab” and “Hlev na reyve” from Hryapa-2 | Four adaptive arrangements of “Pig Bells”, including a separate Santa fight |
 | Boss death | The music and effects briefly fade down for a Russian voice line (“Hryapa, NOOOO!” in English) | The original squeal |
 | Leaving the farm | Motorcycle with a working speedometer and engine sounds | Sleigh with lanterns and jingling bells |
 
 In Classic, you hear quiet music and snoring while the pigs sleep. Combat music starts when they wake up. The game shuffles the three tracks and avoids playing the same track twice in a row, even across shuffles. After the first kill the drums and bass get heavier. The last pig brings in the full arrangement. Each transition starts on a beat and takes three beats, keeping the pig grunts in time. The third kill fades the music over four beats. In both editions, pausing the game also pauses the audio.
+
+In Winter, bells and guitar carry the melody while the pigs grunt on the beat. The first kill adds low strings and brass. With one pig left the melody turns minor. The blackout plays Santa’s entrance once, then the organ and choir join the band for his fight. The victory chord plays only after you defeat Santa.
 
 Use the fullscreen icon in the main menu or on the pause screen. The game has no fullscreen shortcut. If Safari on your iPhone blocks fullscreen, choose **Share → Add to Home Screen** and open **Triple Trouble** from the pig snout icon.
 

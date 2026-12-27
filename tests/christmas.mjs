@@ -14,7 +14,13 @@ try {
     const play = AudioBufferSourceNode.prototype.start;
     window.loops = [];
     AudioBufferSourceNode.prototype.start = function (...args) {
-      if (this.loop) window.loops.push(this.buffer.duration);
+      if (this.loop)
+        window.loops.push({
+          duration: this.buffer.duration,
+          channels: this.buffer.numberOfChannels,
+          start: this.loopStart,
+          end: this.loopEnd,
+        });
       return play.apply(this, args);
     };
   });
@@ -23,10 +29,11 @@ try {
   });
   await page.locator("#start").waitFor({ state: "visible", timeout: 90000 });
   await page.screenshot({ path: "/tmp/holiday-title.png", timeout: 90000 });
-  const music = page.waitForResponse(
-    (r) => r.url().includes("pig-bells") && r.ok(),
-    { timeout: 90000 },
-  );
+  const music = page.url().startsWith("file:")
+    ? null
+    : page.waitForResponse((r) => r.url().includes("pig-bells") && r.ok(), {
+        timeout: 90000,
+      });
   await page.locator("#start").click({ timeout: 90000 });
   await music;
   await page.waitForFunction(() => window.loops.length, null, {
@@ -35,7 +42,10 @@ try {
   });
   const loops = await page.evaluate(() => window.loops);
   assert.equal(loops.length, 1);
-  assert(Math.abs(loops[0] - 32) < 0.1);
+  const { duration, channels, start, end } = loops[0];
+  assert(Math.abs(duration - 70.2) < 0.1);
+  assert.equal(channels, 2);
+  assert.deepEqual([start, end], [0, 16]);
   assert.deepEqual(errors, []);
   console.log("Christmas soundtrack loaded and looped", loops);
 } finally {

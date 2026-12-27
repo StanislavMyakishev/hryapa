@@ -16,12 +16,14 @@ Vite resolves these assets at build time. The hosted build emits hashed filename
 | [audio/hryapa-cry.mp3](audio/hryapa-cry.mp3) | Spoken line from the supplied Hryapa-2 build, played on boss death in Classic only. |
 | [snout.svg](../../public/snout.svg) | Supplied Hryapa-2 icon. The PNG exports in `public/` cover Apple touch icons and Android home screen sizes. |
 | [audio/revolver.mp3](audio/revolver.mp3) | Trimmed revolver report with outdoor reflections. |
-| [audio/violent-night.mp3](audio/violent-night.mp3) | Original OpenAI Sound effects and Santa performance. Cues start at 0 s for the laugh, 3 s for the PA greeting, 6.39 s for the cough, 8 s for bells and 10.24 s for snow. The existing pig sample supplies the final honk. |
-| [audio/pig-bells.mp3](audio/pig-bells.mp3) | Christmas battle loop. The [public-domain chorus](https://www.loc.gov/item/2023838067/) is played by pitched pig honks, doubled an octave higher on the second pass. |
+| [audio/violent-night.mp3](audio/violent-night.mp3) | Original OpenAI Sound effects and Santa performance. The game uses the PA greeting at 3 s, cough at 6.39 s, bells at 8 s and snow at 10.24 s. The Winter master includes the opening laugh and the answering pig sample. |
+| [audio/pig-bells.mp3](audio/pig-bells.mp3) | Winter rock arrangement of the [public-domain Jingle Bells chorus](https://www.loc.gov/item/2023838067/). The original pig calls and Santa performance are mixed with bells, guitar, drums, bass, strings, brass, organ and choir parts made with OpenAI Sound. |
 | [audio/stampede.mp3](audio/stampede.mp3) | Previous 30-second metal loop with rhythmic pig calls, crossfaded at the seam. |
 | `audio/battle-{jungle,dub,rave}.mp3` | Opening stereo mixes of the Hryapa-2 Classic remixes at 174, 168 and 176 BPM, respectively. |
 | `audio/chase-{jungle,dub,rave}.mp3` | Full stereo mixes for two pigs remaining, with heavier percussion and bass. |
 | `audio/finale-{jungle,dub,rave}.mp3` | Full stereo mixes for the last pig, with brass, strings and synth leads. |
+
+The Winter master runs at 120 BPM. [BattleMusic](../music.ts) loops 16 seconds from each of 0, 16, 32 and 52.2 seconds. Keep the first three arrangements on the same beat grid. The blackout (48–52.2 seconds, including the laugh and honk) and victory (68.2–70.2 seconds) play once.
 
 Each Classic remix combines the supplied Hryapa-2 music and rhythmic hog samples with new instrumental parts generated with OpenAI Sound. All three mixes of a song start on the same downbeat and run for 128 beats. Keep them sample-aligned when exporting replacements. [BattleMusic](../music.ts) crossfades between them and preloads the finale on the first kill.
 
