@@ -577,18 +577,19 @@ export function farm(scene: T.Scene, mobile = false) {
   const rim = new T.DirectionalLight(0xffefde, 1.35);
   rim.position.set(6, 7, -12);
   scene.add(rim);
-  const weights = new T.Vector4(1, 0, 0, 0);
+  const weights = new T.Vector3(1, 0, 0);
+  const twilight = new T.Vector2();
   const orbit = new T.Vector4();
-  const light = fairLights(sun, fill, rim, fog, weights, orbit);
+  const light = fairLights(sun, fill, rim, fog, weights, orbit, twilight);
   function classicYard() {
     meadowFloor(terrain);
     const stand = group(scene);
-    stand.add(cornField(weights));
-    const trees = grove(stand, weights);
+    stand.add(cornField(weights, twilight));
+    const trees = grove(stand, weights, twilight);
     const props = fairProps(stand, weights);
-    const grass = meadow(stand, weights, mobile);
+    const grass = meadow(stand, weights, mobile, twilight);
     return {
-      ...fairYard(weights, orbit),
+      ...fairYard(weights, orbit, twilight),
       floor: terrainVisibility(terrain),
       trees,
       stand,
@@ -598,13 +599,15 @@ export function farm(scene: T.Scene, mobile = false) {
   }
   let fair: ReturnType<typeof classicYard> | undefined,
     current = -1;
-  function setFairPhase(stage: number, time: number) {
+  let currentCutsceneDay: number | undefined;
+  function setFairPhase(stage: number, time: number, cutsceneDay?: number) {
     fair?.props.turn(time);
     fair?.grass.sway(time);
     fair?.trees.sway(time);
-    if (stage === current) return false;
+    if (stage === current && cutsceneDay === currentCutsceneDay) return false;
     current = stage;
-    light(stage);
+    currentCutsceneDay = cutsceneDay;
+    light(stage, cutsceneDay);
     return true;
   }
   function setWinter(enabled: boolean) {

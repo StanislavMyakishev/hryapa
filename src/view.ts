@@ -640,7 +640,15 @@ function chargedTrace(
     );
   }
 }
-export function draw(g: Game, menu: boolean, dt: number, reaction?: Reaction) {
+// Keep the optional Classic day/night timeline for future cutscenes.
+// Pass 0..1 for morning through moonrise. Omit to use gameplay weather.
+export function draw(
+  g: Game,
+  menu: boolean,
+  dt: number,
+  reaction?: Reaction,
+  cutsceneDay?: number,
+) {
   if (!menu && !snowy && reaction?.active && reactionView) {
     updateViewport(dt, false);
     reactionView.draw(render, cam.aspect, reaction, reduced.matches);
@@ -653,8 +661,9 @@ export function draw(g: Game, menu: boolean, dt: number, reaction?: Reaction) {
   if (
     !snowy &&
     setFairPhase(
-      menu ? 0 : (reaction?.daylight ?? fairPhase(g)),
+      menu ? 0 : fairPhase(g),
       reduced.matches ? 0 : t,
+      menu ? undefined : cutsceneDay,
     )
   )
     matchLight();

@@ -1,3 +1,4 @@
+import { fogShader } from "./fair-light";
 import { plantVisibility } from "./yard-visibility";
 import * as T from "three";
 import { gateDistance, roadOffset } from "./departure";
@@ -127,7 +128,11 @@ export function plantFootprints() {
   ];
 }
 
-export function grove(parent: T.Group, weights: T.Vector4) {
+export function grove(
+  parent: T.Group,
+  weights: T.Vector3,
+  twilight: T.Vector2,
+) {
   let seed = 127;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const time = { value: 0 };
@@ -139,7 +144,12 @@ export function grove(parent: T.Group, weights: T.Vector4) {
   const material = new T.ShaderMaterial({
     side: T.DoubleSide,
     alphaToCoverage: true,
-    uniforms: { foliage: { value: map }, beats: { value: weights }, time },
+    uniforms: {
+      foliage: { value: map },
+      beats: { value: weights },
+      twilight: { value: twilight },
+      time,
+    },
     vertexShader: `
       uniform float time;
       varying vec2 tex;
@@ -157,7 +167,9 @@ export function grove(parent: T.Group, weights: T.Vector4) {
       }`,
     fragmentShader: `
       uniform sampler2D foliage;
-      uniform vec4 beats;
+      uniform vec3 beats;
+      uniform vec2 twilight;
+      ${fogShader}
       varying vec2 tex;
       varying vec3 tint;
       varying float rangeToEye;
@@ -167,12 +179,13 @@ export function grove(parent: T.Group, weights: T.Vector4) {
         if(leaf.a<.43) discard;
         float value=dot(leaf.rgb,vec3(.62,.34,.04));
         vec3 c=tint*mix(vec3(value),leaf.rgb*vec3(.92,1.42,2.8),.29);
-        vec3 sun=vec3(1.,.98,.97)*beats.x+vec3(.94,.69,.65)*beats.y
-          +vec3(.58,.50,.75)*beats.z+vec3(.19,.34,.59)*beats.w;
-        vec3 mist=vec3(.99,.78,.56)*beats.x+vec3(.96,.50,.28)*beats.y
-          +vec3(.5,.32,.56)*beats.z+vec3(.12,.22,.33)*beats.w;
+        vec3 sun=vec3(1.,.98,.97)*beats.x+vec3(.76,.80,.85)*beats.y
+          +vec3(.19,.34,.59)*beats.z+vec3(.94,.69,.65)*twilight.x+vec3(.58,.50,.75)*twilight.y;
+        vec3 mist=vec3(.99,.78,.56)*beats.x+bankColor*beats.y+vec3(.12,.22,.33)*beats.z
+          +vec3(.96,.50,.28)*twilight.x+vec3(.5,.32,.56)*twilight.y;
         c*=sun*(.68+.54*tex.y);
-        gl_FragColor=vec4(mix(c,mist,1.-exp(-.000105*rangeToEye*rangeToEye)),coverage);
+        float d=fogDistance(rangeToEye,1./gl_FragCoord.w,beats.y);
+        gl_FragColor=vec4(mix(c,mist,fogOpacity(d,.000105,beats.y)),coverage);
       }`,
   });
   const foliage = new T.InstancedMesh(

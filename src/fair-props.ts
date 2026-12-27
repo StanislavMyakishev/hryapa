@@ -1,3 +1,4 @@
+import { fogShader } from "./fair-light";
 import * as T from "three";
 import { group, bake, box, orb, cyl, shape, ring } from "./shapes";
 import { barn, world } from "./yard";
@@ -88,7 +89,7 @@ function pennant() {
   geo.computeVertexNormals();
   return geo;
 }
-function lights(parent: T.Group, root: T.Group, weights: T.Vector4) {
+function lights(parent: T.Group, root: T.Group, weights: T.Vector3) {
   const geo = pennant();
   const bulbs: number[] = [];
   const fabric = [0xbd3c15, 0xffdb86, 0xc44222, 0xe68c20];
@@ -151,13 +152,15 @@ function lights(parent: T.Group, root: T.Group, weights: T.Vector4) {
        gl_PointSize=clamp(455./max(1.,-p.z),3.,100.);
      }`,
     fragmentShader: `
-     uniform vec4 beats;
+     uniform vec3 beats;
+     ${fogShader}
      void main(){
        float d=length(gl_PointCoord-.5)*2.;
        float glass=1.-smoothstep(.2,.3,d);
        float glow=(.71+.44*(1.-beats.x))*pow(max(0.,1.-d),2.65);
        vec3 c=vec3(1.,.51,.094)*glow+vec3(1.,.83,.44)*glass;
-       gl_FragColor=vec4(c,1.);
+       float fade=1.-.84*beats.y*fogOpacity(1./gl_FragCoord.w,0.,beats.y);
+       gl_FragColor=vec4(c*fade,1.);
      }`,
   });
   parent.add(new T.Points(points, material));
@@ -310,7 +313,7 @@ function litter(parent: T.Group, rand: () => number) {
   parent.add(leaf);
   return plantVisibility(leaf, 0.01);
 }
-export function fairProps(parent: T.Group, weights: T.Vector4) {
+export function fairProps(parent: T.Group, weights: T.Vector3) {
   let seed = 782;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const root = group(parent),

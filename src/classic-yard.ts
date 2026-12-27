@@ -1,3 +1,4 @@
+import { fogShader } from "./fair-light";
 import * as T from "three";
 import { barn, width, depth } from "./yard";
 import { farmExit, roadSide } from "./departure";
@@ -37,7 +38,11 @@ function weatherMap() {
   return map;
 }
 
-export function fairYard(weights: T.Vector4, orbit: T.Vector4) {
+export function fairYard(
+  weights: T.Vector3,
+  orbit: T.Vector4,
+  twilight: T.Vector2,
+) {
   const loader = new T.TextureLoader();
   const vista = loader.load(
     new URL("./assets/textures/fair-vista.webp", import.meta.url).href,
@@ -63,6 +68,7 @@ export function fairYard(weights: T.Vector4, orbit: T.Vector4) {
     vista: { value: vista },
     earthMap: { value: earthMap },
     beats: { value: weights },
+    twilight: { value: twilight },
     orbit: { value: orbit },
   };
   // The panorama stays on the horizon when walking. Its ends are reflected
@@ -85,7 +91,29 @@ export function fairYard(weights: T.Vector4, orbit: T.Vector4) {
       vec3 v=mat3(viewMatrix)*dir;
       return v.z >= -.01 ? vec2(200.) : v.xy/-v.z;
     }
-    uniform vec4 beats,orbit;
+    uniform vec3 beats;
+    uniform vec2 twilight;
+    uniform vec4 orbit;
+    ${fogShader}
+    // Project the existing layered noise onto a continuous dome. The lower
+    // bank follows the hill silhouettes; the tops catch diffuse silver light.
+    vec3 clouds(vec3 n,vec3 panorama) {
+      float h=max(0.,n.y);
+      vec2 uv=n.xz*(.23/(h+.25))+.18;
+      vec3 a=texture2D(weather,uv).rgb;
+      vec3 b=texture2D(weather,mat2(.82,-.57,.57,.82)*uv*2.35+.074*a.rb).rgb;
+      vec3 wisps=texture2D(weather,uv*8.15+.095*b.rg).rgb;
+      float v=dot(a,vec3(.11,.38,.23))+dot(b,vec3(.044,.144,.092));
+      v+=dot(wisps-.5,vec3(.039,.077,.055));
+      float ridge=dot(panorama,vec3(.3,.55,.15));
+      float cover=smoothstep(.15,.83,v+.26*(.56-ridge));
+      vec3 overhead=mix(vec3(.71,.74,.77),vec3(.27,.31,.36),cover);
+      overhead+=vec3(.13,.12,.10)*smoothstep(.42,1.,dot(n,normalize(vec3(-.6,.59,-1.))));
+      overhead+=.15*(ridge-.6);
+      float hills=(1.-smoothstep(.34,.72,ridge))*(1.-smoothstep(.06,.18,h));
+      vec3 low=bankColor+.040*(ridge-.48)-vec3(.069,.065,.060)*hills;
+      return mix(low,overhead,smoothstep(.025,.52,h));
+    }
     void main(){
       vec3 n=normalize(ray);
       vec2 uv=vec2(.474+atan(n.x,-n.z)/3.141593,.007+n.y*1.41);
@@ -95,51 +123,61 @@ export function fairYard(weights: T.Vector4, orbit: T.Vector4) {
       uv.y+=.078*(1.-smoothstep(-.07,.095,n.y));
       vec3 a=texture2D(vista,uv).rgb;
       a=mix(a,vec3(.11,.47,.59),smoothstep(.88,1.3,uv.y));
-      vec3 sky=a;
-      // The sky stays at full daylight during the drive and feeding.
-      if(beats.x<1.){
-        float l=dot(a,vec3(.36,.52,.12));
-        float upper=smoothstep(.13,.5,n.y);
-        float bank=smoothstep(.135,.175,uv.y+.21*(l-.55));
-        vec3 evening=mix(vec3(.48,.21,.19)*l*1.55,
-          mix(vec3(1.,.51,.21),vec3(.17,.24,.35),upper)*(.66+.39*l)
-          +max(0.,a.r-.36)*vec3(.54,.32,.19)*(1.-upper*.3),bank);
-        vec3 dusk=mix(vec3(.26,.21,.34)*l*1.72,
-          mix(vec3(.78,.28,.36),vec3(.13,.19,.49),smoothstep(.09,.34,n.y))*(.62+.43*l)
-          +max(0.,a.r-.43)*vec3(.78,.32,.13),bank);
-        vec3 night=mix(vec3(.094,.16,.22)*l*1.73,
-          mix(vec3(.16,.29,.43),vec3(.019,.085,.149),upper)*(.46+.62*l)
-          +max(0.,a.r-.54)*vec3(.13,.24,.34),bank);
-        sky=a*beats.x+evening*beats.y+dusk*beats.z+night*beats.w;
-      }
-      // In the horizon strip the green channel separates the bright sky
-      // from the treetops. Clip the glow and both discs to that silhouette.
-      float clearSky=mix(smoothstep(.51,.73,a.g),1.,smoothstep(.2,.25,uv.y))
-        *smoothstep(.1,.14,uv.y);
-      vec2 uvEye=projected(n);
-      if(orbit.y>-.05){
-        float sun=length(uvEye-projected(vec3(orbit.xy,-1.)));
-        float low=1.-smoothstep(.1,.39,orbit.y);
-        float sunlight=clearSky*smoothstep(-.05,.14,orbit.y);
-        sky+=sunlight*vec3(1.,.51,.10)*(.48*exp(-sun*8.));
-        sky=mix(sky,vec3(1.,.64,.18),sunlight*.74*(1.-smoothstep(.043,.056,sun)));
-        sky=mix(sky,mix(vec3(1.,1.,.85),vec3(1.,.86,.46),low),
-          sunlight*(1.-smoothstep(.039,.043,sun)));
-      }
-      // Uniform branches keep texture derivatives valid across the sky.
-      if(orbit.w>.025 || beats.z>0. || beats.w>0.){
-        vec2 moonDelta=uvEye-projected(vec3(orbit.zw,-1.));
-        float moon=length(moonDelta);
-        float moonlight=clearSky*smoothstep(.025,.11,orbit.w);
-        float maria=dot(texture2D(weather,moonDelta*4.).rgb,vec3(.27,.53,.2));
-        sky+=moonlight*vec3(.66,.84,1.)*.39*exp(-moon*6.5);
-        sky=mix(sky,vec3(.9,.96,1.)*(.75+.39*maria),
-          moonlight*(1.-smoothstep(.054,.059,moon)));
-        if(beats.z>0. || beats.w>0.){
-          vec2 cell=n.xz/(1.+max(0.,n.y))*240.;
-          float star=texture2D(weather,(floor(cell)+.5)/128.).a;
-          sky+=smoothstep(.059,.064,moon)*step(.987,star)*(1.-smoothstep(.08,.31,length(fract(cell)-.5)))*smoothstep(.15,.44,n.y)*(.63*beats.w+.18*beats.z);
+      vec3 sky=vec3(0.);
+      if(beats.y>0.) sky+=beats.y*clouds(n,a);
+      // The discs and stars stay completely behind the cloud deck in combat.
+      if(beats.y<1.){
+        // Normalize the clear part before blending in the cloud deck.
+        vec4 cycle=vec4(beats.x,twilight,beats.z);
+        float visibility=beats.y>0. ? cycle.x+cycle.w : 1.;
+        cycle/=visibility;
+        vec3 clear=a;
+        // Retain sunset and blue hour for future cutscenes.
+        if(cycle.x<1.){
+          float l=dot(a,vec3(.36,.52,.12));
+          float upper=smoothstep(.13,.5,n.y);
+          float bank=smoothstep(.135,.175,uv.y+.21*(l-.55));
+          vec3 evening=mix(vec3(.48,.21,.19)*l*1.55,
+            mix(vec3(1.,.51,.21),vec3(.17,.24,.35),upper)*(.66+.39*l)
+            +max(0.,a.r-.36)*vec3(.54,.32,.19)*(1.-upper*.3),bank);
+          vec3 dusk=mix(vec3(.26,.21,.34)*l*1.72,
+            mix(vec3(.78,.28,.36),vec3(.13,.19,.49),smoothstep(.09,.34,n.y))*(.62+.43*l)
+            +max(0.,a.r-.43)*vec3(.78,.32,.13),bank);
+          vec3 night=mix(vec3(.094,.16,.22)*l*1.73,
+            mix(vec3(.16,.29,.43),vec3(.019,.085,.149),upper)*(.46+.62*l)
+            +max(0.,a.r-.54)*vec3(.13,.24,.34),bank);
+          clear=a*cycle.x+evening*cycle.y+dusk*cycle.z+night*cycle.w;
         }
+        // In the horizon strip the green channel separates the bright sky
+        // from the treetops. Clip the glow and both discs to that silhouette.
+        float clearSky=mix(smoothstep(.51,.73,a.g),1.,smoothstep(.2,.25,uv.y))
+          *smoothstep(.1,.14,uv.y);
+        vec2 uvEye=projected(n);
+        if(orbit.y>-.05 && cycle.w<1.){
+          float sun=length(uvEye-projected(vec3(orbit.xy,-1.)));
+          float low=1.-smoothstep(.1,.39,orbit.y);
+          float sunlight=clearSky*smoothstep(-.05,.14,orbit.y);
+          clear+=sunlight*vec3(1.,.51,.10)*(.48*exp(-sun*8.));
+          clear=mix(clear,vec3(1.,.64,.18),sunlight*.74*(1.-smoothstep(.043,.056,sun)));
+          clear=mix(clear,mix(vec3(1.,1.,.85),vec3(1.,.86,.46),low),
+            sunlight*(1.-smoothstep(.039,.043,sun)));
+        }
+        // Uniform branches keep texture derivatives valid across the sky.
+        if(orbit.w>.025 || cycle.z>0. || cycle.w>0.){
+          vec2 moonDelta=uvEye-projected(vec3(orbit.zw,-1.));
+          float moon=length(moonDelta);
+          float moonlight=clearSky*smoothstep(.025,.11,orbit.w);
+          float maria=dot(texture2D(weather,moonDelta*4.).rgb,vec3(.27,.53,.2));
+          clear+=moonlight*vec3(.66,.84,1.)*.39*exp(-moon*6.5);
+          clear=mix(clear,vec3(.9,.96,1.)*(.75+.39*maria),
+            moonlight*(1.-smoothstep(.054,.059,moon)));
+          if(cycle.z>0. || cycle.w>0.){
+            vec2 cell=n.xz/(1.+max(0.,n.y))*240.;
+            float star=texture2D(weather,(floor(cell)+.5)/128.).a;
+            clear+=smoothstep(.059,.064,moon)*step(.987,star)*(1.-smoothstep(.08,.31,length(fract(cell)-.5)))*smoothstep(.15,.44,n.y)*(.63*cycle.w+.18*cycle.z);
+          }
+        }
+        sky+=clear*visibility;
       }
       gl_FragColor=vec4(floor(sky*83.+.5)/83.,1.);
     }`,
@@ -163,9 +201,11 @@ export function fairYard(weights: T.Vector4, orbit: T.Vector4) {
       }`,
     fragmentShader: `
       uniform sampler2D weather,earthMap,turf;
+      ${fogShader}
       uniform vec2 barnSize;
       uniform vec4 fence;
-      uniform vec4 beats;
+      uniform vec3 beats;
+      uniform vec2 twilight;
       varying vec2 soil, road;
       varying vec2 verge;
       varying float slope;
@@ -199,15 +239,16 @@ export function fairYard(weights: T.Vector4, orbit: T.Vector4) {
         vec2 wall=abs(road+vec2(0.,barnSize.y))-barnSize;
         shade*=.52+.48*smoothstep(-.25,1.7,max(wall.x,wall.y)+.4*(grit.b-.5));
         shade*=1.-.41*(1.-smoothstep(.52,1.5,length((soil-vec2(-10.8,7.63))*vec2(.87,1.6))));
-        vec3 light=vec3(1.09,1.06,1.03)*beats.x+vec3(1.01,.79,.78)*beats.y
-          +vec3(.52,.54,.87)*beats.z+vec3(.36,.6,.95)*beats.w;
+        vec3 light=vec3(1.09,1.06,1.03)*beats.x+vec3(.74,.82,.93)*beats.y
+          +vec3(.36,.6,.95)*beats.z+vec3(1.01,.79,.78)*twilight.x+vec3(.52,.54,.87)*twilight.y;
         vec3 floorColor=(clay+.24*slope)*light*shade;
-        floorColor+=vec3(.036,.054,.084)*(beats.z+beats.w);
+        floorColor+=vec3(.036,.054,.084)*(beats.z+twilight.y);
         float rim=1.-smoothstep(.4,2.4,abs(road.y)+.65*max(0.,abs(road.x)-7.2));
         floorColor*=1.-rim*.48*smoothstep(3.2,4.6,abs(road.x));
-        float d=distance(cameraPosition.xz,soil);
-        vec3 mist=vec3(1.,.79,.52)*beats.x+vec3(.92,.45,.28)*beats.y+vec3(.53,.32,.56)*beats.z+vec3(.14,.26,.38)*beats.w;
-        gl_FragColor=vec4(floor(mix(floorColor,mist,1.-exp(-.000117*d*d))*63.+.5)/63.,1.);
+        float d=fogDistance(distance(cameraPosition.xz,soil),1./gl_FragCoord.w,beats.y);
+        vec3 mist=vec3(1.,.79,.52)*beats.x+bankColor*beats.y+vec3(.14,.26,.38)*beats.z
+          +vec3(.92,.45,.28)*twilight.x+vec3(.53,.32,.56)*twilight.y;
+        gl_FragColor=vec4(floor(mix(floorColor,mist,fogOpacity(d,.000117,beats.y))*63.+.5)/63.,1.);
       }`,
   });
   return { earth, sky };
@@ -215,7 +256,7 @@ export function fairYard(weights: T.Vector4, orbit: T.Vector4) {
 
 // Field strips are outside the playable fence. Leave a corridor along
 // the entire curved exit route, including the drive after the final gate.
-export function cornField(weights: T.Vector4) {
+export function cornField(weights: T.Vector3, twilight: T.Vector2) {
   const corn = new T.TextureLoader().load(
     new URL("./assets/textures/fair-corn.webp", import.meta.url).href,
   );
@@ -224,7 +265,11 @@ export function cornField(weights: T.Vector4) {
     new T.ShaderMaterial({
       side: T.DoubleSide,
       alphaToCoverage: true,
-      uniforms: { corn: { value: corn }, beats: { value: weights } },
+      uniforms: {
+        corn: { value: corn },
+        beats: { value: weights },
+        twilight: { value: twilight },
+      },
       vertexShader: `
      varying vec2 v;
      varying float d;
@@ -236,17 +281,22 @@ export function cornField(weights: T.Vector4) {
      }`,
       fragmentShader: `
      uniform sampler2D corn;
-     uniform vec4 beats;
+     ${fogShader}
+     uniform vec3 beats;
+     uniform vec2 twilight;
      varying vec2 v;
      varying float d;
      void main(){
       vec3 c=texture2D(corn,v).rgb;
       float coverage=clamp(.5+(c.r-.29)/max(fwidth(c.r),.001),0.,1.);
       if(c.r<.29)discard;
-      vec3 tint=beats.x*vec3(1.,1.,.95)+beats.y*vec3(.97,.72,.68)+beats.z*vec3(.49,.43,.61)+beats.w*vec3(.2,.32,.56);
-      vec3 fog=beats.x*vec3(.97,.76,.53)+beats.y*vec3(.98,.56,.27)+beats.z*vec3(.5,.32,.55)+beats.w*vec3(.12,.22,.33);
+      vec3 tint=beats.x*vec3(1.,1.,.95)+beats.y*vec3(.76,.80,.85)+beats.z*vec3(.2,.32,.56)
+        +twilight.x*vec3(.97,.72,.68)+twilight.y*vec3(.49,.43,.61);
+      vec3 fog=beats.x*vec3(.97,.76,.53)+beats.y*bankColor+beats.z*vec3(.12,.22,.33)
+        +twilight.x*vec3(.98,.56,.27)+twilight.y*vec3(.5,.32,.55);
       c*=tint*(.48+.65*v.y);
-      gl_FragColor=vec4(mix(c,fog,1.-exp(-.000114*d*d)),coverage);
+      float depth=fogDistance(d,1./gl_FragCoord.w,beats.y);
+      gl_FragColor=vec4(mix(c,fog,fogOpacity(depth,.000114,beats.y)),coverage);
      }`,
     }),
     32,

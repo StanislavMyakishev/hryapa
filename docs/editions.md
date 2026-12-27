@@ -16,7 +16,10 @@ Choose **Skip Intro** from the pause menu to skip both the drive and the feeding
 | Boss death | A brief reaction shot with an indignant snort. The survivors react together, then alone. The last hit goes straight to the explosion. | The original squeal |
 | Leaving the farm | Motorcycle with a working speedometer and engine sounds | Sleigh with lanterns and jingling bells |
 
-In Classic, light follows the combined health of all three pigs (480 HP). Shots gradually move the sun down behind the trees on the left and bring the moon up on the right when facing the barn from the starting point. Splitting damage between pigs has the same effect as focusing on one. The sky, clock, hazards and controls wait during each 1.5-second reaction. The pigs show anger through their expressions and keep their usual skin colour. After the final hit, twilight fades into moonlight during the victory sequence.
+Classic starts in sunshine. While the pigs wake and the barn doors close, the sky clouds over and fog rolls across the farm. Combat keeps the same light and fog regardless of health, deaths or elapsed time. The clock, hazards and controls wait during each 1.5-second reaction. Skipping the introduction or retrying starts directly in the fog. Only after victory does the light fade to moonlight for the ride home.
+
+**Keep the full day/night cycle for future Classic cutscenes. Do not remove it.**
+Pass the cutscene's progress as the fifth argument to `draw` in `src/view.ts`. It runs from morning (0) through sunset and blue hour to moonlight (1). Omit the argument to restore the current gameplay weather. Keep this timeline independent of pig health.
 
 The bottom-centre inventory slot shows the cigarette, with **C** on desktop and a tap target on touch screens.
 

@@ -1,18 +1,23 @@
 import { expect, test } from "@playwright/test";
 import { Reaction, reactionFrames } from "../src/reaction";
-import { fairPhase, fairSky } from "../src/fair-light";
-import { Game } from "../src/sim";
+import { fairPhase, fairLights } from "../src/fair-light";
+import { Game, feedingTiming } from "../src/sim";
 import { grassCover } from "../src/meadow";
 import { barn, trough, world, width, depth } from "../src/yard";
 import { trees, thickets } from "../src/classic-grove";
 import { roadOffset, roadSide } from "../src/departure";
 import {
   Color,
+  DirectionalLight,
+  FogExp2,
   Frustum,
+  HemisphereLight,
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
   PlaneGeometry,
+  Vector2,
+  Vector3,
   Vector4,
 } from "three";
 import { plantVisibility, terrainVisibility } from "../src/yard-visibility";
@@ -186,41 +191,40 @@ test("A reaction holds combat, aim and the sky until the survivors return", () =
   expect(cut.active).toBe(false);
   advance(10);
   expect(cut.active).toBe(true);
-  const light = cut.daylight;
-  expect(light).toBeGreaterThan(0);
-  expect(light).toBeLessThan(0.02);
+  const light = fairPhase(g);
+  expect(light).toBe(1);
   const snapshot = [g.p.hp, g.t, g.p.yaw, g.p.z, g.bs[2].dead, g.bs[0].wait];
   g.input.z = 1;
   advance(reactionFrames - 1);
   expect(cut.active).toBe(true);
-  expect(cut.daylight).toBe(light);
+  expect(fairPhase(g)).toBe(light);
   expect([g.p.hp, g.t, g.p.yaw, g.p.z, g.bs[2].dead, g.bs[0].wait]).toEqual(
     snapshot,
   );
   advance(1);
   expect(cut.active).toBe(false);
-  expect(cut.daylight).toBe(light);
+  expect(fairPhase(g)).toBe(light);
   advance(1);
-  expect(cut.daylight).toBeGreaterThan(light);
+  expect(fairPhase(g)).toBe(light);
   expect(g.p.z).toBeLessThan(snapshot[3]);
   g.damage(g.bs[0], 160);
   advance(10);
   expect(cut.cast).toEqual([1]);
-  const second = cut.daylight;
+  const second = fairPhase(g);
   advance(reactionFrames);
-  expect(cut.daylight).toBe(second);
-  expect(fairPhase(g)).toBe(2);
+  expect(fairPhase(g)).toBe(second);
+  expect(fairPhase(g)).toBe(1);
   expect(reactionFrames).toBe(90);
 });
 
-test("The final hit bursts immediately and finishes the sunset without a cut", () => {
+test("The final hit bursts immediately and starts the moonlit epilogue without a cut", () => {
   const { g, cut, advance } = encounter();
   g.damage(g.bs[2], 160);
   g.damage(g.bs[0], 160);
   advance(10 + reactionFrames);
   advance(360);
   g.damage(g.bs[1], 160);
-  expect(fairPhase(g)).toBe(3);
+  expect(fairPhase(g)).toBe(1);
   expect(cut.active).toBe(false);
   expect(g.bs[1].act).toBe("Finish");
   g.bs[1].time = 0;
@@ -229,16 +233,16 @@ test("The final hit bursts immediately and finishes the sunset without a cut", (
   expect(cut.cue).toBe(false);
   expect(cut.cast).toEqual([]);
   const time = g.t,
-    light = cut.daylight;
+    light = fairPhase(g);
   advance(7);
   expect(g.outro).toBeGreaterThan(0.11);
   expect(g.bs[1].dead).toBeGreaterThan(0.115);
-  expect(cut.daylight).toBeGreaterThan(light);
-  expect(cut.daylight).toBeLessThan(light + 0.01);
+  expect(fairPhase(g)).toBeGreaterThan(light);
+  expect(fairPhase(g)).toBeLessThan(light + 0.01);
   advance(71);
-  expect(cut.daylight).toBeCloseTo((3 + light) / 2);
+  expect(fairPhase(g)).toBeCloseTo((2 + light) / 2);
   advance(91);
-  expect(cut.daylight).toBe(3);
+  expect(fairPhase(g)).toBe(2);
   expect(g.phase).toBe("reveal");
   expect(g.t).toBe(time);
   expect(cut.active).toBe(false);
@@ -251,74 +255,129 @@ test("A single cut covers simultaneous losses and a new attempt starts fresh", (
   expect(cut.stage).toBe(2);
   advance(10 + reactionFrames);
   expect(cut.active).toBe(false);
-  expect(fairPhase(g)).toBe(2);
-  expect(cut.daylight).toBeLessThan(0.03);
+  expect(fairPhase(g)).toBe(1);
   const again = encounter();
   expect(again.cut.active).toBe(false);
-  expect(again.cut.daylight).toBe(0);
+  expect(fairPhase(again.g)).toBe(1);
   const winter = new Game("winter");
   again.cut.queue(winter);
   expect(again.cut.cue).toBe(false);
   expect(again.cut.active).toBe(false);
 });
-test("Classic uses all 480 HP, including damage to surviving pigs", () => {
-  const { g } = encounter(),
-    split = encounter();
-  g.damage(g.bs[0], 160);
-  g.damage(g.bs[2], 80);
-  for (const b of split.g.bs) split.g.damage(b, 80);
-  expect(fairPhase(g)).toBe(1.5);
-  expect(fairPhase(split.g)).toBe(fairPhase(g));
-  g.damage(g.bs[1], 40);
-  expect(fairPhase(g)).toBe(1.75);
-  g.damage(g.bs[2], 400);
-  expect(fairPhase(g)).toBe(2.25);
-  const fresh = new Game("classic");
-  fresh.beginFeeding();
-  expect(fairPhase(fresh)).toBe(0);
+test("Classic fog arrives with the wake animation and stays through combat", () => {
+  const { g, advance } = encounter();
+  g.beginFeeding("car");
+  const feeding = g.feeding!;
+  expect(fairPhase(g)).toBe(0);
+  feeding.arrival = undefined;
+  expect(fairPhase(g)).toBe(0);
+  feeding.stage = "carry";
+  feeding.age = 90;
+  expect(fairPhase(g)).toBe(0);
+  feeding.stage = "wake";
+  feeding.target = 0;
+  feeding.age = 0;
+  let previous = fairPhase(g);
+  expect(previous).toBe(0);
+  for (let i = 1; i <= feedingTiming.wake * 60; i++) {
+    advance(1);
+    const current = fairPhase(g);
+    expect(current).toBeGreaterThanOrEqual(previous);
+    expect(current - previous).toBeLessThan(0.022);
+    if (i === 45) expect(current).toBeCloseTo(0.5);
+    previous = current;
+  }
+  expect(g.phase).toBe("fight");
+  expect(previous).toBe(1);
+  g.p.ifr = 30;
+  g.damage(g.bs[2], 40);
+  advance(360);
+  expect(fairPhase(g)).toBe(1);
+  const retry = new Game("classic");
+  retry.startAmbush();
+  expect(fairPhase(retry)).toBe(1);
   expect(fairPhase(new Game("winter"))).toBe(0);
 });
 
-test("Classic daylight follows charged hits gently and settles without drift", () => {
-  const { g, cut, advance } = encounter();
-  g.p.ifr = 30;
-  advance(60);
-  expect(cut.daylight).toBe(0);
-  g.damage(g.bs[2], 40);
-  advance(1);
-  expect(cut.daylight).toBeLessThan(0.0001);
-  let largest = 0,
-    smallest = Infinity;
-  for (let i = 0; i < 720; i++) {
-    const before = cut.daylight;
-    advance(1);
-    largest = Math.max(largest, cut.daylight - before);
-    smallest = Math.min(smallest, cut.daylight - before);
+test("Fog leaves close targets readable and softens distant trees", () => {
+  const sun = new DirectionalLight(),
+    fill = new HemisphereLight(),
+    rim = new DirectionalLight();
+  const fog = new FogExp2(),
+    weights = new Vector3(),
+    orbit = new Vector4();
+  const light = fairLights(sun, fill, rim, fog, weights, orbit, new Vector2());
+  light(0);
+  expect(fog.density).toBeCloseTo(0.0105, 6);
+  expect(weights.toArray()).toEqual([1, 0, 0]);
+  const morning = rim.intensity;
+  for (let i = 0; i <= 200; i++) {
+    light(i / 100);
+    expect(weights.x + weights.y + weights.z).toBeCloseTo(1);
+    expect(Math.min(...weights.toArray())).toBeGreaterThanOrEqual(0);
   }
-  expect(smallest).toBeGreaterThanOrEqual(0);
-  expect(largest).toBeLessThan(0.0014);
-  expect(cut.daylight).toBeCloseTo(0.25, 3);
-  expect(cut.daylight).toBeLessThanOrEqual(fairPhase(g));
+  light(1);
+  expect(weights.toArray()).toEqual([0, 1, 0]);
+  expect(rim.intensity).toBeLessThan(morning);
+  const haze = (z: number) => 1 - Math.exp(-((fog.density * z) ** 2));
+  expect(haze(14)).toBeLessThan(0.16);
+  expect(haze(45)).toBeGreaterThan(0.6);
+  light(2);
+  expect(weights.toArray()).toEqual([0, 0, 1]);
+  expect(orbit.z).toBeGreaterThan(0);
+  expect(orbit.w).toBeGreaterThan(0.5);
 });
 
-test("Sunset and moonrise cross opposite tree lines during the fight", () => {
-  const orbit = new Vector4();
-  let sun = Infinity,
-    moon = -Infinity;
-  for (let step = 0; step <= 60; step++) {
-    fairSky(step / 20, orbit);
-    expect(orbit.x).toBeLessThan(0);
-    expect(orbit.z).toBeGreaterThan(0);
+test("Classic cutscenes can play the full day/night cycle and return to fog", () => {
+  const weights = new Vector3(),
+    twilight = new Vector2(),
+    orbit = new Vector4();
+  const fog = new FogExp2(),
+    rim = new DirectionalLight();
+  const light = fairLights(
+    new DirectionalLight(),
+    new HemisphereLight(),
+    rim,
+    fog,
+    weights,
+    orbit,
+    twilight,
+  );
+  light(1);
+  const battle = [
+    fog.density,
+    fog.color.getHex(),
+    rim.intensity,
+    ...rim.position.toArray(),
+  ];
+  light(1, 0);
+  expect(weights.toArray()).toEqual([1, 0, 0]);
+  expect(orbit.y).toBeGreaterThan(0);
+  expect(orbit.w).toBe(0);
+  for (let frame = 1; frame <= 120; frame++) {
+    const sun = orbit.y,
+      moon = orbit.w;
+    light(1, frame / 120);
     expect(orbit.y).toBeLessThan(sun);
     expect(orbit.w).toBeGreaterThanOrEqual(moon);
-    sun = orbit.y;
-    moon = orbit.w;
+    expect(weights.y).toBe(0);
+    expect(weights.x + weights.z + twilight.x + twilight.y).toBeCloseTo(1, 8);
+    if (frame === 40) expect(twilight.x).toBeGreaterThan(0.8);
+    if (frame === 80) expect(twilight.y).toBeGreaterThan(0.8);
   }
-  expect(sun).toBeLessThan(0);
-  expect(moon).toBeGreaterThan(0.5);
-  fairSky(1.4, orbit);
-  expect(orbit.y).toBeGreaterThan(0.1);
-  expect(orbit.w).toBeGreaterThan(0.13);
+  expect(weights.toArray()).toEqual([0, 0, 1]);
+  expect(orbit.y).toBeLessThan(0);
+  expect(orbit.w).toBeGreaterThan(0.5);
+  light(1, 0.5);
+  light(1);
+  expect(twilight.toArray()).toEqual([0, 0]);
+  expect(weights.toArray()).toEqual([0, 1, 0]);
+  expect([
+    fog.density,
+    fog.color.getHex(),
+    rim.intensity,
+    ...rim.position.toArray(),
+  ]).toEqual(battle);
 });
 
 test("Classic grass grows behind the barn and leaves the exit clear", () => {

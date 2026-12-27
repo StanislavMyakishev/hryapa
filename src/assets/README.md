@@ -30,7 +30,7 @@ The original Triple Trouble recordings and music use OpenAI Sound. [Web Audio](.
 
 ## Classic autumn fair
 
-[The yard](../classic-yard.ts) blends the WebP soil and grass textures on the wave mesh. [The meadow](../meadow.ts) uses the same coverage for the ground and the clumps of grass, keeping the route out of the barn clear. [The grove](../classic-grove.ts) groups the trees and shrubs beyond the rails. Only the interior lamp illuminates the inside of the barn. The panorama supplies the tree line that clips the sun and moon. The sky, ground, corn and grass share four colour weights driven by the pigs’ combined health. All textures ship with the game and work offline.
+[The yard](../classic-yard.ts) blends the WebP soil and grass textures on the wave mesh. [The meadow](../meadow.ts) uses the same coverage for the ground and the clumps of grass, keeping the route out of the barn clear. [The grove](../classic-grove.ts) groups the trees and shrubs beyond the rails. Only the interior lamp illuminates the inside of the barn. The panorama supplies the tree line that clips the sun and moon. The sky, ground and vegetation share three lighting weights for sunshine, overcast fog and moonlight. The storm layer uses the existing seeded weather texture projected onto the sky dome. All textures ship with the game and work offline.
 
 ## Family photo
 

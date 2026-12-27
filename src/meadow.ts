@@ -1,3 +1,4 @@
+import { fogShader } from "./fair-light";
 import { plantVisibility } from "./yard-visibility";
 import * as T from "three";
 import { plantFootprints } from "./classic-grove";
@@ -73,7 +74,12 @@ export function meadowFloor(terrain: T.PlaneGeometry) {
 
 // A fan of blades with one oat spike. Colour and
 // height vary per fan. The fixed seed keeps the verges stable on a retry.
-export function meadow(parent: T.Group, weights: T.Vector4, mobile: boolean) {
+export function meadow(
+  parent: T.Group,
+  weights: T.Vector3,
+  mobile: boolean,
+  twilight: T.Vector2,
+) {
   let seed = 375;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const clump = new T.BufferGeometry();
@@ -105,9 +111,15 @@ export function meadow(parent: T.Group, weights: T.Vector4, mobile: boolean) {
   const wind = { value: 0 };
   const mat = new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { beats: { value: weights }, wind },
+    uniforms: {
+      beats: { value: weights },
+      twilight: { value: twilight },
+      wind,
+    },
     vertexShader: `
-      uniform vec4 beats;
+      uniform vec3 beats;
+      uniform vec2 twilight;
+      ${fogShader}
       uniform float wind;
       varying vec3 blade;
       void main(){
@@ -116,14 +128,14 @@ export function meadow(parent: T.Group, weights: T.Vector4, mobile: boolean) {
         p.x+=.105*h*h*sin(.94*wind+.53*p.x+.61*p.z)*instanceMatrix[1].y;
         float ripe=smoothstep(.35,.68,instanceColor.r);
         vec3 tip=mix(instanceColor,vec3(.86,.64,.27),ripe*smoothstep(.85,1.12,h));
-        vec3 light=vec3(1.,.98,.92)*beats.x+vec3(.98,.72,.68)*beats.y
-          +vec3(.57,.53,.78)*beats.z+vec3(.35,.52,.78)*beats.w;
+        vec3 light=vec3(1.,.98,.92)*beats.x+vec3(.75,.80,.86)*beats.y
+          +vec3(.35,.52,.78)*beats.z+vec3(.98,.72,.68)*twilight.x+vec3(.57,.53,.78)*twilight.y;
         blade=tip*(.34+.87*h)*light;
-        float d=distance(cameraPosition,p.xyz);
-        vec3 mist=vec3(1.,.79,.52)*beats.x+vec3(.92,.45,.28)*beats.y
-          +vec3(.53,.32,.56)*beats.z+vec3(.14,.26,.38)*beats.w;
-        blade=mix(blade,mist,1.-exp(-.000117*d*d));
         gl_Position=projectionMatrix*modelViewMatrix*p;
+        float d=fogDistance(distance(cameraPosition,p.xyz),gl_Position.w,beats.y);
+        vec3 mist=vec3(1.,.79,.52)*beats.x+bankColor*beats.y+vec3(.14,.26,.38)*beats.z
+          +vec3(.92,.45,.28)*twilight.x+vec3(.53,.32,.56)*twilight.y;
+        blade=mix(blade,mist,fogOpacity(d,.000117,beats.y));
       }`,
     fragmentShader: `
       varying vec3 blade;
