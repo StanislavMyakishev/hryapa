@@ -96,7 +96,7 @@ The runner builds both versions, checks combat, physics, the slot machine, weapo
 
 ## Deploy
 
-[GitHub Actions](https://github.com/StanislavMyakishev/hryapa/actions/workflows/pages.yml) builds the game once, runs the fast tests and splits the [browser checks](docs/testing.md#continuous-integration) across three machines. Pull requests can reuse matching results and run without deployment credentials. Pushes to `main` run all suites fresh. Only a passing build at the current tip of `main` can publish its tested `dist/` to [Cloudflare Pages](https://triple-trouble-piglets.pages.dev/).
+[GitHub Actions](https://github.com/StanislavMyakishev/hryapa/actions/workflows/pages.yml) builds the game and runs fast tests first. On `main`, the current commit can then publish to [Cloudflare Pages](https://triple-trouble-piglets.pages.dev/). The three [browser checks](docs/testing.md#continuous-integration) follow deployment. A browser failure marks the run as failed and leaves the release live until you roll back or ship a fix. Pull requests skip deployment and run browser checks immediately after the build.
 
 ### One-time setup
 
