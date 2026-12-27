@@ -240,6 +240,7 @@ function lamp(root: T.Group) {
   motes.frustumCulled = false;
   root.add(motes);
   return (time: number, refreshShadow: boolean, classic: boolean) => {
+    motes.material.opacity = classic ? 0.33 : 0.57;
     if (refreshShadow) {
       spot.angle = classic ? 0.92 : 0.79;
       spot.intensity = classic ? 82 : 108;
@@ -315,9 +316,9 @@ export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
     while (batches.length) prepareStep(g.edition);
     const classic = g.edition === "classic";
     finishes.classic(classic);
-    windows(classic);
-    ambient.intensity = classic ? 0.95 : 0.72;
-    fill.intensity = classic ? 0.81 : 0.78;
+    windows(classic, !!g.feeding);
+    ambient.intensity = classic ? (g.feeding ? 1.44 : 0.95) : 0.72;
+    fill.intensity = classic ? (g.feeding ? 1.37 : 0.81) : 0.78;
     apples.crate.visible = !!g.feeding;
     apples.pickup.visible = g.feeding?.stage === "fetch";
     const next =

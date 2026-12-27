@@ -81,11 +81,12 @@ export type Action =
   | "Laser eyes"
   | "Acid rain"
   | "Finish";
+export const bossHealth = 160;
 export function boss(i: number) {
   return {
     i,
     ...bossSpawns[i],
-    hp: 160,
+    hp: bossHealth,
     armor: 3,
     face: 0,
     act: "Idle" as Action,

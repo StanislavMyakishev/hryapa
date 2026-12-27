@@ -29,7 +29,7 @@ const straw = baleGeometry(false),
   twine = baleGeometry(true);
 const stalks = [0xffde74, 0xdb9f38, 0xf5c158, 0x96602a];
 
-function bale(
+export function bale(
   stack: T.Group,
   x: number,
   y: number,

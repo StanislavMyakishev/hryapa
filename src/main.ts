@@ -1,9 +1,11 @@
 import "./style.css";
+import { Reaction } from "./reaction";
 import { guns } from "./night";
 import { splodge } from "./pixels";
 import { drawSmoke } from "./smoke";
 import {
   endAudio,
+  playSnort,
   pauseAudio,
   playAudio,
   printGrunt,
@@ -16,6 +18,7 @@ import {
 import { hud } from "./hud";
 import { printStats } from "./stats";
 import { setupFullscreen } from "./fullscreen";
+import { setupFPS } from "./fps";
 import type { Edition } from "./edition";
 import { slotRules } from "./slots";
 import { Game, clamp, controls, range } from "./sim";
@@ -26,6 +29,7 @@ type Screen = "menu" | "play" | "how" | "pause" | "lost" | "complete";
 let state: Screen = "menu";
 let typing: ReturnType<typeof printStats> | undefined;
 let edition: Edition = "winter";
+let reaction = new Reaction();
 let g = new Game(edition),
   mute = false,
   notice = 0,
@@ -36,6 +40,7 @@ let g = new Game(edition),
 const keys = new Set<string>(),
   pointers = new Map<number, { id: string; x: number; y: number }>();
 const el = render.domElement;
+const fps = setupFPS();
 const smear = document.createElement("canvas");
 smear.id = "smear";
 smear.width = 900;
@@ -159,6 +164,7 @@ function event(name: string, x = 0, y = 0, z = 0, id = -1) {
   if (name === "rage") message("Enraged!");
   if (name === "finish") message("Shoot the glowing target!");
   if (name === "gib") {
+    reaction.queue(g);
     splat("#750600a8");
     notice = 0;
     $("notice").textContent = "";
@@ -178,6 +184,7 @@ function clear() {
   $("stick").firstElementChild!.removeAttribute("style");
 }
 function mode(s: Screen) {
+  fps.reset();
   typing = undefined;
   if (s !== "play") {
     if (s === "pause") pauseAudio();
@@ -187,6 +194,7 @@ function mode(s: Screen) {
     smear.getAnimations().forEach((a) => a.cancel());
   }
   state = s;
+  if (s !== "play") document.body.removeAttribute("data-reaction");
   document.body.dataset.state = s;
   $("restart").hidden = s !== "pause" || (!g.feeding && g.phase !== "explore");
   $("restart").textContent = g.feeding ? "SKIP INTRO" : "FIGHT AGAIN";
@@ -210,7 +218,7 @@ function mode(s: Screen) {
   }[s];
   const guide = touch
     ? "Left pad to move · Drag right to aim · Hold FIRE and drag to shoot"
-    : "WASD to move · Mouse or arrows to aim · Hold left click to fire<br>Space to jump · R to reload · Esc to pause";
+    : "WASD to move · Mouse or arrows to aim · Hold left click to fire<br>Space to jump · R to reload · Esc to pause · F for FPS";
   const cigarette = touch ? "the cigarette button" : "C";
   const help = `<p>${guide} · ${touch ? "Tap" : "Press"} ${cigarette} to light up. Hold for each of three draws. Release to exhale.</p>
     ${edition === "winter" ? "<p><strong>VIOLENT NIGHT</strong> · Q / 1–6 or tap the weapon to switch. Collect meat after kills. Shoot presents, tanks and the tree trunk. Tap C or the cigarette again to flick it into fuel early. Watch the barn after the third kill.</p>" : ""}
@@ -256,6 +264,7 @@ function mode(s: Screen) {
 }
 function play(fresh = state !== "pause") {
   if (fresh) {
+    reaction = new Reaction();
     g = new Game(edition);
     if (edition === "classic") {
       if (state === "lost" || state === "pause") g.startAmbush();
@@ -315,7 +324,7 @@ $("arsenal").onclick = (e) => {
   if (!e.detail && state === "play") g.night?.cycle(g);
 };
 $("smoke").onpointerdown = (e) => {
-  if (e.button !== 0 || state !== "play") return;
+  if (e.button !== 0 || state !== "play" || reaction.active) return;
   e.preventDefault();
   e.stopPropagation();
   $("smoke").setPointerCapture(e.pointerId);
@@ -323,10 +332,10 @@ $("smoke").onpointerdown = (e) => {
   g.smoke();
 };
 $("smoke").onclick = (e) => {
-  if (state === "play" && e.detail === 0) g.smoke();
+  if (state === "play" && !reaction.active && e.detail === 0) g.smoke();
 };
 function interact() {
-  if (state !== "play") return;
+  if (state !== "play" || reaction.active) return;
   if (g.feeding) g.takeApples();
   else if (g.phase === "fight") g.trySpin();
   else if (g.phase === "photo") g.keepPhoto();
@@ -369,17 +378,23 @@ document.onpointerlockchange = () => {
 };
 window.onblur = pause;
 document.onvisibilitychange = () => {
+  fps.reset();
   if (document.hidden) pause();
 };
 addEventListener("resize", () => {
   if (touch && innerHeight > innerWidth) pause();
 });
 function look(dx: number, dy: number, k: number) {
-  if (!g.canMove) return;
+  if (!g.canMove || reaction.active) return;
   g.p.yaw += dx * k;
   g.p.pitch = clamp(g.p.pitch - dy * k, -1.34, 1.34);
 }
 document.onkeydown = (e) => {
+  if (e.code === "KeyF" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    e.preventDefault();
+    if (!e.repeat) fps.toggle();
+    return;
+  }
   if (e.code === "Escape" || e.code === "KeyP") {
     pause();
     return;
@@ -388,6 +403,22 @@ document.onkeydown = (e) => {
   e.preventDefault();
   if (g.feeding?.arrival) {
     if (!e.repeat && e.code === "Space") g.feeding.arrival.skip();
+    return;
+  }
+  if (reaction.active) {
+    if (
+      [
+        "KeyW",
+        "KeyS",
+        "KeyD",
+        "KeyA",
+        "ArrowLeft",
+        "ArrowRight",
+        "ArrowDown",
+        "ArrowUp",
+      ].includes(e.code)
+    )
+      keys.add(e.code);
     return;
   }
   if (!e.repeat && e.code === "KeyE") return interact();
@@ -403,7 +434,13 @@ document.onkeydown = (e) => {
 };
 document.onkeyup = (e) => keys.delete(e.code);
 document.onmousedown = (e) => {
-  if (state === "play" && e.button === 0 && !touch && e.target === el)
+  if (
+    state === "play" &&
+    e.button === 0 &&
+    !touch &&
+    !reaction.active &&
+    e.target === el
+  )
     mouse = tap = true;
 };
 document.oncontextmenu = (e) => {
@@ -415,7 +452,7 @@ document.onmousemove = (e) => {
     look(e.movementX, e.movementY, 0.0024);
 };
 document.onpointerdown = (e) => {
-  if (state !== "play" || g.feeding?.arrival) return;
+  if (state !== "play" || g.feeding?.arrival || reaction.active) return;
   const target = e.target as HTMLElement;
   if (g.phase === "photo" && e.button === 0 && !target.closest("#pause")) {
     e.preventDefault();
@@ -483,9 +520,14 @@ function frame(now: number) {
     }
     acc += dt;
     while (acc >= 1 / 60) {
-      g.step(1 / 60);
+      reaction.step(g);
       tap = false;
       acc -= 1 / 60;
+    }
+    document.body.toggleAttribute("data-reaction", reaction.active);
+    if (reaction.active && reaction.cue) {
+      if (!mute) playSnort(reaction.stage);
+      reaction.cue = false;
     }
     if (g.feeding) updateFeedingAudio(g);
     if (g.phase === "ride") updateRideAudio(g, mute);
@@ -495,8 +537,9 @@ function frame(now: number) {
     if (g.phase === "complete") mode("complete");
   } else if (state === "menu" || state === "how") g.t += dt;
   else if (typing && !document.hidden && typing(dt)) typing = undefined;
+  if (state === "menu" || state === "play") fps.frame(now);
   if (state === "menu" || state === "play" || state === "how")
-    draw(g, state !== "play", dt);
+    draw(g, state !== "play", dt, state === "play" ? reaction : undefined);
   requestAnimationFrame(frame);
 }
 document.body.style.visibility = "hidden";

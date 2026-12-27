@@ -355,8 +355,7 @@
 @media (pointer: coarse) {
   #meters {
     bottom: max(1vh, env(safe-area-inset-bottom));
-    left: 50%;
-    transform: translateX(-50%);
+    left: max(2.4vw, env(safe-area-inset-left));
     font-size: min(4.45vh, 3vw);
   }
 }

@@ -52,7 +52,7 @@ function bedding(parent: T.Group, random: () => number) {
     const tilt = random() * turn;
     const length = 0.13 + random() * 0.69;
     ink.strokeStyle = straw[i % straw.length];
-    ink.lineWidth = 0.045 + random() * 0.082;
+    ink.lineWidth = 0.028 + random() * 0.056;
     ink.beginPath();
     ink.moveTo(x, z);
     ink.lineTo(x + Math.cos(tilt) * length, z + Math.sin(tilt) * length);
@@ -81,7 +81,7 @@ function bedding(parent: T.Group, random: () => number) {
   map.colorSpace = T.SRGBColorSpace;
   const pad = new T.Mesh(
     new T.PlaneGeometry(28, 16),
-    new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
+    new T.MeshLambertMaterial({ map, transparent: true, depthWrite: false }),
   );
   pad.position.set(pigstyX, 0.008, 2);
   pad.rotation.x = -Math.PI / 2;

@@ -1,5 +1,10 @@
-import { barnFinishes, classicFinish, porchLamp } from "./classic-barn";
-import { afterRain, pineStand } from "./classic-yard";
+import { terrainVisibility } from "./yard-visibility";
+import { grove } from "./classic-grove";
+import { meadow, meadowFloor } from "./meadow";
+import { barnFinishes, classicFinish } from "./classic-barn";
+import { cornField, fairYard } from "./classic-yard";
+import { fairLights } from "./fair-light";
+import { fairProps } from "./fair-props";
 import { capGeometry, frost } from "./winter";
 import { mount } from "./rig";
 import { breadth, skull, grade } from "./retro";
@@ -104,6 +109,16 @@ export function pig(parent: T.Object3D, i: number) {
     cap.visible = tucked.visible = enabled;
     loose.visible = !enabled;
   }
+  // Seasonal accessories are attached to the live head separately, and
+  // their visibility can still reflect the previous edition during setup.
+  function classicPortrait() {
+    const portrait = new T.Group();
+    const face = mesh.clone();
+    const hair = loose.clone();
+    hair.visible = true;
+    portrait.add(face, features.clone(), hair);
+    return { head: portrait, face };
+  }
   const rear = group(pivot, 0, -0.25, -4.18);
   for (let k = 0; k < 6; k++)
     ring(
@@ -132,7 +147,19 @@ export function pig(parent: T.Object3D, i: number) {
     );
   }
   bake(wound);
-  return { root, pivot, head, mesh, rig, rear, wound, cap, tilt, setWinter };
+  return {
+    root,
+    pivot,
+    head,
+    mesh,
+    rig,
+    rear,
+    wound,
+    cap,
+    tilt,
+    setWinter,
+    classicPortrait,
+  };
 }
 
 function mudPlane(mobile: boolean) {
@@ -219,7 +246,7 @@ function bakeLandscape(
   geometry.addGroup(0, start);
   geometry.addGroup(end, index.count - end);
   const clipped = Array.isArray(material) ? material : [material];
-  // In Classic the fir stand replaces both bands of snow-bearing trees.
+  // Classic uses separate maize rows and a lattice windmill.
   // Keep the original buffers and seeds intact across edition switches.
   const winterGroups = geometry.groups;
   const span = (start: number, end: number, materialIndex = 0) => ({
@@ -303,7 +330,10 @@ export function farm(scene: T.Scene, mobile = false) {
     }),
   );
   frost(winterGround, winter);
-  const ground = new T.Mesh<T.PlaneGeometry, T.Material>(terrain, winterGround);
+  const ground = new T.Mesh<T.PlaneGeometry, T.Material | T.Material[]>(
+    terrain,
+    winterGround,
+  );
   const winterSky = sky.material;
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
@@ -348,6 +378,7 @@ export function farm(scene: T.Scene, mobile = false) {
     for (const d of [-1, 1])
       shape(g, pebble, 0x3f3324, x + 0.072 * d, 0.008, z, 0.062, 0.012, 0.12);
   }
+  const nearPines = indexCount(g);
   for (let j = 0; j < 1600; j++) {
     const x = rnd() * 72 - 36,
       z = rnd() * 62 - 31;
@@ -363,7 +394,6 @@ export function farm(scene: T.Scene, mobile = false) {
     tip(g, j % 3 ? 0x6b693b : 0x393e25, x, 0.13, z, 0.045, height).rotation.z =
       lean;
   }
-  const nearPines = indexCount(g);
   for (let n = 0; n < 27; n++) {
     const x = n * 3 - 40;
     cyl(g, 0x302c22, x, 2, -36, 0.22, 6);
@@ -378,7 +408,6 @@ export function farm(scene: T.Scene, mobile = false) {
         2 + rnd() * 3,
       );
   }
-  const treesEnd = indexCount(g);
   const finishes = barnFinishes();
   const barn = group(scene, shed.x, 0, shed.z);
   barn.rotation.y = shed.yaw;
@@ -465,6 +494,7 @@ export function farm(scene: T.Scene, mobile = false) {
     box(blade, 0x322d27, 0, 2, 0, 0.14, 4, 0.2);
     box(blade, n % 2 ? 0x782d2a : 0x44333b, 0, 3.43, 0, 1.09, 1.76, 0.2);
   }
+  const treesEnd = indexCount(g);
   cyl(g, 0x746e60, 43, 5, 0, 3, 10);
   tip(g, ink, 43, 11, 0, 3.5, 2);
   for (let j = 1; j < 10; j++) cyl(g, 0x47483e, 43, j, 0, 3.08, 0.067);
@@ -522,52 +552,94 @@ export function farm(scene: T.Scene, mobile = false) {
   bounds.expandByScalar(0.01);
   const frustum = new T.Frustum();
   const clip = new T.Matrix4();
-  function cullRoadside(camera: T.PerspectiveCamera) {
+  function updateVisibility(camera: T.PerspectiveCamera) {
     clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const visible = frustum.setFromProjectionMatrix(clip).intersectsBox(bounds);
     road(visible, !snowCover.visible);
     snow(visible);
+    if (fair?.stand.visible) {
+      fair.floor(frustum);
+      fair.props.cull(frustum);
+      fair.grass.cull(frustum);
+      fair.trees.cull(frustum);
+    }
+    return frustum;
   }
   bake(snowFence);
   cover.add(snowFence);
   const gatePose = farmGate(cover);
   const setExit = (opening: number) => gatePose(opening, snowCover.visible);
-  function classicYard() {
-    const stand = pineStand();
-    scene.add(stand);
-    return { ...afterRain(), stand, lamp: porchLamp(barn) };
-  }
-  let rain: ReturnType<typeof classicYard> | undefined;
-  function setWinter(enabled: boolean) {
-    if (!enabled) rain ??= classicYard();
-    if (rain) {
-      sky.material = enabled ? winterSky : rain.sky;
-      ground.material = enabled ? winterGround : rain.earth;
-      rain.stand.visible = !enabled;
-      rain.lamp(!enabled);
-      finishes.classic(!enabled);
-    }
-    winter.value = Number(enabled);
-    sun.color.setHex(enabled ? 0xdbcac6 : 0xfff0d7);
-    sun.intensity = enabled ? 1.17 : 1.92;
-    fog.color.setHex(enabled ? 0xb6c4d2 : 0xb6b4a7);
-    fog.density = enabled ? 0.017 : 0.014;
-    snowCover.visible = snowFence.visible = enabled;
-  }
-  scene.add(new T.HemisphereLight(0xe3e6ee, 0x857663, 1.64));
+  const fill = new T.HemisphereLight(0xe3e6ee, 0x857663, 1.64);
+  scene.add(fill);
   const sun = new T.DirectionalLight(0xfff0d7, 1.92);
   sun.position.set(-12, 16, 9);
   scene.add(sun);
   const rim = new T.DirectionalLight(0xffefde, 1.35);
   rim.position.set(6, 7, -12);
   scene.add(rim);
+  const weights = new T.Vector4(1, 0, 0, 0);
+  const orbit = new T.Vector4();
+  const light = fairLights(sun, fill, rim, fog, weights, orbit);
+  function classicYard() {
+    meadowFloor(terrain);
+    const stand = group(scene);
+    stand.add(cornField(weights));
+    const trees = grove(stand, weights);
+    const props = fairProps(stand, weights);
+    const grass = meadow(stand, weights, mobile);
+    return {
+      ...fairYard(weights, orbit),
+      floor: terrainVisibility(terrain),
+      trees,
+      stand,
+      props,
+      grass,
+    };
+  }
+  let fair: ReturnType<typeof classicYard> | undefined,
+    current = -1;
+  function setFairPhase(stage: number, time: number) {
+    fair?.props.turn(time);
+    fair?.grass.sway(time);
+    fair?.trees.sway(time);
+    if (stage === current) return false;
+    current = stage;
+    light(stage);
+    return true;
+  }
+  function setWinter(enabled: boolean) {
+    if (!enabled) fair ??= classicYard();
+    if (fair) {
+      sky.material = enabled ? winterSky : fair.sky;
+      ground.material = enabled ? winterGround : [fair.earth];
+      fair.stand.visible = !enabled;
+      finishes.classic(!enabled);
+    }
+    shade.visible = enabled;
+    winter.value = Number(enabled);
+    rotor.visible = snowCover.visible = snowFence.visible = enabled;
+    if (enabled) {
+      current = -1;
+      sun.color.setHex(0xdbcac6);
+      sun.intensity = 1.17;
+      fill.color.setHex(0xe3e6ee);
+      fill.groundColor.setHex(0x857663);
+      fill.intensity = 1.64;
+      rim.color.setHex(0xffefde);
+      rim.intensity = 1.35;
+      rim.position.set(6, 7, -12);
+      fog.color.setHex(0xb6c4d2);
+      fog.density = 0.017;
+    } else setFairPhase(0, 0);
+  }
   return {
     rotor,
     cover,
     terrain,
     snowCover,
-    cullRoadside,
+    updateVisibility,
     setWinter,
+    setFairPhase,
     setGate,
     setExit,
     boards,

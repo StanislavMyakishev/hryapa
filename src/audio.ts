@@ -1,3 +1,4 @@
+import { reactionSeconds } from "./reaction";
 import type { Edition } from "./edition";
 import { BattleMusic } from "./music";
 import type { SlotSound } from "./slots";
@@ -19,11 +20,7 @@ let music: BattleMusic | undefined,
   level: GainNode;
 const active = new Set<AudioScheduledSourceNode>();
 let inhale: AudioParam | undefined;
-type DeathVoice = {
-  clip?: AudioBuffer;
-  playing?: { source: AudioBufferSourceNode; gain: GainNode; start: number };
-};
-let voice: DeathVoice | undefined;
+let snort: { clip?: AudioBuffer } | undefined;
 let ride: ReturnType<typeof rideAudio> | undefined;
 let feeding: ReturnType<typeof feedingAudio> | undefined;
 
@@ -50,41 +47,41 @@ function loadVoice(c: AudioContext, url: URL) {
   return line;
 }
 
-function playDeathVoice(c: AudioContext, now: number) {
-  const line = voice;
-  if (!line?.clip) return false;
-  // The model bursts 115 ms after the hit. Simultaneous kills share a line.
-  const start = now + 0.115;
-  const previous = line.playing;
-  if (previous) {
-    if (start - previous.start < 0.15) return true;
-    previous.gain.gain.setTargetAtTime(0, now, 0.014);
-    previous.source.stop(now + 0.09);
-  }
-  const source = c.createBufferSource();
-  const gain = c.createGain();
-  source.buffer = line.clip;
-  gain.gain.value = 1.12;
+// Two consecutive clips, each as long as a cut. Attacks match the eye pop,
+// brow snap and final jaw accent. Play at centre even for offscreen kills.
+export function playSnort(stage: number) {
+  if (!ctx) return;
+  const c = ctx,
+    now = c.currentTime,
+    clip = snort?.clip;
+  const buffer = clip ?? hog;
+  if (!buffer) return;
+  const source = c.createBufferSource(),
+    gain = c.createGain();
+  source.buffer = buffer;
   source.connect(gain).connect(bus);
-  line.playing = { source, gain, start };
+  gain.gain.setValueAtTime(clip ? 1.1 : 0.88, now);
+  gain.gain.linearRampToValueAtTime(1, now + reactionSeconds - 0.064);
+  gain.gain.linearRampToValueAtTime(0, now + reactionSeconds);
   active.add(source);
   source.onended = () => {
-    if (line.playing?.source === source) line.playing = undefined;
     active.delete(source);
     source.disconnect();
     gain.disconnect();
   };
-  source.start(start);
-  const release = start + line.clip.duration - 0.14;
+  source.start(
+    now,
+    clip ? (stage - 1) * reactionSeconds : 1.72,
+    reactionSeconds,
+  );
   for (const [node, quiet, normal] of [
-    [level, 0.076, 0.29],
-    [effects, 0.39, 1],
+    [level, 0.109, 0.29],
+    [effects, 0.24, 1],
   ] as const) {
     node.gain.cancelScheduledValues(now);
-    node.gain.setTargetAtTime(quiet, now, 0.026);
-    node.gain.setTargetAtTime(normal, release, 0.16);
+    node.gain.setTargetAtTime(quiet, now, 0.019);
+    node.gain.setTargetAtTime(normal, now + reactionSeconds - 0.053, 0.059);
   }
-  return true;
 }
 
 // Suspend the audio clock as a unit so even a partial reload, gulp or beat
@@ -99,7 +96,6 @@ export function stopEffects() {
   for (const n of active) n.stop();
   active.clear();
   inhale = undefined;
-  if (voice) voice.playing = undefined;
   if (!ctx) return;
   const now = ctx.currentTime;
   effects.gain.cancelScheduledValues(now);
@@ -110,7 +106,7 @@ export function stopEffects() {
 export function endAudio(menu: boolean) {
   music?.stop(menu);
   if (menu || ride) stopEffects();
-  if (menu) voice = festive = undefined;
+  if (menu) snort = festive = undefined;
 }
 export function updateRideAudio(g: Game, muted: boolean) {
   if (!ctx || muted || g.phase !== "ride" || !g.ride) {
@@ -161,12 +157,12 @@ export function playAudio(edition: Edition, game: Game, fresh: boolean) {
   if (fresh) stopEffects();
   if (edition === "classic") {
     festive = undefined;
-    voice ??= loadVoice(
+    snort ??= loadVoice(
       ctx,
-      new URL("./assets/audio/hryapa-cry.mp3", import.meta.url),
+      new URL("./assets/audio/outrage.wav", import.meta.url),
     );
   } else {
-    voice = undefined;
+    snort = undefined;
     festive ??= loadVoice(
       ctx,
       new URL("./assets/audio/violent-night.mp3", import.meta.url),
@@ -498,19 +494,17 @@ export function sound(
   } else if (type === "gib") {
     if (g.night) cue(null, 0.11, 0.85, 0.85, 89, 25);
     music?.setStage(g.bs.filter((b) => b.dead).length);
-    const voiced = playDeathVoice(c, now);
-    if (!voiced) {
+    if (g.night) {
       level.gain.cancelScheduledValues(now);
-      if (!g.night) level.gain.setTargetAtTime(0.08, now, 0.04);
       level.gain.setTargetAtTime(0.29, now + 1.38, 0.35);
     }
-    const cry = howl ?? hog;
+    const cry = g.night ? (howl ?? hog) : undefined;
     if (cry) {
       const source = c.createBufferSource(),
         gain = c.createGain();
       source.buffer = cry;
       source.playbackRate.value = [0.95, 0.79, 1.08][id] ?? 1;
-      gain.gain.value = voiced ? 0.24 : 0.95;
+      gain.gain.value = 0.95;
       source.connect(gain).connect(pan);
       active.add(source);
       source.onended = () => active.delete(source);
