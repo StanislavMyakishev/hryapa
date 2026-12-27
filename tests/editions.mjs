@@ -45,6 +45,7 @@ try {
         }
       };
       window.songs = [];
+      window.finales = [];
       window.lines = [];
       window.mornings = [];
       window.snores = [];
@@ -76,7 +77,10 @@ try {
           this.addEventListener("ended", () => (window.morningEnded = true));
         } else if (url.includes("snore.mp3")) snores.push(this);
         else if (url.includes("hryapa-cry")) lines.push(this);
-        else if (this.buffer.duration > 20) songs.push(this);
+        else if (this.buffer.duration > 20) {
+          songs.push(this);
+          if (url.includes("finale-")) finales.push(this);
+        }
         return start.apply(this, args);
       };
     });
@@ -328,6 +332,7 @@ try {
     assert.equal(songsLoaded.length, 2);
     for (const file of songsLoaded)
       assert(audio.has(file.replace("battle-", "chase-")));
+    assert(![...audio].some((file) => file.startsWith("finale-")));
     assert(!audio.has("pig-bells.mp3"));
     assert(!audio.has("violent-night.mp3"));
     await capture("classic");
@@ -391,6 +396,17 @@ try {
       game.damage(game.bs[1], 160);
     });
     assert.equal(await page.evaluate(() => lines.length), 1);
+    // Slow renderers can advance the playlist while testing the cabinet.
+    await wait(() => finales.length >= 2);
+    const finalFiles = [...audio].filter((f) => f.startsWith("finale-"));
+    assert(finalFiles.length >= 2);
+    for (const file of finalFiles)
+      assert(audio.has(file.replace("finale-", "battle-")));
+    assert(
+      await page.evaluate(() =>
+        songs.every((s) => !s.loop && s.buffer.numberOfChannels === 2),
+      ),
+    );
     assert(!images.has("handlebars.png") && !images.has("sleigh.png"));
     const openBarn = async (file) => {
       const request = page.waitForRequest((r) =>
