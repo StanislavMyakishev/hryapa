@@ -30,7 +30,7 @@ export function classicMSAA(camera: T.Camera, samples: number) {
       fragmentShader: `
         uniform sampler2D frame;
         void main(){
-          // The GPU already resolved coverage within each pixel. Copy it 1:1.
+          // Copy the world colour 1:1 after any multisample resolve.
           gl_FragColor=vec4(texelFetch(frame,ivec2(gl_FragCoord.xy),0).rgb,1.);
         }
       `,
@@ -38,8 +38,11 @@ export function classicMSAA(camera: T.Camera, samples: number) {
   );
   pass.frustumCulled = false;
   return {
+    samples,
     release() {
       target.dispose();
+      pass.material.dispose();
+      pass.geometry.dispose();
     },
     begin(renderer: T.WebGLRenderer) {
       const { width, height } = renderer.domElement;

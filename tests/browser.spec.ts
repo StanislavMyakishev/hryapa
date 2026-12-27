@@ -222,6 +222,7 @@ for (const touch of [false, true])
       await page.keyboard.press("1");
       await expect(arsenal).toContainText("REVOLVER");
       await expect(page.locator("#fps-now")).toHaveText(/^\d+$/);
+      await expect(page.locator("#fps-quality")).toBeHidden();
       await page.keyboard.press("f");
       await expect(counter).toBeHidden();
       expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(
@@ -275,6 +276,11 @@ for (const touch of [false, true])
       if (touch) await classic.tap();
       else await classic.click();
       await expect(page.locator("#arrival")).toBeVisible();
+      await page.keyboard.press("f");
+      const quality = page.locator("#fps-quality");
+      await expect(quality).toBeVisible({ timeout: 15000 });
+      await expect(quality).toHaveText(/^AUTO [1-5] · (70|80|90|100)%$/);
+      await page.keyboard.press("f");
       await expect(smoke).toBeHidden();
       if (touch) await page.locator("#skip-trip").tap();
       else await page.keyboard.press("Space");

@@ -1,8 +1,23 @@
 # Triple Trouble performance
 
-The comparison uses `ca10e67` as the baseline on an Apple M4 Pro with Node 26.13.1 and Playwright WebKit 26.0. Both builds used the same mobile detail settings, a landscape 844 × 390 CSS viewport, DPR 3 and an 896 × 414 drawing buffer. Physical iPhone frame pacing, sustained GPU time, thermal throttling and memory pressure remain unmeasured.
+## Shared graphics settings
+
+Press **F** or enable the FPS counter from the menu. During Classic play, `AUTO 5 · 100%` means full quality at the device's normal drawing-buffer size. The percentage is the scale on each axis. A 70% scale draws about 49% of the original pixels. The desktop limit is 1920 × 1080, the touch limit is 1280 × 640 and the software fallback limit is 960 × 414. The CSS controls and HUD retain their size.
+
+[Graphics](../src/graphics.ts) supplies one set of steps to the [renderer](../src/view.ts) across all phases and future levels. Each displayed gameplay frame contributes one interval. The fixed 60 Hz simulation, aiming, collision shapes and damage are independent. The adaptive profile targets 60 FPS without capping faster displays.
+
+- Step 5 retains the full image. Step 4 still uses 100% resolution. It limits distant grass and fallen leaves to cells within 36 m and uses the existing distant head mesh beyond 19 m on desktop. Close-ups, weapons, terrain and interactive props retain their meshes.
+- Steps 3, 2 and 1 use 90%, 80% and 70% resolution and ground ranges of 28, 23 and 18 m. The two lowest steps skip multisampling of the farm. Touch and software already use the compact path.
+- Each half-second window drops its slowest interval. Two consecutive windows below 54 FPS, or one below 40, lower quality by one step. Five consecutive windows above 58 FPS recover one step. If an upgrade fails within four windows, the next attempt needs twenty stable windows. The menu restores full quality.
+- Winter uses the same controller with its original limits, geometry, sample coverage and resolution thresholds. Its FPS display is unchanged.
+
+New levels using the shared draw path inherit the adaptive profile. Feed `graphics.current.groundRange` into any new decorative batches and invalidate cached visibility when the range changes. Keep gameplay objects visible at every step. Only the renderer samples the controller. A new scene or a new phase should reuse the current settings.
+
+For a visual regression check run the fixed-camera benchmark below. It passes 1/60 s per frame to hold full quality. To check transitions, the display tests feed slow and fast intervals and the browser suite checks the counter in both editions.
 
 ## Results
+
+The comparison uses `ca10e67` as the baseline on an Apple M4 Pro with Node 26.13.1 and Playwright WebKit 26.0. Both builds used the same mobile detail settings, a landscape 844 × 390 CSS viewport, DPR 3 and an 896 × 414 drawing buffer. Physical iPhone frame pacing, sustained GPU time, thermal throttling and memory pressure remain unmeasured.
 
 | Measurement | Baseline | Optimized |
 | --- | ---: | ---: |
@@ -90,7 +105,7 @@ The cold-start, network, pixel comparisons and vertex reuse experiments above we
 
 ## Classic comparison
 
-This pass starts at `2851031`, including the fitted Winter outfits. It keeps the original character models, maps, shader sampling, camera, timing, resolution policy and lighting. The [Classic image catalog](../src/assets/README.md#classic-autumn-fair) records the source and sampling contracts.
+The initial optimization pass, before adaptive graphics, starts at `2851031` with the fitted Winter outfits. At full detail it keeps the original character models, maps, shader sampling, camera, timing, resolution policy and lighting. The [Classic image catalog](../src/assets/README.md#classic-autumn-fair) records the source and sampling contracts.
 
 - The yard requests its six images together before mesh construction. The sky and windows share an image with separate sampler profiles. This removes one embedded panorama from the offline build. All seven Classic image files, including the cockpit, retain their Git blob IDs.
 - The [visibility code](../src/yard-visibility.ts) packs static props directly into final attribute buffers. The floor uses its own Classic index over the live wave attributes. It checks 6 × 6 grid sections, including the maximum wave height. Adjacent spans stay in source order. The GPU gets one draw per batch and receives index updates only when visibility changes. Plant cells are three metres across and retain wind margins and paired leaf order.

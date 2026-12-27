@@ -515,17 +515,22 @@ export function farm(scene: T.Scene, mobile = false) {
   const frustum = new T.Frustum();
   const clip = new T.Matrix4();
   const lastClassicView = new T.Matrix4();
-  function updateVisibility(camera: T.PerspectiveCamera) {
+  let lastRange = Infinity;
+  function updateVisibility(camera: T.PerspectiveCamera, range = Infinity) {
     clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const visible = frustum.setFromProjectionMatrix(clip).intersectsBox(bounds);
     road(visible, !snowCover.visible);
     snow(visible);
     // These bounds already include all wind and wave motion.
-    if (fair?.stand.visible && !lastClassicView.equals(clip)) {
+    if (
+      fair?.stand.visible &&
+      (lastRange !== range || !lastClassicView.equals(clip))
+    ) {
       lastClassicView.copy(clip);
+      lastRange = range;
       fair.floor.cull(frustum);
-      fair.props.cull(frustum);
-      fair.grass.cull(frustum);
+      fair.props.cull(frustum, camera.position, range);
+      fair.grass.cull(frustum, camera.position, range);
       fair.trees.cull(frustum);
     }
     return frustum;

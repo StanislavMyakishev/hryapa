@@ -31,7 +31,8 @@ import {
   plantVisibility,
   terrainVisibility,
 } from "../src/yard-visibility";
-import { headDetail, rasterSize, Resolution, skull } from "../src/retro";
+import { headDetail, skull } from "../src/retro";
+import { Graphics, rasterSize, worldSamples } from "../src/graphics";
 import { terrainWave } from "../src/terrain-wave";
 import { FrameRate } from "../src/fps";
 
@@ -61,13 +62,89 @@ test("FPS ignores time before enabling and across pause or tab changes", () => {
   expect(rate.sample(60_250)).toEqual({ fps: 40, min: 40, peak: 40 });
 });
 
-test("resolution ignores one hitch and recovers during the same fight", () => {
-  const resolution = new Resolution();
-  const frames = (count: number, fps: number) => {
-    let scale = 1;
-    for (let n = 0; n < count; n++) scale = resolution.sample(1 / fps, false);
-    return scale;
-  };
+function drive(graphics: Graphics, frames: number, fps: number) {
+  for (let i = 0; i < frames; i++) graphics.sample(1 / fps, false);
+  return graphics.current.scale;
+}
+
+test("automatic graphics ignore a hitch and trim distance before resolution", () => {
+  const gfx = new Graphics();
+  gfx.select("classic");
+  const original = gfx.current;
+  for (let i = 0; i < 5; i++) {
+    gfx.sample(0.1, false);
+    drive(gfx, 35, 60);
+  }
+  drive(gfx, 120, 120);
+  expect(gfx.level).toBe(5);
+  gfx.sample(0, true);
+  drive(gfx, 24, 45);
+  expect(gfx.current).toBe(original);
+  drive(gfx, 24, 45);
+  expect(gfx.current).toEqual({
+    scale: 1,
+    groundRange: 36,
+    distantHeads: true,
+    smooth: true,
+  });
+  drive(gfx, 168, 56);
+  expect(gfx.level).toBe(4);
+  drive(gfx, 120, 20);
+  expect(gfx.level).toBe(1);
+  expect(gfx.current).toEqual({
+    scale: 0.7,
+    groundRange: 18,
+    distantHeads: true,
+    smooth: false,
+  });
+  drive(gfx, 125, 60);
+  expect(gfx.level).toBe(1);
+  drive(gfx, 600, 60);
+  expect(gfx.current).toBe(original);
+});
+
+test("a failed upgrade backs off and menu or edition changes clear the history", () => {
+  const gfx = new Graphics();
+  drive(gfx, 11, 20);
+  expect(gfx.level).toBe(4);
+  drive(gfx, 155, 60);
+  expect(gfx.level).toBe(5);
+  drive(gfx, 11, 20);
+  drive(gfx, 300, 60);
+  expect(gfx.level).toBe(4);
+  drive(gfx, 340, 60);
+  expect(gfx.level).toBe(5);
+  drive(gfx, 120, 20);
+  gfx.select("winter");
+  expect(gfx.automatic).toBe(false);
+  expect(gfx.current).toMatchObject({
+    scale: 1,
+    groundRange: Infinity,
+    distantHeads: false,
+  });
+  drive(gfx, 120, 20);
+  gfx.select("classic");
+  expect(gfx.level).toBe(5);
+  drive(gfx, 120, 20);
+  gfx.sample(0.1, true);
+  expect(gfx.level).toBe(5);
+});
+
+test("world targets only override canvas coverage when needed", () => {
+  for (const smooth of [true, false])
+    expect(worldSamples(0, 0, smooth)).toBeUndefined();
+  expect(worldSamples(4, 4, true)).toBeUndefined();
+  expect(worldSamples(4, 4, false)).toBe(0);
+  expect(worldSamples(4, 2, true)).toBe(4);
+  expect(worldSamples(4, 2, false)).toBe(0);
+  expect(worldSamples(4, 0, true)).toBe(4);
+  expect(worldSamples(4, 0, false)).toBeUndefined();
+});
+
+test("Winter keeps its resolution thresholds and recovers during the same fight", () => {
+  const resolution = new Graphics();
+  resolution.select("winter");
+  const frames = (count: number, fps: number) => drive(resolution, count, fps);
   frames(1, 10);
   expect(frames(30, 60)).toBe(1);
   expect(frames(60, 15)).toBe(0.7);
@@ -75,7 +152,8 @@ test("resolution ignores one hitch and recovers during the same fight", () => {
   expect(frames(20, 30)).toBe(0.7);
   expect(frames(220, 30)).toBe(1);
   expect(frames(35, 15)).toBeLessThan(1);
-  expect(resolution.sample(1 / 60, true)).toBe(1);
+  resolution.sample(1 / 60, true);
+  expect(resolution.current.scale).toBe(1);
 });
 
 test("Classic keeps native detail within the desktop and touch pixel budgets", () => {
@@ -483,6 +561,21 @@ test("Classic plants keep their pairs, colours and wind margin when turning back
   cull(section(-30, 30));
   expect(plants.visible).toBe(true);
   expect(plants.count).toBe(6);
+  expect(plants.instanceMatrix.array).toEqual(transforms);
+  expect(plants.instanceColor!.array).toEqual(colours);
+  const all = section(-30, 30);
+  const eye = new Vector3();
+  cull(all, eye, 17);
+  expect(plants.count).toBe(2);
+  expect(plants.instanceColor!.getX(0)).toBe(0.25);
+  cull(all, eye, 19);
+  expect(plants.count).toBe(2);
+  cull(all, eye, 20);
+  expect(plants.count).toBe(6);
+  cull(all, eye, 19);
+  expect(plants.count).toBe(6);
+  cull(all, eye, 17);
+  cull(all, eye, Infinity);
   expect(plants.instanceMatrix.array).toEqual(transforms);
   expect(plants.instanceColor!.array).toEqual(colours);
 });

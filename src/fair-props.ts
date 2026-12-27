@@ -388,10 +388,10 @@ export function fairProps(parent: T.Group, weights: T.Vector3) {
   }
   const stacks = bakeSections(hay, classicFinish("hay"));
   return {
-    cull(view: T.Frustum) {
+    cull(view: T.Frustum, eye: T.Vector3, range: number) {
       props(view);
       stacks(view);
-      leaves(view);
+      leaves(view, eye, range);
     },
     turn(time: number) {
       mill.rotation.z = time * 0.203;

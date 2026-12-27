@@ -169,10 +169,15 @@ export function plantVisibility(mesh: T.InstancedMesh, wind: number) {
   mesh.frustumCulled = false;
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   mesh.instanceColor?.setUsage(T.DynamicDrawUsage);
-  return (view: T.Frustum) => {
+  return (view: T.Frustum, eye?: T.Vector3, range = Infinity) => {
     let changed = false;
     for (const cell of cells.values()) {
-      const visible = view.intersectsBox(cell.bounds);
+      // Keep a one-metre margin when leaving a cell to avoid flicker.
+      const visible =
+        view.intersectsBox(cell.bounds) &&
+        (!eye ||
+          range === Infinity ||
+          cell.bounds.distanceToPoint(eye) <= range + (cell.visible ? 1 : 0));
       if (visible !== cell.visible) {
         cell.visible = visible;
         changed = true;

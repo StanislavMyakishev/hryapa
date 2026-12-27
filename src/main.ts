@@ -22,7 +22,7 @@ import { setupFPS } from "./fps";
 import type { Edition } from "./edition";
 import { slotRules } from "./slots";
 import { Game, clamp, controls, range } from "./sim";
-import { ready, draw, burst, render, mark, setEdition } from "./view";
+import { ready, draw, burst, render, mark, setEdition, graphics } from "./view";
 const $ = (id: string) => document.getElementById(id)!;
 const touch = matchMedia("(pointer:coarse)").matches;
 type Screen = "menu" | "play" | "how" | "pause" | "lost" | "complete";
@@ -537,9 +537,13 @@ function frame(now: number) {
     if (g.phase === "complete") mode("complete");
   } else if (state === "menu" || state === "how") g.t += dt;
   else if (typing && !document.hidden && typing(dt)) typing = undefined;
-  if (state === "menu" || state === "play") fps.frame(now);
   if (state === "menu" || state === "play" || state === "how")
     draw(g, state !== "play", dt, state === "play" ? reaction : undefined);
+  if (state === "menu" || state === "play")
+    fps.frame(
+      now,
+      state === "play" && graphics.automatic ? graphics : undefined,
+    );
   requestAnimationFrame(frame);
 }
 document.body.style.visibility = "hidden";
