@@ -1,3 +1,4 @@
+import { winterMaps } from "./assets/textures/winter";
 import { handlebars } from "./assets/textures/classic";
 import type { Departure } from "./departure";
 import type { Edition } from "./edition";
@@ -12,10 +13,7 @@ const views: Partial<Record<Edition, HTMLImageElement>> = {};
 export function prepareCockpit(edition: Edition) {
   if (views[edition]) return;
   const img = new Image();
-  img.src =
-    edition === "winter"
-      ? new URL("./assets/textures/sleigh.png", import.meta.url).href
-      : handlebars().href;
+  img.src = edition === "winter" ? winterMaps.sleigh().href : handlebars().href;
   views[edition] = img;
 }
 

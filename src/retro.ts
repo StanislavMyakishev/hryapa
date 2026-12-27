@@ -78,6 +78,18 @@ export function headDetail(geo: T.BufferGeometry, distanceSquared: number) {
   if (distanceSquared > 19 ** 2) geo.setIndex((distant ??= skullIndex(2)));
   else if (distanceSquared < 17 ** 2) geo.setIndex(full);
 }
+// Secondary portraits and Santa's cheeks never inherit the live injury
+// colours or a distance-dependent index. Their shapes are read-only.
+export function portraitGeometry(shape: T.BufferGeometry) {
+  const copy = new T.BufferGeometry();
+  for (const [name, attr] of Object.entries(shape.attributes))
+    copy.setAttribute(name, name === "color" ? attr.clone() : attr);
+  copy.morphAttributes = shape.morphAttributes;
+  copy.morphTargetsRelative = shape.morphTargetsRelative;
+  headDetail(copy, 0);
+  return copy;
+}
+
 export function skull(id: number) {
   const geo = new T.BufferGeometry(),
     v: number[] = [],

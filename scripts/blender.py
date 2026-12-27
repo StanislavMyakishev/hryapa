@@ -8,7 +8,11 @@ import bpy
 
 ROOT = Path(__file__).resolve().parents[1]
 LIBRARY = ROOT / "art" / "blender"
-BOOKS = ("Characters", "Farm", "Vehicles", "Equipment", "Arcade")
+BOOKS = (
+    "Characters", "Farm", "Vehicles", "Equipment", "Arcade",
+    "WinterCast", "WinterFarm", "WinterProps", "Sleigh",
+)
+RIGGED = ("Characters", "WinterCast")
 
 
 def open_book(book):
@@ -42,6 +46,21 @@ def check():
     links = {Path(lib.filepath).stem for lib in bpy.data.libraries}
     if not {"Characters", "Farm", "Vehicles", "Arcade"} <= links:
         raise ValueError(f"Unexpected Classic scene links: {links}")
+    open_book("Winter")
+    links = {Path(lib.filepath).stem for lib in bpy.data.libraries}
+    shared = {"Characters", "Farm", "Arcade"}
+    if not shared | {"WinterCast", "WinterFarm", "WinterProps", "Sleigh"} <= links:
+        raise ValueError(f"Unexpected Winter scene links: {links}")
+    for scene, cast in [
+        ("01   Winter", {"Winter Agrel", "Winter Stas", "Winter Dilyara"}),
+        ("02   Final boss", {"Santa Hryapa"}),
+    ]:
+        stage = bpy.data.scenes[scene]
+        instances = {o.instance_collection.name for o in stage.objects if o.instance_collection}
+        if not stage.camera or not (cast | {"Sleigh", "Christmas tree"}) <= instances:
+            raise ValueError(f"Incomplete Winter scene: {scene}")
+    if len(bpy.data.collections["Holiday props"].objects) != 23:
+        raise ValueError("Unexpected Winter fixture count")
     for book in BOOKS:
         assets = open_book(book)
         if not assets:
@@ -55,8 +74,15 @@ def check():
         for mesh in bpy.data.meshes:
             if mesh.validate(clean_customdata=False):
                 raise ValueError(f"Invalid mesh: {book} / {mesh.name}")
-        if book == "Characters":
-            for name in ("Agrel", "Stas", "Dilyara"):
+        if book in RIGGED:
+            names = ("Agrel", "Stas", "Dilyara")
+            if book == "WinterCast":
+                names = tuple(f"Winter {name}" for name in names) + ("Santa Hryapa",)
+                for side in ("Agrel", "Dilyara"):
+                    face = assets["Santa Hryapa"].all_objects[f"{side} • Face"]
+                    if not face.data.library or Path(face.data.library.filepath).stem != "Characters":
+                        raise ValueError(f"Missing linked Santa face: {side}")
+            for name in names:
                 objects = assets[name].all_objects
                 rig = next(o for o in objects if o.type == "ARMATURE")
                 face = next(o for o in objects if o.name.endswith(" · Face"))
@@ -67,6 +93,15 @@ def check():
                     or not {"Blink", "Jaw", "Puff"} <= keys
                 ):
                     raise ValueError(f"Incomplete character: {name}")
+                if book == "WinterCast":
+                    capes = [o for o in objects if " · Mantle · " in o.name]
+                    if not capes or any(
+                        o.find_armature() != rig
+                        or not o.data.shape_keys
+                        or "Landing" not in o.data.shape_keys.key_blocks
+                        for o in capes
+                    ):
+                        raise ValueError(f"Missing cape rig or landing shape: {name}")
         print(f"{book} ({len(assets)}) — {', '.join(assets)}")
 
 
@@ -75,13 +110,16 @@ def export(book, name):
     if name not in assets or Path(name).name != name:
         raise ValueError(f"Choose one of {', '.join(assets)}")
     asset = assets[name]
-    if "Winter" in asset.asset_data.tags:
-        raise ValueError("Costumes depend on the matching character rig. Use the Winter scene.")
+    if book == "Characters" and "Winter" in asset.asset_data.tags:
+        raise ValueError("Costumes need a rig. Export the dressed character from WinterCast.")
     # Work in the owning scene. Several assets live outside the opening scene.
     scene = next(s for s in bpy.data.scenes if asset in s.collection.children_recursive)
     bpy.context.window.scene = scene
+    if book == "WinterCast":
+        # Localize linked characters in memory before editing their rigs for export.
+        bpy.ops.object.make_local(type="ALL")
     objects = set(asset.all_objects)
-    if book == "Characters":
+    if book in RIGGED:
         # The glTF exporter follows child relationships even into the costume scene.
         for obj in list(bpy.data.objects):
             if obj not in objects:
@@ -104,6 +142,15 @@ def export(book, name):
             obj.hide_render = False
             obj.hide_set(False)
     bpy.context.view_layer.update()
+    if book == "WinterCast":
+        # glTF expects skinned garments to be direct children of the rig.
+        for obj in objects:
+            rig = next((m.object for m in obj.modifiers if m.type == "ARMATURE"), None)
+            if rig and obj.parent != rig:
+                world = obj.matrix_world.copy()
+                obj.parent = rig
+                obj.matrix_world = world
+        bpy.context.view_layer.update()
     dest = ROOT / "art" / "exports" / book / f"{name}.glb"
     dest.parent.mkdir(parents=True, exist_ok=True)
     status = bpy.ops.export_scene.gltf(
@@ -115,7 +162,7 @@ def export(book, name):
         use_renderable=True,
         export_vertex_color="ACTIVE",
         export_animation_mode="SCENE",
-        export_animations=book == "Characters",
+        export_animations=book in RIGGED,
         export_morph_animation=False,
         export_cameras=False,
         export_lights=False,

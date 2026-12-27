@@ -13,3 +13,9 @@ b46b78b4-a1e4-518d-ba42-1edcdfd68ed5:Equipment/Hands:Equipment-Hands
 e2bb13ff-f231-52b0-8a8c-e35ea3a778c8:Farm/Workshop:Farm-Workshop
 24b37b5a-3501-528f-811e-afd65aabf2aa:Vehicles:Vehicles
 a67cec46-d8f1-55be-bd1f-27844cf4594d:Vehicles/Motorcycle parts:Vehicles-Motorcycle parts
+e7dcc2b2-6cad-511e-9e84-e1a37204fe83:Winter/Cast:Winter-Cast
+d91d6062-6dee-5bd1-ab95-e8a3986a951d:Winter/Landscape:Winter-Landscape
+eb326826-8c4e-5f35-a4af-5ff70d4c9441:Winter/Props:Winter-Props
+112b3038-dcb5-525d-aa61-b2e9e1cf438d:Winter/Transport:Winter-Transport
+08e19529-d1dd-5eab-a9a2-4afbb1391f73:Winter/Weapons:Winter-Weapons
+4ef60d0f-2e13-509c-8271-646736e12bc2:Winter/Workshop:Winter-Workshop

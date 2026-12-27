@@ -25,7 +25,7 @@ try {
     for (const [name, url] of Object.entries(frames)) {
       await writeFile(
         "src/assets/textures/" +
-          (name === "handlebars" ? "classic/" : "") +
+          (name === "handlebars" ? "classic/" : "winter/") +
           name +
           ".png",
         Buffer.from(url.split(",")[1], "base64"),

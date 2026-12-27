@@ -1,5 +1,6 @@
 import * as T from "three";
 import { group, bake, box, orb, tip, cyl, ring } from "./shapes";
+import { portraitGeometry } from "./retro";
 import { yard } from "./night";
 import type { Game } from "./sim";
 import type { pig } from "./art";
@@ -101,13 +102,20 @@ export function holiday(scene: T.Scene, actors: ReturnType<typeof pig>[]) {
   const root = group(scene),
     decor = group(root),
     lights = group(root);
+  // Instances need separate poses and break states, but repeat the same
+  // rigid geometry. The two ice patches have different radii.
+  const shapes = new Map<string, T.Mesh>();
   const fixtures = yard().map((o) => {
     const g = group(root, o.x, 0, o.z),
       r = o.r;
-    if (o.kind === "gift") {
-      g.position.y = 0.66;
-      parcel(g);
+    if (o.kind === "gift") g.position.y = 0.66;
+    const key = o.kind === "ice" ? o.kind + r : o.kind;
+    const template = shapes.get(key);
+    if (template) {
+      g.add(template.clone());
+      return g;
     }
+    if (o.kind === "gift") parcel(g);
     if (o.kind === "tank") {
       cyl(g, red, 0, 1, 0, 0.59, 1.6);
       orb(g, red, 0, 1.76, 0, 0.59, 0.31, 0.59);
@@ -211,7 +219,7 @@ export function holiday(scene: T.Scene, actors: ReturnType<typeof pig>[]) {
         orb(g, j % 2 ? red : gold, x, 0.19, z, 0.115);
       }
     }
-    bake(g);
+    shapes.set(key, bake(g));
     return g;
   });
   const garland = group(fixtures[0]);
@@ -290,7 +298,7 @@ export function holiday(scene: T.Scene, actors: ReturnType<typeof pig>[]) {
     sideHeads[s + 1] = h;
     h.children[source.head.children.indexOf(source.wound)].visible = false;
     h.children[0].name = "Santa cheek";
-    (h.children[0] as T.Mesh).geometry = source.mesh.geometry.clone();
+    (h.children[0] as T.Mesh).geometry = portraitGeometry(source.mesh.geometry);
     h.position.set(2.54 * s, 0.4, 1.28);
     h.rotation.y = 0.48 * s;
     h.scale.multiplyScalar(0.87);
@@ -314,8 +322,7 @@ export function holiday(scene: T.Scene, actors: ReturnType<typeof pig>[]) {
   bake(ribs);
   const presents = Array.from({ length: 3 }, () => {
     const a = group(root);
-    parcel(a);
-    bake(a);
+    a.add(shapes.get("gift")!.clone());
     return a;
   });
   function draw(g: Game, winter: boolean, t: number, reduced: boolean) {

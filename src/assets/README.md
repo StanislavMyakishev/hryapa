@@ -11,9 +11,9 @@ Vite resolves these assets at build time. The hosted build emits hashed filename
 | [textures/fair-barnskin.webp](textures/classic/fair-barnskin.webp) and [textures/fair-soil.webp](textures/classic/fair-soil.webp) | Classic four-quadrant material atlas and repeating dirt. Original OpenAI image generation for this project, encoded as WebP. |
 | [textures/fair-grass.webp](textures/classic/fair-grass.webp) | Classic farm turf with clover and cut grass. Original OpenAI image generation for this project, encoded as WebP. |
 | [textures/fair-foliage.webp](textures/classic/fair-foliage.webp) | Classic tree crowns and shrubs. A single transparent autumn bough generated with OpenAI ImageGen for this project and encoded as WebP. Colour, placement and motion are set in the grove shader. |
-| [textures/mud.jpg](textures/mud.jpg) | Winter ground surface from [Poly Haven Brown Mud 02](https://polyhaven.com/a/brown_mud_02), CC0. |
-| [textures/planks.jpg](textures/planks.jpg) | Winter barn siding from [Poly Haven Weathered Planks](https://polyhaven.com/a/weathered_planks), CC0. |
-| [textures/handlebars.png](textures/classic/handlebars.png) and [textures/sleigh.png](textures/sleigh.png) | Two 720 × 216 views per vehicle, lit inside the barn and outdoors. The [cockpit](../cockpit.ts) blends them during the ride. |
+| [textures/winter/mud.jpg](textures/winter/mud.jpg) | Winter ground surface from [Poly Haven Brown Mud 02](https://polyhaven.com/a/brown_mud_02), CC0. |
+| [textures/winter/planks.jpg](textures/winter/planks.jpg) | Winter barn siding from [Poly Haven Weathered Planks](https://polyhaven.com/a/weathered_planks), CC0. |
+| [textures/classic/handlebars.png](textures/classic/handlebars.png) and [textures/winter/sleigh.png](textures/winter/sleigh.png) | Two 720 × 216 views per vehicle, lit inside the barn and outdoors. The [cockpit](../cockpit.ts) blends them during the ride. |
 | [audio/hog.mp3](audio/hog.mp3) | Pig vocalizations sampled at different offsets and pitches for attacks, hits and the letters on the results screen. |
 | [audio/feeding.mp3](audio/feeding.mp3) and [audio/snore.mp3](audio/snore.mp3) | Original OpenAI Sound recordings for the Classic morning scene. The 32-second acoustic loop and the pigs’ snores fade out when the pigs wake up. |
 | [audio/arrival.mp3](audio/arrival.mp3) | Original OpenAI Sound car interior, engine and door recording. The Classic exchange appears in English subtitles only. |
@@ -53,6 +53,10 @@ To reuse an existing texture, bind a profile such as `classicTexture("turf")` as
 For an art revision, export once from the highest-quality available source. Keep the file name, layout, alpha and profile unless the corresponding shader also changes. The current WebPs are the available masters. Avoid repeated lossy conversion. For new yard art, register one literal URL, add its sampler, document provenance here and update the asset contract test. Keep generated builds and benchmark captures out of Git. Run `npm test`, `npm run build` and the [Classic comparison](../../docs/performance.md#classic-comparison) before publishing.
 
 [The yard](../classic-yard.ts) blends the WebP soil and grass textures on the wave mesh. [The meadow](../meadow.ts) uses the same coverage for the ground and the clumps of grass, keeping the route out of the barn clear. [The grove](../classic-grove.ts) groups the trees and shrubs beyond the rails. Only the interior lamp illuminates the inside of the barn. The panorama supplies the tree line that clips the sun and moon. The sky, ground and vegetation share three lighting weights for sunshine, overcast fog and moonlight. The storm layer uses the existing seeded weather texture projected onto the sky dome. All textures ship with the game and work offline.
+
+## Winter farm
+
+[Winter images](textures/winter/) have a single [source list](textures/winter/index.ts). The ground and barn sample their original sRGB JPEGs for colour and bump detail at 28 × 28 and 3 × 1 repeats. The sleigh uses the same strip layout as the motorcycle. Run `node scripts/ride-sprites.mjs` to regenerate both strips from the game models. Keep their two paths separate. The Blender farm links the two JPEGs directly and the [art library](../../art/README.md) contains the editable models.
 
 ## Family photo
 

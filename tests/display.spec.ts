@@ -29,10 +29,13 @@ import {
 } from "three";
 import {
   bakeSections,
+  packSections,
+  sectionVisibility,
   plantVisibility,
   terrainVisibility,
 } from "../src/yard-visibility";
-import { headDetail, skull } from "../src/retro";
+import { winterMaps } from "../src/assets/textures/winter";
+import { headDetail, portraitGeometry, skull } from "../src/retro";
 import { Graphics, rasterSize, worldSamples } from "../src/graphics";
 import { terrainWave } from "../src/terrain-wave";
 import { FrameRate } from "../src/fps";
@@ -563,7 +566,7 @@ function section(left: number, right: number, bottom = -1) {
   );
 }
 
-test("Classic culls terrain without losing triangles at a partial tile or wave crest", () => {
+test("Both editions cull terrain without losing triangles at a partial tile or wave crest", () => {
   const geo = new PlaneGeometry(99, 49, 99, 49);
   const position = geo.attributes.position;
   function triangles(points = geo.index!.array) {
@@ -575,6 +578,9 @@ test("Classic culls terrain without losing triangles at a partial tile or wave c
   const original = triangles();
   const { geometry: floor, cull } = terrainVisibility(geo);
   expect(triangles(floor.index!.array)).toEqual(original);
+  // Growth arrives after the Winter menu, on the first Classic selection.
+  geo.setAttribute("growth", geo.attributes.uv.clone());
+  expect(floor.attributes.growth).toBe(geo.attributes.growth);
   cull(section(48, 49, 0.99));
   expect(floor.drawRange.count).toBe(3 * 49 * 6);
   expect(floor.attributes.position).toBe(position);
@@ -710,4 +716,53 @@ test("Classic static batches preserve the original vertices and restore every vi
   cull(section(-20, 20));
   expect(baked.drawRange.count).toBe(n * 3);
   expect(baked.index!.array).toEqual(reference.index!.array);
+});
+
+test("Winter visibility cannot overwrite the Classic landscape indices", () => {
+  const root = new Group();
+  for (const x of [-18, 0, 18]) box(root, 0xffffff, x, 0, 0, 1, 1, 1);
+  const { mesh, sections } = packSections(root);
+  const classic = mesh.geometry.index!;
+  const original = classic.array.slice();
+  const cull = sectionVisibility(mesh.geometry, sections);
+  for (const x of [18, 0, -18, 0, 18]) {
+    cull(section(x - 1, x + 1));
+    expect(mesh.geometry.drawRange.count).toBe(36);
+    expect(classic.array).toEqual(original);
+    const start = (1 + x / 18) * 36;
+    expect(mesh.geometry.index!.array.slice(0, 36)).toEqual(
+      original.slice(start, start + 36),
+    );
+  }
+  cull(section(-30, 30));
+  expect(mesh.geometry.index!.array).toEqual(original);
+});
+
+test("Santa shares face shapes but keeps his own damage and full detail", () => {
+  const live = skull(0).geometry;
+  const full = live.index;
+  headDetail(live, 50 ** 2);
+  const cheek = portraitGeometry(live);
+  expect(cheek.index).toBe(full);
+  expect(cheek.index).not.toBe(live.index);
+  expect(cheek.attributes.position).toBe(live.attributes.position);
+  expect(cheek.attributes.normal).toBe(live.attributes.normal);
+  expect(cheek.morphAttributes).toBe(live.morphAttributes);
+  const color = live.attributes.color.getX(20);
+  cheek.attributes.color.setX(20, 0.5);
+  expect(live.attributes.color.getX(20)).toBe(color);
+});
+
+test("Winter keeps both surfaces and the deferred sleigh strip together", () => {
+  const names = Object.values(winterMaps).map((source) =>
+    basename(source().pathname),
+  );
+  expect(names).toEqual(["mud.jpg", "planks.jpg", "sleigh.png"]);
+  expect(
+    readdirSync(new URL(".", winterMaps.sleigh()))
+      .filter((name) => /\.(jpg|png)$/.test(name))
+      .sort(),
+  ).toEqual(names);
+  const strip = readFileSync(winterMaps.sleigh());
+  expect([strip.readUInt32BE(16), strip.readUInt32BE(20)]).toEqual([720, 432]);
 });

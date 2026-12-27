@@ -1,7 +1,7 @@
 import * as T from "three";
 import type { pig } from "./art";
 import type { Reaction } from "./reaction";
-import { grade, headDetail } from "./retro";
+import { grade, portraitGeometry } from "./retro";
 
 const { smoothstep } = T.MathUtils;
 type Actor = ReturnType<typeof pig>;
@@ -141,15 +141,7 @@ function portrait(source: Actor, id: number, sheet: T.Texture) {
   // Make independent poses. In particular never animate or recolour the live
   // boss, and do not inherit its wound decals, hat or mobile distance index.
   const { head, face } = source.classicPortrait();
-  // Share the immutable shape and morphs. Only damage colours and the
-  // distance-dependent index can change on the live mesh.
-  const shape = source.mesh.geometry;
-  face.geometry = new T.BufferGeometry();
-  for (const [name, attr] of Object.entries(shape.attributes))
-    face.geometry.setAttribute(name, name === "color" ? attr.clone() : attr);
-  face.geometry.morphAttributes = shape.morphAttributes;
-  face.geometry.morphTargetsRelative = shape.morphTargetsRelative;
-  headDetail(face.geometry, 0);
+  face.geometry = portraitGeometry(source.mesh.geometry);
   face.material = grade(source.mesh.material.clone());
   face.material.emissive.setHex(0);
   const rig = new T.Group();

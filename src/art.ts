@@ -1,5 +1,11 @@
+import { winterMaps } from "./assets/textures/winter";
 import { warmClassicTextures } from "./classic-textures";
-import { terrainVisibility } from "./yard-visibility";
+import {
+  bakeSections,
+  packSections,
+  sectionVisibility,
+  terrainVisibility,
+} from "./yard-visibility";
 import { grove } from "./classic-grove";
 import { meadow, meadowFloor } from "./meadow";
 import { barnFinishes, classicFinish } from "./classic-barn";
@@ -186,51 +192,45 @@ function indexCount(root: T.Group) {
   return count;
 }
 
-// Keep the original merged buffers and triangle order. When the drive is
-// behind the camera, draw only the ranges on either side of the roadside.
-function bakeLandscape(
+// The two landscapes share vertices. Classic keeps its original material
+// ranges, while Winter can compact the visible index without touching them.
+function landscape(
   root: T.Group,
-  start: number,
-  end: number,
-  bounds: T.Box3,
-  pines?: [number, number, number],
+  railsEnd: number,
+  roadStart: number,
+  roadEnd: number,
+  grassStart: number,
+  treesEnd: number,
 ) {
-  const mesh: T.Mesh = bake(root);
-  const { geometry, material } = mesh;
-  const index = geometry.index!;
-  const vertex = new T.Vector3();
-  for (let i = start; i < end; i++) {
-    vertex.fromBufferAttribute(geometry.attributes.position, index.getX(i));
-    bounds.expandByPoint(vertex);
-  }
-  // Three draws the whole buffer with a single material and respects
-  // geometry groups with a material array. Both paths use the same shader.
-  geometry.addGroup(0, start);
-  geometry.addGroup(end, index.count - end);
-  const clipped = Array.isArray(material) ? material : [material];
-  // Classic uses separate maize rows and a lattice windmill.
-  // Keep the original buffers and seeds intact across edition switches.
-  const winterGroups = geometry.groups;
-  const span = (start: number, end: number, materialIndex = 0) => ({
-    start,
-    count: end - start,
-    materialIndex,
-  });
-  let classicMats: T.Material[] | undefined;
-  const classicGroups =
-    pines &&
-    [end, start].map((from) => [
-      span(0, pines[0], 1),
-      span(from, pines[1]),
-      span(pines[2], index.count),
-    ]);
-  return (visible: boolean, classic = false) => {
-    if (classic && classicGroups) {
-      geometry.groups = classicGroups[Number(visible)];
-      mesh.material = classicMats ??= [clipped[0], classicFinish("rails")];
+  const { mesh, sections } = packSections(root);
+  const winter = mesh.geometry;
+  const material = mesh.material as T.Material;
+  const classic = new T.BufferGeometry();
+  classic.attributes = winter.attributes;
+  classic.setIndex(winter.index);
+  const cull = sectionVisibility(winter, sections);
+  const road = new T.Box3();
+  for (const s of sections)
+    if (s.start >= roadStart && s.start < roadEnd) road.union(s.bounds);
+  const ranges = [roadEnd, roadStart].map((from) => [
+    { start: 0, count: railsEnd, materialIndex: 1 },
+    { start: from, count: grassStart - from, materialIndex: 0 },
+    {
+      start: treesEnd,
+      count: classic.index!.count - treesEnd,
+      materialIndex: 0,
+    },
+  ]);
+  let finishes: T.Material[] | undefined;
+  return (view: T.Frustum, snowy: boolean) => {
+    if (snowy) {
+      mesh.geometry = winter;
+      mesh.material = material;
+      cull(view);
     } else {
-      geometry.groups = winterGroups;
-      mesh.material = visible ? material : clipped;
+      mesh.geometry = classic;
+      mesh.material = finishes ??= [material, classicFinish("rails")];
+      classic.groups = ranges[Number(view.intersectsBox(road))];
     }
   };
 }
@@ -268,12 +268,8 @@ export function farm(scene: T.Scene, mobile = false) {
   scene.add(sky);
   const fog = (scene.fog = new T.FogExp2(0xb6c4d2, 0.017));
   const loader = new T.TextureLoader();
-  const tex = loader.load(
-    new URL("./assets/textures/mud.jpg", import.meta.url).href,
-  );
-  const boards = loader.load(
-    new URL("./assets/textures/planks.jpg", import.meta.url).href,
-  );
+  const tex = loader.load(winterMaps.ground().href);
+  const boards = loader.load(winterMaps.siding().href);
   for (const image of [tex, boards]) {
     image.colorSpace = T.SRGBColorSpace;
     image.wrapS = image.wrapT = T.RepeatWrapping;
@@ -282,6 +278,7 @@ export function farm(scene: T.Scene, mobile = false) {
   tex.repeat.set(28, 28);
   boards.repeat.set(3, 1);
   const terrain = mudPlane(mobile);
+  const floor = terrainVisibility(terrain);
   const winterGround = grade(
     new T.MeshStandardMaterial({
       map: tex,
@@ -293,7 +290,7 @@ export function farm(scene: T.Scene, mobile = false) {
   );
   frost(winterGround, winter);
   const ground = new T.Mesh<T.BufferGeometry, T.Material>(
-    terrain,
+    floor.geometry,
     winterGround,
   );
   const winterSky = sky.material;
@@ -329,11 +326,9 @@ export function farm(scene: T.Scene, mobile = false) {
     for (let j = 0; j < 3; j++)
       tip(g, 0x283430, x, 3 + j * 1.86, z, 2.95 - j * 0.46, 6);
   }
-  const roadStart = indexCount(g),
-    snowStart = indexCount(snowCover);
+  const roadStart = indexCount(g);
   roadside(g, snowCover);
-  const roadEnd = indexCount(g),
-    snowEnd = indexCount(snowCover);
+  const roadEnd = indexCount(g);
   for (let j = 0; j < 240; j++) {
     const x = rnd() * 74 - 37,
       z = rnd() * 62 - 31;
@@ -502,33 +497,28 @@ export function farm(scene: T.Scene, mobile = false) {
   const setGate = (opening: number) => {
     for (const slide of doors) slide(opening);
   };
-  const bounds = new T.Box3();
-  const road = bakeLandscape(g, roadStart, roadEnd, bounds, [
-    farPines,
-    nearPines,
-    treesEnd,
-  ]);
+  const road = landscape(g, farPines, roadStart, roadEnd, nearPines, treesEnd);
   bake(rotor);
   finishes.add(bake(cover), "rails");
-  const snow = bakeLandscape(snowCover, snowStart, snowEnd, bounds);
-  bounds.expandByScalar(0.01);
+  const snow = bakeSections(snowCover);
   const frustum = new T.Frustum();
   const clip = new T.Matrix4();
-  const lastClassicView = new T.Matrix4();
-  let lastRange = Infinity;
+  const lastView = new T.Matrix4();
+  let lastRange = Infinity,
+    lastWinter: boolean | undefined;
   function updateVisibility(camera: T.PerspectiveCamera, range = Infinity) {
     clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    const visible = frustum.setFromProjectionMatrix(clip).intersectsBox(bounds);
-    road(visible, !snowCover.visible);
-    snow(visible);
-    // These bounds already include all wind and wave motion.
-    if (
-      fair?.stand.visible &&
-      (lastRange !== range || !lastClassicView.equals(clip))
-    ) {
-      lastClassicView.copy(clip);
-      lastRange = range;
-      fair.floor.cull(frustum);
+    const snowy = snowCover.visible;
+    if (lastWinter === snowy && lastRange === range && lastView.equals(clip))
+      return frustum;
+    lastView.copy(clip);
+    lastRange = range;
+    lastWinter = snowy;
+    frustum.setFromProjectionMatrix(clip);
+    floor.cull(frustum);
+    road(frustum, snowy);
+    if (snowy) snow(frustum);
+    else if (fair) {
       fair.props.cull(frustum, camera.position, range);
       fair.grass.cull(frustum, camera.position, range);
       fair.trees.cull(frustum);
@@ -561,7 +551,6 @@ export function farm(scene: T.Scene, mobile = false) {
     const grass = meadow(stand, weights, mobile, twilight);
     return {
       ...fairYard(weights, orbit, twilight),
-      floor: terrainVisibility(terrain),
       trees,
       stand,
       props,
@@ -585,7 +574,6 @@ export function farm(scene: T.Scene, mobile = false) {
     if (!enabled) fair ??= classicYard();
     if (fair) {
       sky.material = enabled ? winterSky : fair.sky;
-      ground.geometry = enabled ? terrain : fair.floor.geometry;
       ground.material = enabled ? winterGround : fair.earth;
       fair.stand.visible = !enabled;
       finishes.classic(!enabled);

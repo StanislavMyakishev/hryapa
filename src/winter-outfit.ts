@@ -85,13 +85,9 @@ async function loadParts(url: URL) {
   for (const { g, nv, nt } of info.pieces) {
     const geo = new T.BufferGeometry();
     const pos = take(Int16Array, nv * 3);
-    geo.setAttribute(
-      "position",
-      new T.BufferAttribute(
-        Float32Array.from(pos, (v) => v / 3000),
-        3,
-      ),
-    );
+    const positions = new Float32Array(pos.length);
+    for (let i = 0; i < pos.length; i++) positions[i] = pos[i] / 3000;
+    geo.setAttribute("position", new T.BufferAttribute(positions, 3));
     geo.setAttribute(
       "normal",
       new T.BufferAttribute(take(Int8Array, nv * 3), 3, true),
@@ -126,6 +122,7 @@ function mantleMesh(
     hog.skeleton.bones.findIndex((b) => b.name === name),
   );
   if (bones.includes(-1)) throw Error("Missing torso bone");
+  const support = new Float32Array(3 * nv);
   for (let v = 0; v < nv; v++) {
     const z = pos.getZ(v);
     const rear = T.MathUtils.clamp((0.59 - z) / 3.2, 0, 1);
@@ -134,20 +131,15 @@ function mantleMesh(
     weights[4 * v] = rear;
     weights[4 * v + 1] = 1 - rear - neck;
     weights[4 * v + 2] = neck;
-  }
-  geo.setAttribute("skinIndex", new T.BufferAttribute(joints, 4));
-  geo.setAttribute("skinWeight", new T.BufferAttribute(weights, 4));
-  // The face remains rigid during landings. Ease the shoulder fabric up
-  // where the snout and the compressed torso meet.
-  const support = new Float32Array(3 * nv);
-  for (let v = 0; v < nv; v++) {
-    const y = pos.getY(v),
-      z = pos.getZ(v);
+    // Lift the fabric where the rigid face meets the compressed torso.
+    const y = pos.getY(v);
     support[3 * v + 1] =
       0.423 *
       T.MathUtils.smoothstep(y, 2.4, 5.1) *
       T.MathUtils.smoothstep(z, -0.74, 1.05);
   }
+  geo.setAttribute("skinIndex", new T.BufferAttribute(joints, 4));
+  geo.setAttribute("skinWeight", new T.BufferAttribute(weights, 4));
   geo.morphTargetsRelative = true;
   geo.morphAttributes.position = [new T.BufferAttribute(support, 3)];
   const obj = new T.SkinnedMesh(geo, material);
@@ -156,9 +148,14 @@ function mantleMesh(
   return obj;
 }
 
+// Begin all three transfers before building the yard on the main thread.
+export function loadWinterOutfits() {
+  return files.map(loadParts);
+}
+
 export function winterOutfit(
   p: ReturnType<typeof pig>,
-  i: number,
+  parts: ReturnType<typeof loadParts>,
   sideHead?: T.Group,
 ) {
   const onHead = new T.Group(),
@@ -172,34 +169,32 @@ export function winterOutfit(
   p.head.add(onHead);
   p.pivot.add(onBody);
   const mantle: T.SkinnedMesh[] = [];
-  const ready = Promise.all([p.rig.ready, loadParts(files[i])]).then(
-    ([, pieces]) => {
-      const hog = p.pivot.getObjectByName("hog") as T.SkinnedMesh;
-      const material = cloth();
-      for (const { name, geo } of pieces) {
-        if (name.startsWith("head")) {
-          const obj = new T.Mesh(geo, material);
-          obj.name = "Winter headwear";
-          obj.userData.winterOutfit = true;
-          obj.position.set(0, -3.37, -2.25);
-          onHead.add(obj);
-        } else {
-          const obj = mantleMesh(geo, material, hog);
-          obj.name = "Winter cape";
-          obj.userData.winterOutfit = true;
-          onBody.add(obj);
-          mantle.push(obj);
-        }
+  const ready = Promise.all([p.rig.ready, parts]).then(([, pieces]) => {
+    const hog = p.pivot.getObjectByName("hog") as T.SkinnedMesh;
+    const material = cloth();
+    for (const { name, geo } of pieces) {
+      if (name.startsWith("head")) {
+        const obj = new T.Mesh(geo, material);
+        obj.name = "Winter headwear";
+        obj.userData.winterOutfit = true;
+        obj.position.set(0, -3.37, -2.25);
+        onHead.add(obj);
+      } else {
+        const obj = mantleMesh(geo, material, hog);
+        obj.name = "Winter cape";
+        obj.userData.winterOutfit = true;
+        onBody.add(obj);
+        mantle.push(obj);
       }
-      // Santa's side heads share the accessory geometry and materials.
-      // Their parent already follows the final boss's visibility.
-      if (sideHead) {
-        const copy = onHead.clone();
-        copy.visible = true;
-        sideHead.add(copy);
-      }
-    },
-  );
+    }
+    // Santa's side heads share the accessory geometry and materials.
+    // Their parent already follows the final boss's visibility.
+    if (sideHead) {
+      const copy = onHead.clone();
+      copy.visible = true;
+      sideHead.add(copy);
+    }
+  });
   function setWinter(enabled: boolean) {
     onHead.visible = onBody.visible = enabled;
   }
