@@ -1,3 +1,4 @@
+import { classicFinish } from "./classic-barn";
 import * as T from "three";
 import { bake, box, group, shape } from "./shapes";
 
@@ -85,5 +86,5 @@ export function feedingTrough(parent: T.Group): void {
       0.032,
     );
   }
-  bake(tub);
+  bake(tub, classicFinish("rails"));
 }

@@ -6,8 +6,8 @@ Vite resolves these assets at build time. The hosted build emits hashed filename
 | --- | --- |
 | [models/hog.glb](models/hog.glb) | Shared body and skeleton, derived from [Grab3D Pig](https://grab3d.com/models/animals/pig/) under CC0. The game adds the separate human face, hair and accessories. |
 | [textures/skin.ts](textures/skin.ts) | Face colors baked from the supplied 1672 × 941 hybrid concept, ordered Nastya, Stas, Dilyara. The source reference is described in the [brief](../../docs/concept.md). |
-| [textures/mud.jpg](textures/mud.jpg) | Ground surface from [Poly Haven Brown Mud 02](https://polyhaven.com/a/brown_mud_02), CC0. |
-| [textures/planks.jpg](textures/planks.jpg) | Barn siding from [Poly Haven Weathered Planks](https://polyhaven.com/a/weathered_planks), CC0. |
+| [textures/mud.jpg](textures/mud.jpg) | Winter ground surface from [Poly Haven Brown Mud 02](https://polyhaven.com/a/brown_mud_02), CC0. |
+| [textures/planks.jpg](textures/planks.jpg) | Winter barn siding from [Poly Haven Weathered Planks](https://polyhaven.com/a/weathered_planks), CC0. |
 | [textures/handlebars.png](textures/handlebars.png) and [textures/sleigh.png](textures/sleigh.png) | Two 720 × 216 views per vehicle, lit inside the barn and outdoors. The [cockpit](../cockpit.ts) blends them during the ride. |
 | [audio/hog.mp3](audio/hog.mp3) | Pig vocalizations sampled at different offsets and pitches for attacks, hits and the letters on the results screen. |
 | [audio/feeding.mp3](audio/feeding.mp3) and [audio/snore.mp3](audio/snore.mp3) | Original OpenAI Sound recordings for the Classic morning scene. The 32-second acoustic loop and the pigs’ snores fade out when the pigs wake up. |
@@ -23,6 +23,10 @@ Vite resolves these assets at build time. The hosted build emits hashed filename
 | `audio/chase-{jungle,dub,rave}.mp3` | Matching Hryapa-2 accompaniment. Each channel is a separate mono layer aligned to its main track. |
 
 The original Triple Trouble recordings and music use OpenAI Sound. [Web Audio](../audio.ts) adds the mechanical, impact and movement layers. [Third-party notices](../../public/NOTICE.txt) ship with both builds. The typography uses Jersey 10. License terms for individual dependencies and media are separate.
+
+## Classic farm after rain
+
+[The yard](../classic-yard.ts) builds one seeded weather map for the cloud cover, damp soil and broken reflections in the wheel tracks. The ground uses the existing lane coordinates and wave mesh. The distant fir stand uses a single generated cutout in two depth bands. [Barn finishes](../classic-barn.ts) share a procedural linear texture for board joints, grain and wear. The windows and lamp halo use small canvas textures. All are generated locally on first use, with no external images or network requests.
 
 ## Family photo
 

@@ -1,3 +1,5 @@
+import { barnFinishes, classicFinish, porchLamp } from "./classic-barn";
+import { afterRain, pineStand } from "./classic-yard";
 import { capGeometry, frost } from "./winter";
 import { mount } from "./rig";
 import { breadth, skull, grade } from "./retro";
@@ -202,6 +204,7 @@ function bakeLandscape(
   start: number,
   end: number,
   bounds: T.Box3,
+  pines?: [number, number, number],
 ) {
   const mesh: T.Mesh = bake(root);
   const { geometry, material } = mesh;
@@ -216,8 +219,30 @@ function bakeLandscape(
   geometry.addGroup(0, start);
   geometry.addGroup(end, index.count - end);
   const clipped = Array.isArray(material) ? material : [material];
-  return (visible: boolean) => {
-    mesh.material = visible ? material : clipped;
+  // In Classic the fir stand replaces both bands of snow-bearing trees.
+  // Keep the original buffers and seeds intact across edition switches.
+  const winterGroups = geometry.groups;
+  const span = (start: number, end: number, materialIndex = 0) => ({
+    start,
+    count: end - start,
+    materialIndex,
+  });
+  let classicMats: T.Material[] | undefined;
+  const classicGroups =
+    pines &&
+    [end, start].map((from) => [
+      span(0, pines[0], 1),
+      span(from, pines[1]),
+      span(pines[2], index.count),
+    ]);
+  return (visible: boolean, classic = false) => {
+    if (classic && classicGroups) {
+      geometry.groups = classicGroups[Number(visible)];
+      mesh.material = classicMats ??= [clipped[0], classicFinish("rails")];
+    } else {
+      geometry.groups = winterGroups;
+      mesh.material = visible ? material : clipped;
+    }
   };
 }
 
@@ -268,19 +293,18 @@ export function farm(scene: T.Scene, mobile = false) {
   tex.repeat.set(28, 28);
   boards.repeat.set(3, 1);
   const terrain = mudPlane(mobile);
-  const ground = new T.Mesh(
-    terrain,
-    grade(
-      new T.MeshStandardMaterial({
-        map: tex,
-        vertexColors: true,
-        bumpMap: tex,
-        bumpScale: 0.21,
-        roughness: 0.72,
-      }),
-    ),
+  const winterGround = grade(
+    new T.MeshStandardMaterial({
+      map: tex,
+      vertexColors: true,
+      bumpMap: tex,
+      bumpScale: 0.21,
+      roughness: 0.72,
+    }),
   );
-  frost(ground.material, winter);
+  frost(winterGround, winter);
+  const ground = new T.Mesh<T.PlaneGeometry, T.Material>(terrain, winterGround);
+  const winterSky = sky.material;
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
   exitFence(cover, snowFence);
@@ -298,6 +322,7 @@ export function farm(scene: T.Scene, mobile = false) {
     for (const y of [0.5, 1.24])
       box(fence, 0x87513a, 0, y, -off, length * 2, 0.22, 0.11);
   }
+  const farPines = indexCount(g);
   for (let i = 0; i < 100; i++) {
     const a = i * 0.063,
       r = 58 + rnd() * 17,
@@ -338,6 +363,7 @@ export function farm(scene: T.Scene, mobile = false) {
     tip(g, j % 3 ? 0x6b693b : 0x393e25, x, 0.13, z, 0.045, height).rotation.z =
       lean;
   }
+  const nearPines = indexCount(g);
   for (let n = 0; n < 27; n++) {
     const x = n * 3 - 40;
     cyl(g, 0x302c22, x, 2, -36, 0.22, 6);
@@ -352,6 +378,8 @@ export function farm(scene: T.Scene, mobile = false) {
         2 + rnd() * 3,
       );
   }
+  const treesEnd = indexCount(g);
+  const finishes = barnFinishes();
   const barn = group(scene, shed.x, 0, shed.z);
   barn.rotation.y = shed.yaw;
   barn.scale.set(shed.w / 5.5, shed.eave / 6, shed.h / 4.5);
@@ -398,6 +426,7 @@ export function farm(scene: T.Scene, mobile = false) {
     bumpMap: boards,
     bumpScale: 0.1,
   });
+  finishes.add(wood, "siding");
   const shade = new T.Mesh(
     new T.PlaneGeometry(15.8, 13.3),
     new T.MeshBasicMaterial({
@@ -447,7 +476,7 @@ export function farm(scene: T.Scene, mobile = false) {
     box(barn, j % 2 ? 0x665748 : 0x382e22, x, y, 4.52, 0.045, h, 0.044);
   }
   barn.remove(lumber);
-  bake(barn);
+  finishes.add(bake(barn), "frame");
   barn.add(lumber);
   // Only the two leaves move. Each carries its own half of the white X.
   const doors = [-1, 1].map((side) => {
@@ -473,7 +502,7 @@ export function farm(scene: T.Scene, mobile = false) {
     }
     box(leaf, 0x422c21, side * 0.036, 2.27, 0.07, 0.072, 4.54, 0.06);
     box(leaf, 0x26211b, side * 0.19, 1.68, 0.14, 0.105, 0.42, 0.13);
-    bake(leaf);
+    finishes.add(bake(leaf), "doors");
     return (open: number) => {
       leaf.position.x = side * gate * open;
     };
@@ -482,9 +511,13 @@ export function farm(scene: T.Scene, mobile = false) {
     for (const slide of doors) slide(opening);
   };
   const bounds = new T.Box3();
-  const road = bakeLandscape(g, roadStart, roadEnd, bounds);
+  const road = bakeLandscape(g, roadStart, roadEnd, bounds, [
+    farPines,
+    nearPines,
+    treesEnd,
+  ]);
   bake(rotor);
-  bake(cover);
+  finishes.add(bake(cover), "rails");
   const snow = bakeLandscape(snowCover, snowStart, snowEnd, bounds);
   bounds.expandByScalar(0.01);
   const frustum = new T.Frustum();
@@ -492,14 +525,28 @@ export function farm(scene: T.Scene, mobile = false) {
   function cullRoadside(camera: T.PerspectiveCamera) {
     clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const visible = frustum.setFromProjectionMatrix(clip).intersectsBox(bounds);
-    road(visible);
+    road(visible, !snowCover.visible);
     snow(visible);
   }
   bake(snowFence);
   cover.add(snowFence);
   const gatePose = farmGate(cover);
   const setExit = (opening: number) => gatePose(opening, snowCover.visible);
+  function classicYard() {
+    const stand = pineStand();
+    scene.add(stand);
+    return { ...afterRain(), stand, lamp: porchLamp(barn) };
+  }
+  let rain: ReturnType<typeof classicYard> | undefined;
   function setWinter(enabled: boolean) {
+    if (!enabled) rain ??= classicYard();
+    if (rain) {
+      sky.material = enabled ? winterSky : rain.sky;
+      ground.material = enabled ? winterGround : rain.earth;
+      rain.stand.visible = !enabled;
+      rain.lamp(!enabled);
+      finishes.classic(!enabled);
+    }
     winter.value = Number(enabled);
     sun.color.setHex(enabled ? 0xdbcac6 : 0xfff0d7);
     sun.intensity = enabled ? 1.17 : 1.92;

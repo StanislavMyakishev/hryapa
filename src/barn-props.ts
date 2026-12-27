@@ -305,7 +305,7 @@ function contactMaterial() {
   });
 }
 
-export function barnProps(parent: T.Object3D): void {
+export function barnProps(parent: T.Object3D) {
   const props = group(parent),
     shadows = group(parent);
   const shade = (x: number, z: number, w: number, d: number) => {
@@ -379,6 +379,8 @@ export function barnProps(parent: T.Object3D): void {
     );
     blade.rotation.set(-quarterTurn, 0, random() * Math.PI);
   }
-  bake(props).name = "Barn props";
+  const mesh = bake(props);
+  mesh.name = "Barn props";
   bake(shadows, contactMaterial()).name = "Barn contact shadows";
+  return mesh;
 }

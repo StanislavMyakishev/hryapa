@@ -5,7 +5,7 @@ import { feedingTrough } from "./trough";
 import { pigBeds, pigstyX, trough } from "./yard";
 import type { Game } from "./sim";
 
-const straw = ["#6e411c", "#d39941", "#b57b34", "#f0c666", "#945e26"];
+const straw = ["#835427", "#c1883b", "#aa6e2d", "#d9a64d", "#986029"];
 const turn = Math.PI * 2;
 
 // One continuous swath follows the shallow arc of the sleeping pigs.
@@ -52,7 +52,7 @@ function bedding(parent: T.Group, random: () => number) {
     const tilt = random() * turn;
     const length = 0.13 + random() * 0.69;
     ink.strokeStyle = straw[i % straw.length];
-    ink.lineWidth = 0.023 + random() * 0.06;
+    ink.lineWidth = 0.045 + random() * 0.082;
     ink.beginPath();
     ink.moveTo(x, z);
     ink.lineTo(x + Math.cos(tilt) * length, z + Math.sin(tilt) * length);
@@ -111,10 +111,10 @@ export function pigsty(scene: T.Scene) {
   for (let i = 0; i < piles.count; i++) {
     const { x, z } = strawPoint(random);
     const pressed = pigBeds.some((p) => Math.hypot(p.x - x, p.z - z) < 3);
-    const height = 0.07 + random() * (pressed ? 0.04 : 0.24);
+    const height = 0.07 + random() * (pressed ? 0.036 : 0.18);
     pose.position.set(x, height * 0.42, z);
     pose.rotation.set(random(), random() * turn, 0.28 + random() * 0.68, "YXZ");
-    pose.scale.set(0.026 + random() * 0.057, height * 2.7, 1);
+    pose.scale.set(0.047 + random() * 0.058, height * 2.7, 1);
     pose.updateMatrix();
     piles.setMatrixAt(i, pose.matrix);
     piles.setColorAt(i, palette[i % palette.length]);
