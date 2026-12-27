@@ -19,8 +19,11 @@ Vite resolves these assets at build time. The hosted build emits hashed filename
 | [audio/violent-night.mp3](audio/violent-night.mp3) | Original OpenAI Sound effects and Santa performance. Cues start at 0 s for the laugh, 3 s for the PA greeting, 6.39 s for the cough, 8 s for bells and 10.24 s for snow. The existing pig sample supplies the final honk. |
 | [audio/pig-bells.mp3](audio/pig-bells.mp3) | Christmas battle loop. The [public-domain chorus](https://www.loc.gov/item/2023838067/) is played by pitched pig honks, doubled an octave higher on the second pass. |
 | [audio/stampede.mp3](audio/stampede.mp3) | Previous 30-second metal loop with rhythmic pig calls, crossfaded at the seam. |
-| `audio/battle-{jungle,dub,rave}.mp3` | Three supplied Hryapa-2 tracks for Classic at 174, 168 and 176 BPM, respectively. |
-| `audio/chase-{jungle,dub,rave}.mp3` | Matching Hryapa-2 accompaniment. Each channel is a separate mono layer aligned to its main track. |
+| `audio/battle-{jungle,dub,rave}.mp3` | Opening stereo mixes of the Hryapa-2 Classic remixes at 174, 168 and 176 BPM, respectively. |
+| `audio/chase-{jungle,dub,rave}.mp3` | Full stereo mixes for two pigs remaining, with heavier percussion and bass. |
+| `audio/finale-{jungle,dub,rave}.mp3` | Full stereo mixes for the last pig, with brass, strings and synth leads. |
+
+Each Classic remix combines the supplied Hryapa-2 music and rhythmic hog samples with new instrumental parts generated with OpenAI Sound. All three mixes of a song start on the same downbeat and run for 128 beats. Keep them sample-aligned when exporting replacements. [BattleMusic](../music.ts) crossfades between them and preloads the finale on the first kill.
 
 The original Triple Trouble recordings and music use OpenAI Sound. [Web Audio](../audio.ts) adds the mechanical, impact and movement layers. [Third-party notices](../../public/NOTICE.txt) ship with both builds. The typography uses Jersey 10. License terms for individual dependencies and media are separate.
 
