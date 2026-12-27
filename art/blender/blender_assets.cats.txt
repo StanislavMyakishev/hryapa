@@ -1,0 +1,15 @@
+# Blender Asset Catalog Definition File
+VERSION 1
+
+1edad29d-94f8-5cf9-b777-a9522f49d1bd:Arcade:Arcade
+74c23a8d-9106-5326-ab4a-33da2d5ee3ed:Characters:Characters
+60877dd0-2ff5-5dd5-816a-2b5fa856894e:Characters/Winter:Characters-Winter
+f288175e-b946-577d-b65e-cd60dfba67fd:Equipment:Equipment
+512bd1ac-4731-5fae-b336-a61e31304fb3:Equipment/Effects:Equipment-Effects
+b46b78b4-a1e4-518d-ba42-1edcdfd68ed5:Equipment/Hands:Equipment-Hands
+400b1547-2f02-5f6c-9afb-49119f9c835c:Equipment/Poses:Equipment-Poses
+936b5554-5b87-5da5-a6b7-0334bcfe590e:Farm:Farm
+8d8166d1-ea1a-5afe-a17d-8200f980dd07:Farm/Planting:Farm-Planting
+e2bb13ff-f231-52b0-8a8c-e35ea3a778c8:Farm/Workshop:Farm-Workshop
+24b37b5a-3501-528f-811e-afd65aabf2aa:Vehicles:Vehicles
+a67cec46-d8f1-55be-bd1f-27844cf4594d:Vehicles/Motorcycle parts:Vehicles-Motorcycle parts

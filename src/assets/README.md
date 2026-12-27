@@ -1,6 +1,6 @@
 # Runtime assets
 
-Vite resolves these assets at build time. The hosted build emits hashed filenames and the offline build embeds its dependencies. A fresh checkout contains all runtime inputs.
+Vite resolves these assets at build time. The hosted build emits hashed filenames and the offline build embeds its dependencies. A fresh checkout contains all runtime inputs. See the [Blender library](../../art/README.md) for editable models, shared image paths and GLB export.
 
 | File | Purpose and origin |
 | --- | --- |
