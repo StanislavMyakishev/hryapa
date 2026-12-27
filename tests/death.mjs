@@ -332,6 +332,9 @@ try {
   await souvenir.evaluate((image) => image.decode());
   assert(await souvenir.isVisible());
   assert.equal(await p.locator("#panel h2").innerText(), "LEVEL 1 STATS");
+  assert(await p.locator("#next-level").isHidden());
+  await p.evaluate(() => document.getElementById("next-level").click());
+  assert.equal(await p.locator("#cup").count(), 0);
   const stats = p.locator("#info #stats");
   assert.equal(await stats.getAttribute("data-typing"), "true");
   const partialLabel = await stats.evaluate((el) => {

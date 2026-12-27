@@ -51,6 +51,8 @@ You can leave without the photo. Walk up to the vehicle and press **E** or tap *
 
 The **LEVEL 1 STATS** screen types out your fight time, shots fired and total coins collected, including any you spent on HOG SPIN. A short grunt accompanies each character. In Winter Edition, the shot count includes the revolver, shotgun and meat launcher. Choose **Play Again** to replay the level or return to the main menu.
 
+In Classic, **Continue to Level 2** opens Hog Cup after the motorcycle departure. Hold W or the throttle to start. Ride two laps against three rivals, brake before the bridge and use the club on your right. A fall costs time. You can retry from the grid with R or return to the menu from pause or the final standings. Returning to the menu ends this run. Winter ends after the sleigh ride.
+
 ## Differences before the merge
 
 This comparison uses the Triple Trouble 3.7 source and a local build of Hryapa-2 3.11 based on version 3.4.

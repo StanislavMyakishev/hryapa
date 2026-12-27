@@ -66,7 +66,13 @@ function wheel(
   x: number,
   radius: number,
   width: number,
+  rotating?: T.Group,
 ) {
+  const fixed = [rubber, metal, paint] as const;
+  if (rotating) {
+    // Hub-relative geometry keeps the mudguard and forks fixed while riding.
+    rubber = metal = paint = group(rotating, -x, -radius);
+  }
   const frontWheel = x === front;
   const rim = radius - (frontWheel ? 0.19 : 0.225);
   const arc = (
@@ -139,6 +145,10 @@ function wheel(
   plate(rubber, iron, x, radius, 0, 0.135, 0.21);
   plate(metal, silver, x, radius, 0, 0.039, 0.49);
 
+  if (rotating) {
+    bake(rotating);
+    [rubber, metal, paint] = fixed;
+  }
   const start = frontWheel ? 0.56 : 0.41,
     end = frontWheel ? 2.71 : 2.96;
   arc(paint, red, radius + 0.078, 0.045, 0, width + 0.046, start, end);
@@ -495,15 +505,24 @@ function steering(
     ]);
 }
 
-export function motorcycle(parent: T.Object3D): T.Group {
+export function motorcycle(parent: T.Object3D, rolling = false): T.Group {
   const root = group(parent);
   root.name = "Motorcycle";
   const matte = group(root),
     metal = group(root),
     paint = group(root),
     glass = group(root);
-  wheel(matte, metal, paint, rear, 0.655, 0.149);
-  wheel(matte, metal, paint, front, 0.62, 0.114);
+  for (const [x, r, w] of [
+    [rear, 0.655, 0.149],
+    [front, 0.62, 0.114],
+  ]) {
+    const hub = rolling ? group(root, x, r) : undefined;
+    if (hub) {
+      hub.name = x === rear ? "RearWheel" : "FrontWheel";
+      hub.scale.z = x === rear ? 2.12 : 1;
+    }
+    wheel(matte, metal, paint, x, r, w, hub);
+  }
   chassis(matte, paint, metal);
   body(paint, matte, metal);
   engine(matte, metal);

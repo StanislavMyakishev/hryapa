@@ -30,8 +30,9 @@ export function rideAudio(
   output: AudioNode,
   noise: AudioBuffer,
   edition: Edition,
-  ride: Departure,
+  ride: Pick<Departure, "opening" | "throttle" | "speed" | "distance" | "time">,
   emit: (type: "bells" | "gate-stop") => void,
+  continuous = false,
 ) {
   function loop(buffer: AudioBuffer, type: BiquadFilterType, offset: number) {
     const source = ctx.createBufferSource();
@@ -68,9 +69,12 @@ export function rideAudio(
   let nextBell = rideTiming.seated,
     gateOpen = ride.opening === 1;
   function update() {
-    const { time, speed, opening } = ride;
+    const { time, opening } = ride;
+    const speed = continuous ? ride.throttle * 16 : ride.speed;
     const run = ride.throttle;
-    const fade = Math.max(0, Math.min(1, (rideTiming.end - time) / 0.65));
+    const fade = continuous
+      ? 1
+      : Math.max(0, Math.min(1, (rideTiming.end - time) / 0.65));
     const gust = 0.91 + 0.09 * Math.sin(time * 5.3);
     wind.follow(run * fade * 0.43 * gust, 0.84 + run * 0.32, 160 + 1580 * run);
     if (!gateOpen && opening === 1) {
@@ -91,7 +95,7 @@ export function rideAudio(
       return;
     }
     // Crank, catch, then drop the revs briefly on each upshift.
-    const crank = time - rideTiming.seated - 0.11;
+    const crank = continuous ? 1 : time - rideTiming.seated - 0.11;
     const shift = speed >= 10.6 ? 10.6 : speed >= 5.4 ? 5.4 : 0;
     const rev = 1 + 0.271 * speed - shift * 0.156 + 0.025 * Math.sin(19 * time);
     const catchUp = 0.48 * Math.exp(-Math.max(0, crank - 0.35) * 7);

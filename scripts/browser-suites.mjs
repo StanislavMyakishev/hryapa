@@ -3,6 +3,7 @@
 export const suites = {
   controls: {
     preview: ["browser.spec.ts", "sky.mjs", "webkit.mjs", "factory.mjs"],
+    dev: ["race.mjs"],
   },
   combat: {
     preview: ["shooting.mjs", "poses.mjs", "check.mjs", "christmas.mjs"],
