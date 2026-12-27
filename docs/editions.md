@@ -12,7 +12,7 @@ Choose **Skip Intro** from the pause menu to skip both the drive and the feeding
 | --- | --- | --- |
 | Farm | Worn clay tracks, meadow grass, scattered maize plots, autumn trees and shrubs, fair lights and a changing sky | Snow on the ground, roof, trees and fence, a cold sky and falling snow |
 | Bosses | Original hairstyles | Red hats with fur trim |
-| Combat music | “Hryuk-breyk”, “Svinodab” and “Hlev na reyve” from Hryapa-2 | A 32-second loop of “Pig Bells” |
+| Combat music | Remixes of “Hryuk-breyk”, “Svinodab” and “Hlev na reyve” from Hryapa-2 | Four adaptive arrangements of “Pig Bells”, including a separate Santa fight |
 | Boss death | A brief reaction shot with an indignant snort. The survivors react together, then alone. The last hit goes straight to the explosion. | The original squeal |
 | Leaving the farm | Motorcycle with a working speedometer and engine sounds | Sleigh with lanterns and jingling bells |
 
@@ -25,7 +25,9 @@ The bottom-centre inventory slot shows the cigarette, with **C** on desktop and 
 
 Press **F** or use **FPS** in the main menu or pause menu to toggle the frame counter. It measures browser animation frames in both editions. The graph adds one bar roughly every quarter second, with the newest on the right. **MIN** is the lowest sample in the last five seconds. Green means at least 50 FPS, amber means 30–49 and red means below 30. Pausing or hiding the tab resets the sample window.
 
-In Classic, you hear quiet music and snoring while the pigs sleep. Combat music starts when they wake up. The game shuffles the three tracks and avoids playing the same track twice in a row, even across shuffles. The backing parts change on the beat after the first and second boss kills. In both editions, pausing the game also pauses the audio.
+In Classic, you hear quiet music and snoring while the pigs sleep. Combat music starts when they wake up. The game shuffles the three tracks and avoids playing the same track twice in a row, even across shuffles. After the first kill the drums and bass get heavier. The last pig brings in the full arrangement. Each transition starts on a beat and takes three beats, keeping the pig grunts in time. The third kill fades the music over four beats. In both editions, pausing the game also pauses the audio.
+
+In Winter, bells and guitar carry the melody while the pigs grunt on the beat. The first kill adds low strings and brass. With one pig left the melody turns minor. The blackout plays Santa’s entrance once, then the organ and choir join the band for his fight. The victory chord plays only after you defeat Santa.
 
 Use the fullscreen icon in the main menu or on the pause screen. The game has no fullscreen shortcut. If Safari on your iPhone blocks fullscreen, choose **Share → Add to Home Screen** and open **Triple Trouble** from the pig snout icon.
 

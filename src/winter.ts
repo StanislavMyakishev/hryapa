@@ -49,6 +49,7 @@ export function snowfall(scene: T.Group) {
   void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(.91,.96,1.,opacity*(1.-smoothstep(.26,.55,r)));}`,
     }),
   );
+  flakes.name = "Winter snowfall";
   flakes.frustumCulled = false;
   scene.add(flakes);
   return (dt: number, height: number, reduced: boolean, rage = 0) => {

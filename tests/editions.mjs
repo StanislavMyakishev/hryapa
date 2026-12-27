@@ -46,6 +46,7 @@ try {
       };
       window.songs = [];
       window.snorts = [];
+      window.finales = [];
       window.mornings = [];
       window.snores = [];
       window.rides = [];
@@ -76,7 +77,10 @@ try {
           this.addEventListener("ended", () => (window.morningEnded = true));
         } else if (url.includes("snore.mp3")) snores.push(this);
         else if (url.includes("outrage.wav")) snorts.push(args.slice(1));
-        else if (this.buffer.duration > 20) songs.push(this);
+        else if (this.buffer.duration > 20) {
+          songs.push(this);
+          if (url.includes("finale-")) finales.push(this);
+        }
         return start.apply(this, args);
       };
     });
@@ -181,7 +185,8 @@ try {
       window.snowVisible = () => {
         let visible = false;
         scene.traverseVisible((o) => {
-          if (o.isPoints) visible = true;
+          // The Classic fair lights also use a points mesh.
+          if (o.isPoints && o.name === "Winter snowfall") visible = true;
         });
         return visible;
       };
@@ -356,6 +361,7 @@ try {
     assert.equal(songsLoaded.length, 2);
     for (const file of songsLoaded)
       assert(audio.has(file.replace("battle-", "chase-")));
+    assert(![...audio].some((file) => file.startsWith("finale-")));
     assert(!audio.has("pig-bells.mp3"));
     assert(!audio.has("violent-night.mp3"));
     await capture("classic");
@@ -435,6 +441,18 @@ try {
     );
     assert.equal(await page.evaluate(() => snorts.length), 1);
     assert.deepEqual(await page.evaluate(() => faceGlow()), [0]);
+    // Check both scheduled songs before victory cancels late mix loads.
+    // Slow renderers can advance the playlist while testing the cabinet.
+    await wait(() => finales.length >= 2);
+    const finalFiles = [...audio].filter((f) => f.startsWith("finale-"));
+    assert(finalFiles.length >= 2);
+    for (const file of finalFiles)
+      assert(audio.has(file.replace("finale-", "battle-")));
+    assert(
+      await page.evaluate(() =>
+        songs.every((s) => !s.loop && s.buffer.numberOfChannels === 2),
+      ),
+    );
     await page.evaluate(() => {
       game.damage(game.bs[1], 160);
       game.bs[1].time = 0;
@@ -443,6 +461,7 @@ try {
     });
     assert.equal(await page.evaluate(() => snorts.length), 1);
     assert(await page.evaluate(() => game.outro >= 0.19));
+    assert(!audio.has("hryapa-cry.mp3"));
     assert(!images.has("handlebars.png") && !images.has("sleigh.png"));
     const openBarn = async (file) => {
       const request = page.waitForRequest((r) =>
@@ -472,6 +491,9 @@ try {
     assert.equal(await page.locator("#hp").textContent(), "100");
     assert(await page.locator("#boost-time").isHidden());
     await page.evaluate(() => game.damage(game.bs[1], 160));
+    await wait(() =>
+      songs.some((s) => s.loop && s.loopStart === 16 && s.loopEnd === 32),
+    );
     assert.equal(
       await page.evaluate(() => snorts.length),
       1,
