@@ -1,17 +1,34 @@
+import { pourAudio } from "./pour-audio";
 import * as T from "three";
 import { group, bake, orb, box, cyl, ring } from "./shapes";
 const song = new URL("./assets/pie-shift.wav", import.meta.url).href;
 
 const colors = [0xf14d45, 0x33c6fb, 0xffbc22, 0x58dd72];
 const laneX = (n: number) => (n - 1.5) * 1.75;
-const chart = [
-  1, 1, 2, 3, 2, 1, 0, 1, 2, 3, 2, 1, 0, 0, 1, 2, 3, 2, 1, 0, 1, 2, 3, 2, 1, 0,
-  1, 2, 3, 2, 1, 0,
+// Times follow the source track so playback speed and pause stay in sync.
+const chart: number[] = [],
+  beats: number[] = [];
+const phrases = [
+  "11232101",
+  "23210123",
+  "21012321",
+  "01232101",
+  "23210123",
+  "21010123",
+  "21232101",
+  "01232101",
 ];
-const beats = [
-  2, 3, 4, 5, 6, 7, 8, 9, 10, 10.5, 11, 12, 13, 13.5, 14, 15, 16, 16.5, 17,
-  17.5, 18, 19, 20, 20.5, 21, 21.5, 22, 22.5, 23, 24, 25, 26,
-].map((t) => t + 0.07);
+for (let bar = 0; bar < 32; bar++) {
+  const pattern = phrases[bar % phrases.length];
+  const count = bar < 8 ? 2 : bar < 20 ? 3 : 4;
+  for (let note = 0; note < count; note++) {
+    const index = note === 1 && count === 2 ? 2 : note;
+    beats.push(2.07 + bar * 2 + index * 0.5);
+    chart.push(Number(pattern[(bar % 2) * 4 + index]));
+  }
+}
+chart.push(1);
+beats.push(66.07);
 function build() {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(42, 16 / 9, 0.05, 60);
@@ -253,6 +270,7 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
     py = e.clientY;
     rotate();
   };
+  const effect = pourAudio();
   const music = new Audio();
   music.preload = "none";
   music.src = song;
@@ -301,6 +319,7 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
     const t = music.currentTime;
     expire(t);
     held = true;
+    if (!music.muted) effect.play();
     until = t + 0.16;
     if (
       next < chart.length &&
@@ -413,6 +432,8 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
     prize.hidden = true;
     music.currentTime = 0;
     music.muted = muted();
+    music.playbackRate = 1.12;
+    if (!music.muted) effect.prepare();
     held = false;
     until = paintedUntil = 0;
     feedback = splash = paintLane = -1;
@@ -430,6 +451,7 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
   function toggle() {
     if (done) return start();
     held = false;
+    effect.stop();
     paused = !paused;
     if (paused) music.pause();
     else playTrack();
@@ -438,13 +460,14 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
     draw();
   }
   music.onended = () => {
+    effect.stop();
+    held = false;
     done = true;
     yaw = -9;
     pitch = 3;
     rotate();
     prize.hidden = false;
-    prize.querySelector("span")!.textContent =
-      "COME BACK SOON!";
+
     pause.textContent = "REPLAY";
     draw();
   };
@@ -455,7 +478,10 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
   };
   pause.onclick = toggle;
   dialog.querySelectorAll("button")[1].onclick = () => dialog.close();
-  dialog.onclose = () => music.pause();
+  dialog.onclose = () => {
+    effect.stop();
+    music.pause();
+  };
   canvas.onpointerdown = (e) => {
     if (done || paused) return;
     const bounds = canvas.getBoundingClientRect();
@@ -476,9 +502,13 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
     canvas.onlostpointercapture =
       () => {
         held = false;
+        effect.stop(true);
       };
   dialog.onkeyup = (e) => {
-    if (e.code === "Space") held = false;
+    if (e.code === "Space") {
+      held = false;
+      effect.stop(true);
+    }
   };
   dialog.onkeydown = (e) => {
     if (done && e.code.startsWith("Arrow")) {

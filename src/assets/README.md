@@ -47,6 +47,8 @@ Run these commands from the repository root only if changing those assets. They 
 
 The [farm](../art.ts), [revolver](../revolver.ts), [face geometry and palette](../retro.ts), [terrain deformation](../view.ts) and [debris mesh](../remains.ts) are generated in code. The [previews](../../previews/) directory contains gameplay captures and a QR code for the public deployment.
 
-- `pie-shift.wav` is an 29-second edit of an original instrumental generated with Sound for the Level 5 rhythm game.
+- `pie-shift.wav` is a 69-second edit of an original instrumental generated with Sound for the Level 5 rhythm game.
 
 - `pie-prize.jpg` is the user-supplied pie photograph for the Level 5 prize.
+
+- `pour.wav` is a trimmed, looped comedic sound effect generated with Sound for short and sustained pours.
