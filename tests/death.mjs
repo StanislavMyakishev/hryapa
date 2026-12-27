@@ -6,6 +6,8 @@ const browser = await chromium.launch({
 });
 try {
   const p = await browser.newPage({ viewport: { width: 840, height: 500 } });
+  // Screenshots wait for the full batch of simulated frames to reach the GPU.
+  p.setDefaultTimeout(90_000);
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   await p.addInitScript(() => {

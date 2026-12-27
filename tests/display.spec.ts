@@ -95,6 +95,19 @@ test("Classic keeps native detail within the desktop and touch pixel budgets", (
   });
 });
 
+test("software WebGL caps Classic at the original raster on desktop and touch", () => {
+  for (const mobile of [false, true]) {
+    expect(rasterSize(1440, 900, 2, 1, false, mobile, true)).toEqual({
+      width: 662,
+      height: 414,
+    });
+    expect(rasterSize(1440, 900, 2, 0.7, false, mobile, true)).toEqual({
+      width: 464,
+      height: 290,
+    });
+  }
+});
+
 test("distant heads reuse facial vertices and recover all detail before firing range", () => {
   const { geometry } = skull(0);
   const full = geometry.index!;

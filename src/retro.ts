@@ -38,8 +38,9 @@ export function rasterSize(
   scale: number,
   winter: boolean,
   mobile: boolean,
+  software = false,
 ) {
-  const limit = winter ? profile : mobile ? touch : classic;
+  const limit = winter || software ? profile : mobile ? touch : classic;
   const ratio = Math.min(limit.height / h, limit.maxWidth / w, dpr) * scale;
   return {
     width: Math.max(1, Math.round(w * ratio)),
@@ -54,6 +55,7 @@ export function raster(
   scale: number,
   winter: boolean,
   mobile: boolean,
+  software: boolean,
 ) {
   const { width, height } = rasterSize(
     w,
@@ -62,6 +64,7 @@ export function raster(
     scale,
     winter,
     mobile,
+    software,
   );
   if (
     renderer.domElement.width !== width ||

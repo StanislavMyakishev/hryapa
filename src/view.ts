@@ -45,23 +45,30 @@ const mobile = matchMedia("(pointer: coarse)").matches;
 const canvas = document.createElement("canvas");
 // Request native coverage once. The browser can keep both world passes in
 // one multisampled back buffer and resolve it only when presenting the frame.
-const context = canvas.getContext("webgl2", {
+const accelerated = canvas.getContext("webgl2", {
   alpha: false,
   antialias: !mobile,
   powerPreference: "high-performance",
+  failIfMajorPerformanceCaveat: true,
 });
+// A software renderer can spend seconds resolving a single multisampled
+// frame. Fall back on the same canvas with the original pixel budget.
+const context =
+  accelerated ?? canvas.getContext("webgl2", { antialias: false });
 if (!context) {
   document.body.innerHTML =
     '<p style="padding:10vw">This game needs WebGL 2. Enable hardware acceleration or try an updated browser.</p>';
   throw new Error("WebGL 2 unavailable");
 }
 export const render = new T.WebGLRenderer({ canvas, context });
+if (!accelerated) render.setClearAlpha(1);
 document.body.prepend(canvas);
+const compact = mobile || !accelerated;
 const maxSamples = Math.min(4, render.capabilities.maxSamples);
 // Some drivers ignore antialias or expose fewer samples on the canvas.
 // Retain the old explicit target there. Never query GPU state per frame.
 const needsMSAA =
-  !mobile &&
+  !compact &&
   maxSamples > 1 &&
   context.getParameter(context.SAMPLES) < maxSamples;
 const {
@@ -75,7 +82,7 @@ const {
   setGate,
   setExit,
   boards,
-} = farm(scene, mobile);
+} = farm(scene, compact);
 let workshop: ReturnType<typeof barnInterior> | undefined;
 // Include the windows, glow and floor of the rotated building.
 const workshopBounds = new T.Box3(
@@ -605,7 +612,7 @@ function updateViewport(dt: number, menu: boolean) {
   resizePending = false;
   scale = next;
   cam.aspect = width / height;
-  raster(render, width, height, scale, snowy, mobile);
+  raster(render, width, height, scale, snowy, mobile, !accelerated);
 }
 function chargedTrace(
   muzzle: T.Vector3,
@@ -832,7 +839,7 @@ export function draw(
       burst(x, 3 + b.lift, z, "gib", p);
     }
     if (!root.visible) continue;
-    if (mobile)
+    if (compact)
       headDetail(
         mesh.geometry,
         menu ? 0 : (x - cam.position.x) ** 2 + (z - cam.position.z) ** 2,

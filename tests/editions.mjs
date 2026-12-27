@@ -15,6 +15,8 @@ try {
       hasTouch: mobile,
       isMobile: mobile,
     });
+    // Match the screenshot budget for the other stepped WebGL scenarios.
+    page.setDefaultTimeout(90_000);
     const errors = [],
       audio = new Set(),
       images = new Set();

@@ -31,7 +31,7 @@ async function controlFrames(page: import("@playwright/test").Page) {
       count,
     );
 }
-test.setTimeout(180_000);
+test.setTimeout(300_000);
 test.use({ launchOptions: { args: ["--enable-unsafe-swiftshader"] } });
 for (const touch of [false, true])
   test(
@@ -168,7 +168,9 @@ for (const touch of [false, true])
             );
           },
           [phase, left],
-          { timeout: 15_000 },
+          // Winter runs on the browser clock. SwiftShader can take longer
+          // than 15 real seconds to present the full lighting animation.
+          { timeout: 45_000 },
         );
       const checkCigarette = async (
         edition: "winter" | "classic",
