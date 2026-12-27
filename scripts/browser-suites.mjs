@@ -2,7 +2,7 @@
 // The local runner uses the same lists without filtering by suite.
 export const suites = {
   controls: {
-    preview: ["browser.spec.ts", "sky.mjs", "webkit.mjs"],
+    preview: ["browser.spec.ts", "sky.mjs", "webkit.mjs", "factory.mjs"],
   },
   combat: {
     preview: ["shooting.mjs", "poses.mjs", "check.mjs", "christmas.mjs"],

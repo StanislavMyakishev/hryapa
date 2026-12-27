@@ -1,3 +1,4 @@
+import { setupFactory } from "./factory";
 import "./style.css";
 import { Reaction } from "./reaction";
 import { guns } from "./night";
@@ -499,9 +500,14 @@ document.onlostpointercapture =
     };
 let last = performance.now(),
   acc = 0;
+const factoryFrame = setupFactory(render, () => mute);
 function frame(now: number) {
   const dt = clamp((now - last) / 1000, 0, 0.1);
   last = now;
+  if (factoryFrame(dt)) {
+    requestAnimationFrame(frame);
+    return;
+  }
   if (state === "pause" && !document.hidden) graphics.observeClock(dt, true);
   if (state === "play") {
     if (!touch && (g.canMove || g.feeding)) {
