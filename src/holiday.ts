@@ -281,110 +281,13 @@ export function holiday(scene: T.Scene, actors: ReturnType<typeof pig>[]) {
   const lamp = new T.PointLight(0xff1704, 62, 15);
   root.add(lamp);
   lamp.position.set(15, 6, -1);
-  const costumes = actors.map(({ head, pivot }, i) => {
-    const intact = group(pivot),
-      torn = group(pivot),
-      hat = group(head);
-    if (i === 0) {
-      ring(hat, gold, 0, 4.81, 0, 1.47, 0.1).rotation.set(1.34, 0, 0.25);
-      for (const s of [-1, 1])
-        for (let j = 0; j < 10; j++) {
-          const wing = j < 6 ? intact : torn;
-          orb(
-            wing,
-            j % 3 ? 0xddcdb3 : gore,
-            s * (2.08 + j * 0.29),
-            0.18 + j * 0.24,
-            -0.67,
-            0.37,
-            1.24 - j * 0.045,
-            0.22,
-          ).rotation.z = -s * 0.54;
-        }
-    } else if (i === 1) {
-      for (let j = 0; j < 31; j++) {
-        const a = (j * Math.PI) / 30;
-        tip(
-          hat,
-          j % 4 ? 0xc9ae7f : 0x996037,
-          2.17 * Math.cos(a),
-          -0.87 - 1.37 * Math.sin(a),
-          1.46 + Math.sin(a),
-          0.28,
-          0.97 + 0.72 * Math.sin(a) + 0.21 * Math.sin(j * 34),
-        ).rotation.z = 3.14 + 0.27 * Math.cos(a);
-      }
-      for (let j = 0; j < 4; j++)
-        box(
-          hat,
-          0xeee0bf,
-          0.94 + j * 0.14,
-          1.12 + j * 0.077,
-          2.26,
-          0.035,
-          0.28,
-          0.04,
-        ).rotation.z = 0.55;
-      for (let j = 0; j < 12; j++) {
-        const a = j * 0.524;
-        orb(
-          j % 3 ? torn : intact,
-          j % 4 ? 0x991221 : 0x600915,
-          Math.sin(a) * 2.02,
-          Math.cos(a) * 1.78,
-          -0.95,
-          0.66,
-          0.72,
-          1.65,
-        );
-      }
-    } else {
-      for (const s of [-1, 1]) {
-        cyl(hat, 0x613124, s * 2.85, 3.35, 0, 0.18, 3.46).rotation.z =
-          -s * 0.45;
-        for (let j = 0; j < 4; j++) {
-          tip(
-            hat,
-            bone,
-            s * (2.74 + j * 0.38),
-            3.36 + j * 0.59,
-            0,
-            0.22,
-            1.58,
-          ).rotation.z = 0.21 * s;
-          orb(
-            hat,
-            j % 2 ? gore : gold,
-            s * (2.74 + j * 0.38),
-            2.62 + j * 0.59,
-            0.1,
-            0.28,
-            0.45,
-            0.19,
-          );
-        }
-        for (let j = 0; j < 7; j++)
-          orb(
-            j % 2 ? torn : intact,
-            j % 2 ? red : gold,
-            s * 2.28,
-            0.6,
-            -3 + j * 0.62,
-            0.22,
-          );
-      }
-    }
-    bake(intact);
-    bake(torn);
-    bake(hat);
-    return { intact, torn, hat };
-  });
+  const sideHeads: (T.Group | undefined)[] = [];
   const beast = group(actors[1].pivot),
     ribs = group(beast);
   for (const s of [-1, 1]) {
     const source = actors[s + 1],
       h = source.head.clone();
-    h.children[source.head.children.indexOf(source.cap)].visible = false;
+    sideHeads[s + 1] = h;
     h.children[source.head.children.indexOf(source.wound)].visible = false;
     h.children[0].name = "Santa cheek";
     (h.children[0] as T.Mesh).geometry = source.mesh.geometry.clone();
@@ -415,21 +318,13 @@ export function holiday(scene: T.Scene, actors: ReturnType<typeof pig>[]) {
     bake(a);
     return a;
   });
-  return (g: Game, winter: boolean, t: number, reduced: boolean) => {
+  function draw(g: Game, winter: boolean, t: number, reduced: boolean) {
     const n = g.night,
       santa = n?.stage === "santa",
       quiet = n?.stage === "quiet";
     root.visible = winter;
-    beast.visible = !!santa;
-    actors.forEach(({ cap, pivot }, i) => {
-      const gear = costumes[i],
-        b = g.bs[i];
-      gear.hat.visible = winter && !santa;
-      gear.intact.visible = winter && b.hp > 52 && !santa;
-      gear.torn.visible = winter && b.hp > 103 && !santa;
-      cap.scale.x = cap.scale.z = santa ? 0.43 : 1;
-      cap.position.y = santa ? 1.86 : i === 1 ? -0.22 : 0.02;
-      if (santa) cap.scale.y = 0.43;
+    beast.visible = winter && !!santa;
+    actors.forEach(({ pivot }, i) => {
       const swell =
         n?.caster === i && n.turn % 3 === 2 && n.wind > 0
           ? 1 + 0.24 * (1 - n.wind / 1.25)
@@ -476,5 +371,6 @@ export function holiday(scene: T.Scene, actors: ReturnType<typeof pig>[]) {
         a.rotation.set(t * 3, t * 2, 0);
       }
     presents.forEach((g, i) => (g.visible = i < k));
-  };
+  }
+  return { draw, sideHeads };
 }

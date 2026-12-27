@@ -5,7 +5,7 @@ import { barnFinishes, classicFinish } from "./classic-barn";
 import { cornField, fairYard } from "./classic-yard";
 import { fairLights } from "./fair-light";
 import { fairProps } from "./fair-props";
-import { capGeometry, frost } from "./winter";
+import { frost } from "./winter";
 import { mount } from "./rig";
 import { breadth, skull, grade } from "./retro";
 import * as T from "three";
@@ -35,7 +35,6 @@ export function pig(parent: T.Object3D, i: number) {
   head.add(mesh);
   const features = group(head),
     loose = group(head),
-    tucked = group(head),
     tilt = [0.14, -0.07, -0.19][i];
   for (const side of [-1, 1]) {
     const ear = group(features, side * 2.14, 1.87, 0.69);
@@ -66,51 +65,16 @@ export function pig(parent: T.Object3D, i: number) {
           0.23,
         ).rotation.z = 3;
         if (i) shape(strand, curl, tint, 0.08, -0.24, 0.14, 1, 1, 1);
-        // Only strands above the brim have two poses. Keep the same random
-        // colors and curls when switching editions.
-        const brim = 1.73 + strand.position.x * Math.tan(tilt);
-        if (strand.position.y > brim) {
+        // Preserve the original two hair batches and their draw order.
+        if (strand.position.y > 1.73 + strand.position.x * Math.tan(tilt))
           loose.add(strand);
-          const underCap = strand.clone();
-          underCap.position.y = brim;
-          tucked.add(underCap);
-        }
       }
     }
   }
   if (i === 0) ring(features, 0xf4eee2, 0, 0.425, 3.588, 0.16, 0.029);
-  const side = i === 0 ? -1 : 1,
-    cap = group(head, 0, i === 1 ? -0.22 : 0.02, 0);
-  cap.rotation.z = tilt;
-  shape(cap, capGeometry(side), 0xc20c18, 0, 0, 0, 1, 1, 1);
-  const fur = 0xfff8ec;
-  cyl(cap, fur, 0, 2.21, 0, 2.34, 0.49, 2.33);
-  for (let n = 0; n < 28; n++) {
-    const a = (2 * Math.PI * n) / 28;
-    orb(
-      cap,
-      n % 3 ? fur : 0xe9e6df,
-      2.18 * Math.cos(a),
-      2.21 + 0.047 * Math.sin(5 * a),
-      2.18 * Math.sin(a),
-      0.345,
-      0.327,
-      0.35,
-    );
-  }
-  orb(cap, fur, side * 2.42, 2.94, 0.5, 0.5, 0.51, 0.51);
-  bake(cap);
   bake(features);
-  if (loose.children.length) {
-    bake(loose);
-    bake(tucked);
-  }
-  function setWinter(enabled: boolean) {
-    cap.visible = tucked.visible = enabled;
-    loose.visible = !enabled;
-  }
-  // Seasonal accessories are attached to the live head separately, and
-  // their visibility can still reflect the previous edition during setup.
+  if (loose.children.length) bake(loose);
+  // Clone only the base features, even if a costume is already attached.
   function classicPortrait() {
     const portrait = new T.Group();
     const face = mesh.clone();
@@ -155,9 +119,6 @@ export function pig(parent: T.Object3D, i: number) {
     rig,
     rear,
     wound,
-    cap,
-    tilt,
-    setWinter,
     classicPortrait,
   };
 }

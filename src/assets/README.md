@@ -5,6 +5,7 @@ Vite resolves these assets at build time. The hosted build emits hashed filename
 | File | Purpose and origin |
 | --- | --- |
 | [models/hog.glb](models/hog.glb) | Shared body and skeleton, derived from [Grab3D Pig](https://grab3d.com/models/animals/pig/) under CC0. The game adds the separate human face, hair and accessories. |
+| [winter-angel.bin](models/winter-angel.bin), [winter-santa.bin](models/winter-santa.bin), [winter-reindeer.bin](models/winter-reindeer.bin) | Original Blender costume meshes fitted to the shared pig rig. Each file stores the head accessories and cape with baked vertex colours, occlusion and material properties. The game binds the cape to the existing skeleton at load time. |
 | [textures/skin.ts](textures/skin.ts) | Face colors baked from the supplied 1672 × 941 hybrid concept, ordered Nastya, Stas, Dilyara. The source reference is described in the [brief](../../docs/concept.md). |
 | [textures/fair-vista.webp](textures/fair-vista.webp) and [textures/fair-corn.webp](textures/fair-corn.webp) | Classic hill panorama and maize silhouette strip. Original OpenAI image generation for the autumn fair concept, encoded as WebP. |
 | [textures/fair-barnskin.webp](textures/fair-barnskin.webp) and [textures/fair-soil.webp](textures/fair-soil.webp) | Classic four-quadrant material atlas and repeating dirt. Original OpenAI image generation for this project, encoded as WebP. |

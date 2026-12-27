@@ -11,7 +11,7 @@ Choose **Skip Intro** from the pause menu to skip both the drive and the feeding
 | Feature | Classic | Winter Edition |
 | --- | --- | --- |
 | Farm | Worn clay tracks, meadow grass, scattered maize plots, autumn trees and shrubs, fair lights and a changing sky | Snow on the ground, roof, trees and fence, a cold sky and falling snow |
-| Bosses | Original hairstyles | Red hats with fur trim |
+| Bosses | Original hairstyles | Fitted capes, a halo, a Santa hat and beard, and antlers with a bow |
 | Combat music | Remixes of “Hryuk-breyk”, “Svinodab” and “Hlev na reyve” from Hryapa-2 | Four adaptive arrangements of “Pig Bells”, including a separate Santa fight |
 | Boss death | A brief reaction shot with an indignant snort. The survivors react together, then alone. The last hit goes straight to the explosion. | The original squeal |
 | Leaving the farm | Motorcycle with a working speedometer and engine sounds | Sleigh with lanterns and jingling bells |
