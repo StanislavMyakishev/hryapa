@@ -4,7 +4,7 @@ import { group, bake, box, orb, cyl, shape, ring } from "./shapes";
 import { barn, world } from "./yard";
 import { bale } from "./barn-props";
 import { classicFinish } from "./classic-barn";
-import { plantVisibility } from "./yard-visibility";
+import { bakeSections, plantVisibility } from "./yard-visibility";
 const V = T.Vector3;
 const iron = 0x43332b,
   oak = 0xaa6634,
@@ -369,8 +369,8 @@ export function fairProps(parent: T.Group, weights: T.Vector3) {
     box(silo, iron, -3.14, 0.24 + 0.46 * i, 0, 0.088, 0.084, 1.04);
   const mill = windmill(root, parent);
   lights(parent, root, weights);
-  bake(root);
-  const cull = litter(parent, rand);
+  const props = bakeSections(root);
+  const leaves = litter(parent, rand);
   const hay = group(parent);
   for (const [x, z, angle, layers] of [
     [7.88, 4.27, barn.yaw, 3],
@@ -386,9 +386,13 @@ export function fairProps(parent: T.Group, weights: T.Vector3) {
       if (i + 1 < layers) bale(stack, 1.5, 0.462 + i * 0.92, 0.17, rand);
     }
   }
-  bake(hay, classicFinish("hay"));
+  const stacks = bakeSections(hay, classicFinish("hay"));
   return {
-    cull,
+    cull(view: T.Frustum) {
+      props(view);
+      stacks(view);
+      leaves(view);
+    },
     turn(time: number) {
       mill.rotation.z = time * 0.203;
     },

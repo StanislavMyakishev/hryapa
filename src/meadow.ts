@@ -57,13 +57,18 @@ export function meadowFloor(terrain: T.PlaneGeometry) {
   const mask = new Uint8Array(pos.count * 2);
   // Only the ground directly below each plant receives contact shade.
   const footprints = plantFootprints();
+  const stride = terrain.parameters.widthSegments + 1;
+  let row: typeof footprints = [];
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i),
       z = -pos.getY(i);
     mask[i * 2] = Math.round(255 * grassCover(x, z));
+    // Every vertex in a row shares z. Reject distant footprints once per row.
+    if (i % stride === 0)
+      row = footprints.filter((f) => Math.abs(z - f.z) <= f.rz);
     let dark = 0;
-    for (const f of footprints) {
-      if (Math.abs(x - f.x) > f.rx || Math.abs(z - f.z) > f.rz) continue;
+    for (const f of row) {
+      if (Math.abs(x - f.x) > f.rx) continue;
       const d = ((x - f.x) / f.rx) ** 2 + ((z - f.z) / f.rz) ** 2;
       dark = Math.max(dark, 1 - smooth(d, 0, 1));
     }

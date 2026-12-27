@@ -1,4 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { readFileSync, readdirSync } from "node:fs";
+import { basename } from "node:path";
+import { handlebars, sources } from "../src/assets/textures/classic";
+import { profiles } from "../src/classic-textures";
+import { bake, box, cyl, group } from "../src/shapes";
 import { Reaction, reactionFrames } from "../src/reaction";
 import { fairPhase, fairLights } from "../src/fair-light";
 import { Game, feedingTiming } from "../src/sim";
@@ -11,6 +16,7 @@ import {
   DirectionalLight,
   FogExp2,
   Frustum,
+  Group,
   HemisphereLight,
   InstancedMesh,
   Matrix4,
@@ -20,7 +26,11 @@ import {
   Vector3,
   Vector4,
 } from "three";
-import { plantVisibility, terrainVisibility } from "../src/yard-visibility";
+import {
+  bakeSections,
+  plantVisibility,
+  terrainVisibility,
+} from "../src/yard-visibility";
 import { headDetail, rasterSize, Resolution, skull } from "../src/retro";
 import { terrainWave } from "../src/terrain-wave";
 import { FrameRate } from "../src/fps";
@@ -425,25 +435,27 @@ function section(left: number, right: number, bottom = -1) {
 test("Classic culls terrain without losing triangles at a partial tile or wave crest", () => {
   const geo = new PlaneGeometry(99, 49, 99, 49);
   const position = geo.attributes.position;
-  function triangles() {
-    const points = geo.index!.array;
+  function triangles(points = geo.index!.array) {
     const result = [];
     for (let i = 0; i < points.length; i += 3)
       result.push(points.slice(i, i + 3).join(","));
     return result.sort();
   }
   const original = triangles();
-  const cull = terrainVisibility(geo);
-  expect(triangles()).toEqual(original);
+  const { geometry: floor, cull } = terrainVisibility(geo);
+  expect(triangles(floor.index!.array)).toEqual(original);
   cull(section(48, 49, 0.99));
-  expect(geo.groups.reduce((n, g) => n + g.count, 0)).toBe(3 * 49 * 6);
-  expect(geo.attributes.position).toBe(position);
+  expect(floor.drawRange.count).toBe(3 * 49 * 6);
+  expect(floor.attributes.position).toBe(position);
+  const version = floor.index!.version;
+  cull(section(48, 49, 0.98));
+  expect(floor.index!.version).toBe(version);
   cull(section(70, 80));
-  expect(geo.groups).toHaveLength(0);
+  expect(floor.drawRange.count).toBe(0);
   cull(section(-80, 80));
-  expect(geo.groups).toEqual([
-    { start: 0, count: geo.index!.count, materialIndex: 0 },
-  ]);
+  expect(floor.drawRange.count).toBe(geo.index!.count);
+  expect(triangles(floor.index!.array)).toEqual(original);
+  expect(triangles()).toEqual(original);
 });
 
 test("Classic plants keep their pairs, colours and wind margin when turning back", () => {
@@ -473,4 +485,83 @@ test("Classic plants keep their pairs, colours and wind margin when turning back
   expect(plants.count).toBe(6);
   expect(plants.instanceMatrix.array).toEqual(transforms);
   expect(plants.instanceColor!.array).toEqual(colours);
+});
+
+test("Classic keeps a single source per map and a separate cockpit strip", () => {
+  const sizes = {
+    soil: [1254, 1254],
+    grass: [1254, 1254],
+    barn: [1254, 1254],
+    corn: [1774, 887],
+    foliage: [768, 651],
+    vista: [2172, 724],
+  };
+  const names = [basename(handlebars().pathname)];
+  const strip = readFileSync(handlebars());
+  expect([strip.readUInt32BE(16), strip.readUInt32BE(20)]).toEqual([720, 432]);
+  for (const key of Object.keys(sources) as (keyof typeof sources)[]) {
+    const url = sources[key]();
+    names.push(basename(url.pathname));
+    const data = readFileSync(url);
+    expect(data.toString("ascii", 8, 12)).toBe("WEBP");
+    expect(data.readUInt32LE(4) + 8).toBe(data.length);
+    const kind = data.toString("ascii", 12, 16);
+    const size =
+      kind === "VP8X"
+        ? [1 + data.readUIntLE(24, 3), 1 + data.readUIntLE(27, 3)]
+        : kind === "VP8L"
+          ? [
+              1 + (data.readUInt32LE(21) & 16383),
+              1 + ((data.readUInt32LE(21) >>> 14) & 16383),
+            ]
+          : [data.readUInt16LE(26) & 16383, data.readUInt16LE(28) & 16383];
+    expect(size).toEqual(sizes[key]);
+    if (key === "foliage")
+      expect(
+        kind === "VP8X" ? data[20] & 16 : kind === "VP8L" && data[24] & 16,
+      ).toBeTruthy();
+  }
+  expect(
+    readdirSync(new URL(".", handlebars()))
+      .filter((n) => /\.(webp|png)$/.test(n))
+      .sort(),
+  ).toEqual(names.sort());
+  expect(new Set(Object.values(profiles).map((p) => p.source))).toEqual(
+    new Set(Object.keys(sources)),
+  );
+  expect(profiles.sky.source).toBe(profiles.window.source);
+  expect(profiles.sky).not.toHaveProperty("colorSpace");
+  expect(profiles.window.colorSpace).toBe("srgb");
+});
+
+test("Classic static batches preserve the original vertices and restore every visible range", () => {
+  function props() {
+    const root = new Group();
+    for (const x of [-14, 0, 14]) {
+      const stack = group(root, x, 0, 0);
+      stack.rotation.y = 0.27;
+      box(stack, 0xc39c73, 0, 0.7, 0, 1.3, 1.1, 0.55).rotation.z = 0.22;
+      cyl(stack, 0x714e25, 1, 1, 0, 0.13, 0.94);
+    }
+    return root;
+  }
+  const reference = bake(props()).geometry;
+  const root = props();
+  const cull = bakeSections(root);
+  const baked = (root.children[0] as ReturnType<typeof bake>).geometry;
+  for (const name of ["position", "uv", "normal", "color"])
+    expect(baked.attributes[name].array).toEqual(
+      reference.attributes[name].array,
+    );
+  const n = reference.index!.count / 3;
+  cull(section(-2, 3));
+  expect(baked.drawRange.count).toBe(n);
+  expect(baked.index!.array.slice(0, n)).toEqual(
+    reference.index!.array.slice(n, n * 2),
+  );
+  cull(section(30, 40));
+  expect(baked.drawRange.count).toBe(0);
+  cull(section(-20, 20));
+  expect(baked.drawRange.count).toBe(n * 3);
+  expect(baked.index!.array).toEqual(reference.index!.array);
 });

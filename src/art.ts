@@ -1,3 +1,4 @@
+import { warmClassicTextures } from "./classic-textures";
 import { terrainVisibility } from "./yard-visibility";
 import { grove } from "./classic-grove";
 import { meadow, meadowFloor } from "./meadow";
@@ -291,7 +292,7 @@ export function farm(scene: T.Scene, mobile = false) {
     }),
   );
   frost(winterGround, winter);
-  const ground = new T.Mesh<T.PlaneGeometry, T.Material | T.Material[]>(
+  const ground = new T.Mesh<T.BufferGeometry, T.Material>(
     terrain,
     winterGround,
   );
@@ -513,13 +514,16 @@ export function farm(scene: T.Scene, mobile = false) {
   bounds.expandByScalar(0.01);
   const frustum = new T.Frustum();
   const clip = new T.Matrix4();
+  const lastClassicView = new T.Matrix4();
   function updateVisibility(camera: T.PerspectiveCamera) {
     clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const visible = frustum.setFromProjectionMatrix(clip).intersectsBox(bounds);
     road(visible, !snowCover.visible);
     snow(visible);
-    if (fair?.stand.visible) {
-      fair.floor(frustum);
+    // These bounds already include all wind and wave motion.
+    if (fair?.stand.visible && !lastClassicView.equals(clip)) {
+      lastClassicView.copy(clip);
+      fair.floor.cull(frustum);
       fair.props.cull(frustum);
       fair.grass.cull(frustum);
       fair.trees.cull(frustum);
@@ -543,6 +547,7 @@ export function farm(scene: T.Scene, mobile = false) {
   const orbit = new T.Vector4();
   const light = fairLights(sun, fill, rim, fog, weights, orbit, twilight);
   function classicYard() {
+    warmClassicTextures();
     meadowFloor(terrain);
     const stand = group(scene);
     stand.add(cornField(weights, twilight));
@@ -575,7 +580,8 @@ export function farm(scene: T.Scene, mobile = false) {
     if (!enabled) fair ??= classicYard();
     if (fair) {
       sky.material = enabled ? winterSky : fair.sky;
-      ground.material = enabled ? winterGround : [fair.earth];
+      ground.geometry = enabled ? terrain : fair.floor.geometry;
+      ground.material = enabled ? winterGround : fair.earth;
       fair.stand.visible = !enabled;
       finishes.classic(!enabled);
     }

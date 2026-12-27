@@ -1,19 +1,20 @@
 import * as T from "three";
-import { uploadInstances } from "./shapes";
+import { baseMaterial, uploadInstances } from "./shapes";
 
-// Sections of the same regular grid share all vertex attributes, including
-// the moving wave normals. Only the order of the static index buffer changes.
+// Classic and Winter share all vertex attributes, including wave normals.
+// Keep the full grid and its index intact for Winter.
 export function terrainVisibility(geometry: T.PlaneGeometry) {
   const { widthSegments: w, heightSegments: h } = geometry.parameters;
   const pos = geometry.attributes.position;
-  const index = geometry.index!;
-  const old = index.array.slice();
-  const tiles: { bounds: T.Box3; start: number; count: number }[] = [];
+  const old = geometry.index!.array;
+  const index = old.slice();
+  const tiles: Section[] = [];
+  const size = 6;
   let start = 0;
-  for (let row = 0; row < h; row += 24) {
-    for (let col = 0; col < w; col += 24) {
-      const right = Math.min(w, col + 24);
-      const bottom = Math.min(h, row + 24);
+  for (let row = 0; row < h; row += size) {
+    for (let col = 0; col < w; col += size) {
+      const right = Math.min(w, col + size);
+      const bottom = Math.min(h, row + size);
       const first = row * (w + 1) + col;
       const last = bottom * (w + 1) + right;
       // The ground is rotated -90 degrees about X. Include wave noise (+0.2).
@@ -26,27 +27,115 @@ export function terrainVisibility(geometry: T.PlaneGeometry) {
       tiles.push(tile);
       for (let r = row; r < bottom; r++) {
         const from = (r * w + col) * 6;
-        index.array.set(old.subarray(from, from + count), start);
+        index.set(old.subarray(from, from + count), start);
         start += count;
       }
     }
   }
-  index.needsUpdate = true;
-  const spans = tiles.map(() => ({ start: 0, count: 0, materialIndex: 0 }));
-  return (view: T.Frustum) => {
-    geometry.groups.length = 0;
-    let n = 0;
-    for (const tile of tiles) {
-      if (!view.intersectsBox(tile.bounds)) continue;
-      const last = spans[n - 1];
-      if (last && last.start + last.count === tile.start) {
-        last.count += tile.count;
-      } else {
-        const range = spans[n++];
-        range.start = tile.start;
-        range.count = tile.count;
-        geometry.groups.push(range);
+  const floor = new T.BufferGeometry();
+  floor.attributes = { ...geometry.attributes };
+  floor.setIndex(new T.BufferAttribute(index, 1));
+  return { geometry: floor, cull: sectionVisibility(floor, tiles) };
+}
+
+type Section = { bounds: T.Box3; start: number; count: number };
+
+// Merge the indexed primitives directly into their final buffers. These
+// groups live at the origin and use the same static transforms as bake().
+// Each top-level child keeps a contiguous range in the original draw order.
+export function bakeSections(root: T.Group, material = baseMaterial) {
+  const geo = new T.BufferGeometry();
+  let vertices = 0,
+    indices = 0;
+  root.updateMatrixWorld(true);
+  root.traverse((part) => {
+    if (!(part instanceof T.Mesh)) return;
+    vertices += part.geometry.attributes.position.count;
+    indices += part.geometry.index.count;
+  });
+  const position = new T.BufferAttribute(new Float32Array(vertices * 3), 3);
+  const normal = new T.BufferAttribute(new Float32Array(vertices * 3), 3);
+  const uv = new T.BufferAttribute(new Float32Array(vertices * 2), 2);
+  const color = new T.BufferAttribute(new Float32Array(vertices * 3), 3);
+  const index =
+    vertices >= 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
+  const point = new T.Vector3(),
+    tint = new T.Color(),
+    normals = new T.Matrix3();
+  let vertex = 0,
+    cursor = 0;
+  const sections = root.children.map((child) => {
+    const start = cursor,
+      bounds = new T.Box3();
+    child.traverse((part) => {
+      if (!(part instanceof T.Mesh)) return;
+      const source: T.BufferGeometry = part.geometry;
+      const attrs = source.attributes,
+        order = source.index!;
+      tint.setHex(part.userData.c);
+      normals.getNormalMatrix(part.matrixWorld);
+      for (let i = 0; i < order.count; i++)
+        index[cursor++] = vertex + order.getX(i);
+      uv.array.set(attrs.uv.array, vertex * 2);
+      for (let i = 0; i < attrs.position.count; i++, vertex++) {
+        point
+          .fromBufferAttribute(attrs.position, i)
+          .applyMatrix4(part.matrixWorld);
+        bounds.expandByPoint(point);
+        position.setXYZ(vertex, point.x, point.y, point.z);
+        point.fromBufferAttribute(attrs.normal, i).applyNormalMatrix(normals);
+        normal.setXYZ(vertex, point.x, point.y, point.z);
+        color.setXYZ(vertex, tint.r, tint.g, tint.b);
       }
+    });
+    return {
+      start,
+      count: cursor - start,
+      bounds: bounds.expandByScalar(0.01),
+    };
+  });
+  geo.setAttribute("position", position);
+  geo.setAttribute("normal", normal);
+  geo.setAttribute("uv", uv);
+  geo.setAttribute("color", color);
+  geo.setIndex(new T.BufferAttribute(index, 1));
+  root.clear();
+  root.add(new T.Mesh(geo, material));
+  return sectionVisibility(geo, sections);
+}
+
+// Keep each batch to a single draw. Preserve source order and upload only
+// the visible prefix, and only when a section enters or leaves the view.
+function sectionVisibility(geometry: T.BufferGeometry, sections: Section[]) {
+  const index = geometry.index!;
+  const source = index.array.slice();
+  index.setUsage(T.DynamicDrawUsage);
+  const visible = new Uint8Array(sections.length).fill(1);
+  geometry.setDrawRange(0, source.length);
+  return (view: T.Frustum) => {
+    let changed = false;
+    for (let i = 0; i < sections.length; i++) {
+      const inside = Number(view.intersectsBox(sections[i].bounds));
+      if (inside !== visible[i]) {
+        visible[i] = inside;
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    let count = 0;
+    for (let i = 0; i < sections.length; i++) {
+      if (!visible[i]) continue;
+      const start = sections[i].start;
+      let end = start + sections[i].count;
+      while (visible[i + 1]) end += sections[++i].count;
+      index.array.set(source.subarray(start, end), count);
+      count += end - start;
+    }
+    geometry.setDrawRange(0, count);
+    index.clearUpdateRanges();
+    if (count) {
+      index.addUpdateRange(0, count);
+      index.needsUpdate = true;
     }
   };
 }
@@ -64,8 +153,8 @@ export function plantVisibility(mesh: T.InstancedMesh, wind: number) {
   const owners = Array.from({ length: mesh.count }, (_, i) => {
     mesh.getMatrixAt(i, matrix);
     const key =
-      Math.floor(matrix.elements[12] / 8) * 1024 +
-      Math.floor(matrix.elements[14] / 8);
+      Math.floor(matrix.elements[12] / 3) * 1024 +
+      Math.floor(matrix.elements[14] / 3);
     let cell = cells.get(key);
     if (!cell) {
       cell = { bounds: new T.Box3(), visible: true };
