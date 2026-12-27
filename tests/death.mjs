@@ -1,4 +1,8 @@
 import { chromium } from "playwright";
+import { createRequire } from "node:module";
+const { PNG } = createRequire(import.meta.url)(
+  "../node_modules/playwright-core/lib/utilsBundle.js",
+);
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 const browser = await chromium.launch({
@@ -210,184 +214,42 @@ try {
   await p.keyboard.up("w");
   assert(await p.evaluate(() => yard.local(g.p).z < yard.barn.h));
   assert(await p.locator("#barn-guide").isHidden());
-  await p.screenshot({ path: "/tmp/barn-interior.png" });
-  await p.keyboard.press("p");
-  assert(await p.locator("#restart").isVisible());
-  await p.evaluate(() => {
-    document.querySelector("#ok").click();
-    Object.assign(g.p, yard.world(yard.photoSpot.x, -3.12));
-    advance(1);
-  });
-  assert.equal(await p.evaluate(() => g.t), scoreTime);
-  const interact = p.locator("#interact");
-  assert(await interact.isVisible());
-  await p.keyboard.press("e");
-  await p.evaluate(() => advance(1));
-  assert.equal(await phase(), "photo");
-  assert(await p.locator("#keepsake").isVisible());
-  const snapshot = p.locator("#snapshot");
-  await snapshot.evaluate((image) => image.decode());
-  assert(await snapshot.isVisible());
-  assert(await p.evaluate(() => g.photoTaken));
-  await p.screenshot({ path: "/tmp/barn-photo.png" });
-  // Keep the 60 Hz simulation and render just the frames under test.
-  const renderAt = (seconds) =>
-    p.evaluate((target) => {
-      const elapsed = g.ride?.time ?? g.keepTime;
-      const steps = Math.round((target - elapsed) * 60) - 6;
-      for (let i = 0; i < steps; i++) g.step(1 / 60);
-      advance(1);
-    }, seconds);
-  const cockpit = p.locator("#cockpit");
-  await p.keyboard.press("e");
-  await p.evaluate(() => advance(1));
-  assert.equal(await phase(), "keep");
-  assert(await p.locator("#keepsake").isHidden());
-  assert(await cockpit.isHidden());
-  assert(await interact.isHidden());
-  await renderAt(0.9);
-  await p.screenshot({ path: "/tmp/barn-tear.png" });
-  const keepTime = () => p.evaluate(() => g.keepTime);
-  const tearTime = await keepTime();
-  await p.keyboard.press("e");
-  assert.equal(await keepTime(), tearTime);
-  assert.equal(await p.evaluate(() => g.tryRide()), false);
-  await p.keyboard.press("p");
-  await p.evaluate(() => advance(5));
-  assert.equal(await p.locator("body").getAttribute("data-state"), "pause");
-  assert.equal(await keepTime(), tearTime);
-  await p.evaluate(() => {
-    document.querySelector("#ok").click();
-    advance(1);
-  });
-  assert.equal(await phase(), "keep");
-  assert((await keepTime()) > tearTime);
-  await renderAt(1.3);
-  await p.screenshot({ path: "/tmp/barn-wipe.png" });
-  await renderAt(2.65);
-  await p.screenshot({ path: "/tmp/barn-pocket.png" });
-  await renderAt(keepDuration - 0.05);
-  assert.equal(await phase(), "keep");
-  await p.evaluate(() => advance(1));
-  assert.equal(await phase(), "explore");
-  assert(await p.evaluate(() => g.photoTaken && !g.canTakePhoto));
-  assert(await interact.isHidden());
-
-  await p.evaluate(() => {
-    Object.assign(g.p, yard.world(1.7, 0));
-    advance(1);
-  });
-  assert(await interact.isVisible());
-  await p.keyboard.press("e");
-  await p.evaluate(() => advance(1));
-  assert.equal(await phase(), "ride");
-  assert.equal(await p.evaluate(() => g.edition), "winter");
-  assert(await interact.isHidden());
-  const { seated, end } = await p.evaluate(() => trip.rideTiming);
-  await renderAt(seated);
-  assert(await p.locator("#ride-fade").isVisible());
-  await renderAt(2.1);
-  assert(await p.evaluate(() => remainsVisible()));
-  assert(await cockpit.isVisible());
+  assert.equal(await phase(), "descent");
+  await p.evaluate(() => advance(19));
+  const stairs = PNG.sync.read(
+    await p.screenshot({ path: "/tmp/ny-stairs.png" }),
+  );
+  const shades = new Set();
+  for (let y = 120; y < 380; y += 4)
+    for (let x = 120; x < 720; x += 4)
+      shades.add(stairs.data[(x + y * stairs.width) * 4]);
   assert(
-    await cockpit.evaluate((canvas) => {
-      const c = canvas.getContext("2d");
-      const alpha = (x, y) => c.getImageData(x, y, 1, 1).data[3];
-      const center = canvas.width / 2;
-      return alpha(center, canvas.height - 22) > 0 && alpha(center, 5) === 0;
-    }),
+    shades.size > 12,
+    "The stairwell must be visible from the cinematic camera",
   );
-  await p.screenshot({ path: "/tmp/sleigh-dashboard.png" });
-  await renderAt(5.75);
-  assert(await p.evaluate(() => remainsVisible()));
-  await p.screenshot({ path: "/tmp/sleigh-yard.png" });
-  assert(await p.evaluate(() => g.ride.opening > 0 && g.ride.opening < 1));
-  const riding = () =>
-    p.evaluate(() => [g.ride.time, g.ride.opening, g.p.x, g.p.z]);
-  const paused = await riding();
+  const t = await p.evaluate(() => g.night.descent);
   await p.keyboard.press("p");
   await p.evaluate(() => advance(5));
-  assert.equal(await p.locator("body").getAttribute("data-state"), "pause");
-  assert.deepEqual(await riding(), paused);
+  assert.equal(await p.evaluate(() => g.night.descent), t);
   await p.evaluate(() => {
     document.querySelector("#ok").click();
-    advance(1);
+    advance(80);
   });
-  assert((await riding())[0] > paused[0]);
-  await renderAt(7.7);
-  assert(await p.evaluate(() => remainsVisible()));
-  assert(await p.evaluate(() => g.ride.opening === 1 && g.p.z > yard.depth));
-  await p.screenshot({ path: "/tmp/sleigh-exit.png" });
-  await renderAt(end - 0.15);
-  assert(await p.locator("#ride-fade").isVisible());
-  const before = await p.evaluate(() => samples.length);
-  await p.evaluate(() => advance(3));
-  assert.equal(await p.evaluate(() => g.phase), "complete");
-  assert.equal(await p.locator("body").getAttribute("data-state"), "complete");
+  assert.equal(await phase(), "complete");
+  await p.evaluate(() => advance(40));
+  assert.match(await p.locator("#stats").textContent(), /SHOTS FIRED17/);
+  assert.doesNotMatch(await p.locator("#stats").textContent(), /COINS/);
   assert.equal(await p.evaluate(() => g.t), scoreTime);
-  // The engine/runners and wind are looped independently. Web Audio
-  // dispatches their ended events asynchronously after the results appear.
-  await p.waitForFunction(() => window.loops === 0, null, { polling: 50 });
-  const souvenir = p.locator("#info img");
-  await souvenir.evaluate((image) => image.decode());
-  assert(await souvenir.isVisible());
-  assert.equal(await p.locator("#panel h2").innerText(), "LEVEL 1 STATS");
-  const stats = p.locator("#info #stats");
-  assert.equal(await stats.getAttribute("data-typing"), "true");
-  const partialLabel = await stats.evaluate((el) => {
-    let partial = false;
-    for (let i = 0; i < 100 && el.dataset.typing === "true"; i++) {
-      const text = el.innerText.replace(/\s/g, "");
-      if (text.includes("SHO") && !text.includes("SHOTSFIRED")) partial = true;
-      advance(1);
-    }
-    return partial;
-  });
-  assert(partialLabel, "Expected to see SHOTS FIRED being typed");
-  assert.equal(await stats.getAttribute("data-typing"), null);
-  assert(await stats.isVisible());
-  const typed = (await stats.innerText()).replace(/\s/g, "");
-  const grunts = await p.evaluate(
-    (start) => samples.slice(start).filter((d) => d >= 5 && d < 5.1),
-    before,
-  );
-  assert.equal(grunts.length, typed.length);
-  const digits = (n) => String(Math.floor(n)).padStart(2, "0");
-  const time = digits(scoreTime / 60) + ":" + digits(scoreTime % 60);
-  const totals = await p.evaluate(() => [g.shotsFired, g.slots.collected]);
-  assert.deepEqual(totals, [17, 5]);
-  assert.deepEqual(typed.match(/[A-Z]+|\d+:\d+|\d+/g), [
-    "TIME",
-    time,
-    "SHOTSFIRED",
-    String(totals[0]),
-    "COINSCOLLECTED",
-    String(totals[1]),
-  ]);
-  assert(await souvenir.isVisible());
-  await p.screenshot({ path: "/tmp/barn-complete.png" });
   await p.evaluate(() => {
     document.querySelector("#ok").click();
     advance(2);
   });
   assert.equal(await phase(), "fight");
-  assert(await stats.isHidden());
-  assert.deepEqual(
-    await p.evaluate(() => [g.shotsFired, g.slots.collected]),
-    [0, 0],
-  );
-  assert.equal(await p.evaluate(() => g.photoTaken), false);
-  assert.equal(await keepTime(), 0);
-  assert.equal(await p.evaluate(() => g.ride), null);
-  assert(await cockpit.isHidden());
-  assert(await p.locator("#keepsake").isHidden());
-  assert(await p.locator("#ride-fade").isHidden());
+  assert.equal(await p.evaluate(() => g.night.deaths), 0);
   assert.equal(await p.evaluate(() => g.gateOpening), 0);
-  assert.equal(await p.evaluate(() => parts.count), 0);
-  assert.equal(await p.evaluate(() => loops), 1);
   assert.deepEqual(errors, []);
   console.log(
-    "Three kills, Santa reveal and fourth explosion, barn reveal, keepsake, sleigh ride, pause, exit, stats and clean replay passed",
+    "Three kills, Santa reveal and fourth explosion, barn reveal, cinematic descent, pause, exit, stats and clean replay passed",
   );
 } finally {
   await browser.close();

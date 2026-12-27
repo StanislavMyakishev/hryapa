@@ -1,4 +1,4 @@
-import { guns } from "./night";
+import { descentDuration } from "./new-year/encounter";
 import {
   type Game,
   names,
@@ -39,17 +39,9 @@ function meters(game: Game) {
   }
   ammo.classList.toggle("charged", power > 0);
   ammo.classList.toggle("loading", p.reload > 0);
-  const night = game.night;
+
   let rounds = p.ammo + " / 6";
   if (p.reload) rounds = "RELOADING";
-  else if (night?.gun) {
-    rounds =
-      night.gun === 2
-        ? night.barrels + " / 2"
-        : night.gun === 3
-          ? night.meat + " MEAT"
-          : "∞";
-  }
   label("rounds", rounds);
   if (p.reload)
     ammo.style.setProperty("--ready", (1 - p.reload / reloadTime) * 100 + "%");
@@ -211,6 +203,13 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
     "data-drawing",
     !g.feeding && g.drawTime < feedingTiming.draw,
   );
+  if (g.phase === "descent") {
+    $("skip-trip").hidden = false;
+    $("trip-fade").style.opacity = String(
+      Math.max(0, 1 - (descentDuration - g.night!.descent) / 1.2),
+    );
+    return;
+  }
   if (trip) {
     const line = trip.dialogue;
     label("speaker", line?.speaker ?? "");
@@ -221,15 +220,32 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
   }
   if (g.feeding) return feedingHud(g, touch);
   $("objective").hidden = true;
+  if (g.night && g.afterFight) {
+    $("interact").hidden = true;
+    if (g.phase === "explore") barnGuide(g);
+    return;
+  }
   if (g.afterFight) return barnHud(g, touch);
   $("interact").hidden = true;
   $("barn-guide").hidden = true;
   meters(g);
   const n = g.night,
     santa = n?.stage === "santa";
-  $("arsenal").hidden = !n;
-  if (n) label("arsenal", guns[n.gun].toUpperCase() + " ›");
-  slotHud(g, touch);
+  if (n) {
+    $("cross").hidden = false;
+    health.classList.toggle(
+      "drinking",
+      !!n.absorption && g.t - n.absorption.time < 0.24,
+    );
+    panel.style.setProperty(
+      "--dark",
+      String(
+        n.stage === "quiet"
+          ? Math.min(1, n.timer * 1.5, (4.2 - n.timer) * 3)
+          : 0,
+      ),
+    );
+  } else slotHud(g, touch);
   const p = g.p;
   label("leftAlive", "PIGS " + g.bs.filter((b) => !b.dead).length);
   $("shade").style.boxShadow =

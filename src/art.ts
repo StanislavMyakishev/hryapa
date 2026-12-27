@@ -507,6 +507,7 @@ export function farm(scene: T.Scene, mobile = false) {
     nearPines,
     treesEnd,
   ]);
+  const landscape = (g.children[0] as T.Mesh).geometry;
   bake(rotor);
   finishes.add(bake(cover), "rails");
   const snow = bakeLandscape(snowCover, snowStart, snowEnd, bounds);
@@ -581,7 +582,9 @@ export function farm(scene: T.Scene, mobile = false) {
     }
     shade.visible = enabled;
     winter.value = Number(enabled);
-    rotor.visible = snowCover.visible = snowFence.visible = enabled;
+    landscape.setDrawRange(0, enabled ? roadStart : Infinity);
+    rotor.visible = false;
+    snowCover.visible = snowFence.visible = enabled;
     if (enabled) {
       current = -1;
       sun.color.setHex(0xdbcac6);
@@ -597,6 +600,10 @@ export function farm(scene: T.Scene, mobile = false) {
     } else setFairPhase(0, 0);
   }
   return {
+    sky,
+    ground,
+    sun,
+    rim,
     rotor,
     cover,
     terrain,

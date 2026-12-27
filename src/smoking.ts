@@ -227,18 +227,7 @@ export function smokingHand(camera: T.Camera) {
     roll.visible = true;
     if (c.released) {
       const u = age - cue.release;
-      if (g.night && g.night.stage !== "quiet") {
-        // Blend out of the fingers onto the physical throw. Turning away
-        // must leave the ember in the yard, and impact ends the flight.
-        const ember = g.night.shots.find((s) => s.kind === "ember");
-        if (ember) {
-          contact.set(ember.x, ember.y, ember.z);
-          roll.position.lerp(
-            camera.worldToLocal(contact),
-            ease(u, 0.045, 0.16),
-          );
-        } else roll.visible = false;
-      } else {
+      {
         roll.position.x -= u * 1.18;
         roll.position.y += u * (1.44 - 4.9 * u);
         roll.position.z -= u * 1.87;

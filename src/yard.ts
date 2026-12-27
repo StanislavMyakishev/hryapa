@@ -119,22 +119,6 @@ function contains(rect: typeof building, p: Pt, r: number) {
     p.z < rect.front + r
   );
 }
-export function inside(p: Pt, r = 0) {
-  const l = local(p);
-  return contains(building, l, r) || contains(rail, l, r);
-}
-
-// Combat retains its solid cover. After the fight the two sliding doors,
-// stacked supplies and parked vehicle define the walkable aisle.
-export function barnBlocked(p: Pt, radius: number, edition: Edition) {
-  const q = local(p);
-  if (contains(rail, q, radius)) return true;
-  if (!contains(building, q, radius)) return false;
-  if (q.z > barn.h - 0.45 - radius) return Math.abs(q.x) + radius >= barn.gate;
-  if (Math.abs(q.x) + radius > 4.3 || q.z - radius < -3.85) return true;
-  const { length, width } = vehicle[edition];
-  return Math.abs(q.x) < width + radius && Math.abs(q.z) < length + radius;
-}
 // Slab test in the shared barn/cabinet frame.
 function intersect(
   rect: typeof building,
@@ -159,52 +143,7 @@ export function cabinetRay(p: Pt, dx: number, dz: number) {
     0,
   );
 }
-export function wall(p: Pt, dx: number, dz: number, limit = 90, r = 0) {
-  const l = local(p),
-    u = dx * c - dz * s || 1e-10,
-    v = dx * s + dz * c || 1e-10;
-  return Math.min(
-    limit,
-    intersect(building, l, u, v, r),
-    intersect(machine, l, u, v, r),
-  );
-}
 export const distance = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.z - b.z);
-export function blocked(a: Pt, b: Pt, r = 0) {
-  const d = distance(a, b);
-  return d > 0 && wall(a, (b.x - a.x) / d, (b.z - a.z) / d, d, r) < d;
-}
-// Route to a visible corner of the expanded barn. Include the next corner
-// when the opposite long wall hides the target.
-const corners = [
-  [-1, -1],
-  [1, -1],
-  [1, 1],
-  [-1, 1],
-].map(([x, z]) =>
-  world(x * (barn.w + 5.4), z > 0 ? rail.front + 5.4 : -barn.h - 5.4),
-);
-export function waypoint(a: Pt, b: Pt) {
-  // A player can stand closer to cover than a boss. In that case the last
-  // segment only needs line of sight; movement still enforces the boss radius.
-  const tight = inside(b, 4.6);
-  if (!blocked(a, b, tight ? 0 : 4.6)) return b;
-  let best = Infinity,
-    goal = b;
-  for (const q of corners) {
-    if (distance(q, a) < 0.6 || blocked(a, q, 4.55)) continue;
-    for (const next of corners) {
-      if (blocked(q, next, 4.55) || blocked(next, b, tight ? 0 : 4.55))
-        continue;
-      const length = distance(a, q) + distance(q, next) + distance(next, b);
-      if (length < best) {
-        best = length;
-        goal = q;
-      }
-    }
-  }
-  return goal;
-}
 export function flight(a: Pt, b: Pt, u: number, height: number) {
   return {
     x: a.x + (b.x - a.x) * u,
@@ -212,26 +151,103 @@ export function flight(a: Pt, b: Pt, u: number, height: number) {
     y: 3 * (1 - u) + 4 * height * u * (1 - u),
   };
 }
-export function acidPath(a: Pt, b: Pt, height: number) {
-  const start = { x: a.x, z: a.z };
-  for (let i = 1; i <= 128; i++) {
-    const u = i / 128,
-      p = flight(start, b, u, height),
-      l = local(p);
-    const roof =
-      barn.ridge - ((barn.ridge - barn.eave) * Math.abs(l.x)) / barn.w;
-    if (
-      (contains(building, l, 0.18) && p.y <= roof + 0.18) ||
-      (contains(machine, l, 0.18) && p.y <= cabinet.height + 0.18)
-    )
-      return { start, b, height, u, impact: p, blocked: true };
+// A separate collision profile per edition keeps simultaneous game instances independent.
+function collisionProfile(machinePresent: boolean) {
+  function inside(p: Pt, r = 0) {
+    const l = local(p);
+    return contains(building, l, r) || (machinePresent && contains(rail, l, r));
   }
-  return {
-    start,
-    b,
-    height,
-    u: 1,
-    impact: flight(start, b, 1, height),
-    blocked: false,
-  };
+
+  // Combat retains its solid cover. After the fight the two sliding doors,
+  // stacked supplies and parked vehicle define the walkable aisle.
+  function barnBlocked(p: Pt, radius: number, edition: Edition) {
+    const q = local(p);
+    if (edition === "classic" && contains(rail, q, radius)) return true;
+    if (!contains(building, q, radius)) return false;
+    if (q.z > barn.h - 0.45 - radius)
+      return Math.abs(q.x) + radius >= barn.gate;
+    if (Math.abs(q.x) + radius > 4.3 || q.z - radius < -3.85) return true;
+    if (edition === "winter") return false;
+    const { length, width } = vehicle[edition];
+    return Math.abs(q.x) < width + radius && Math.abs(q.z) < length + radius;
+  }
+  function wall(p: Pt, dx: number, dz: number, limit = 90, r = 0) {
+    const l = local(p),
+      u = dx * c - dz * s || 1e-10,
+      v = dx * s + dz * c || 1e-10;
+    return Math.min(
+      limit,
+      intersect(building, l, u, v, r),
+      machinePresent ? intersect(machine, l, u, v, r) : Infinity,
+    );
+  }
+  function blocked(a: Pt, b: Pt, r = 0) {
+    const d = distance(a, b);
+    return d > 0 && wall(a, (b.x - a.x) / d, (b.z - a.z) / d, d, r) < d;
+  }
+  // Route to a visible corner of the expanded barn. Include the next corner
+  // when the opposite long wall hides the target.
+  const corners = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].map(([x, z]) =>
+    world(
+      x * (barn.w + 5.4),
+      z > 0 ? (machinePresent ? rail.front : barn.h) + 5.4 : -barn.h - 5.4,
+    ),
+  );
+  function waypoint(a: Pt, b: Pt) {
+    // A player can stand closer to cover than a boss. In that case the last
+    // segment only needs line of sight; movement still enforces the boss radius.
+    const tight = inside(b, 4.6);
+    if (!blocked(a, b, tight ? 0 : 4.6)) return b;
+    let best = Infinity,
+      goal = b;
+    for (const q of corners) {
+      if (distance(q, a) < 0.6 || blocked(a, q, 4.55)) continue;
+      for (const next of corners) {
+        if (blocked(q, next, 4.55) || blocked(next, b, tight ? 0 : 4.55))
+          continue;
+        const length = distance(a, q) + distance(q, next) + distance(next, b);
+        if (length < best) {
+          best = length;
+          goal = q;
+        }
+      }
+    }
+    return goal;
+  }
+  function acidPath(a: Pt, b: Pt, height: number) {
+    const start = { x: a.x, z: a.z };
+    for (let i = 1; i <= 128; i++) {
+      const u = i / 128,
+        p = flight(start, b, u, height),
+        l = local(p);
+      const roof =
+        barn.ridge - ((barn.ridge - barn.eave) * Math.abs(l.x)) / barn.w;
+      if (
+        (contains(building, l, 0.18) && p.y <= roof + 0.18) ||
+        (machinePresent &&
+          contains(machine, l, 0.18) &&
+          p.y <= cabinet.height + 0.18)
+      )
+        return { start, b, height, u, impact: p, blocked: true };
+    }
+    return {
+      start,
+      b,
+      height,
+      u: 1,
+      impact: flight(start, b, 1, height),
+      blocked: false,
+    };
+  }
+
+  return { inside, wall, blocked, waypoint, acidPath, barnBlocked };
 }
+export const classicYard = collisionProfile(true);
+export const feastYard = collisionProfile(false);
+export const { inside, wall, blocked, waypoint, acidPath, barnBlocked } =
+  classicYard;

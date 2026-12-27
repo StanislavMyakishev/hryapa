@@ -510,7 +510,7 @@ try {
       capes: 3,
       accessories: 3,
     });
-    assert.equal(await page.locator("#coins").textContent(), "0 / 3");
+    assert(await page.locator("#wallet").isHidden());
     assert.equal(await page.locator("#hp").textContent(), "100");
     assert(await page.locator("#boost-time").isHidden());
     await page.evaluate(() => game.damage(game.bs[1], 160));
@@ -522,14 +522,7 @@ try {
       1,
       "Classic reaction leaked into Winter",
     );
-    await openBarn("sleigh.png");
-    assert(
-      await page.evaluate(
-        () =>
-          workshop.getObjectByName("Sleigh")?.visible &&
-          !workshop.getObjectByName("Motorcycle").visible,
-      ),
-    );
+    assert(!images.has("sleigh.png"));
     assert.deepEqual(errors, []);
     console.log(
       mobile ? "Touch" : "Desktop",

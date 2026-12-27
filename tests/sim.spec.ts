@@ -304,7 +304,7 @@ test("Classic retry skips the errand, Winter retains its original opening", () =
   expect(winter.bs[1].act).toBe("Slam");
 });
 
-for (const edition of ["classic", "winter"] as const) {
+for (const edition of ["classic"] as const) {
   test(`${edition} · walk around the vehicle, keep the photo and leave on foot`, () => {
     const g = winAtBarn(edition);
     waitForExplore(g);
@@ -956,7 +956,7 @@ test("Classic lights once, draws on hold and flicks after three manual draws", (
   expect(g.cigarette?.left).toBe(3);
 });
 
-for (const edition of ["classic", "winter"] as const)
+for (const edition of ["classic"] as const)
   for (const rear of [false, true])
     test(`${edition} ${rear ? "rear jet" : "vomit"} puts out a cigarette once during damage immunity`, () => {
       const { g, b, step } = sprayFixture(rear, edition);
@@ -976,9 +976,6 @@ for (const edition of ["classic", "winter"] as const)
       expect(g.p.hp).toBe(100);
       step(45);
       expect(g.cigarette).toBeUndefined();
-      expect(
-        g.night?.shots.filter((s) => s.kind === "ember") ?? [],
-      ).toHaveLength(0);
       g.smoke();
       expect(g.litAt).toBe(g.t);
       expect(g.cigarette?.left).toBe(3);
@@ -987,7 +984,7 @@ for (const edition of ["classic", "winter"] as const)
 function winterFixture() {
   const g = new Game("winter");
   g.opening = false;
-  g.next = g.trio = g.nextJump = g.nextRoll = g.night!.next = 200;
+  g.next = g.trio = g.nextJump = g.nextRoll = 200;
   for (const b of g.bs) b.wait = 200;
   const step = (count: number) => {
     for (let j = 0; j < count; j++) g.step(1 / 60);
@@ -1011,167 +1008,70 @@ test("Winter requires a fourth kill outside the barn", () => {
   expect(g.phase).toBe("won");
   expect(new Game().night).toBeUndefined();
 });
-for (const gun of [1, 2, 3, 4, 5])
-  test("winter weapon " + gun + " damages pig", () => {
-    const { g, n, step } = winterFixture();
-    g.p.z = 6;
-    g.p.pitch = 0.08;
-    n.meat = 1;
-    n.cycle(g, gun);
-    g.input.fire = true;
-    step(1);
-    g.input.fire = false;
-    step(24);
-    expect(g.bs[1].hp).toBeLessThan(160);
-    expect(g.shotsFired).toBe(gun === 2 || gun === 3 ? 1 : 0);
-    expect(g.p.ammo).toBe(6);
-    if (gun === 2) expect(n.barrels).toBe(1);
-    if (gun === 3) expect(n.meat).toBe(0);
-    if (gun === 5) expect(g.bs[1].z).toBeLessThan(-2);
-  });
-for (const quick of [true, false])
-  test(`Winter lights fuel on landing after ${quick ? "a quick tap" : "three held draws"}`, () => {
-    const { g, n, step } = winterFixture();
-    const fuel = n.props.find((o) => o.kind === "fuel")!;
-    const embers = () => n.shots.filter((s) => s.kind === "ember");
-    // Keep pigs out of the flight path while the player takes three draws.
-    for (const b of g.bs) b.z = -18;
-    Object.assign(g.p, { x: fuel.x, z: fuel.z + 5 });
-    g.smoke();
-    expect(g.cigarette?.phase).toBe("lighting");
-    step(164);
-    expect(g.cigarette?.phase).toBe("lighting");
-    step(2);
-    const c = g.cigarette!;
-    expect(c.phase).toBe("hold");
-    expect(c.left).toBe(3);
-    if (quick) {
-      g.smoke();
-    } else {
-      for (let left = 2; left >= 0; left--) {
-        g.smoke();
-        g.input.smoke = true;
-        step(50);
-        expect(c.phase).toBe("puff");
-        expect(c.left).toBe(left);
-        expect(embers()).toHaveLength(0);
-        expect(g.litAt).toBe(0);
-        expect(fuel.fire).toBe(0);
-        g.input.smoke = false;
-        if (left) {
-          step(40);
-          expect(c.phase).toBe("hold");
-        }
-      }
-    }
-
-    for (let i = 0; i < 40 && c.phase !== "toss"; i++) step(1);
-    expect(c.phase).toBe("toss");
-    // The butt stays in the fingers until the 0.3 s release cue.
-    step(17);
-    expect(c.released).toBe(false);
-    expect(g.litAt).toBe(0);
-    expect(embers()).toHaveLength(0);
-    expect(fuel.fire).toBe(0);
-    step(1);
-    expect(c.released).toBe(true);
-    expect(g.litAt).toBe(-Infinity);
-    expect(embers()).toHaveLength(1);
-    const [ember] = embers();
-    for (let i = 0; i < 60 && ember.y > 0; i++) {
-      expect(embers()).toEqual([ember]);
-      expect(fuel.fire).toBe(0);
-      step(1);
-    }
-    expect(ember.y).toBeLessThanOrEqual(0);
-    expect(embers()).toHaveLength(0);
-    expect(fuel.fire).toBeGreaterThan(0);
-    step(60);
-    expect(g.cigarette).toBeUndefined();
-    expect(embers()).toHaveLength(0);
-  });
-
-test("Winter props and cover", () => {
-  const { g, n, step } = winterFixture();
-  const tree = n.props[0];
-  Object.assign(g.bs[0], { x: tree.x + 5, z: tree.z });
-  n.break(g, tree);
-  step(56);
-  expect(g.bs[0].dead).toBeTruthy();
-  const tank = n.props.find((o) => o.kind === "tank")!;
-  Object.assign(g.bs[1], { x: tank.x, z: tank.z + 1 });
-  n.break(g, tank);
-  expect(g.bs[1].hp).toBe(82);
+test("New Year keeps Classic pickups, collision and smoking isolated", () => {
+  const g = new Game("winter"),
+    classic = new Game();
+  const pos = world(-5.34, barn.h + 1);
+  expect(g.yard.inside(pos)).toBe(false);
+  expect(classic.yard.inside(pos)).toBe(true);
+  expect(g.yard.blocked(world(-5.34, barn.h + 4), pos)).toBe(false);
+  expect(classic.yard.blocked(world(-5.34, barn.h + 4), pos)).toBe(true);
+  g.smoke();
+  expect(g.cigarette).toBeUndefined();
+  g.slots.wallet = 3;
+  Object.assign(g.p, pos);
+  expect(g.trySpin()).toBe(false);
 });
-test("Winter special attacks spawn distinct projectiles", () => {
+test("Fresh blood heals once within 4m in 3D only", () => {
   const { g, n } = winterFixture();
-  for (const [a, k] of [
-    ["Shockwave", "snow"],
-    ["Acid rain", "gift"],
-    ["Slam", "hail"],
-    ["Rear blast", "ice"],
-  ] as const) {
-    const b = g.bs[1];
-    b.act = a;
-    n.shots = [];
-    n.release(g, b);
-    expect(n.shots.some((s) => s.kind === k)).toBe(true);
-  }
+  Object.assign(g.p, { z: 6, pitch: 0, hp: 70 });
+  g.shot(true);
+  expect(g.p.hp).toBe(70);
+  g.shot();
+  expect(g.p.hp).toBe(72);
+  g.p.z = 12;
+  g.shot();
+  expect(g.p.hp).toBe(72);
+  n.absorb(g, 0, 5.86, 12);
+  expect(g.p.hp).toBe(72);
+  n.absorb(g, 0, 5.85, 12);
+  expect(g.p.hp).toBe(74);
+  g.p.hp = 99;
+  g.p.z = 6;
+  g.shot();
+  expect(g.p.hp).toBe(100);
+  const classic = new Game();
+  Object.assign(classic.p, { z: 6, pitch: 0, hp: 70 });
+  classic.shot();
+  expect(classic.p.hp).toBe(70);
 });
-test("wet cable shorts, a rolling pig hits the grinder and ice preserves momentum", () => {
-  const { g, n, step } = winterFixture();
-  const wire = n.props.find((o) => o.kind === "wire")!;
-  g.spray.contacts.push({
-    ...wire,
-    kind: "ground",
-    rear: false,
-    seed: 1,
-    time: g.t,
-    angle: 0,
-  });
-  step(1);
-  expect(wire.fire).toBeGreaterThan(0);
-  const grinder = n.props.find((o) => o.kind === "grinder")!;
-  const b = g.bs[2];
-  b.x = grinder.x;
-  b.z = grinder.z;
-  g.start(b, "Roll");
-  b.time = 0;
-  step(12);
-  expect(b.hp).toBe(50);
-  const pond = n.props.find((o) => o.kind === "ice")!;
-  Object.assign(g.p, { x: pond.x, z: pond.z });
-  g.input.x = 1;
-  step(10);
-  g.input.x = 0;
-  const at = g.p.x;
-  step(6);
-  expect(g.p.x).toBeGreaterThan(at + 0.1);
+test("All kill orders preserve stage through Santa and lead down the stairs", () => {
+  for (const a of [0, 1, 2])
+    for (const b of [0, 1, 2]) {
+      if (a === b) continue;
+      const { g, n, step } = winterFixture();
+      for (const i of [a, b, 3 - a - b]) g.damage(g.bs[i], 500);
+      expect(n.deaths).toBe(2);
+      step(36);
+      g.damage(g.bs[3 - a - b], 1, true);
+      step(260);
+      expect(n.deaths).toBe(3);
+      expect(n.blend).toBe(3);
+      expect(n.stage).toBe("santa");
+      g.damage(g.bs[1], 500);
+      step(40);
+      g.damage(g.bs[1], 1, true);
+      const clock = g.t;
+      waitForExplore(g);
+      Object.assign(g.p, world(0, barn.h + 0.5), { yaw: -barn.yaw });
+      g.input.z = 1;
+      step(10);
+      expect(g.phase).toBe("descent");
+      step(540);
+      expect(g.phase).toBe("complete");
+      expect(g.t).toBe(clock);
+    }
 });
-test("winter lasso pulls, indigestion bursts and hiccups emit liquid", () => {
-  const { g, n, step } = winterFixture();
-  g.p.z = 13;
-  n.caster = 1;
-  n.turn = 1;
-  n.wind = 0.01;
-  step(45);
-  expect(g.p.z).toBeLessThan(12);
-  n.turn = 2;
-  n.wind = 0.01;
-  step(1);
-  expect(n.shots.filter((q) => q.kind === "hail")).toHaveLength(16);
-  n.turn = 3;
-  n.wind = 0.01;
-  step(1);
-  expect(g.spray.packets.length).toBeGreaterThan(0);
-});
-
-function atTrough(x: number, z: number) {
-  const c = Math.cos(trough.yaw),
-    s = Math.sin(trough.yaw);
-  return { x: trough.x + x * c + z * s, z: trough.z - x * s + z * c };
-}
-
 test("Classic trough blocks all four faces and lets diagonal motion slide", () => {
   const g = new Game("classic");
   const w = trough.length / 2 + 0.38,
@@ -1241,3 +1141,8 @@ test("Classic roll suction stops at the trough but Winter has no invisible obsta
   expect(winter.p.x).toBeCloseTo(beyond.x);
   expect(winter.p.z).toBeCloseTo(beyond.z);
 });
+function atTrough(x: number, z: number) {
+  const c = Math.cos(trough.yaw),
+    s = Math.sin(trough.yaw);
+  return { x: trough.x + x * c + z * s, z: trough.z - x * s + z * c };
+}

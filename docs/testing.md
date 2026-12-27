@@ -60,7 +60,7 @@ Run `npm run build` first for the offline and production tests. For checks marke
 | `MOBILE=1 node tests/liquid.mjs` | Dev only | Inspect the liquid captures in landscape with touch controls. |
 | `node tests/roll.mjs` | Dev only | Measure hoof and body clearance, knee movement and reset. Inspect front and side captures in `/tmp/roll37-*.png`. |
 | `node tests/liquid.mjs` | Dev only | Capture the triple spray and compare jet speed at full pressure and cutoff. Inspect `spray-front.png`, `spray-side.png`, `spray-floor.png`, `rear-pressure.png`, `rear-tail.png` and `rear-runoff.png`. |
-| `node tests/death.mjs` | Dev only | Three cries, four music loops, a single blackout cue, Santa fight, victory sting, 144 pieces with shadows and ground stains through the exit, automatic door opening, camera return, walk inside, photo pickup, pause during the wipe and sleigh ride, open farm gate, typed stats with one grunt per character and clean replay with one music loop. Inspect `burst34.png`, `settled34.png`, `santa40.png`, `death34.webm`, `barn-*.png` and `sleigh-*.png`. |
+| `node tests/death.mjs` | Dev only | Three cries, four music loops, a single blackout cue, Santa fight, victory sting, 144 pieces with shadows and ground stains through the exit, automatic door opening, camera return, walk inside, pause during the descent, time and shot totals, and clean replay. Inspect `burst34.png`, `settled34.png`, `santa40.png`, `death34.webm`, `barn-*.png` and `ny-stairs.png`. |
 
 For a deployed site, use the [production checks](../README.md#deploy). Setting `GAME_URL` on an individual browser test overrides its default target. The editions, death, roll and liquid tests import development modules and need the dev server.
 
@@ -73,3 +73,10 @@ For a deployed site, use the [production checks](../README.md#deploy). Setting `
 - [ ] Play several rounds on a phone to look for heat, frame drops, audio stacking and debris left after restart.
 
 Emulated browser tests do not establish physical-device performance. The source of the gameplay goals and the separate reference checklist are in [the concept brief](concept.md).
+
+## New Year acceptance checks
+
+- Try all six boss kill orders in the simulation suite. At each death check the survivor count, then the blackout and Santa.
+- At full and reduced detail, shoot a survivor before a mutation and check that the hole follows the cheek through a roll. Confirm an airborne hit more than 4 m overhead does not heal.
+- In the barn, pause and resume, skip with Space or touch, and replay. Switch back to Classic and verify the cabinet, smoking and motorcycle.
+- On a physical phone, compare the frozen yard and final stage at the same viewport. Record device and browser, frame time, thermal slowdown and memory after three replays separately from WebKit emulation.

@@ -60,3 +60,7 @@ Run these commands from the repository root only if changing those assets. They 
 - After `npm ci`, supply the original concept to `node scripts/skin.cjs path/to/concept.png`. The crop coordinates depend on the layout and dimensions of that image. The raw clipboard image and personal desktop screenshots are excluded from the public source tree. Use the checked-in color data for ordinary builds.
 
 The [farm](../art.ts), [revolver](../revolver.ts), [face geometry and palette](../retro.ts), [terrain deformation](../view.ts) and [debris mesh](../remains.ts) are generated in code. The [previews](../../previews/) directory contains gameplay captures and a QR code for the public deployment.
+
+## New Year
+
+The sky, snow texture, face masks, bone arches, gate and staircase are generated at runtime by the original code in [new-year](../new-year/). The three heads use the existing face data and hog rig. Sound cues reuse the bundled Winter mix, pig recordings and procedural audio. No external runtime downloads are needed.

@@ -1,0 +1,48 @@
+body[data-edition="winter"]
+  #hud
+  :is(
+    #wallet,
+    #spin-btn,
+    #slot-feedback,
+    #machine-guide,
+    #boost-time,
+    #smoke,
+    #ember,
+    #leftAlive
+  ) {
+  display: none !important;
+}
+body[data-edition="winter"] #hud::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #0e0309;
+  opacity: var(--dark, 0);
+}
+#hud[data-phase="descent"] > :not(#arrival, #pause),
+#hud[data-phase="descent"] #subtitles {
+  display: none !important;
+}
+body[data-edition="winter"] .bar {
+  height: 7px;
+  box-shadow: none;
+  border: 1px solid #210f16;
+}
+body[data-edition="winter"] .bar i {
+  background: #ca3932;
+}
+body[data-edition="winter"] .bar::before,
+body[data-edition="winter"] .bar::after {
+  display: none;
+}
+body[data-edition="winter"] #health.drinking {
+  filter: drop-shadow(0 0 6px #ff321e);
+}
+body[data-edition="winter"] #start {
+  background: #831422;
+  color: #ffe5bd;
+  border-color: #e4573b;
+}
+body[data-edition="winter"] .violent {
+  color: #ffd29b;
+}

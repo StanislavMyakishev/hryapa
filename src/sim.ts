@@ -1,4 +1,4 @@
-import { Night } from "./night";
+import { Encounter } from "./new-year/encounter";
 import { Cigarette } from "./cigarette";
 import { Feeding, feedingTiming } from "./feeding";
 export { feedingTiming } from "./feeding";
@@ -24,8 +24,8 @@ import {
   depth,
   inside,
   wall,
-  blocked,
-  waypoint,
+  classicYard,
+  feastYard,
   acidPath,
 } from "./yard";
 export { type Pt, wall, width, depth } from "./yard";
@@ -142,10 +142,10 @@ export function move(
   r: number,
   exploring?: Edition,
   obstacle?: (p: Pt) => boolean,
+  solid = inside,
 ) {
   const ok = () =>
-    !(exploring ? barnBlocked(o, r, exploring) : inside(o, r)) &&
-    !obstacle?.(o);
+    !(exploring ? barnBlocked(o, r, exploring) : solid(o, r)) && !obstacle?.(o);
   const x = o.x,
     z = o.z;
   o.x = clamp(x + dx, -width + r, width - r);
@@ -153,18 +153,22 @@ export function move(
   o.z = clamp(z + dz, -depth + r, depth - r);
   if (!ok()) o.z = z;
 }
-export function beam(b: Boss, side: number) {
+export function beam(b: Boss, side: number, trace = wall) {
   const sweep = b.level ? 1.7 : 1.18;
   const a =
     b.angle + (clamp(b.time / (b.level ? 1.32 : 1.7), 0, 1) - 0.5) * sweep;
   const o = offset(offset(b, b.face, 4.02), b.face + Math.PI / 2, side * 0.61);
-  const len = wall(o, Math.sin(a), Math.cos(a), 48);
+  const len = trace(o, Math.sin(a), Math.cos(a), 48);
   return { o, a, len, end: offset(o, a, len) };
 }
 export class Game {
-  night?: Night;
+  readonly night?: Encounter;
+  readonly yard: typeof classicYard;
+  readonly spray: Spray;
   constructor(readonly edition: Edition = "classic") {
-    if (edition === "winter") this.night = new Night();
+    if (edition === "winter") this.night = new Encounter();
+    this.yard = this.night ? feastYard : classicYard;
+    this.spray = new Spray(this.yard.wall);
   }
   travel(o: Pt, x: number, z: number, r: number, dt: number) {
     const intro = this.feeding;
@@ -172,8 +176,7 @@ export class Game {
       fromZ = o.z;
     if (intro) move(o, x, z, r, this.edition, (p) => intro.blocks(p, this.bs));
     else if (this.phase === "explore") move(o, x, z, r, this.edition);
-    else if (this.night && dt > 0) this.night.motion(o, x, z, dt, r);
-    else move(o, x, z, r);
+    else move(o, x, z, r, undefined, undefined, this.yard.inside);
     if (o !== this.p || this.night || this.p.y >= trough.height) return;
     const slid = slideTrough(fromX, fromZ, o, r);
     if (slid && intro?.blocks(o, this.bs)) {
@@ -181,7 +184,7 @@ export class Game {
       o.z = fromZ;
     }
   }
-  spray = new Spray();
+
   slots = new HogSlots();
   slotSound: SlotEmitter = () => {};
   powerShot: (Pt & { y: number; hit: boolean }) | null = null;
@@ -201,6 +204,7 @@ export class Game {
     | "photo"
     | "keep"
     | "ride"
+    | "descent"
     | "complete" = "fight";
   barnTime = 0;
   photoTaken = false;
@@ -210,13 +214,14 @@ export class Game {
   wetAt = -Infinity;
   cigarette?: Cigarette;
   smoke() {
+    if (this.night) return;
     const available = this.feeding
       ? this.canMove
       : this.phase === "fight" && this.drawTime >= feedingTiming.draw;
     if (!available || this.t - this.wetAt < 0.6) return;
     if (this.slots.spin || this.slots.result?.type === "heal") return;
     if (this.cigarette) return this.cigarette.draw();
-    this.cigarette = new Cigarette(!!this.night);
+    this.cigarette = new Cigarette(false);
     this.litAt = this.t;
   }
   private advanceCigarette(dt: number) {
@@ -229,7 +234,6 @@ export class Game {
     const done = cigarette.tick(dt, this.input.smoke, this.event);
     if (cigarette.released && Number.isFinite(this.litAt)) {
       this.litAt = -Infinity;
-      this.night?.flick(this);
     }
     if (done) this.cigarette = undefined;
   }
@@ -289,7 +293,11 @@ export class Game {
     pig.time = -feedingTiming.windup;
   }
   trySpin() {
-    return this.phase === "fight" && this.slots.start(this.p, this.slotSound);
+    return (
+      !this.night &&
+      this.phase === "fight" &&
+      this.slots.start(this.p, this.slotSound)
+    );
   }
   get canMove() {
     return (
@@ -319,7 +327,7 @@ export class Game {
     );
   }
   get canTakePhoto() {
-    return !this.photoTaken && this.inReach(photo, 2.15);
+    return !this.night && !this.photoTaken && this.inReach(photo, 2.15);
   }
   takePhoto() {
     if (!this.canTakePhoto) return false;
@@ -335,7 +343,7 @@ export class Game {
     this.event("keep");
   }
   get canRide() {
-    return !this.canTakePhoto && this.inReach(barn, 3.25);
+    return !this.night && !this.canTakePhoto && this.inReach(barn, 3.25);
   }
   tryRide() {
     if (!this.canRide) return false;
@@ -355,7 +363,7 @@ export class Game {
         this.spray.clear();
         this.pools = [];
         this.event("gib", b.x, 3 + b.lift, b.z, b.i);
-        if (surprise) this.night!.finale(this);
+        if (surprise) this.night!.killed(this);
         else this.event("win");
       }
       return;
@@ -379,7 +387,7 @@ export class Game {
     }
     b.dead = 0.001;
     this.event("gib", b.x, 3 + b.lift, b.z, b.i);
-    this.night?.drops.push({ x: b.x, z: b.z });
+    this.night?.killed(this);
     b.act = "Idle";
     for (const v of rest) {
       v.level = 3 - rest.length;
@@ -393,9 +401,7 @@ export class Game {
   shot(preview = false) {
     if (this.drawTime < feedingTiming.draw) return false;
     const p = this.p;
-    if (this.night?.gun) return preview ? false : this.night.fire(this);
     if (!preview) {
-      if (this.night) this.night.lastGun = 0;
       p.ammo--;
       this.shotsFired++;
       p.cd = 0.31;
@@ -404,7 +410,10 @@ export class Game {
     const dx = Math.sin(p.yaw),
       dz = -Math.cos(p.yaw),
       dy = Math.tan(p.pitch);
-    let near = Math.min(wall(p, dx, dz), dy < 0 ? -(1.85 + p.y) / dy : 80),
+    let near = Math.min(
+        this.yard.wall(p, dx, dz),
+        dy < 0 ? -(1.85 + p.y) / dy : 80,
+      ),
       victim: Boss | undefined,
       weak = false;
     for (const b of this.bs) {
@@ -479,17 +488,12 @@ export class Game {
         weak = spot <= body + 0.05 && isFinite(spot);
       }
     }
-    const prop = this.night?.target(this, near);
-    if (prop) {
-      if (!preview) this.night!.break(this, prop);
-      return false;
-    }
     const far = victim && dist(p, victim) > range;
     if (preview) return far;
     const x = p.x + dx * near,
       y = 1.85 + p.y + dy * near,
       z = p.z + dz * near;
-    const charged = this.slots.power > 0;
+    const charged = !this.night && this.slots.power > 0;
     this.powerShot = charged ? { x, y, z, hit: !!victim && !far } : null;
     if (!victim && near >= 80) return;
     this.event(
@@ -499,7 +503,11 @@ export class Game {
       z,
       victim?.i,
     );
-    if (victim && !far) this.damage(victim, charged ? 20 : 10, weak);
+    if (victim && !far) {
+      const before = victim.hp;
+      this.damage(victim, charged ? 20 : 10, weak);
+      if (victim.hp < before) this.night?.absorb(this, x, y, z);
+    }
   }
   hurt(n: number, source = "ouch") {
     const p = this.p;
@@ -545,7 +553,7 @@ export class Game {
         d > 7 &&
         this.hasExit(b, act) &&
         !this.pools.length &&
-        !blocked(b, this.p)
+        !this.yard.blocked(b, this.p)
       ) {
         const length = Math.min(9, d - 3);
         for (const skew of [0, 0.38, -0.38, 0.68, -0.68]) {
@@ -553,8 +561,8 @@ export class Game {
           if (
             Math.abs(target.x) > width - 5 ||
             Math.abs(target.z) > depth - 5 ||
-            blocked(b, target, 4.7) ||
-            inside(target, 4.7)
+            this.yard.blocked(b, target, 4.7) ||
+            this.yard.inside(target, 4.7)
           )
             continue;
           if (
@@ -577,9 +585,13 @@ export class Game {
     this.event(act, b.x, b.i, b.z);
   }
   aimAcid(b: Boss) {
-    const high = blocked(b, b.aim) || b.level > 0;
+    const high = this.yard.blocked(b, b.aim) || b.level > 0;
     b.paths = [-1, 0, 1].map((k) =>
-      acidPath(b, offset(b.aim, b.face + Math.PI / 2, k * 4), high ? 14 : 6),
+      this.yard.acidPath(
+        b,
+        offset(b.aim, b.face + Math.PI / 2, k * 4),
+        high ? 14 : 6,
+      ),
     );
   }
   // Sample reachable lanes before combining a special with lingering hazards.
@@ -594,7 +606,7 @@ export class Game {
           Math.abs(q.x) > width - 0.5 ||
           q.z > depth - 0.5 ||
           q.z < 0.5 - depth ||
-          inside(q, 0.4) ||
+          this.yard.inside(q, 0.4) ||
           this.bs.some((o) => !o.dead && dist(o, q) < 3.45) ||
           this.pools.some((o) => dist(o, q) < 2.2 && dist(o, q) < dist(o, p))
         ) {
@@ -604,7 +616,8 @@ export class Game {
         if (j >= 4) {
           if (this.spray.threatens(q, j / 8.8)) continue;
           const angle = Math.atan2(q.x - b.x, q.z - b.z);
-          const behind = wall(b, Math.sin(angle), Math.cos(angle)) < dist(q, b);
+          const behind =
+            this.yard.wall(b, Math.sin(angle), Math.cos(angle)) < dist(q, b);
           const delta = Math.atan2(p.x - b.x, p.z - b.z) - angle;
           if (
             !behind &&
@@ -630,10 +643,10 @@ export class Game {
       p.reload = Math.max(0, p.reload - dt);
       if (!p.reload) {
         p.ammo = 6;
-        if (this.night) this.night.barrels = 2;
       }
     }
-    this.slots.tick(dt, p, this.slotSound, this.phase === "fight");
+    if (!this.night)
+      this.slots.tick(dt, p, this.slotSound, this.phase === "fight");
   }
   private walk(dt: number) {
     const p = this.p,
@@ -701,6 +714,10 @@ export class Game {
       if (this.keepTime >= keepDuration - 1e-8) this.phase = "explore";
       return;
     }
+    if (this.phase === "descent") {
+      this.night!.descend(this, dt);
+      return;
+    }
     if (this.phase === "ride" && this.ride) {
       const { opening } = this.ride;
       this.ride.step(dt, this.p);
@@ -717,6 +734,7 @@ export class Game {
     if (this.phase === "explore") {
       this.barnTime += dt;
       this.walk(dt);
+      this.night?.enter(this);
       return;
     }
     if (this.phase !== "fight") return;
@@ -730,18 +748,10 @@ export class Game {
     this.advanceTimers(dt);
     this.advanceCigarette(dt);
     if (!reloading) {
-      if (
-        this.night?.gun === 2
-          ? this.night.barrels < 2 &&
-            (c.reload || (!this.night.barrels && p.cd <= 0))
-          : !this.night?.gun &&
-            (c.reload || (!p.ammo && p.cd <= 0)) &&
-            p.ammo < 6
-      ) {
+      if ((c.reload || (!p.ammo && p.cd <= 0)) && p.ammo < 6) {
         p.reload = reloadTime;
         this.event("load");
-      } else if (c.fire && p.cd <= 0 && (p.ammo || this.night?.gun))
-        this.shot();
+      } else if (c.fire && p.cd <= 0 && p.ammo) this.shot();
     }
     c.reload = false;
     if (this.phase !== "fight") return;
@@ -773,7 +783,7 @@ export class Game {
                 !o.dead &&
                 o.act !== "Finish" &&
                 dist(o, p) < pullReach &&
-                !blocked(o, p) &&
+                !this.yard.blocked(o, p) &&
                 this.hasExit(o, "Roll"),
             )
             .sort((a, b) => a.rolls - b.rolls || dist(a, p) - dist(b, p))[0]
@@ -786,7 +796,7 @@ export class Game {
       (this.trio > 0 || live.length !== 3) &&
       live.every((o) => o.act === "Idle")
         ? live
-            .filter((o) => !blocked(o, p))
+            .filter((o) => !this.yard.blocked(o, p))
             .sort((a, b) => a.jumpDelay - b.jumpDelay)[0]
         : undefined;
     if (jumper)
@@ -808,7 +818,7 @@ export class Game {
         b.time >= 0 &&
         b.time < rollTime &&
         d < pullReach &&
-        wall(b, Math.sin(a), Math.cos(a)) >= d
+        this.yard.wall(b, Math.sin(a), Math.cos(a)) >= d
       ) {
         const pull = dt * (6.45 + 0.45 * b.level);
         if (d <= 4.8 + pull) {
@@ -819,7 +829,7 @@ export class Game {
         } else
           this.travel(p, -pull * Math.sin(a), -pull * Math.cos(a), 0.38, 0);
       }
-      if (d < 4.8 && b.lift < 2.1 && !blocked(b, p))
+      if (d < 4.8 && b.lift < 2.1 && !this.yard.blocked(b, p))
         this.travel(
           p,
           Math.sin(a) * (4.8 - d),
@@ -827,8 +837,8 @@ export class Game {
           0.38,
           0,
         );
-      const hidden = blocked(b, p),
-        goal = waypoint(b, p);
+      const hidden = this.yard.blocked(b, p),
+        goal = this.yard.waypoint(b, p);
       const idle = b.act === "Idle" || b.act === "Finish",
         jump = b.act === "Shockwave" || b.act === "Slam";
       const rear = b.act === "Rear blast";
@@ -876,12 +886,21 @@ export class Game {
         for (const o of live)
           if (o !== b && dist(o, b) < 7) {
             const u = Math.atan2(b.x - o.x, b.z - o.z);
-            move(b, Math.sin(u) * dt * 1.4, Math.cos(u) * dt * 1.4, 4.6);
+            move(
+              b,
+              Math.sin(u) * dt * 1.4,
+              Math.cos(u) * dt * 1.4,
+              4.6,
+              undefined,
+              undefined,
+              this.yard.inside,
+            );
           }
         if (
           !roller &&
           b.wait <= 0 &&
-          (this.t < this.nextJump || live.every((o) => blocked(o, p))) &&
+          (this.t < this.nextJump ||
+            live.every((o) => this.yard.blocked(o, p))) &&
           this.t > 4 &&
           (!hidden || b.i === 2) &&
           Math.abs(delta) < 0.72 &&
@@ -956,7 +975,7 @@ export class Game {
       let end = 1.05;
       if (prev < 0 && jump)
         this.impact = { time: this.t, distance: dist(p, b) };
-      if (prev < 0) this.night?.release(this, b);
+
       if (prev < 0) this.event("release " + b.act, b.x, b.i, b.z);
       if (b.act === "Roll") end = rollTime;
       else if (spraying(b)) {
@@ -974,7 +993,8 @@ export class Game {
             if (this.night) this.night.freeze = 1.5;
           }
       } else if (b.act === "Slam") {
-        if (t < 0.2 && dist(b, p) < 7 && !blocked(b, p)) this.hurt(17);
+        if (t < 0.2 && dist(b, p) < 7 && !this.yard.blocked(b, p))
+          this.hurt(17);
       } else if (b.act === "Acid rain") {
         end = 1.48;
         if (prev < 1.23 && t >= 1.23)
@@ -986,7 +1006,7 @@ export class Game {
       } else if (b.act === "Laser eyes") {
         end = b.level ? 1.32 : 1.7;
         for (const side of [-1, 1]) {
-          const { o, a, len } = beam(b, side),
+          const { o, a, len } = beam(b, side, this.yard.wall),
             x = p.x - o.x,
             z = p.z - o.z,
             r = x * Math.sin(a) + z * Math.cos(a);

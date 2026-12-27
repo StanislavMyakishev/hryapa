@@ -2,21 +2,11 @@
 
 [**Play on Cloudflare Pages**](https://triple-trouble-piglets.pages.dev/) · [Game concept](docs/concept.md) · [Assets and credits](src/assets/README.md) · [Testing](docs/testing.md)
 
-**Feeding time in Classic** — A friend drops you off at the farm. Press **Space** or tap **Skip** to skip the drive. The three pigs are asleep on straw by the barn. Follow the arrow inside, take the basket in your right hand and bring the apples to a pig. Your left hand is free to light a cigarette. When the pig turns around, sidestep the jet while you draw your revolver. Pause and choose **Skip Intro** to go straight to the ambush. Retrying after a defeat also starts there. Winter Edition goes straight into its usual fight.
+**New Year branch** · The public link serves main. To try this branch, follow the local instructions below. Choose **New Year** for [The Feast of Gluttony](docs/violent-night.md). The revolver is your only weapon. Deal damage within four metres of the impact to absorb blood. Each kill transforms the surviving pigs and the yard. Defeat Santa, enter the barn and follow the stairs into Hell.
 
-**After the fight** — The barn doors slide open after the third pig in Classic or after Santa in Winter Edition. When the camera returns, follow the gold arrow inside. Walk around the vehicle to find a family photo on the workbench. Take it along to see it again on the results screen. Board the motorcycle in Classic or the sleigh in Winter Edition to ride through the farm gates and finish level 1. The results show fight time, shots fired and coins collected. Each character prints with a short grunt.
+**Classic** · Start with the drive and apple errand. This edition retains the slot machine, cigarettes, photo and motorcycle. [Compare editions](docs/editions.md)
 
-**Revolver and left hand** — In both editions each shot leaves an empty chamber in the cylinder. Watch it swing out and refill on reload. Press C or tap the cigarette to light it. The player takes an initial draw, exhales and returns the cigarette to the left hand. Hold the same control to take each of three more draws. Release to exhale. The player flicks the butt away after the last one. In Winter a quick second tap throws it early, and either throw can ignite fuel.
-
-**Silent Night, Violent Night · v4.0** — Choose Winter Edition for five extra weapons, destructible presents, frozen ponds and a fourth boss outside the barn. [Winter weapons and survival guide](docs/violent-night.md)
-
-**Wounds and retro splashes · v3.9** — Bullet holes follow moving skin and stay until death. Bleeding tapers off over 8–12 seconds. Both editions use stepped droplets and pixelated stains. Press C or tap the cigarette below Pause to light up. A direct vomit or rear jet hit puts it out, even during damage immunity. You can relight after the hiss. Starting with v4.0, pressing the button again in Winter flicks a lit cigarette into the yard.
-
-**Classic and Winter Edition · v3.8** — Start on the original farm with three adaptive Jungle DnB tracks, or play in the snow with Pig Bells. Both editions share HOG SPIN and a revolver hand that changes as health falls. [Compare editions and learn how to play HOG SPIN](docs/editions.md)
-
-**Roll & Pull · v3.7** — Watch for the crouch. The pig shifts its weight, folds its legs, rolls shoulder to shoulder and rocks back onto its hooves. Aim at the moving mouth during the pull. [Watch the roll](previews/roll.mp4)
-
-**Liquid attacks · v3.6** — Dodge the three arcing bursts. The rear jet starts at full pressure, then sputters and falls short. [Mechanics and screenshots](docs/liquid-spray.md)
+## Previous releases
 
 **Christmas update · v3.5** — Santa hats, falling snow, a frosted barn and a metal version of Jingle Bells led by pig honks. [Winter rendering](src/winter.ts) slows down snowfall when reduced motion is enabled.
 
@@ -34,22 +24,21 @@ A single-player WebGL 2 shooter for desktop and landscape phones. Contains graph
 | Aim | Mouse, right drag or arrows | Drag on the right |
 | Take the apples in Classic | E near the basket | TAKE APPLES |
 | Shoot | Left click or hold | Press Fire and drag to track |
-| Switch weapon in Winter | Q or 1–6 | Tap the weapon name |
+| Skip the descent in New Year | Space | Skip |
 | Reload | R | Reload |
-| Light cigarette | C or cigarette button | Cigarette button |
-| Draw | Hold C, release to exhale | Hold the cigarette button, then release |
-| Flick early in Winter | Tap C again | Tap the cigarette again |
+| Light cigarette in Classic | C or cigarette button | Cigarette button |
+| Draw in Classic | Hold C, release to exhale | Hold the cigarette button, then release |
 | Jump | Space | Jump |
-| Spin at the machine | E | SPIN |
-| Pick up the photo | E at the workbench | TAKE PHOTO |
-| Keep the photo | E or click | Tap the photo |
-| Finish level 1 | E next to the vehicle | RIDE |
+| Spin at the machine in Classic | E | SPIN |
+| Pick up the photo in Classic | E at the workbench | TAKE PHOTO |
+| Keep the photo in Classic | E or click | Tap the photo |
+| Finish level 1 in Classic | E next to the vehicle | RIDE |
 | Pause | P or Escape | Pause button |
 | Fullscreen | Click the icon in the menu or on pause | Tap the same icon |
 
 For landscape play from the home screen, add **Triple Trouble** from your phone’s browser. On iPhone, use **Share → Add to Home Screen** in Safari and launch the game from the pig icon.
 
-Collect three coins and face the machine left of the barn doors. Jump for coins with blue arrows. Hearts restore up to 40 HP, lightning doubles damage for 10 seconds, and a mixed row pays nothing. The fight continues while the reels turn.
+In Classic, collect three coins and face the machine left of the barn doors. Jump for coins with blue arrows. Hearts restore up to 40 HP, lightning doubles damage for 10 seconds, and a mixed row pays nothing. The fight continues while the reels turn.
 
 Black blood means you are outside damage range. Move within 14 m of the boss’s center. Back away when a pig starts rolling. Use the barn against lasers and spray. Jump over the rising dirt when Nastya lands.
 

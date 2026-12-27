@@ -36,8 +36,7 @@ try {
   await page.locator("#start").tap({ timeout: 30000 });
   const scale = () => page.evaluate(() => visualViewport.scale);
   const before = await scale();
-  await page.locator("#smoke").tap();
-  await page.locator("#ember").waitFor({ state: "visible", timeout: 5000 });
+  assert(await page.locator("#smoke").isHidden());
   for (let n = 0; n < 4; n++)
     await page.locator("#fire").tap({ timeout: 20000 });
   await page.waitForFunction(

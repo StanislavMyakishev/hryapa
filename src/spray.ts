@@ -66,6 +66,7 @@ function intercept(q: Packet, p: Point, dx: number, dy: number, dz: number) {
 }
 
 export class Spray {
+  constructor(private readonly trace = wall) {}
   packets: Packet[] = [];
   contacts: Contact[] = [];
   private nextSound = 0;
@@ -143,7 +144,7 @@ export class Spray {
         height > 0 &&
         height < 2.03 + q.r &&
         Math.hypot(p.x - q.x - dx, p.z - q.z - dz) < 0.98 + q.r &&
-        wall(q, dx / d, dz / d, 90, q.r * 0.65) > d
+        this.trace(q, dx / d, dz / d, 90, q.r * 0.65) > d
       );
     });
   }
@@ -167,7 +168,7 @@ export class Spray {
       const length = Math.hypot(dx, dz);
       // Peak height stays below the lowest eave even on the longest shot.
       const building =
-        wall(q, dx / length, dz / length, 90, q.r * 0.65) / length;
+        this.trace(q, dx / length, dz / length, 90, q.r * 0.65) / length;
       const floor = dy < 0 ? (q.y - 0.045) / -dy : Infinity;
       const player = intercept(q, p, dx, dy, dz);
       const stop = Math.min(floor, building, player);

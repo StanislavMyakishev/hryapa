@@ -8,7 +8,8 @@ import { terrainWave } from "./terrain-wave";
 import { uploadInstances } from "./shapes";
 import { spraying } from "./spray";
 import { winterOutfit } from "./winter-outfit";
-import { holiday } from "./holiday";
+import { inferno } from "./new-year/inferno";
+import { stairwell, revealMouth } from "./new-year/stairs";
 import { snowfall } from "./winter";
 import { remains } from "./remains";
 import { barn, flight, width, depth } from "./yard";
@@ -73,6 +74,10 @@ const needsMSAA =
   maxSamples > 1 &&
   context.getParameter(context.SAMPLES) < maxSamples;
 const {
+  sky,
+  ground,
+  sun,
+  rim,
   rotor,
   cover,
   terrain,
@@ -239,7 +244,15 @@ function line(a: T.Vector3, b: T.Vector3, c: number, r: number, opacity = 1) {
 }
 const actors = [0, 1, 2].map((i) => pig(scene, i));
 const updateSleepMarks = sleepMarks(actors);
-const { draw: dress, sideHeads } = holiday(scene, actors);
+const { draw: dress, sideHeads } = inferno(
+  scene,
+  actors,
+  sky,
+  ground,
+  sun,
+  rim,
+);
+let stairs: ReturnType<typeof stairwell> | undefined;
 const outfits = actors.map((actor, i) => winterOutfit(actor, i, sideHeads[i]));
 let reactionView: ReturnType<typeof reactionShot> | undefined;
 let msaa: ReturnType<typeof classicMSAA> | undefined;
@@ -689,8 +702,12 @@ export function draw(
   updateViewport(dt, menu);
   if (trip?.inCar) arrival ??= arrivalView(scene);
   if (arrival) arrival.car.visible = !!trip?.inCar;
-  if (!menu && g !== lastGame) preparePhoto(snapshot);
-  if (!menu && ((trip?.inCar && trip.progress > 0.18) || g.phase === "won")) {
+  if (!menu && !g.night && g !== lastGame) preparePhoto(snapshot);
+  if (
+    !menu &&
+    !g.night &&
+    ((trip?.inCar && trip.progress > 0.18) || g.phase === "won")
+  ) {
     workshop ??= barnInterior(boards, snapshot);
     if (workshop.prepareStep(g.edition)) {
       render.shadowMap.enabled = true;
@@ -733,7 +750,8 @@ export function draw(
   dirt.visible = !menu && (snowy || marked);
   count = 0;
   earth(g, menu);
-  cabinet.update(g, menu);
+  if (snowy) cabinet.world.visible = false;
+  else cabinet.update(g, menu);
   if (!menu && g.edition === "classic") updatePigsty ??= pigsty(scene);
   updatePigsty?.(g, menu, reduced.matches);
   cover.visible = !menu;
@@ -746,7 +764,7 @@ export function draw(
   } else if (trip?.inCar && arrival) {
     arrival.position(cam, trip, reduced.matches);
   } else if (g.phase === "reveal") {
-    revealBarn(cam, g.barnTime, reduced.matches);
+    (g.night ? revealMouth : revealBarn)(cam, g.barnTime, reduced.matches);
   } else if (g.ride) {
     rideCamera(cam, g.ride, p, reduced.matches);
   } else {
@@ -761,11 +779,7 @@ export function draw(
       p.y + 1.85 - force * (Math.cos(49 * age) + 0.27 * Math.sin(93 * age)),
       p.z + sway * Math.sin(p.yaw),
     );
-    const gun = g.night?.gun ?? 0;
-    const shotAge =
-      g.night && g.night.lastGun !== gun
-        ? 2
-        : Math.max(0, [0.31, 0.47, 0.54, 0.42, 1.23, 0.86][gun] - p.cd);
+    const shotAge = Math.max(0, 0.31 - p.cd);
     const kick =
       p.cd > 0
         ? Math.exp(-shotAge * 13) * (1.35 * Math.sin(shotAge * 28) + 0.42)
@@ -785,13 +799,12 @@ export function draw(
     if (g.cigarette) smoke ??= smokingHand(cam);
     smoke?.(g, reduced.matches);
     const { arm } = weapon;
-    const flash =
-      (!gun || gun === 2) && shotAge < 0.066 ? 1 - shotAge / 0.067 : 0;
+    const flash = shotAge < 0.066 ? 1 - shotAge / 0.067 : 0;
     flare.color.setHex(g.powerShot ? 0x4eedff : 0xffac59);
     flare.intensity = reduced.matches ? 0 : flash * 1.9;
-    if (p.cd > 0 && shotAge < 0.31 && (!gun || gun === 2)) {
+    if (p.cd > 0 && shotAge < 0.31) {
       const f = arm.localToWorld(new V(0, 0.011, -0.37));
-      if (!gun && g.powerShot) chargedTrace(f, g.powerShot, shotAge, p.ammo);
+      if (g.powerShot) chargedTrace(f, g.powerShot, shotAge, p.ammo);
       if (flash > 0) {
         for (let j = 0; j < 6; j++) {
           const a = j * 2.4 + t * 63,
@@ -1095,7 +1108,7 @@ export function draw(
       }
     } else if (act === "Laser eyes") {
       for (const side of [-1, 1]) {
-        const { o, end } = beam(b, side),
+        const { o, end } = beam(b, side, g.yard.wall),
           laser = g.night && side === 1 ? 0x27fa69 : 0xff143c;
         const start = new V(o.x, 4.26, o.z),
           stop = new V(end.x, 1.67, end.z);
@@ -1116,6 +1129,17 @@ export function draw(
   }
   updateSleepMarks(feeding, cam.position, reduced.matches);
   dress(g, snowy, t, reduced.matches);
+  const blood = g.night?.absorption;
+  if (blood && !menu && !reduced.matches && g.t - blood.time < 0.27) {
+    const dest = weapon.arm.localToWorld(new V(0, 0.01, -0.32));
+    for (let i = 0; i < 8; i++) {
+      const u = clamp((g.t - blood.time) * 5 - i * 0.045, 0, 1);
+      const q = new V(blood.x, blood.y, blood.z).lerp(dest, u);
+      q.y += Math.sin(Math.PI * u) * (0.4 * Math.sin(i * 3) + 0.2);
+      q.x += Math.sin(Math.PI * u) * Math.cos(i) * 0.27;
+      obj(sphere, i % 2 ? 0xa40920 : 0xff4034, q.x, q.y, q.z, 0.042 * (1 - u));
+    }
+  }
   if (g.night && !menu && g.canMove) effectsNight(g);
   holes.count = 0;
   if (!menu && leaks.length) {
@@ -1169,13 +1193,13 @@ export function draw(
   }
   uploadInstances(drops);
   for (let i = count; i < pool.length; i++) pool[i].visible = false;
-  snow(
-    dt,
-    render.domElement.height,
-    reduced.matches,
-    g.night && !g.afterFight ? g.bs.filter((b) => b.dead).length : 0,
-  );
+  snow(dt, render.domElement.height, reduced.matches, g.night?.deaths ?? 0);
   cam.updateWorldMatrix(true, false);
+  if (g.night && g.afterFight) stairs ??= stairwell();
+  if (!menu && g.phase === "descent") {
+    stairs!.draw(render, cam, g.night!, reduced.matches);
+    return;
+  }
   const view = updateVisibility(cam);
   const resolve =
     needsMSAA && !snowy && g.phase !== "keep"
@@ -1183,20 +1207,11 @@ export function draw(
       : undefined;
   resolve?.begin(render);
   render.render(scene, cam);
-  // Leave the first menu frame alone. The extra cabinet light in combat
-  // changes the shader variant for the whole farm in Winter.
-  if (menu && g.night && winterMenuFrames < 3) {
-    winterMenuFrames++;
-    if (winterMenuFrames === 2) render.compile(foreground, cam);
-    if (winterMenuFrames === 3) {
-      cabinet.world.visible = true;
-      try {
-        render.compile(scene, cam);
-      } finally {
-        cabinet.world.visible = false;
-      }
-    }
+  if (g.night && g.afterFight) {
+    stairs!.portal(render, cam);
+    return;
   }
+  if (menu && winterMenuFrames++ === 1) render.compile(foreground, cam);
   const pastBarn = g.ride && g.ride.distance > barn.h + 0.5;
   if (
     (g.afterFight && !pastBarn) ||
@@ -1230,12 +1245,10 @@ export function draw(
     render.autoClear = true;
   }
 }
-const paintedFX = new WeakSet<object>();
+
 const trail = new Map<number, { x: number; z: number; side: number }>();
 function effectsNight(g: Game) {
-  const n = g.night!,
-    p = g.p,
-    t = g.t;
+  const p = g.p;
   for (const [i, a] of [p, ...g.bs].entries()) {
     if ("dead" in a ? a.dead || a.lift : a.y) continue;
     const q = trail.get(i);
@@ -1267,102 +1280,6 @@ function effectsNight(g: Game) {
       if (i) paint.fillRect(k * 16, 33, 6, 9);
       paint.restore();
       dirty = marked = true;
-    }
-  }
-  // Keep leaving footprints on the walk to the barn. The combat clock
-  // has stopped, so projectiles, tethers and pickups would hang in midair.
-  if (g.afterFight) return;
-  for (const o of n.props)
-    if (o.fire > 0) {
-      for (let j = 0; j < 7; j++) {
-        const u = (t * 2 + j * 0.37) % 1;
-        obj(
-          sphere,
-          o.kind === "wire" ? 0x76ebff : j % 2 ? 0xff4800 : 0xffb528,
-          o.x + Math.sin(j * 7) * o.r,
-          u * 1.7 + 0.3,
-          o.z + Math.cos(j * 7) * o.r,
-          0.45 * (1 - u),
-          0.83,
-        ).scale.y *= 2.6;
-      }
-    }
-  for (const d of n.drops) {
-    obj(sphere, 0xc93232, d.x, 0.48 + 0.11 * Math.sin(t * 5), d.z, 0.48);
-    obj(ring, 0xffcb45, d.x, 0.08, d.z, 0.84);
-  }
-  const from = g.bs[n.caster];
-  const mouth = new V(
-    from.x + 3 * Math.sin(from.face),
-    from.lift + 2.8,
-    from.z + 3 * Math.cos(from.face),
-  );
-  function rope(to: T.Vector3) {
-    let last = mouth;
-    for (let j = 1; j <= 12; j++) {
-      const v = mouth.clone().lerp(to, j / 12);
-      v.y += Math.sin((j * Math.PI) / 12) * (0.24 * Math.cos(t * 7) - 0.65);
-      line(last, v, j % 2 ? 0x850916 : 0xcd5351, 0.15);
-      last = v;
-    }
-  }
-  if (n.pull > 0) rope(new V(p.x, p.y + 1.23, p.z));
-  if (n.wind > 0 && n.turn % 3 === 2)
-    obj(ring, 0xff7744, from.x, 0.08, from.z, 9, 0.63);
-  for (const s of n.shots) {
-    if (s.kind === "gift" || s.kind === "ember") continue;
-    if (s.kind === "guts") rope(new V(s.x, s.y, s.z));
-    const ice = s.kind === "ice" || s.kind === "snow";
-    const m = obj(
-      sphere,
-      ice
-        ? 0xccdeec
-        : s.kind === "turkey"
-          ? 0x9a6047
-          : s.kind === "shard"
-            ? 0xffdf8f
-            : 0xbd1928,
-      s.x,
-      s.y,
-      s.z,
-      s.kind === "ice" ? 1.03 : s.kind === "shard" ? 0.11 : 0.48,
-    );
-    m.rotation.set(t * 9, 0, t * 6);
-    m.scale.y *= 1.24;
-    if (s.kind === "turkey")
-      for (const k of [-1, 1])
-        obj(
-          sphere,
-          0xe8c5a1,
-          s.x + 0.36 * k,
-          s.y + 0.33 * Math.sin(t * 9),
-          s.z + 0.42 * Math.cos(t * 9),
-          0.17,
-        );
-    if (s.kind === "hail") obj(circle, 0x951922, s.x, 0.056, s.z, 0.86, 0.54);
-  }
-  for (const f of n.fx) {
-    const u = f.age / 0.65;
-    if (!paintedFX.has(f)) {
-      paintedFX.add(f);
-      stain(f.x, f.z, f.color === 0xeee7d3 ? "#dceae9" : "#730714be", 14);
-    }
-    for (let j = 0; j < 10; j++) {
-      const r = u * f.r * 0.72,
-        a = j * 2.4;
-      const h = 0.14 + u * (1 - u) * (4 + j);
-      obj(
-        sphere,
-        f.color === 0xeee7d3 && j % 3 === 0
-          ? 0x930b0d
-          : j % 4
-            ? f.color
-            : 0xffcf98,
-        f.x + r * Math.sin(a),
-        h,
-        f.z + r * Math.cos(a),
-        (0.15 + 0.04 * j) * (1 - u),
-      ).scale.y *= 1.4;
     }
   }
 }

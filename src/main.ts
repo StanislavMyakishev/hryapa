@@ -1,6 +1,6 @@
+import "./new-year/style.css";
 import "./style.css";
 import { Reaction } from "./reaction";
-import { guns } from "./night";
 import { splodge } from "./pixels";
 import { drawSmoke } from "./smoke";
 import {
@@ -109,6 +109,7 @@ function message(s: string) {
   notice = g.t + 1.45;
 }
 function event(name: string, x = 0, y = 0, z = 0, id = -1) {
+  if (name === "descend") clear();
   if (name === "farm") {
     clear();
     return;
@@ -119,14 +120,8 @@ function event(name: string, x = 0, y = 0, z = 0, id = -1) {
       const b = g.bs[1];
       burst(b.x, 3, b.z, "gib", g.p);
     }
-    if (name === "equip") message(guns[g.night.gun]);
     if (
       [
-        "Timber!",
-        "AMMO + MEAT",
-        "+25 HP",
-        "+4 MEAT",
-        "Collect meat from kills",
         "HO… HO… HONK!",
         "SANTA HRYAPA",
         "Hiccups",
@@ -220,8 +215,10 @@ function mode(s: Screen) {
     ? "Left pad to move · Drag right to aim · Hold FIRE and drag to shoot"
     : "WASD to move · Mouse or arrows to aim · Hold left click to fire<br>Space to jump · R to reload · Esc to pause · F for FPS";
   const cigarette = touch ? "the cigarette button" : "C";
-  const help = `<p>${guide} · ${touch ? "Tap" : "Press"} ${cigarette} to light up. Hold for each of three draws. Release to exhale.</p>
-    ${edition === "winter" ? "<p><strong>VIOLENT NIGHT</strong> · Q / 1–6 or tap the weapon to switch. Collect meat after kills. Shoot presents, tanks and the tree trunk. Tap C or the cigarette again to flick it into fuel early. Watch the barn after the third kill.</p>" : ""}
+  const help =
+    edition === "winter"
+      ? `<p>${guide}</p><p>THE FEAST · Shoot gold targets within 14 m. Draw blood within 4 m to heal. Jump the shockwave and dodge the rolling pigs.</p><p>Finish the red target. Defeat Santa and enter the barn.</p>`
+      : `<p>${guide} · ${touch ? "Tap" : "Press"} ${cigarette} to light up. Hold for each of three draws. Release to exhale.</p>
     <p><strong>Break the gold spots</strong> within ${range} m for extra damage. Hit the final red target to win.</p>
     <p>Back away from rolls, jump waves and dodge rear blasts. The barn blocks lasers and spray. Acid can clear its roof.</p>
     <p><strong>HOG SPIN</strong> · Collect ${slotRules.cost} coins. Jump for raised coins. Follow the arrow to the machine left of the barn doors.
@@ -234,9 +231,15 @@ function mode(s: Screen) {
     : "WASD to walk · Mouse or arrows to look";
   const info = $("info");
   if (s === "complete") {
-    typing = printStats(info, g.t, g.shotsFired, g.slots.collected, (index) => {
-      if (!mute) printGrunt(index);
-    });
+    typing = printStats(
+      info,
+      g.t,
+      g.shotsFired,
+      g.night ? undefined : g.slots.collected,
+      (index) => {
+        if (!mute) printGrunt(index);
+      },
+    );
     if (g.photoTaken) {
       const photo = $("snapshot").cloneNode() as HTMLImageElement;
       photo.removeAttribute("id");
@@ -247,12 +250,14 @@ function mode(s: Screen) {
     info.innerHTML = `<p>${walk}</p><p>Follow the arrow to the barn. ${pickup} by the crate, then carry the basket to the sleeping pigs.</p>`;
   } else if (g.afterFight) {
     const action = touch ? "Tap RIDE" : "Press E";
-    info.innerHTML = g.ride
-      ? score
-      : score +
-        `<p>${walk}</p><p>${action} near the ${edition === "winter" ? "sleigh" : "motorcycle"} to leave the farm.</p>`;
+    info.innerHTML = g.night
+      ? score + "<p>Enter the barn to descend.</p>"
+      : g.ride
+        ? score
+        : score +
+          `<p>${walk}</p><p>${action} near the ${edition === "winter" ? "sleigh" : "motorcycle"} to leave the farm.</p>`;
   } else info.innerHTML = s === "lost" ? score : help;
-  const editionTitle = edition === "winter" ? "WINTER EDITION" : "CLASSIC";
+  const editionTitle = edition === "winter" ? "NEW YEAR" : "CLASSIC";
   $("ok").textContent =
     s === "pause"
       ? "RESUME"
@@ -315,14 +320,6 @@ for (const [id, next] of [
   button.onfocus = () => setEdition(next);
   button.onpointerleave = button.onblur = () => setEdition(edition);
 }
-$("arsenal").onpointerdown = (e) => {
-  e.preventDefault();
-  e.stopPropagation();
-  if (state === "play") g.night?.cycle(g);
-};
-$("arsenal").onclick = (e) => {
-  if (!e.detail && state === "play") g.night?.cycle(g);
-};
 $("smoke").onpointerdown = (e) => {
   if (e.button !== 0 || state !== "play" || reaction.active) return;
   e.preventDefault();
@@ -361,7 +358,8 @@ $("skip-trip").onpointerdown = (e) => {
   if (state !== "play" || e.button !== 0) return;
   e.preventDefault();
   e.stopPropagation();
-  g.feeding?.arrival?.skip();
+  if (g.phase === "descent") g.phase = "complete";
+  else g.feeding?.arrival?.skip();
 };
 $("sound").onclick = () => {
   mute = !mute;
@@ -401,6 +399,10 @@ document.onkeydown = (e) => {
   }
   if (state !== "play") return;
   e.preventDefault();
+  if (g.phase === "descent" && e.code === "Space" && !e.repeat) {
+    g.phase = "complete";
+    return;
+  }
   if (g.feeding?.arrival) {
     if (!e.repeat && e.code === "Space") g.feeding.arrival.skip();
     return;
@@ -427,9 +429,6 @@ document.onkeydown = (e) => {
   if (!g.canMove) return;
   if (!e.repeat && e.code === "Space") g.input.jump = true;
   if (e.code === "KeyR") g.input.reload = true;
-  if (!e.repeat && e.code === "KeyQ") g.night?.cycle(g);
-  if (!e.repeat && /^Digit[1-6]$/.test(e.code))
-    g.night?.cycle(g, Number(e.code.at(-1)) - 1);
   if (!e.repeat && e.code === "KeyC") g.smoke();
 };
 document.onkeyup = (e) => keys.delete(e.code);

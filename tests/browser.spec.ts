@@ -117,12 +117,10 @@ for (const touch of [false, true])
       await expect(screenNote).toHaveJSProperty("hidden", true, {
         timeout: 1000,
       });
-      await expect(page.locator("#info")).toContainText("Break the gold spots");
+      await expect(page.locator("#info")).toContainText("Shoot gold targets");
       await expect(page.locator("#info")).toContainText("14 m");
-      await expect(page.locator("#info")).toContainText("VIOLENT NIGHT");
-      await expect(page.locator("#info")).toContainText(
-        touch ? "tap SPIN" : "press E",
-      );
+      await expect(page.locator("#info")).toContainText("THE FEAST");
+      await expect(page.locator("#info")).not.toContainText("SPIN");
       const arsenal = page.locator("#arsenal");
       const expectFight = async (edition: "winter" | "classic") => {
         await expect(page.locator("#pause kbd")).toBeVisible({
@@ -141,13 +139,12 @@ for (const touch of [false, true])
           "data-phase",
           "fight",
         );
-        await expect(page.locator("#leftAlive:visible")).toHaveText("PIGS 3");
-        if (edition === "winter") {
-          await expect(arsenal).toBeVisible();
-          await expect(arsenal).toContainText("REVOLVER");
-        } else await expect(arsenal).toBeHidden();
-        await expect(page.locator("#ember")).toBeVisible({
-          visible: edition === "winter",
+        await expect(arsenal).toBeHidden();
+        await expect(page.locator("#wallet")).toBeVisible({
+          visible: edition === "classic",
+        });
+        await expect(page.locator("#smoke")).toBeVisible({
+          visible: edition === "classic",
         });
       };
       const client = touch ? await page.context().newCDPSession(page) : null;
@@ -214,13 +211,10 @@ for (const touch of [false, true])
       };
       await page.locator("#ok").click();
       await expectFight("winter");
-      await checkCigarette("winter");
+      await page.keyboard.press("KeyC");
+      await page.keyboard.press("Digit2");
+      await expect(smoke).toBeHidden();
       await expect(fullscreen).toBeHidden();
-      if (touch) await arsenal.tap();
-      else await page.keyboard.press("2");
-      await expect(arsenal).toContainText("CANDY");
-      await page.keyboard.press("1");
-      await expect(arsenal).toContainText("REVOLVER");
       await expect(page.locator("#fps-now")).toHaveText(/^\d+$/);
       await page.keyboard.press("f");
       await expect(counter).toBeHidden();
@@ -269,7 +263,7 @@ for (const touch of [false, true])
       await page.keyboard.press("KeyP");
       await page.locator("#back").click();
       await expect(
-        page.getByRole("button", { name: "Winter Edition" }),
+        page.getByRole("button", { name: "New Year" }),
       ).toBeVisible();
       const classic = page.getByRole("button", { name: "Classic" });
       if (touch) await classic.tap();
@@ -311,7 +305,7 @@ for (const touch of [false, true])
       await checkCigarette("classic", advance);
       await page.keyboard.press("KeyP");
       await expect(page.locator("h2")).toHaveText("PAUSED");
-      await expect(page.locator("#info")).not.toContainText("VIOLENT NIGHT");
+      await expect(page.locator("#info")).not.toContainText("THE FEAST");
       await page.locator("#back").click();
       await expect(classic).toBeVisible();
       await expect(subtitle).toBeHidden();

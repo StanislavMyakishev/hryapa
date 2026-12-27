@@ -53,9 +53,11 @@ try {
     b.face = 0;
     b.wait = 99;
     advance(1);
-    g.smoke();
+    g.damage(g.bs[0], 500);
+    // Let the survivor transform before comparing the wound to the impact point.
+    advance(8);
     window.impact = mark(1, 0, 3, -1, false);
-    advance(3);
+    advance(1);
   });
   const pos = () =>
     p.evaluate(() => Array.from(holes.instanceMatrix.array.slice(12, 15)));
@@ -82,7 +84,7 @@ try {
     b.wait = 99;
     advance(9);
   });
-  await p.screenshot({ path: "/tmp/smoke39.png" });
+  await p.screenshot({ path: "/tmp/ny-wound.png" });
   await p.evaluate(() => {
     paintFrame(g, false, 12);
     paintFrame(g, false, 0.016);

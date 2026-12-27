@@ -1,32 +1,15 @@
-# Silent Night, Violent Night
+# New Year · The Feast of Gluttony
 
-Choose **Winter Edition**. Classic keeps its three bosses and revolver. The barn opens once you defeat the final boss. The hanging hooks, lights and loudspeaker are outside, and the slot machine remains available.
+Choose **New Year** to start in the yard. You have a six-shot revolver. Hold fire to keep shooting. Reload with R or the reload button, or let the empty cylinder reload automatically. Aim for gold weak spots within 14 m of the boss center. Hit the final exposed red target to finish the last survivor.
 
-## Choose a weapon
+A damaging shot within four metres of the hit restores two health, up to 100. Get close after a landing, fire and withdraw before the next charge. Blood on the ground and old wounds give no healing. Blood absorption replaces coins, gifts and the slot machine in this edition.
 
-Press Q, use a number key, or tap the weapon name below the cigarette. Fire and aim with the normal controls. Switch between shots or wait for the current reload.
+Every pig death changes the sky, snow and survivors. After the third death, listen for Santa in the blackout. The three heads share one health bar. Defeat Santa to open the barn and stop the combat clock.
 
-| Key | Weapon | How to use it |
-| --- | --- | --- |
-| 1 | Revolver | Break weak points and finish the red target. The game switches back to it for that shot. |
-| 2 | Candy crowbar | Swing within 6.5 m. No ammo needed. |
-| 3 | Nutcracker | Two barrels. Close to under 8 m for the strongest shot. Reload with R or the reload button. |
-| 4 | Meat launcher | Pick up the red chunks marked by gold rings at dead pigs or smashed snowmen. |
-| 5 | Holy grenade | Lob the ornament into a crowd. Its fragments spread after impact. |
-| 6 | Frozen turkey | Hit a pig directly to knock it back. |
+Walk through the open doors to start the nine-second descent. Press Space or tap Skip to go to results. Play Again returns to the frozen yard.
 
-## Use the yard
+## Implementation boundary
 
-- Shoot wrapped presents from a safe distance. They give health or ammunition, or explode. Red propane tanks can hurt both sides.
-- Cut the tree down by shooting its trunk. It falls toward the center of the farm. Lure a rolling pig to the grinder east of the barn.
-- Ice carries momentum after you stop. Pigs slide too.
-- Face a dark gasoline slick from about five meters away. Press C or tap the cigarette to light up. Once the left hand takes it, hold for a draw and release to exhale. A quick tap throws it early. The automatic throw after three draws also ignites fuel on landing.
-- Avoid the loose light strings when wet. Stas can ignite decorations with his lasers. The storm thickens with each kill.
+The existing winter edition key routes to [the encounter](../src/new-year/encounter.ts), [the art and mutations](../src/new-year/inferno.ts) and [the stairwell](../src/new-year/stairs.ts). The simulation owns the death count and recovery. The renderer reads the progression even when Santa reuses a dead pig's slot. The two yard profiles are independent. Cabinet cover, coins, smoking, the photo and motorcycle remain in Classic.
 
-## Survive the finale
-
-Nastya's wave slows you and sends snow toward you. Dilyara throws exploding parcels alongside the acid. Dodge the frozen projectile in the rear jet and move off the red impact marks after a high jump.
-
-Sidestep the gut lasso and leave the marked circle when a pig swells. Hiccups can send out a short burst of eggnog between attacks.
-
-After the third kill, the lights go out. Listen for the bell and Santa’s laugh, then watch the yard in front of the barn. The three-headed boss has 320 HP and uses all three special attacks. Finish the red target again to open the barn. Step inside and board the sleigh to leave the farm.
+Use the New Year branch for review. The live Pages URL serves main. Merging this branch into main will trigger the production workflow.

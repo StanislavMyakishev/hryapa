@@ -322,6 +322,24 @@ export function sound(
       src.onended = () => active.delete(src);
       src.start(now, offset, duration);
     }
+    if (type === "absorb" || type === "feast") {
+      const feast = type === "feast";
+      for (let j = 0; j < (feast ? 6 : 1); j++) {
+        cue(noise, j * 0.47, 0.19, 0.23, 380, 2300);
+        cue(null, j * 0.47 + 0.05, 0.16, 0.17, 160, 52);
+      }
+      if (feast) squeal(0.7, 0.57, 1.7, 0.19);
+      return;
+    }
+    if (type === "descend") {
+      cue(noise, 0, 2, 0.22, 480, 80);
+      return;
+    }
+    if (type === "stair") {
+      cue(null, 0, 0.24, 0.25, 92, 32);
+      cue(noise, 0, 0.16, 0.12, 1200, 200);
+      return;
+    }
     if (type === "crunch") {
       sample(10.24, 0.63, 0.35, 0.92 + Math.random() * 0.2);
       return;

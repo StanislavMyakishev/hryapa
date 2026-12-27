@@ -6,7 +6,7 @@ export function printStats(
   panel: HTMLElement,
   seconds: number,
   shots: number,
-  coins: number,
+  coins: number | undefined,
   grunt: (index: number) => void,
 ) {
   const stats = document.createElement("dl");
@@ -18,7 +18,7 @@ export function printStats(
   for (const [label, value] of [
     ["TIME", digits(seconds / 60) + ":" + digits(seconds % 60)],
     ["SHOTS FIRED", String(shots)],
-    ["COINS COLLECTED", String(coins)],
+    ...(coins === undefined ? [] : [["COINS COLLECTED", String(coins)]]),
   ]) {
     const row = document.createElement("div");
     const name = document.createElement("dt");

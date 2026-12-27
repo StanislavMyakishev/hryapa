@@ -1,4 +1,4 @@
-# Classic and Winter Edition
+# Classic and New Year
 
 A new game in **Classic** starts in the back seat of a friend's car. Watch the trees go by as your friend asks about the pigs. The conversation appears in English subtitles only. When the car door slams, the view fades in on the farm. Press **Space** or tap **Skip** on your phone to go straight to the feeding task.
 
@@ -6,15 +6,15 @@ Three pigs sleep together on a single bed of straw to the left of the barn. Walk
 
 Bring the apples back to the pigs. Face one as you approach. When it turns around, sidestep the jet. Your character draws the revolver automatically. The clock on the results screen starts when the fight begins.
 
-Choose **Skip Intro** from the pause menu to skip both the drive and the feeding task and go straight to the first jet. Retrying after a defeat also starts there. **Winter Edition** starts in combat. To change editions, pause and select **Main Menu**.
+Choose **Skip Intro** from the pause menu to skip both the drive and the feeding task and go straight to the first jet. Retrying after a defeat also starts there. **New Year** starts in combat. To change editions, pause and select **Main Menu**.
 
-| Feature | Classic | Winter Edition |
+| Feature | Classic | New Year |
 | --- | --- | --- |
 | Farm | Worn clay tracks, meadow grass, scattered maize plots, autumn trees and shrubs, fair lights and a changing sky | Snow on the ground, roof, trees and fence, a cold sky and falling snow |
-| Bosses | Original hairstyles | Fitted capes, a halo, a Santa hat and beard, and antlers with a bow |
+| Bosses | Original hairstyles | Fitted capes, angel, Santa and reindeer accessories with progressive mutations |
 | Combat music | Remixes of “Hryuk-breyk”, “Svinodab” and “Hlev na reyve” from Hryapa-2 | Four adaptive arrangements of “Pig Bells”, including a separate Santa fight |
-| Boss death | A brief reaction shot with an indignant snort. The survivors react together, then alone. The last hit goes straight to the explosion. | The original squeal |
-| Leaving the farm | Motorcycle with a working speedometer and engine sounds | Sleigh with lanterns and jingling bells |
+| Boss death | The music and effects briefly fade down for a Russian voice line (“Hryapa, NOOOO!” in English) | The original squeal |
+| Leaving the farm | Motorcycle with a working speedometer and engine sounds | Enter the barn to descend into Hell |
 
 Classic starts in sunshine. While the pigs wake and the barn doors close, the sky clouds over and fog rolls across the farm. Combat keeps the same light and fog regardless of health, deaths or elapsed time. The clock, hazards and controls wait during each 1.5-second reaction. Skipping the introduction or retrying starts directly in the fog. Only after victory does the light fade to moonlight for the ride home.
 
@@ -27,11 +27,11 @@ Press **F** or use **FPS** in the main menu or pause menu to toggle the frame co
 
 In Classic, you hear quiet music and snoring while the pigs sleep. Combat music starts when they wake up. The game shuffles the three tracks and avoids playing the same track twice in a row, even across shuffles. After the first kill the drums and bass get heavier. The last pig brings in the full arrangement. Each transition starts on a beat and takes three beats, keeping the pig grunts in time. The third kill fades the music over four beats. In both editions, pausing the game also pauses the audio.
 
-In Winter, bells and guitar carry the melody while the pigs grunt on the beat. The first kill adds low strings and brass. With one pig left the melody turns minor. The blackout plays Santa’s entrance once, then the organ and choir join the band for his fight. The victory chord plays only after you defeat Santa.
+In New Year, bells and guitar carry the melody while the pigs grunt on the beat. The first kill adds low strings and brass. With one pig left the melody turns minor. The blackout plays Santa’s entrance once, then the organ and choir join the band for his fight. The victory chord plays only after you defeat Santa.
 
 Use the fullscreen icon in the main menu or on the pause screen. The game has no fullscreen shortcut. If Safari on your iPhone blocks fullscreen, choose **Share → Add to Home Screen** and open **Triple Trouble** from the pig snout icon.
 
-## How to use HOG SPIN
+## How to use HOG SPIN in Classic
 
 1. Collect three of the seven coins. Jump to reach the three marked with blue arrows. Coins return after 22–30 seconds if you move away from the pickup spot.
 2. Follow the gold arrow to **HOG SPIN**, just left of the barn doors. Stand in front of the machine, face the reels and press **E** or tap **SPIN** on your phone. The fight continues while the reels turn. You can run away and check the result in the corner of the screen.
@@ -43,13 +43,15 @@ The last hit stops the clock. Any spin, healing animation or reload in progress 
 
 ## After the fight
 
-Defeat all three pigs in Classic. In Winter Edition, the third kill brings out [Santa](violent-night.md), the fourth boss. Once you win, the camera shows the barn doors opening and then returns to your view. Follow the gold arrow inside. Under the lamp you'll find a motorcycle in Classic or a sleigh in Winter Edition.
+In [New Year](violent-night.md), defeat Santa and walk into the barn. The descent leads to your time and shot count.
+
+In Classic, defeat all three pigs and follow the arrow into the barn. A motorcycle waits under the lamp.
 
 There's a family photo on the workbench behind the vehicle. Walk up to it and press **E** or tap **TAKE PHOTO**. To keep it, press **E** again, choose **KEEP PHOTO** or tap the photo itself. Your character wipes away a tear, looks down and slips the photo into his breast pocket. Control returns automatically. The photo appears on the results screen.
 
 You can leave without the photo. Walk up to the vehicle and press **E** or tap **RIDE**. Your character climbs aboard, rides out of the barn and heads through the opening gates on the road into the woods.
 
-The **LEVEL 1 STATS** screen types out your fight time, shots fired and total coins collected, including any you spent on HOG SPIN. A short grunt accompanies each character. In Winter Edition, the shot count includes the revolver, shotgun and meat launcher. Choose **Play Again** to replay the level or return to the main menu.
+The **LEVEL 1 STATS** screen types out your fight time, shots fired and total coins collected, including any you spent on HOG SPIN. A short grunt accompanies each character. Choose **Play Again** to replay the level or return to the main menu.
 
 ## Differences before the merge
 
