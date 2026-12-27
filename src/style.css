@@ -301,9 +301,11 @@ small {
     right: max(2.4vw, env(safe-area-inset-right));
     top: calc(max(3.3vh, env(safe-area-inset-top)) + 54px);
   }
-  [data-state="play"][data-edition="winter"] #fps {
-    top: calc(max(3.3vh, env(safe-area-inset-top)) + 98px);
-  }
+}
+/* Leave the entire weapon button clear when the quality row is visible. */
+[data-state="play"] #hud:has(#arsenal:not([hidden])) ~ #fps {
+  right: max(2.4vw, env(safe-area-inset-right));
+  top: calc(max(3.3vh, env(safe-area-inset-top)) + 101px);
 }
 #screen-note {
   position: absolute;

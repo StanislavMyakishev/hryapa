@@ -231,6 +231,10 @@ for (const touch of [false, true])
       await expect(arsenal).toContainText("REVOLVER");
       await expect(page.locator("#fps-now")).toHaveText(/^\d+$/);
       await expectQuality();
+      const weaponBox = (await arsenal.boundingBox())!;
+      expect((await counter.boundingBox())!.y).toBeGreaterThan(
+        weaponBox.y + weaponBox.height,
+      );
       await page.keyboard.press("f");
       await expect(counter).toBeHidden();
       expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(
