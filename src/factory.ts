@@ -8,27 +8,28 @@ const laneX = (n: number) => (n - 1.5) * 1.75;
 // Times follow the source track so playback speed and pause stay in sync.
 const chart: number[] = [],
   beats: number[] = [];
+// Two choruses around a verse. Each character spans an eighth note.
 const phrases = [
-  "11232101",
-  "23210123",
-  "21012321",
-  "01232101",
-  "23210123",
-  "21010123",
-  "21232101",
-  "01232101",
+  "1-1-2-3-2-1-0---",
+  "1-1-2-3-2-1-0-1-",
+  "2-2-3-2-1-0-1-2-",
+  "1-1-2-3-2-1-0---",
+  "0-1-2-3-2-1-0-1-",
+  "2-3-2-101-2-3-2-",
+  "1-0-1-232-1-0-1-",
+  "2-3-2-1-0-1-2---",
+  "1-1-232-1-0-1-2-",
+  "1-1-232-1-0-101-",
+  "2-2-321-0-1-232-",
+  "1-1-232-1-0-1---",
 ];
-for (let bar = 0; bar < 32; bar++) {
-  const pattern = phrases[bar % phrases.length];
-  const count = bar < 8 ? 2 : bar < 20 ? 3 : 4;
-  for (let note = 0; note < count; note++) {
-    const index = note === 1 && count === 2 ? 2 : note;
-    beats.push(2.07 + bar * 2 + index * 0.5);
-    chart.push(Number(pattern[(bar % 2) * 4 + index]));
+phrases.forEach((phrase, section) => {
+  for (const [i, lane] of [...phrase].entries()) {
+    if (lane === "-") continue;
+    beats.push(((4 + section * 8 + i / 2) * 60) / 76);
+    chart.push(Number(lane));
   }
-}
-chart.push(1);
-beats.push(66.07);
+});
 function build() {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(42, 16 / 9, 0.05, 60);
@@ -306,7 +307,7 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
     markIndex = 0,
     paintedUntil = 0,
     paintLane = -1;
-  const tolerance = 0.19;
+  const tolerance = 0.18;
   function expire(t: number) {
     while (next < chart.length && t > beats[next] + tolerance) {
       feedback = t;
@@ -432,7 +433,7 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
     prize.hidden = true;
     music.currentTime = 0;
     music.muted = muted();
-    music.playbackRate = 1.12;
+    music.playbackRate = 1.16;
     if (!music.muted) effect.prepare();
     held = false;
     until = paintedUntil = 0;
