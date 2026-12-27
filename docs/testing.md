@@ -73,3 +73,5 @@ For a deployed site, use the [production checks](../README.md#deploy). Setting `
 - [ ] Play several rounds on a phone to look for heat, frame drops, audio stacking and debris left after restart.
 
 Emulated browser tests do not establish physical-device performance. The source of the gameplay goals and the separate reference checklist are in [the concept brief](concept.md).
+
+The controls group runs `tests/factory.mjs` to check Level 5 entry, pause, touch, Escape and return to the menu in Chromium. Use arrows or tap lanes 1 to 4. Press Space on the beat to fill a pie. Touch selects the lane and pours in one tap. Hold between beats to leave a moving cream stripe.
