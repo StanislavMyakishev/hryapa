@@ -30,7 +30,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node --test scripts/ci-reuse.test.mjs
+      - run: node --test scripts/ci-reuse.test.mjs scripts/rollback.test.mjs
       - run: npm run build
       - run: npm test
       - name: Plan browser suites
@@ -144,7 +144,14 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    concurrency: cloudflare-pages-production
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      release: ${{ steps.publish.outputs.release }}
+    concurrency:
+      group: cloudflare-pages-production
+      queue: max
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -165,6 +172,7 @@ jobs:
             echo "::notice::Skipping superseded build. main is now at $latest."
           fi
       - name: Publish site after build and fast tests
+        id: publish
         if: steps.head.outputs.current == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -172,6 +180,55 @@ jobs:
         run: |
           : "${CLOUDFLARE_API_TOKEN:?Set the CLOUDFLARE_API_TOKEN Actions secret}"
           : "${CLOUDFLARE_ACCOUNT_ID:?Set the CLOUDFLARE_ACCOUNT_ID Actions secret}"
+          release="pages-run-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           "$RUNNER_TEMP/cli/node_modules/.bin/wrangler" pages deploy dist \
-            --project-name=triple-trouble-piglets --branch=main --commit-hash="$GITHUB_SHA"
+            --project-name=triple-trouble-piglets --branch=main --commit-hash="$GITHUB_SHA" --commit-message="$release"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
           echo "[Play the game](https://triple-trouble-piglets.pages.dev/)" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@v4
+        if: steps.publish.outputs.release
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+          path: automation
+      - name: Check rollback target without changing production
+        if: steps.publish.outputs.release
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.publish.outputs.release }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node automation/scripts/rollback.mjs check
+
+  rollback:
+    needs: [deploy, browser]
+    if: >-
+      ${{ !cancelled() && github.event_name != 'pull_request' &&
+          github.ref == 'refs/heads/main' && needs.deploy.outputs.release != '' &&
+          needs.browser.result == 'failure' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: cloudflare-pages-production
+      queue: max
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore the last verified production deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.deploy.outputs.release }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/rollback.mjs restore | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
