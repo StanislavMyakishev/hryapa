@@ -74,9 +74,17 @@ for (const touch of [false, true])
       const toggle = () => (touch ? fullscreen.tap() : fullscreen.click());
       const counter = page.locator("#fps");
       const fpsButton = page.locator("#fps-toggle");
+      const quality = page.locator("#fps-quality");
+      const expectQuality = async () => {
+        await expect(quality).toBeVisible({ timeout: 15000 });
+        await expect(quality).toHaveText(
+          /^AUTO ([45] · 100|3 · 90|2 · 80|1 · 70)%$/,
+        );
+      };
       await expect(counter).toBeHidden();
       await page.keyboard.press("f");
       await expect(counter).toBeVisible();
+      await expect(quality).toBeHidden();
       await expect(fpsButton).toHaveAttribute("aria-pressed", "true");
       await expect(fullscreen).toHaveAttribute("aria-pressed", "false");
       await toggle();
@@ -222,7 +230,7 @@ for (const touch of [false, true])
       await page.keyboard.press("1");
       await expect(arsenal).toContainText("REVOLVER");
       await expect(page.locator("#fps-now")).toHaveText(/^\d+$/);
-      await expect(page.locator("#fps-quality")).toBeHidden();
+      await expectQuality();
       await page.keyboard.press("f");
       await expect(counter).toBeHidden();
       expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(
@@ -277,9 +285,7 @@ for (const touch of [false, true])
       else await classic.click();
       await expect(page.locator("#arrival")).toBeVisible();
       await page.keyboard.press("f");
-      const quality = page.locator("#fps-quality");
-      await expect(quality).toBeVisible({ timeout: 15000 });
-      await expect(quality).toHaveText(/^AUTO [1-5] · (70|80|90|100)%$/);
+      await expectQuality();
       await page.keyboard.press("f");
       await expect(smoke).toBeHidden();
       if (touch) await page.locator("#skip-trip").tap();

@@ -22,6 +22,7 @@ import {
   Matrix4,
   MeshBasicMaterial,
   PlaneGeometry,
+  Points,
   Vector2,
   Vector3,
   Vector4,
@@ -35,6 +36,7 @@ import { headDetail, skull } from "../src/retro";
 import { Graphics, rasterSize, worldSamples } from "../src/graphics";
 import { terrainWave } from "../src/terrain-wave";
 import { FrameRate } from "../src/fps";
+import { snowfall } from "../src/winter";
 
 test("FPS uses real intervals, including long frames and fast displays", () => {
   const rate = new FrameRate();
@@ -69,7 +71,6 @@ function drive(graphics: Graphics, frames: number, fps: number) {
 
 test("automatic graphics ignore a hitch and trim distance before resolution", () => {
   const gfx = new Graphics();
-  gfx.select("classic");
   const original = gfx.current;
   for (let i = 0; i < 5; i++) {
     gfx.sample(0.1, false);
@@ -103,7 +104,7 @@ test("automatic graphics ignore a hitch and trim distance before resolution", ()
   expect(gfx.current).toBe(original);
 });
 
-test("a failed upgrade backs off and menu or edition changes clear the history", () => {
+test("a failed upgrade backs off and the menu clears the history", () => {
   const gfx = new Graphics();
   drive(gfx, 11, 20);
   expect(gfx.level).toBe(4);
@@ -115,17 +116,7 @@ test("a failed upgrade backs off and menu or edition changes clear the history",
   drive(gfx, 340, 60);
   expect(gfx.level).toBe(5);
   drive(gfx, 120, 20);
-  gfx.select("winter");
-  expect(gfx.automatic).toBe(false);
-  expect(gfx.current).toMatchObject({
-    scale: 1,
-    groundRange: Infinity,
-    distantHeads: false,
-  });
-  drive(gfx, 120, 20);
-  gfx.select("classic");
-  expect(gfx.level).toBe(5);
-  drive(gfx, 120, 20);
+  expect(gfx.level).toBe(1);
   gfx.sample(0.1, true);
   expect(gfx.level).toBe(5);
 });
@@ -141,55 +132,56 @@ test("world targets only override canvas coverage when needed", () => {
   expect(worldSamples(4, 0, false)).toBeUndefined();
 });
 
-test("Winter keeps its resolution thresholds and recovers during the same fight", () => {
-  const resolution = new Graphics();
-  resolution.select("winter");
-  const frames = (count: number, fps: number) => drive(resolution, count, fps);
-  frames(1, 10);
-  expect(frames(30, 60)).toBe(1);
-  expect(frames(60, 15)).toBe(0.7);
-  expect(frames(60, 27)).toBe(0.7);
-  expect(frames(20, 30)).toBe(0.7);
-  expect(frames(220, 30)).toBe(1);
-  expect(frames(35, 15)).toBeLessThan(1);
-  resolution.sample(1 / 60, true);
-  expect(resolution.current.scale).toBe(1);
+test("Winter snow follows the shared scale at every display size and keeps the storm buildup", () => {
+  const gfx = new Graphics();
+  const field = new Group();
+  const update = snowfall(field);
+  const flakes = field.children[0] as Points;
+  const count = (height: number, rage: number, reduced = false) => {
+    update(1 / 60, height, gfx.current.scale, reduced, rage);
+    return flakes.geometry.drawRange.count;
+  };
+  expect(count(1080, 0)).toBe(2600);
+  expect(count(1080, 3)).toBe(4200);
+  drive(gfx, 120, 20);
+  expect(count(756, 0)).toBe(1820);
+  expect(count(290, 0)).toBe(1820);
+  expect(count(756, 3)).toBe(2940);
+  expect(count(756, 3, true)).toBe(950);
+  drive(gfx, 720, 60);
+  expect(count(1080, 3)).toBe(4200);
 });
 
-test("Classic keeps native detail within the desktop and touch pixel budgets", () => {
-  expect(rasterSize(1440, 900, 2, 1, false, false)).toEqual({
+test("all levels share the desktop and touch pixel budgets", () => {
+  expect(rasterSize(1440, 900, 2, 1, false)).toEqual({
     width: 1728,
     height: 1080,
   });
-  expect(rasterSize(2560, 1440, 2, 1, false, false)).toEqual({
+  expect(rasterSize(2560, 1440, 2, 1, false)).toEqual({
     width: 1920,
     height: 1080,
   });
-  expect(rasterSize(1280, 720, 1, 1, false, false)).toEqual({
+  expect(rasterSize(1280, 720, 1, 1, false)).toEqual({
     width: 1280,
     height: 720,
   });
-  expect(rasterSize(1920, 1080, 1, 0.7, false, false)).toEqual({
+  expect(rasterSize(1920, 1080, 1, 0.7, false)).toEqual({
     width: 1344,
     height: 756,
   });
-  expect(rasterSize(844, 390, 3, 1, false, true)).toEqual({
+  expect(rasterSize(844, 390, 3, 1, true)).toEqual({
     width: 1280,
     height: 591,
   });
-  expect(rasterSize(1440, 900, 2, 1, true, false)).toEqual({
-    width: 662,
-    height: 414,
-  });
 });
 
-test("software WebGL caps Classic at the original raster on desktop and touch", () => {
+test("software WebGL uses the same fallback budget on desktop and touch", () => {
   for (const mobile of [false, true]) {
-    expect(rasterSize(1440, 900, 2, 1, false, mobile, true)).toEqual({
+    expect(rasterSize(1440, 900, 2, 1, mobile, true)).toEqual({
       width: 662,
       height: 414,
     });
-    expect(rasterSize(1440, 900, 2, 0.7, false, mobile, true)).toEqual({
+    expect(rasterSize(1440, 900, 2, 0.7, mobile, true)).toEqual({
       width: 464,
       height: 290,
     });

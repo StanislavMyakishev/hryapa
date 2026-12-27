@@ -7,7 +7,7 @@ class DisplayTarget extends T.WebGLRenderTarget {
   readonly isXRRenderTarget = true;
 }
 
-export function classicMSAA(camera: T.Camera, samples: number) {
+export function worldTarget(camera: T.Camera, samples: number) {
   const target = new DisplayTarget(1, 1, {
     colorSpace: T.SRGBColorSpace,
     internalFormat: "RGBA8",

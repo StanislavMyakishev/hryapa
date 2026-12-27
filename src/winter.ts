@@ -52,14 +52,19 @@ export function snowfall(scene: T.Group) {
   flakes.name = "Winter snowfall";
   flakes.frustumCulled = false;
   scene.add(flakes);
-  return (dt: number, height: number, reduced: boolean, rage = 0) => {
+  return (
+    dt: number,
+    height: number,
+    scale: number,
+    reduced: boolean,
+    rage = 0,
+  ) => {
     if (!scene.visible) return;
     uniforms.time.value += dt * (reduced ? 0.35 : 1 + rage * 0.55);
     uniforms.resolution.value = height;
-    geometry.setDrawRange(
-      0,
-      reduced ? 950 : Math.min(4200, (height < 330 ? 1800 : 2600) + rage * 700),
-    );
+    // Preserve the storm progression at every step, even on high-DPI screens.
+    const count = Math.min(4200, 2600 + rage * 700);
+    geometry.setDrawRange(0, reduced ? 950 : Math.round(count * scale));
   };
 }
 

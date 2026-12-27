@@ -2,14 +2,14 @@
 
 ## Shared graphics settings
 
-Press **F** or enable the FPS counter from the menu. During Classic play, `AUTO 5 · 100%` means full quality at the device's normal drawing-buffer size. The percentage is the scale on each axis. A 70% scale draws about 49% of the original pixels. The desktop limit is 1920 × 1080, the touch limit is 1280 × 640 and the software fallback limit is 960 × 414. The CSS controls and HUD retain their size.
+Press **F** or enable the FPS counter from the menu. During play in either edition, `AUTO 5 · 100%` means full quality at the device's normal drawing-buffer size. The percentage is the scale on each axis. A 70% scale draws about 49% of the original pixels. The desktop limit is 1920 × 1080, the touch limit is 1280 × 640 and the software fallback limit is 960 × 414. The CSS controls and HUD retain their size.
 
 [Graphics](../src/graphics.ts) supplies one set of steps to the [renderer](../src/view.ts) across all phases and future levels. Each displayed gameplay frame contributes one interval. The fixed 60 Hz simulation, aiming, collision shapes and damage are independent. The adaptive profile targets 60 FPS without capping faster displays.
 
 - Step 5 retains the full image. Step 4 still uses 100% resolution. It limits distant grass and fallen leaves to cells within 36 m and uses the existing distant head mesh beyond 19 m on desktop. Close-ups, weapons, terrain and interactive props retain their meshes.
 - Steps 3, 2 and 1 use 90%, 80% and 70% resolution and ground ranges of 28, 23 and 18 m. The two lowest steps skip multisampling of the farm. Touch and software already use the compact path.
 - Each half-second window drops its slowest interval. Two consecutive windows below 54 FPS, or one below 40, lower quality by one step. Five consecutive windows above 58 FPS recover one step. If an upgrade fails within four windows, the next attempt needs twenty stable windows. The menu restores full quality.
-- Winter uses the same controller with its original limits, geometry, sample coverage and resolution thresholds. Its FPS display is unchanged.
+- Classic, Winter and future levels share the same pixel budget, steps, timing and world multisampling. Winter scales the flake count with the drawing buffer while preserving the storm buildup. Reduced motion keeps its fixed 950 flakes.
 
 New levels using the shared draw path inherit the adaptive profile. Feed `graphics.current.groundRange` into any new decorative batches and invalidate cached visibility when the range changes. Keep gameplay objects visible at every step. Only the renderer samples the controller. A new scene or a new phase should reuse the current settings.
 
@@ -120,8 +120,11 @@ git worktree add --detach ../classic-before 2851031
 (cd ../classic-before && npm ci)
 npm ci
 npx playwright install webkit
-FRAMES=2 WARM=2 node scripts/bench-classic.mjs ../classic-before .
-DESKTOP=1 FRAMES=2 WARM=2 node scripts/bench-classic.mjs ../classic-before .
+# The older Winter build capped the raster at 960 × 414. Only compare matching sizes.
+scenes=car,yard,barn,window,away,classic,turn,roll,wave,near,dusk,night,reaction,return
+SCENES=$scenes FRAMES=2 WARM=2 node scripts/bench-classic.mjs ../classic-before .
+SCENES=$scenes DESKTOP=1 FRAMES=2 WARM=2 node scripts/bench-classic.mjs ../classic-before .
+SCENES=classic,winter,return FRAMES=2 WARM=2 node scripts/bench-classic.mjs .
 SCENES=car,yard,barn,classic,turn,roll,wave FRAMES=20 WARM=4 RUNS=6 \
   node scripts/bench-classic.mjs ../classic-before . > /tmp/paired.jsonl
 ```

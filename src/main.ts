@@ -540,10 +540,7 @@ function frame(now: number) {
   if (state === "menu" || state === "play" || state === "how")
     draw(g, state !== "play", dt, state === "play" ? reaction : undefined);
   if (state === "menu" || state === "play")
-    fps.frame(
-      now,
-      state === "play" && graphics.automatic ? graphics : undefined,
-    );
+    fps.frame(now, state === "play" ? graphics : undefined);
   requestAnimationFrame(frame);
 }
 document.body.style.visibility = "hidden";

@@ -18,7 +18,7 @@ import * as T from "three";
 import { reactionShot } from "./reaction-shot";
 import type { Reaction } from "./reaction";
 import { fairPhase } from "./fair-light";
-import { classicMSAA } from "./classic-msaa";
+import { worldTarget } from "./world-target";
 import { farm, pig } from "./art";
 import { barnInterior, revealBarn, rideCamera } from "./barn";
 import { keepScene, lookDown } from "./keepsake";
@@ -241,19 +241,11 @@ const updateSleepMarks = sleepMarks(actors);
 const { draw: dress, sideHeads } = holiday(scene, actors);
 const outfits = actors.map((actor, i) => winterOutfit(actor, i, sideHeads[i]));
 let reactionView: ReturnType<typeof reactionShot> | undefined;
-let msaa: ReturnType<typeof classicMSAA> | undefined;
+let msaa: ReturnType<typeof worldTarget> | undefined;
 let snowy = true;
 export function setEdition(edition: Edition) {
-  graphics.select(edition);
   document.body.dataset.edition = edition;
   const winter = edition === "winter";
-  if (winter !== snowy) {
-    requestResize();
-    if (winter) {
-      msaa?.release();
-      msaa = undefined;
-    }
-  }
   snowy = winter;
   setWinter(winter);
   matchLight();
@@ -613,7 +605,7 @@ const requestResize = () => {
 new ResizeObserver(requestResize).observe(render.domElement);
 addEventListener("resize", requestResize);
 function updateViewport(dt: number, menu: boolean) {
-  if (!document.hidden || !graphics.automatic) graphics.sample(dt, menu);
+  if (!document.hidden) graphics.sample(dt, menu);
   const next = graphics.current.scale;
   if (!resizePending && scale === next) return;
   const { width, height } = render.domElement.getBoundingClientRect();
@@ -621,7 +613,7 @@ function updateViewport(dt: number, menu: boolean) {
   resizePending = false;
   scale = next;
   cam.aspect = width / height;
-  raster(render, width, height, scale, snowy, mobile, !accelerated);
+  raster(render, width, height, scale, mobile, !accelerated);
 }
 function chargedTrace(
   muzzle: T.Vector3,
@@ -1176,13 +1168,14 @@ export function draw(
   snow(
     dt,
     render.domElement.height,
+    graphics.current.scale,
     reduced.matches,
     g.night && !g.afterFight ? g.bs.filter((b) => b.dead).length : 0,
   );
   cam.updateWorldMatrix(true, false);
   const view = updateVisibility(cam, graphics.current.groundRange);
   const samples =
-    snowy || g.phase === "keep"
+    g.phase === "keep"
       ? undefined
       : worldSamples(maxSamples, nativeSamples, graphics.current.smooth);
   if (msaa && msaa.samples !== samples) {
@@ -1190,7 +1183,7 @@ export function draw(
     msaa = undefined;
   }
   const resolve =
-    samples === undefined ? undefined : (msaa ??= classicMSAA(cam, samples));
+    samples === undefined ? undefined : (msaa ??= worldTarget(cam, samples));
   resolve?.begin(render);
   render.render(scene, cam);
   // Leave the first menu frame alone. The extra cabinet light in combat
