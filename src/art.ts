@@ -1,3 +1,10 @@
+import { terrainVisibility } from "./yard-visibility";
+import { grove } from "./classic-grove";
+import { meadow, meadowFloor } from "./meadow";
+import { barnFinishes, classicFinish } from "./classic-barn";
+import { cornField, fairYard } from "./classic-yard";
+import { fairLights } from "./fair-light";
+import { fairProps } from "./fair-props";
 import { capGeometry, frost } from "./winter";
 import { mount } from "./rig";
 import { breadth, skull, grade } from "./retro";
@@ -102,6 +109,16 @@ export function pig(parent: T.Object3D, i: number) {
     cap.visible = tucked.visible = enabled;
     loose.visible = !enabled;
   }
+  // Seasonal accessories are attached to the live head separately, and
+  // their visibility can still reflect the previous edition during setup.
+  function classicPortrait() {
+    const portrait = new T.Group();
+    const face = mesh.clone();
+    const hair = loose.clone();
+    hair.visible = true;
+    portrait.add(face, features.clone(), hair);
+    return { head: portrait, face };
+  }
   const rear = group(pivot, 0, -0.25, -4.18);
   for (let k = 0; k < 6; k++)
     ring(
@@ -130,7 +147,19 @@ export function pig(parent: T.Object3D, i: number) {
     );
   }
   bake(wound);
-  return { root, pivot, head, mesh, rig, rear, wound, cap, tilt, setWinter };
+  return {
+    root,
+    pivot,
+    head,
+    mesh,
+    rig,
+    rear,
+    wound,
+    cap,
+    tilt,
+    setWinter,
+    classicPortrait,
+  };
 }
 
 function mudPlane(mobile: boolean) {
@@ -202,6 +231,7 @@ function bakeLandscape(
   start: number,
   end: number,
   bounds: T.Box3,
+  pines?: [number, number, number],
 ) {
   const mesh: T.Mesh = bake(root);
   const { geometry, material } = mesh;
@@ -216,8 +246,30 @@ function bakeLandscape(
   geometry.addGroup(0, start);
   geometry.addGroup(end, index.count - end);
   const clipped = Array.isArray(material) ? material : [material];
-  return (visible: boolean) => {
-    mesh.material = visible ? material : clipped;
+  // Classic uses separate maize rows and a lattice windmill.
+  // Keep the original buffers and seeds intact across edition switches.
+  const winterGroups = geometry.groups;
+  const span = (start: number, end: number, materialIndex = 0) => ({
+    start,
+    count: end - start,
+    materialIndex,
+  });
+  let classicMats: T.Material[] | undefined;
+  const classicGroups =
+    pines &&
+    [end, start].map((from) => [
+      span(0, pines[0], 1),
+      span(from, pines[1]),
+      span(pines[2], index.count),
+    ]);
+  return (visible: boolean, classic = false) => {
+    if (classic && classicGroups) {
+      geometry.groups = classicGroups[Number(visible)];
+      mesh.material = classicMats ??= [clipped[0], classicFinish("rails")];
+    } else {
+      geometry.groups = winterGroups;
+      mesh.material = visible ? material : clipped;
+    }
   };
 }
 
@@ -268,19 +320,21 @@ export function farm(scene: T.Scene, mobile = false) {
   tex.repeat.set(28, 28);
   boards.repeat.set(3, 1);
   const terrain = mudPlane(mobile);
-  const ground = new T.Mesh(
-    terrain,
-    grade(
-      new T.MeshStandardMaterial({
-        map: tex,
-        vertexColors: true,
-        bumpMap: tex,
-        bumpScale: 0.21,
-        roughness: 0.72,
-      }),
-    ),
+  const winterGround = grade(
+    new T.MeshStandardMaterial({
+      map: tex,
+      vertexColors: true,
+      bumpMap: tex,
+      bumpScale: 0.21,
+      roughness: 0.72,
+    }),
   );
-  frost(ground.material, winter);
+  frost(winterGround, winter);
+  const ground = new T.Mesh<T.PlaneGeometry, T.Material | T.Material[]>(
+    terrain,
+    winterGround,
+  );
+  const winterSky = sky.material;
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
   exitFence(cover, snowFence);
@@ -298,6 +352,7 @@ export function farm(scene: T.Scene, mobile = false) {
     for (const y of [0.5, 1.24])
       box(fence, 0x87513a, 0, y, -off, length * 2, 0.22, 0.11);
   }
+  const farPines = indexCount(g);
   for (let i = 0; i < 100; i++) {
     const a = i * 0.063,
       r = 58 + rnd() * 17,
@@ -323,6 +378,7 @@ export function farm(scene: T.Scene, mobile = false) {
     for (const d of [-1, 1])
       shape(g, pebble, 0x3f3324, x + 0.072 * d, 0.008, z, 0.062, 0.012, 0.12);
   }
+  const nearPines = indexCount(g);
   for (let j = 0; j < 1600; j++) {
     const x = rnd() * 72 - 36,
       z = rnd() * 62 - 31;
@@ -352,6 +408,7 @@ export function farm(scene: T.Scene, mobile = false) {
         2 + rnd() * 3,
       );
   }
+  const finishes = barnFinishes();
   const barn = group(scene, shed.x, 0, shed.z);
   barn.rotation.y = shed.yaw;
   barn.scale.set(shed.w / 5.5, shed.eave / 6, shed.h / 4.5);
@@ -398,6 +455,7 @@ export function farm(scene: T.Scene, mobile = false) {
     bumpMap: boards,
     bumpScale: 0.1,
   });
+  finishes.add(wood, "siding");
   const shade = new T.Mesh(
     new T.PlaneGeometry(15.8, 13.3),
     new T.MeshBasicMaterial({
@@ -436,6 +494,7 @@ export function farm(scene: T.Scene, mobile = false) {
     box(blade, 0x322d27, 0, 2, 0, 0.14, 4, 0.2);
     box(blade, n % 2 ? 0x782d2a : 0x44333b, 0, 3.43, 0, 1.09, 1.76, 0.2);
   }
+  const treesEnd = indexCount(g);
   cyl(g, 0x746e60, 43, 5, 0, 3, 10);
   tip(g, ink, 43, 11, 0, 3.5, 2);
   for (let j = 1; j < 10; j++) cyl(g, 0x47483e, 43, j, 0, 3.08, 0.067);
@@ -447,7 +506,7 @@ export function farm(scene: T.Scene, mobile = false) {
     box(barn, j % 2 ? 0x665748 : 0x382e22, x, y, 4.52, 0.045, h, 0.044);
   }
   barn.remove(lumber);
-  bake(barn);
+  finishes.add(bake(barn), "frame");
   barn.add(lumber);
   // Only the two leaves move. Each carries its own half of the white X.
   const doors = [-1, 1].map((side) => {
@@ -473,7 +532,7 @@ export function farm(scene: T.Scene, mobile = false) {
     }
     box(leaf, 0x422c21, side * 0.036, 2.27, 0.07, 0.072, 4.54, 0.06);
     box(leaf, 0x26211b, side * 0.19, 1.68, 0.14, 0.105, 0.42, 0.13);
-    bake(leaf);
+    finishes.add(bake(leaf), "doors");
     return (open: number) => {
       leaf.position.x = side * gate * open;
     };
@@ -482,45 +541,108 @@ export function farm(scene: T.Scene, mobile = false) {
     for (const slide of doors) slide(opening);
   };
   const bounds = new T.Box3();
-  const road = bakeLandscape(g, roadStart, roadEnd, bounds);
+  const road = bakeLandscape(g, roadStart, roadEnd, bounds, [
+    farPines,
+    nearPines,
+    treesEnd,
+  ]);
   bake(rotor);
-  bake(cover);
+  finishes.add(bake(cover), "rails");
   const snow = bakeLandscape(snowCover, snowStart, snowEnd, bounds);
   bounds.expandByScalar(0.01);
   const frustum = new T.Frustum();
   const clip = new T.Matrix4();
-  function cullRoadside(camera: T.PerspectiveCamera) {
+  function updateVisibility(camera: T.PerspectiveCamera) {
     clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const visible = frustum.setFromProjectionMatrix(clip).intersectsBox(bounds);
-    road(visible);
+    road(visible, !snowCover.visible);
     snow(visible);
+    if (fair?.stand.visible) {
+      fair.floor(frustum);
+      fair.props.cull(frustum);
+      fair.grass.cull(frustum);
+      fair.trees.cull(frustum);
+    }
+    return frustum;
   }
   bake(snowFence);
   cover.add(snowFence);
   const gatePose = farmGate(cover);
   const setExit = (opening: number) => gatePose(opening, snowCover.visible);
-  function setWinter(enabled: boolean) {
-    winter.value = Number(enabled);
-    sun.color.setHex(enabled ? 0xdbcac6 : 0xfff0d7);
-    sun.intensity = enabled ? 1.17 : 1.92;
-    fog.color.setHex(enabled ? 0xb6c4d2 : 0xb6b4a7);
-    fog.density = enabled ? 0.017 : 0.014;
-    snowCover.visible = snowFence.visible = enabled;
-  }
-  scene.add(new T.HemisphereLight(0xe3e6ee, 0x857663, 1.64));
+  const fill = new T.HemisphereLight(0xe3e6ee, 0x857663, 1.64);
+  scene.add(fill);
   const sun = new T.DirectionalLight(0xfff0d7, 1.92);
   sun.position.set(-12, 16, 9);
   scene.add(sun);
   const rim = new T.DirectionalLight(0xffefde, 1.35);
   rim.position.set(6, 7, -12);
   scene.add(rim);
+  const weights = new T.Vector3(1, 0, 0);
+  const twilight = new T.Vector2();
+  const orbit = new T.Vector4();
+  const light = fairLights(sun, fill, rim, fog, weights, orbit, twilight);
+  function classicYard() {
+    meadowFloor(terrain);
+    const stand = group(scene);
+    stand.add(cornField(weights, twilight));
+    const trees = grove(stand, weights, twilight);
+    const props = fairProps(stand, weights);
+    const grass = meadow(stand, weights, mobile, twilight);
+    return {
+      ...fairYard(weights, orbit, twilight),
+      floor: terrainVisibility(terrain),
+      trees,
+      stand,
+      props,
+      grass,
+    };
+  }
+  let fair: ReturnType<typeof classicYard> | undefined,
+    current = -1;
+  let currentCutsceneDay: number | undefined;
+  function setFairPhase(stage: number, time: number, cutsceneDay?: number) {
+    fair?.props.turn(time);
+    fair?.grass.sway(time);
+    fair?.trees.sway(time);
+    if (stage === current && cutsceneDay === currentCutsceneDay) return false;
+    current = stage;
+    currentCutsceneDay = cutsceneDay;
+    light(stage, cutsceneDay);
+    return true;
+  }
+  function setWinter(enabled: boolean) {
+    if (!enabled) fair ??= classicYard();
+    if (fair) {
+      sky.material = enabled ? winterSky : fair.sky;
+      ground.material = enabled ? winterGround : [fair.earth];
+      fair.stand.visible = !enabled;
+      finishes.classic(!enabled);
+    }
+    shade.visible = enabled;
+    winter.value = Number(enabled);
+    rotor.visible = snowCover.visible = snowFence.visible = enabled;
+    if (enabled) {
+      current = -1;
+      sun.color.setHex(0xdbcac6);
+      sun.intensity = 1.17;
+      fill.color.setHex(0xe3e6ee);
+      fill.groundColor.setHex(0x857663);
+      fill.intensity = 1.64;
+      rim.color.setHex(0xffefde);
+      rim.intensity = 1.35;
+      rim.position.set(6, 7, -12);
+      fog.color.setHex(0xb6c4d2);
+      fog.density = 0.017;
+    } else setFairPhase(0, 0);
+  }
   return {
     rotor,
     cover,
     terrain,
     snowCover,
-    cullRoadside,
+    updateVisibility,
     setWinter,
+    setFairPhase,
     setGate,
     setExit,
     boards,

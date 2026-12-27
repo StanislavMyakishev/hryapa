@@ -10,11 +10,20 @@ Choose **Skip Intro** from the pause menu to skip both the drive and the feeding
 
 | Feature | Classic | Winter Edition |
 | --- | --- | --- |
-| Farm | Mud, wheel ruts, grass, warm skylight and light fog | Snow on the ground, roof, trees and fence, a cold sky and falling snow |
+| Farm | Worn clay tracks, meadow grass, scattered maize plots, autumn trees and shrubs, fair lights and a changing sky | Snow on the ground, roof, trees and fence, a cold sky and falling snow |
 | Bosses | Original hairstyles | Red hats with fur trim |
 | Combat music | Remixes of “Hryuk-breyk”, “Svinodab” and “Hlev na reyve” from Hryapa-2 | Four adaptive arrangements of “Pig Bells”, including a separate Santa fight |
-| Boss death | The music and effects briefly fade down for a Russian voice line (“Hryapa, NOOOO!” in English) | The original squeal |
+| Boss death | A brief reaction shot with an indignant snort. The survivors react together, then alone. The last hit goes straight to the explosion. | The original squeal |
 | Leaving the farm | Motorcycle with a working speedometer and engine sounds | Sleigh with lanterns and jingling bells |
+
+Classic starts in sunshine. While the pigs wake and the barn doors close, the sky clouds over and fog rolls across the farm. Combat keeps the same light and fog regardless of health, deaths or elapsed time. The clock, hazards and controls wait during each 1.5-second reaction. Skipping the introduction or retrying starts directly in the fog. Only after victory does the light fade to moonlight for the ride home.
+
+**Keep the full day/night cycle for future Classic cutscenes. Do not remove it.**
+Pass the cutscene's progress as the fifth argument to `draw` in `src/view.ts`. It runs from morning (0) through sunset and blue hour to moonlight (1). Omit the argument to restore the current gameplay weather. Keep this timeline independent of pig health.
+
+The bottom-centre inventory slot shows the cigarette, with **C** on desktop and a tap target on touch screens.
+
+Press **F** or use **FPS** in the main menu or pause menu to toggle the frame counter. It measures browser animation frames in both editions. The graph adds one bar roughly every quarter second, with the newest on the right. **MIN** is the lowest sample in the last five seconds. Green means at least 50 FPS, amber means 30–49 and red means below 30. Pausing or hiding the tab resets the sample window.
 
 In Classic, you hear quiet music and snoring while the pigs sleep. Combat music starts when they wake up. The game shuffles the three tracks and avoids playing the same track twice in a row, even across shuffles. After the first kill the drums and bass get heavier. The last pig brings in the full arrangement. Each transition starts on a beat and takes three beats, keeping the pig grunts in time. The third kill fades the music over four beats. In both editions, pausing the game also pauses the audio.
 
@@ -52,7 +61,7 @@ This comparison uses the Triple Trouble 3.7 source and a local build of Hryapa-2
 | Starting aim angle | 0.072 radians | The merge kept the main branch's starting angle of 0.178 radians. |
 | Roll | Simple body rotation | The animation kept the crouch, weight shift, leg movement and mouth tracking. |
 | Jets | Instant straight-line hit test | Three arcing bursts take time to reach the player. The rear jet loses pressure as it runs out. |
-| Voice line | “Hryapa, NOOOO!” on boss death | Only Classic plays the line. Two simultaneous kills trigger it once. |
+| Reaction | Spoken death line | Classic uses two wordless snorts. Simultaneous kills share one reaction. |
 | Menu and display | A crossed-out Triple Trouble title, a “Hryapa 2” label, a custom font, an icon, a mobile manifest and **F** for fullscreen | The game kept the Triple Trouble title and styling and added two launch buttons, a fullscreen icon and a mobile manifest for landscape play. |
 | Combat interface | Segmented red health bar, reload progress and prompts above the crosshair | The merge brought over these elements along with the slot machine, indicators and weapon. A separate rendering pass keeps the hands visible near walls. Combat prompts now appear at subtitle height. |
 | Geometry | Simpler hair curls and small rocks | Both editions use lighter models for these small details. |

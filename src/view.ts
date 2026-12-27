@@ -13,6 +13,10 @@ import { remains } from "./remains";
 import { barn, flight, width, depth } from "./yard";
 import { headDetail, raster, Resolution, surface } from "./retro";
 import * as T from "three";
+import { reactionShot } from "./reaction-shot";
+import type { Reaction } from "./reaction";
+import { fairPhase } from "./fair-light";
+import { classicMSAA } from "./classic-msaa";
 import { farm, pig } from "./art";
 import { barnInterior, revealBarn, rideCamera } from "./barn";
 import { keepScene, lookDown } from "./keepsake";
@@ -37,29 +41,56 @@ import {
 } from "./sim";
 export const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(62, 1, 0.028, 145);
-if (!document.createElement("canvas").getContext("webgl2")) {
+const mobile = matchMedia("(pointer: coarse)").matches;
+const canvas = document.createElement("canvas");
+// Request native coverage once. The browser can keep both world passes in
+// one multisampled back buffer and resolve it only when presenting the frame.
+const accelerated = canvas.getContext("webgl2", {
+  alpha: false,
+  antialias: !mobile,
+  powerPreference: "high-performance",
+  failIfMajorPerformanceCaveat: true,
+});
+// A software renderer can spend seconds resolving a single multisampled
+// frame. Fall back on the same canvas with the original pixel budget.
+const context =
+  accelerated ?? canvas.getContext("webgl2", { antialias: false });
+if (!context) {
   document.body.innerHTML =
     '<p style="padding:10vw">This game needs WebGL 2. Enable hardware acceleration or try an updated browser.</p>';
   throw new Error("WebGL 2 unavailable");
 }
-export const render = new T.WebGLRenderer({
-  antialias: false,
-  powerPreference: "high-performance",
-});
-document.body.prepend(render.domElement);
-const mobile = matchMedia("(pointer: coarse)").matches;
+export const render = new T.WebGLRenderer({ canvas, context });
+if (!accelerated) render.setClearAlpha(1);
+document.body.prepend(canvas);
+const compact = mobile || !accelerated;
+const maxSamples = Math.min(4, render.capabilities.maxSamples);
+// Some drivers ignore antialias or expose fewer samples on the canvas.
+// Retain the old explicit target there. Never query GPU state per frame.
+const needsMSAA =
+  !compact &&
+  maxSamples > 1 &&
+  context.getParameter(context.SAMPLES) < maxSamples;
 const {
   rotor,
   cover,
   terrain,
   snowCover,
-  cullRoadside,
+  updateVisibility,
   setWinter,
+  setFairPhase,
   setGate,
   setExit,
   boards,
-} = farm(scene, mobile);
+} = farm(scene, compact);
 let workshop: ReturnType<typeof barnInterior> | undefined;
+// Include the windows, glow and floor of the rotated building.
+const workshopBounds = new T.Box3(
+  new T.Vector3(-8, -1, -7),
+  new T.Vector3(8, 9, 7),
+).applyMatrix4(
+  new T.Matrix4().makeRotationY(barn.yaw).setPosition(barn.x, 0, barn.z),
+);
 const snapshot = photoTexture(
   document.querySelector<HTMLImageElement>("#snapshot")!,
 );
@@ -67,8 +98,27 @@ let memory: ReturnType<typeof keepScene> | undefined;
 // Draw camera props after the farm so a fence or gate cannot cut either hand in half.
 const foreground = new T.Scene();
 foreground.add(cam);
-for (const child of scene.children)
-  if (child instanceof T.Light) foreground.add(child.clone());
+const handLights = scene.children
+  .filter((o): o is T.Light => o instanceof T.Light)
+  .map((source) => {
+    const copy = source.clone();
+    foreground.add(copy);
+    return { source, copy, original: copy.clone() };
+  });
+function matchLight() {
+  for (const pair of handLights) {
+    const { copy } = pair;
+    const source = snowy ? pair.original : pair.source;
+    copy.intensity = source.intensity;
+    copy.color.copy(source.color);
+    copy.position.copy(source.position);
+    if (
+      copy instanceof T.HemisphereLight &&
+      source instanceof T.HemisphereLight
+    )
+      copy.groundColor.copy(source.groundColor);
+  }
+}
 const weapon = revolver(cam);
 let smoke: ReturnType<typeof smokingHand> | undefined;
 let basket: ReturnType<typeof carryApples> | undefined;
@@ -189,13 +239,24 @@ function line(a: T.Vector3, b: T.Vector3, c: number, r: number, opacity = 1) {
 const actors = [0, 1, 2].map((i) => pig(scene, i));
 const updateSleepMarks = sleepMarks(actors);
 const dress = holiday(scene, actors);
+let reactionView: ReturnType<typeof reactionShot> | undefined;
+let msaa: ReturnType<typeof classicMSAA> | undefined;
 let snowy = true;
 export function setEdition(edition: Edition) {
   document.body.dataset.edition = edition;
   const winter = edition === "winter";
+  if (winter !== snowy) {
+    requestResize();
+    if (winter) msaa?.release();
+  }
   snowy = winter;
   setWinter(winter);
+  matchLight();
   for (const actor of actors) actor.setWinter(winter);
+  if (!winter && !reactionView) {
+    reactionView = reactionShot(actors);
+    render.compile(reactionView.scene, reactionView.camera);
+  }
 }
 // Keep wounds on the skin through changes in pose, even when upside down.
 export const ready = Promise.all(actors.map((a) => a.rig.ready));
@@ -451,6 +512,7 @@ dirt.position.y = 0.009;
 dirt.name = "Ground stains";
 scene.add(dirt);
 let lastGame: Game,
+  marked = false,
   dirty = false;
 function stain(x: number, z: number, c: string, size: number) {
   paint.fillStyle = c;
@@ -465,7 +527,7 @@ function stain(x: number, z: number, c: string, size: number) {
     );
     paint.fill();
   }
-  dirty = true;
+  dirty = marked = true;
 }
 const meat = remains(scene, stain);
 const drawLiquid = liquid(scene, (x, z, c, size) => {
@@ -481,7 +543,7 @@ const drawLiquid = liquid(scene, (x, z, c, size) => {
       c,
       2,
     );
-  dirty = true;
+  dirty = marked = true;
 });
 const exploded = new Set<number>();
 export function burst(
@@ -550,7 +612,7 @@ function updateViewport(dt: number, menu: boolean) {
   resizePending = false;
   scale = next;
   cam.aspect = width / height;
-  raster(render, width, height, scale);
+  raster(render, width, height, scale, snowy, mobile, !accelerated);
 }
 function chargedTrace(
   muzzle: T.Vector3,
@@ -585,11 +647,33 @@ function chargedTrace(
     );
   }
 }
-export function draw(g: Game, menu: boolean, dt: number) {
+// Keep the optional Classic day/night timeline for future cutscenes.
+// Pass 0..1 for morning through moonrise. Omit to use gameplay weather.
+export function draw(
+  g: Game,
+  menu: boolean,
+  dt: number,
+  reaction?: Reaction,
+  cutsceneDay?: number,
+) {
+  if (!menu && !snowy && reaction?.active && reactionView) {
+    updateViewport(dt, false);
+    reactionView.draw(render, cam.aspect, reaction, reduced.matches);
+    return;
+  }
   const p = g.p,
     feeding = menu ? undefined : g.feeding,
     trip = feeding?.arrival,
     t = feeding?.time ?? g.t + g.outro + g.barnTime;
+  if (
+    !snowy &&
+    setFairPhase(
+      menu ? 0 : fairPhase(g),
+      reduced.matches ? 0 : t,
+      menu ? undefined : cutsceneDay,
+    )
+  )
+    matchLight();
   setGate(g.gateOpening);
   setExit(
     trip?.inCar
@@ -623,7 +707,8 @@ export function draw(g: Game, menu: boolean, dt: number) {
     trail.clear();
     weapon.reset();
     paint.clearRect(0, 0, 1024, 1024);
-    dirty = true;
+    marked = false;
+    dirty = snowy;
     debris.length = 0;
     meat.reset();
     exploded.clear();
@@ -631,14 +716,15 @@ export function draw(g: Game, menu: boolean, dt: number) {
   }
   if (
     dirty &&
-    (g.phase === "won" || Math.floor(t * 12) !== Math.floor((t - dt) * 12))
+    (!dirt.visible ||
+      g.phase === "won" ||
+      Math.floor(t * 12) !== Math.floor((t - dt) * 12))
   ) {
     map.needsUpdate = true;
     dirty = false;
   }
-  // Keep the clean layer in the draw so its upload precedes the first
-  // footprints, even when switching from a clean Classic yard to Winter.
-  dirt.visible = !menu;
+  // Delay drawing the transparent yard-sized plane until the first stain.
+  dirt.visible = !menu && (snowy || marked);
   count = 0;
   earth(g, menu);
   cabinet.update(g, menu);
@@ -753,7 +839,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
       burst(x, 3 + b.lift, z, "gib", p);
     }
     if (!root.visible) continue;
-    if (mobile)
+    if (compact)
       headDetail(
         mesh.geometry,
         menu ? 0 : (x - cam.position.x) ** 2 + (z - cam.position.z) ** 2,
@@ -809,9 +895,10 @@ export function draw(g: Game, menu: boolean, dt: number) {
     head.rotation.z = menu ? 0.052 * Math.sin(t * 1.8 + i) : motion.lag;
     if (!menu) head.rotation.x -= Math.max(0, b.flash) * 1.12;
     if (feeding) restingFace(actors[i], i, feeding, reduced.matches);
-    mesh.material.emissive.setHex(
-      b.flash > 0 ? 0x380304 : b.level ? 0x4d0800 : 0,
-    );
+    // Classic signals rage through the cut. Only hits get a brief highlight.
+    const glow = snowy ? (b.level ? 0x4d0800 : 0) : 0;
+    const hit = snowy ? 0x380304 : 0x303030;
+    mesh.material.emissive.setHex(b.flash > 0 ? hit : glow);
     const shadow = obj(
       circle,
       0x1e130a,
@@ -1087,7 +1174,12 @@ export function draw(g: Game, menu: boolean, dt: number) {
     g.night && !g.afterFight ? g.bs.filter((b) => b.dead).length : 0,
   );
   cam.updateWorldMatrix(true, false);
-  cullRoadside(cam);
+  const view = updateVisibility(cam);
+  const resolve =
+    needsMSAA && !snowy && g.phase !== "keep"
+      ? (msaa ??= classicMSAA(cam, maxSamples))
+      : undefined;
+  resolve?.begin(render);
   render.render(scene, cam);
   // Leave the first menu frame alone. The extra cabinet light in combat
   // changes the shader variant for the whole farm in Winter.
@@ -1103,8 +1195,13 @@ export function draw(g: Game, menu: boolean, dt: number) {
       }
     }
   }
-  if (g.afterFight || (feeding && (!trip?.inCar || trip.progress > 0.65))) {
-    if (g.ride && g.ride.distance > barn.h + 0.5) return;
+  const pastBarn = g.ride && g.ride.distance > barn.h + 0.5;
+  if (
+    (g.afterFight && !pastBarn) ||
+    (feeding &&
+      (!trip?.inCar || trip.progress > 0.65) &&
+      view.intersectsBox(workshopBounds))
+  ) {
     workshop ??= barnInterior(boards, snapshot);
     workshop.update(g, reduced.matches);
     render.autoClear = false;
@@ -1119,6 +1216,7 @@ export function draw(g: Game, menu: boolean, dt: number) {
     }
     render.autoClear = true;
   }
+  resolve?.finish(render);
   if (
     !menu &&
     !g.afterFight &&
@@ -1166,7 +1264,7 @@ function effectsNight(g: Game) {
       paint.fillRect(k * (i ? 16 : 2), 0, i ? 6 : 3, i ? 9 : 5);
       if (i) paint.fillRect(k * 16, 33, 6, 9);
       paint.restore();
-      dirty = true;
+      dirty = marked = true;
     }
   }
   // Keep leaving footprints on the walk to the barn. The combat clock

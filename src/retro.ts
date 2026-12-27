@@ -1,7 +1,9 @@
 import * as T from "three";
 import { pigment } from "./assets/textures/skin";
-// One art profile for world resolution, material sampling and color response.
+// Keep the original Winter raster and the same colour grade in both editions.
 export const profile = { height: 414, maxWidth: 960, levels: 32 };
+const classic = { height: 1080, maxWidth: 1920 };
+const touch = { height: 640, maxWidth: 1280 };
 
 // Average half a second at a time. One long frame (e.g. compiling a shader)
 // shouldn't lower the resolution for the rest of the fight.
@@ -29,17 +31,41 @@ export class Resolution {
   }
 }
 
+export function rasterSize(
+  w: number,
+  h: number,
+  dpr: number,
+  scale: number,
+  winter: boolean,
+  mobile: boolean,
+  software = false,
+) {
+  const limit = winter || software ? profile : mobile ? touch : classic;
+  const ratio = Math.min(limit.height / h, limit.maxWidth / w, dpr) * scale;
+  return {
+    width: Math.max(1, Math.round(w * ratio)),
+    height: Math.max(1, Math.round(h * ratio)),
+  };
+}
+
 export function raster(
   renderer: T.WebGLRenderer,
   w: number,
   h: number,
   scale: number,
+  winter: boolean,
+  mobile: boolean,
+  software: boolean,
 ) {
-  const ratio =
-    Math.min(profile.height / h, profile.maxWidth / w, devicePixelRatio) *
-    scale;
-  const width = Math.max(1, Math.round(w * ratio));
-  const height = Math.max(1, Math.round(h * ratio));
+  const { width, height } = rasterSize(
+    w,
+    h,
+    devicePixelRatio,
+    scale,
+    winter,
+    mobile,
+    software,
+  );
   if (
     renderer.domElement.width !== width ||
     renderer.domElement.height !== height

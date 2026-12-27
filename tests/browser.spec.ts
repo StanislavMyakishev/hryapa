@@ -31,7 +31,7 @@ async function controlFrames(page: import("@playwright/test").Page) {
       count,
     );
 }
-test.setTimeout(180_000);
+test.setTimeout(300_000);
 test.use({ launchOptions: { args: ["--enable-unsafe-swiftshader"] } });
 for (const touch of [false, true])
   test(
@@ -72,7 +72,12 @@ for (const touch of [false, true])
         await expect(subtitle).toBeVisible();
       }
       const toggle = () => (touch ? fullscreen.tap() : fullscreen.click());
+      const counter = page.locator("#fps");
+      const fpsButton = page.locator("#fps-toggle");
+      await expect(counter).toBeHidden();
       await page.keyboard.press("f");
+      await expect(counter).toBeVisible();
+      await expect(fpsButton).toHaveAttribute("aria-pressed", "true");
       await expect(fullscreen).toHaveAttribute("aria-pressed", "false");
       await toggle();
       await expect(fullscreen).toHaveAttribute("aria-pressed", "true");
@@ -163,7 +168,9 @@ for (const touch of [false, true])
             );
           },
           [phase, left],
-          { timeout: 15_000 },
+          // Winter runs on the browser clock. SwiftShader can take longer
+          // than 15 real seconds to present the full lighting animation.
+          { timeout: 45_000 },
         );
       const checkCigarette = async (
         edition: "winter" | "classic",
@@ -214,7 +221,9 @@ for (const touch of [false, true])
       await expect(arsenal).toContainText("CANDY");
       await page.keyboard.press("1");
       await expect(arsenal).toContainText("REVOLVER");
+      await expect(page.locator("#fps-now")).toHaveText(/^\d+$/);
       await page.keyboard.press("f");
+      await expect(counter).toBeHidden();
       expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(
         false,
       );
@@ -251,8 +260,12 @@ for (const touch of [false, true])
       }
       await expect(page.locator("h2")).toHaveText("PAUSED");
       await expect(fullscreen).toBeVisible();
+      await (touch ? fpsButton.tap() : fpsButton.click());
+      await expect(fpsButton).toHaveAttribute("aria-pressed", "true");
       await page.locator("#ok").click();
       await expect(page.locator("body")).toHaveAttribute("data-state", "play");
+      await expect(counter).toBeVisible();
+      await page.keyboard.press("f");
       await page.keyboard.press("KeyP");
       await page.locator("#back").click();
       await expect(

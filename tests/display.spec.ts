@@ -1,7 +1,55 @@
 import { expect, test } from "@playwright/test";
-import { PlaneGeometry } from "three";
-import { headDetail, Resolution, skull } from "../src/retro";
+import { Reaction, reactionFrames } from "../src/reaction";
+import { fairPhase, fairLights } from "../src/fair-light";
+import { Game, feedingTiming } from "../src/sim";
+import { grassCover } from "../src/meadow";
+import { barn, trough, world, width, depth } from "../src/yard";
+import { trees, thickets } from "../src/classic-grove";
+import { roadOffset, roadSide } from "../src/departure";
+import {
+  Color,
+  DirectionalLight,
+  FogExp2,
+  Frustum,
+  HemisphereLight,
+  InstancedMesh,
+  Matrix4,
+  MeshBasicMaterial,
+  PlaneGeometry,
+  Vector2,
+  Vector3,
+  Vector4,
+} from "three";
+import { plantVisibility, terrainVisibility } from "../src/yard-visibility";
+import { headDetail, rasterSize, Resolution, skull } from "../src/retro";
 import { terrainWave } from "../src/terrain-wave";
+import { FrameRate } from "../src/fps";
+
+test("FPS uses real intervals, including long frames and fast displays", () => {
+  const rate = new FrameRate();
+  expect(rate.sample(0)).toBeUndefined();
+  for (let i = 1; i < 30; i++)
+    expect(rate.sample((i * 250) / 30)).toBeUndefined();
+  expect(rate.sample(250)).toEqual({ fps: 120, min: 120, peak: 120 });
+  expect(rate.sample(750)).toEqual({ fps: 2, min: 2, peak: 120 });
+  for (let i = 1; i <= 295; i++) rate.sample(750 + (i * 1000) / 60);
+  expect(rate.history[0].fps).toBe(2);
+  for (let i = 296; i <= 300; i++) rate.sample(750 + (i * 1000) / 60);
+  expect(rate.history).toHaveLength(20);
+  expect(rate.history.every((point) => point.fps === 60)).toBe(true);
+});
+
+test("FPS ignores time before enabling and across pause or tab changes", () => {
+  const rate = new FrameRate();
+  rate.sample(10);
+  rate.sample(510);
+  rate.sample(520);
+  rate.reset();
+  expect(rate.history).toHaveLength(0);
+  expect(rate.sample(60_000)).toBeUndefined();
+  for (let i = 1; i < 10; i++) rate.sample(60_000 + i * 25);
+  expect(rate.sample(60_250)).toEqual({ fps: 40, min: 40, peak: 40 });
+});
 
 test("resolution ignores one hitch and recovers during the same fight", () => {
   const resolution = new Resolution();
@@ -18,6 +66,46 @@ test("resolution ignores one hitch and recovers during the same fight", () => {
   expect(frames(220, 30)).toBe(1);
   expect(frames(35, 15)).toBeLessThan(1);
   expect(resolution.sample(1 / 60, true)).toBe(1);
+});
+
+test("Classic keeps native detail within the desktop and touch pixel budgets", () => {
+  expect(rasterSize(1440, 900, 2, 1, false, false)).toEqual({
+    width: 1728,
+    height: 1080,
+  });
+  expect(rasterSize(2560, 1440, 2, 1, false, false)).toEqual({
+    width: 1920,
+    height: 1080,
+  });
+  expect(rasterSize(1280, 720, 1, 1, false, false)).toEqual({
+    width: 1280,
+    height: 720,
+  });
+  expect(rasterSize(1920, 1080, 1, 0.7, false, false)).toEqual({
+    width: 1344,
+    height: 756,
+  });
+  expect(rasterSize(844, 390, 3, 1, false, true)).toEqual({
+    width: 1280,
+    height: 591,
+  });
+  expect(rasterSize(1440, 900, 2, 1, true, false)).toEqual({
+    width: 662,
+    height: 414,
+  });
+});
+
+test("software WebGL caps Classic at the original raster on desktop and touch", () => {
+  for (const mobile of [false, true]) {
+    expect(rasterSize(1440, 900, 2, 1, false, mobile, true)).toEqual({
+      width: 662,
+      height: 414,
+    });
+    expect(rasterSize(1440, 900, 2, 0.7, false, mobile, true)).toEqual({
+      width: 464,
+      height: 290,
+    });
+  }
 });
 
 test("distant heads reuse facial vertices and recover all detail before firing range", () => {
@@ -95,4 +183,294 @@ test("wave strips match full-grid heights and normals, including skipped renders
   deform(0, 0, []);
   expect(position.updateRanges).toEqual([]);
   expect(normal.updateRanges).toEqual([]);
+});
+
+function encounter() {
+  const g = new Game("classic"),
+    cut = new Reaction();
+  g.event = (name) => {
+    if (name === "gib") cut.queue(g);
+  };
+  const advance = (n: number) => {
+    for (let i = 0; i < n; i++) cut.step(g);
+  };
+  return { g, cut, advance };
+}
+
+test("A reaction holds combat, aim and the sky until the survivors return", () => {
+  const { g, cut, advance } = encounter();
+  g.damage(g.bs[2], 160);
+  expect(cut.cast).toEqual([0, 1]);
+  expect(cut.active).toBe(false);
+  advance(10);
+  expect(cut.active).toBe(true);
+  const light = fairPhase(g);
+  expect(light).toBe(1);
+  const snapshot = [g.p.hp, g.t, g.p.yaw, g.p.z, g.bs[2].dead, g.bs[0].wait];
+  g.input.z = 1;
+  advance(reactionFrames - 1);
+  expect(cut.active).toBe(true);
+  expect(fairPhase(g)).toBe(light);
+  expect([g.p.hp, g.t, g.p.yaw, g.p.z, g.bs[2].dead, g.bs[0].wait]).toEqual(
+    snapshot,
+  );
+  advance(1);
+  expect(cut.active).toBe(false);
+  expect(fairPhase(g)).toBe(light);
+  advance(1);
+  expect(fairPhase(g)).toBe(light);
+  expect(g.p.z).toBeLessThan(snapshot[3]);
+  g.damage(g.bs[0], 160);
+  advance(10);
+  expect(cut.cast).toEqual([1]);
+  const second = fairPhase(g);
+  advance(reactionFrames);
+  expect(fairPhase(g)).toBe(second);
+  expect(fairPhase(g)).toBe(1);
+  expect(reactionFrames).toBe(90);
+});
+
+test("The final hit bursts immediately and starts the moonlit epilogue without a cut", () => {
+  const { g, cut, advance } = encounter();
+  g.damage(g.bs[2], 160);
+  g.damage(g.bs[0], 160);
+  advance(10 + reactionFrames);
+  advance(360);
+  g.damage(g.bs[1], 160);
+  expect(fairPhase(g)).toBe(1);
+  expect(cut.active).toBe(false);
+  expect(g.bs[1].act).toBe("Finish");
+  g.bs[1].time = 0;
+  g.damage(g.bs[1], 1, true);
+  expect(cut.active).toBe(false);
+  expect(cut.cue).toBe(false);
+  expect(cut.cast).toEqual([]);
+  const time = g.t,
+    light = fairPhase(g);
+  advance(7);
+  expect(g.outro).toBeGreaterThan(0.11);
+  expect(g.bs[1].dead).toBeGreaterThan(0.115);
+  expect(fairPhase(g)).toBeGreaterThan(light);
+  expect(fairPhase(g)).toBeLessThan(light + 0.01);
+  advance(71);
+  expect(fairPhase(g)).toBeCloseTo((2 + light) / 2);
+  advance(91);
+  expect(fairPhase(g)).toBe(2);
+  expect(g.phase).toBe("reveal");
+  expect(g.t).toBe(time);
+  expect(cut.active).toBe(false);
+});
+test("A single cut covers simultaneous losses and a new attempt starts fresh", () => {
+  const { g, cut, advance } = encounter();
+  g.damage(g.bs[1], 160);
+  g.damage(g.bs[2], 160);
+  expect(cut.cast).toEqual([0]);
+  expect(cut.stage).toBe(2);
+  advance(10 + reactionFrames);
+  expect(cut.active).toBe(false);
+  expect(fairPhase(g)).toBe(1);
+  const again = encounter();
+  expect(again.cut.active).toBe(false);
+  expect(fairPhase(again.g)).toBe(1);
+  const winter = new Game("winter");
+  again.cut.queue(winter);
+  expect(again.cut.cue).toBe(false);
+  expect(again.cut.active).toBe(false);
+});
+test("Classic fog arrives with the wake animation and stays through combat", () => {
+  const { g, advance } = encounter();
+  g.beginFeeding("car");
+  const feeding = g.feeding!;
+  expect(fairPhase(g)).toBe(0);
+  feeding.arrival = undefined;
+  expect(fairPhase(g)).toBe(0);
+  feeding.stage = "carry";
+  feeding.age = 90;
+  expect(fairPhase(g)).toBe(0);
+  feeding.stage = "wake";
+  feeding.target = 0;
+  feeding.age = 0;
+  let previous = fairPhase(g);
+  expect(previous).toBe(0);
+  for (let i = 1; i <= feedingTiming.wake * 60; i++) {
+    advance(1);
+    const current = fairPhase(g);
+    expect(current).toBeGreaterThanOrEqual(previous);
+    expect(current - previous).toBeLessThan(0.022);
+    if (i === 45) expect(current).toBeCloseTo(0.5);
+    previous = current;
+  }
+  expect(g.phase).toBe("fight");
+  expect(previous).toBe(1);
+  g.p.ifr = 30;
+  g.damage(g.bs[2], 40);
+  advance(360);
+  expect(fairPhase(g)).toBe(1);
+  const retry = new Game("classic");
+  retry.startAmbush();
+  expect(fairPhase(retry)).toBe(1);
+  expect(fairPhase(new Game("winter"))).toBe(0);
+});
+
+test("Fog leaves close targets readable and softens distant trees", () => {
+  const sun = new DirectionalLight(),
+    fill = new HemisphereLight(),
+    rim = new DirectionalLight();
+  const fog = new FogExp2(),
+    weights = new Vector3(),
+    orbit = new Vector4();
+  const light = fairLights(sun, fill, rim, fog, weights, orbit, new Vector2());
+  light(0);
+  expect(fog.density).toBeCloseTo(0.0105, 6);
+  expect(weights.toArray()).toEqual([1, 0, 0]);
+  const morning = rim.intensity;
+  for (let i = 0; i <= 200; i++) {
+    light(i / 100);
+    expect(weights.x + weights.y + weights.z).toBeCloseTo(1);
+    expect(Math.min(...weights.toArray())).toBeGreaterThanOrEqual(0);
+  }
+  light(1);
+  expect(weights.toArray()).toEqual([0, 1, 0]);
+  expect(rim.intensity).toBeLessThan(morning);
+  const haze = (z: number) => 1 - Math.exp(-((fog.density * z) ** 2));
+  expect(haze(14)).toBeLessThan(0.16);
+  expect(haze(45)).toBeGreaterThan(0.6);
+  light(2);
+  expect(weights.toArray()).toEqual([0, 0, 1]);
+  expect(orbit.z).toBeGreaterThan(0);
+  expect(orbit.w).toBeGreaterThan(0.5);
+});
+
+test("Classic cutscenes can play the full day/night cycle and return to fog", () => {
+  const weights = new Vector3(),
+    twilight = new Vector2(),
+    orbit = new Vector4();
+  const fog = new FogExp2(),
+    rim = new DirectionalLight();
+  const light = fairLights(
+    new DirectionalLight(),
+    new HemisphereLight(),
+    rim,
+    fog,
+    weights,
+    orbit,
+    twilight,
+  );
+  light(1);
+  const battle = [
+    fog.density,
+    fog.color.getHex(),
+    rim.intensity,
+    ...rim.position.toArray(),
+  ];
+  light(1, 0);
+  expect(weights.toArray()).toEqual([1, 0, 0]);
+  expect(orbit.y).toBeGreaterThan(0);
+  expect(orbit.w).toBe(0);
+  for (let frame = 1; frame <= 120; frame++) {
+    const sun = orbit.y,
+      moon = orbit.w;
+    light(1, frame / 120);
+    expect(orbit.y).toBeLessThan(sun);
+    expect(orbit.w).toBeGreaterThanOrEqual(moon);
+    expect(weights.y).toBe(0);
+    expect(weights.x + weights.z + twilight.x + twilight.y).toBeCloseTo(1, 8);
+    if (frame === 40) expect(twilight.x).toBeGreaterThan(0.8);
+    if (frame === 80) expect(twilight.y).toBeGreaterThan(0.8);
+  }
+  expect(weights.toArray()).toEqual([0, 0, 1]);
+  expect(orbit.y).toBeLessThan(0);
+  expect(orbit.w).toBeGreaterThan(0.5);
+  light(1, 0.5);
+  light(1);
+  expect(twilight.toArray()).toEqual([0, 0]);
+  expect(weights.toArray()).toEqual([0, 1, 0]);
+  expect([
+    fog.density,
+    fog.color.getHex(),
+    rim.intensity,
+    ...rim.position.toArray(),
+  ]).toEqual(battle);
+});
+
+test("Classic grass grows behind the barn and leaves the exit clear", () => {
+  expect(grassCover(barn.x, barn.z)).toBe(0);
+  expect(grassCover(trough.x, trough.z)).toBeLessThan(0.1);
+  let back = 0;
+  for (let x = -24; x <= 24; x++) back += grassCover(x, -25);
+  expect(back / 49).toBeGreaterThan(0.7);
+  for (let d = barn.h + 0.1; d < 85; d += 1) {
+    for (const side of [-2, 0, 2]) {
+      const p = world(roadOffset(d) + side, d);
+      expect(grassCover(p.x, p.z)).toBe(0);
+    }
+  }
+});
+
+test("Classic trees and shrubs stay outside the fence and clear of the ride", () => {
+  for (const [x, z] of [...trees, ...thickets]) {
+    expect(Math.max(Math.abs(x) - width, Math.abs(z) - depth)).toBeGreaterThan(
+      2,
+    );
+    expect(roadSide({ x, z })).toBeGreaterThan(6);
+  }
+});
+
+function section(left: number, right: number, bottom = -1) {
+  return new Frustum().setFromProjectionMatrix(
+    new Matrix4().makeOrthographic(left, right, 2, bottom, -80, 80),
+  );
+}
+
+test("Classic culls terrain without losing triangles at a partial tile or wave crest", () => {
+  const geo = new PlaneGeometry(99, 49, 99, 49);
+  const position = geo.attributes.position;
+  function triangles() {
+    const points = geo.index!.array;
+    const result = [];
+    for (let i = 0; i < points.length; i += 3)
+      result.push(points.slice(i, i + 3).join(","));
+    return result.sort();
+  }
+  const original = triangles();
+  const cull = terrainVisibility(geo);
+  expect(triangles()).toEqual(original);
+  cull(section(48, 49, 0.99));
+  expect(geo.groups.reduce((n, g) => n + g.count, 0)).toBe(3 * 49 * 6);
+  expect(geo.attributes.position).toBe(position);
+  cull(section(70, 80));
+  expect(geo.groups).toHaveLength(0);
+  cull(section(-80, 80));
+  expect(geo.groups).toEqual([
+    { start: 0, count: geo.index!.count, materialIndex: 0 },
+  ]);
+});
+
+test("Classic plants keep their pairs, colours and wind margin when turning back", () => {
+  const plants = new InstancedMesh(
+    new PlaneGeometry(1, 1),
+    new MeshBasicMaterial(),
+    6,
+  );
+  for (const [i, x] of [-20, -20, 0, 0, 20, 20].entries()) {
+    plants.setMatrixAt(i, new Matrix4().makeTranslation(x, 0, 0));
+    plants.setColorAt(i, new Color(i / 8, 0, 0));
+  }
+  const transforms = plants.instanceMatrix.array.slice();
+  const colours = plants.instanceColor!.array.slice();
+  const cull = plantVisibility(plants, 0.25);
+  cull(section(20.7, 30));
+  expect(plants.count).toBe(2);
+  expect(plants.instanceColor!.getX(0)).toBe(0.5);
+  expect(plants.instanceColor!.getX(1)).toBe(0.625);
+  const uploaded = plants.instanceMatrix.version;
+  cull(section(19, 30));
+  expect(plants.instanceMatrix.version).toBe(uploaded);
+  cull(section(25, 30));
+  expect(plants.visible).toBe(false);
+  cull(section(-30, 30));
+  expect(plants.visible).toBe(true);
+  expect(plants.count).toBe(6);
+  expect(plants.instanceMatrix.array).toEqual(transforms);
+  expect(plants.instanceColor!.array).toEqual(colours);
 });

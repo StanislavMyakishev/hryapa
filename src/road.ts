@@ -36,7 +36,8 @@ export function roadside(parent: T.Group, snow: T.Group) {
       const d = gateDistance + 6 + i * 0.94;
       const { x, z } = world(roadOffset(d) + side * (6.9 + rand() * 12), d);
       const h = 0.58 + rand() * 0.76;
-      const tree = group(parent, x, 0, z);
+      // Keep firs with their snow caps. Classic plants its own roadside.
+      const tree = group(snow, x, 0, z);
       tree.rotation.y = barn.yaw + rand();
       cyl(tree, 0x503225, 0, h * 2, 0, 0.31 * h, h * 4);
       for (let layer = 0; layer < 3; layer++)

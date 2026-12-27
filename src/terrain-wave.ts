@@ -17,6 +17,11 @@ export function terrainWave(terrain: PlaneGeometry) {
   const norm = terrain.attributes.normal as BufferAttribute;
   const columns = terrain.parameters.widthSegments + 1;
   const disturbed: number[] = [];
+  // The displacement depends only on the vertex index. Cache it at the
+  // same precision as Math.sin/cos so repeated waves keep their exact shape.
+  const noise = new Float64Array(pos.count);
+  for (let i = 0; i < pos.count; i++)
+    noise[i] = Math.sin(i * 37.31) * Math.cos(i * 13.7);
 
   // All rows share sorted X coordinates. Mobile terrain has wider cells
   // beyond the yard, so use the real positions instead of a fixed spacing.
@@ -59,10 +64,9 @@ export function terrainWave(terrain: PlaneGeometry) {
             const dx = pos.getX(i) - x,
               d = Math.sqrt(dx * dx + dz2);
             if (d < 0.1) continue;
-            const noise = Math.sin(i * 37.31) * Math.cos(i * 13.7);
-            const s = (d - r + 0.22 * noise) / (d > r ? 1.12 : 1.75);
+            const s = (d - r + 0.22 * noise[i]) / (d > r ? 1.12 : 1.75);
             if (Math.abs(s) >= 1) continue;
-            pos.setZ(i, (0.79 + 0.2 * noise) * (1 - s * s) ** 2);
+            pos.setZ(i, (0.79 + 0.2 * noise[i]) * (1 - s * s) ** 2);
             disturbed.push(i);
             first = Math.min(first, i);
             last = Math.max(last, i);
