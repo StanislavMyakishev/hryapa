@@ -21,12 +21,20 @@ try {
       }
     };
     window.samples = [];
+    window.score = [];
     window.loops = 0;
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
       if (this.loop) {
         window.loops++;
         this.addEventListener("ended", () => window.loops--);
+      }
+      if (Math.abs(this.buffer.duration - 70.2) < 0.1) {
+        window.score.push(
+          this.loop
+            ? [this.loopStart, this.loopEnd]
+            : args.slice(1, 3).map((t) => Math.round(t * 10) / 10),
+        );
       }
       window.samples.push(this.buffer.duration);
       return start.apply(this, args);
@@ -153,6 +161,14 @@ try {
   await p.evaluate(() => advance(5));
   assert.equal(await p.evaluate(() => parts.count), 144);
   assert.equal(await phase(), "won");
+  assert.deepEqual(await p.evaluate(() => window.score), [
+    [0, 16],
+    [16, 32],
+    [32, 48],
+    [48, 4.2],
+    [52.2, 68.2],
+    [68.2, 2],
+  ]);
   const playerView = await p.evaluate(() => cam.position.toArray());
   await p.evaluate(() => advance(26));
   assert.equal(await phase(), "reveal");

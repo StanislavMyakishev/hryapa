@@ -1,6 +1,17 @@
 import type { Edition } from "./edition";
 
 const winter = new URL("./assets/audio/pig-bells.mp3", import.meta.url);
+// One stereo master. Only the four 32-beat combat sections loop.
+const winterCues = {
+  trio: [0, 16],
+  duo: [16, 32],
+  solo: [32, 48],
+  quiet: [48, 52.2],
+  santa: [52.2, 68.2],
+  won: [68.2, 70.2],
+} as const;
+type WinterCue = keyof typeof winterCues;
+
 const tracks = [
   {
     main: new URL("./assets/audio/battle-jungle.mp3", import.meta.url),
@@ -127,7 +138,9 @@ export class BattleMusic {
   private stage = 0;
   private revision = 0;
   private readonly buffers = new Map<URL, AudioBuffer | Promise<AudioBuffer>>();
-  private loop?: AudioBufferSourceNode;
+  private winterCue?: WinterCue;
+  private winterStart = 0;
+  private readonly winterVoices = new Map<AudioBufferSourceNode, GainNode>();
   private current?: Song;
   private next?: Song;
   private order: Track[] = [];
@@ -247,48 +260,73 @@ export class BattleMusic {
     }
   }
 
-  winterPitch(low: boolean) {
-    if (this.loop)
-      this.loop.playbackRate.setTargetAtTime(
-        low ? 0.76 : 1,
-        this.ctx.currentTime,
-        0.45,
-      );
-  }
-  private async playWinter() {
-    const revision = this.revision;
+  private async playWinter(cue: WinterCue, elapsed: number) {
+    if (this.winterCue === cue) return;
+    this.winterCue = cue;
+    const revision = ++this.revision;
+    const requested = this.ctx.currentTime;
     try {
       const loaded = this.buffer(winter);
-      // A rematch can start synchronously from the decoded loop.
       const data = loaded instanceof Promise ? await loaded : loaded;
       if (revision !== this.revision) return;
-      const source = (this.loop = this.ctx.createBufferSource());
+      const now = this.ctx.currentTime;
+      const [start, end] = winterCues[cue];
+      const loop = cue !== "quiet" && cue !== "won";
+      // The first three arrangements share a downbeat. Keep the same note
+      // on a kill, including after any number of laps around the loop.
+      if (!this.winterVoices.size || cue === "santa") this.winterStart = now;
+      const offset = loop
+        ? (now - this.winterStart) % (end - start)
+        : elapsed + (now - requested);
+
+      // Use a short splice so the major and minor thirds never sustain together.
+      const fade = 0.035;
+      for (const [source, gain] of this.winterVoices) {
+        const current = gain.gain.value;
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setValueAtTime(current, now);
+        gain.gain.linearRampToValueAtTime(0, now + fade);
+        source.stop(now + fade);
+      }
+      if (offset >= end - start) return;
+      const source = this.ctx.createBufferSource();
+      const fader = this.ctx.createGain();
       source.buffer = data;
-      source.loop = true;
-      // Added grit and low-end punch on the original Pig Bells loop.
-      const drive = this.ctx.createWaveShaper(),
-        bass = this.ctx.createBiquadFilter();
-      drive.curve = Float32Array.from(
-        { length: 512 },
-        (_, j) => Math.tanh((j / 255.5 - 1) * 1.8) * 0.72,
-      );
-      bass.type = "lowshelf";
-      bass.frequency.value = 130;
-      bass.gain.value = 2;
-      source.connect(drive).connect(bass).connect(this.output);
-      source.start();
+      source.connect(fader).connect(this.output);
+      const attack = this.winterVoices.size ? fade : 0.008;
+      this.winterVoices.set(source, fader);
+      source.onended = () => {
+        source.disconnect();
+        fader.disconnect();
+        this.winterVoices.delete(source);
+      };
+      fader.gain.setValueAtTime(0, now);
+      fader.gain.linearRampToValueAtTime(1, now + attack);
+      if (loop) {
+        source.loop = true;
+        source.loopStart = start;
+        source.loopEnd = end;
+        source.start(now, start + offset);
+      } else {
+        source.start(now, start + offset, end - start - offset);
+      }
     } catch (error) {
-      if (revision === this.revision)
+      if (revision === this.revision) {
+        this.winterCue = undefined;
         console.warn("Winter music unavailable", error);
+      }
     }
   }
 
-  play(edition: Edition) {
-    if (this.edition === edition || this.stage === 3) return;
-    if (this.edition) this.stop(true);
-    this.edition = edition;
-    if (edition === "winter") void this.playWinter();
-    else void this.queue();
+  play(edition: Edition, cue: WinterCue = "trio", elapsed = 0) {
+    if (this.edition && this.edition !== edition) this.stop(true);
+    if (edition === "winter") {
+      this.edition = edition;
+      void this.playWinter(cue, elapsed);
+    } else if (!this.edition && this.stage !== 3) {
+      this.edition = edition;
+      void this.queue();
+    }
   }
 
   setStage(dead: number) {
@@ -309,9 +347,14 @@ export class BattleMusic {
     this.revision++;
     if (this.next && this.ctx.currentTime >= this.next.start)
       this.last = this.order.shift();
-    this.loop?.stop();
-    this.loop?.disconnect();
-    this.loop = undefined;
+    for (const [source, fader] of this.winterVoices) {
+      source.onended = null;
+      source.stop();
+      source.disconnect();
+      fader.disconnect();
+    }
+    this.winterVoices.clear();
+    this.winterCue = undefined;
     this.current?.release();
     this.next?.release();
     this.current = this.next = undefined;
