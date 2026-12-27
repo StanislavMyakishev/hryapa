@@ -29,4 +29,4 @@ Nastya's wave slows you and sends snow toward you. Dilyara throws exploding parc
 
 Sidestep the gut lasso and leave the marked circle when a pig swells. Hiccups can send out a short burst of eggnog between attacks.
 
-After the third kill, the lights and music fade. Listen for Santa and watch the yard in front of the barn. The three-headed boss has 320 HP and uses all three special attacks. Finish the red target again to open the barn. Step inside and board the sleigh to leave the farm.
+After the third kill, the lights go out. Listen for the bell and Santa’s laugh, then watch the yard in front of the barn. The three-headed boss has 320 HP and uses all three special attacks. Finish the red target again to open the barn. Step inside and board the sleigh to leave the farm.

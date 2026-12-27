@@ -1,51 +1,7 @@
 import * as T from "three";
 import { pigment } from "./assets/textures/skin";
-// One art profile for world resolution, material sampling and color response.
-export const profile = { height: 414, maxWidth: 960, levels: 32 };
+const levels = 32;
 
-// Average half a second at a time. One long frame (e.g. compiling a shader)
-// shouldn't lower the resolution for the rest of the fight.
-export class Resolution {
-  private level = 10;
-  private frames = 0;
-  private elapsed = 0;
-  private stable = 0;
-
-  sample(dt: number, menu: boolean) {
-    this.elapsed += dt;
-    this.frames++;
-    if (menu || this.elapsed >= 0.5) {
-      const mean = this.elapsed / this.frames;
-      if (menu) this.level = 10;
-      else if (mean > 0.04) this.level = Math.max(7, this.level - 1);
-      this.stable = !menu && mean < 0.035 ? this.stable + 1 : 0;
-      if (this.stable === 4) {
-        this.level = Math.min(10, this.level + 1);
-        this.stable = 0;
-      }
-      this.elapsed = this.frames = 0;
-    }
-    return this.level / 10;
-  }
-}
-
-export function raster(
-  renderer: T.WebGLRenderer,
-  w: number,
-  h: number,
-  scale: number,
-) {
-  const ratio =
-    Math.min(profile.height / h, profile.maxWidth / w, devicePixelRatio) *
-    scale;
-  const width = Math.max(1, Math.round(w * ratio));
-  const height = Math.max(1, Math.round(h * ratio));
-  if (
-    renderer.domElement.width !== width ||
-    renderer.domElement.height !== height
-  )
-    renderer.setSize(width, height, false);
-}
 export function surface(map: T.Texture) {
   map.magFilter = T.NearestFilter;
   map.minFilter = T.NearestMipmapLinearFilter;
@@ -71,7 +27,7 @@ export function grade(mat: T.MeshStandardMaterial) {
  float dither=fract(dot(mod(floor(gl_FragCoord.xy),2.),vec2(.5,.75)));
  vec3 rgb=gl_FragColor.rgb;
  rgb=mix(vec3(dot(rgb,vec3(.3,.59,.11))),rgb,.91);
- gl_FragColor.rgb=floor(clamp((rgb-.44)*1.12+.44,0.,1.)*${profile.levels}.+dither)/${profile.levels}.;`,
+ gl_FragColor.rgb=floor(clamp((rgb-.44)*1.12+.44,0.,1.)*${levels}.+dither)/${levels}.;`,
     );
   };
   return mat;

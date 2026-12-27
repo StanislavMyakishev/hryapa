@@ -49,16 +49,22 @@ export function snowfall(scene: T.Group) {
   void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(.91,.96,1.,opacity*(1.-smoothstep(.26,.55,r)));}`,
     }),
   );
+  flakes.name = "Winter snowfall";
   flakes.frustumCulled = false;
   scene.add(flakes);
-  return (dt: number, height: number, reduced: boolean, rage = 0) => {
+  return (
+    dt: number,
+    height: number,
+    scale: number,
+    reduced: boolean,
+    rage = 0,
+  ) => {
     if (!scene.visible) return;
     uniforms.time.value += dt * (reduced ? 0.35 : 1 + rage * 0.55);
     uniforms.resolution.value = height;
-    geometry.setDrawRange(
-      0,
-      reduced ? 950 : Math.min(4200, (height < 330 ? 1800 : 2600) + rage * 700),
-    );
+    // Preserve the storm progression at every step, even on high-DPI screens.
+    const count = Math.min(4200, 2600 + rage * 700);
+    geometry.setDrawRange(0, reduced ? 950 : Math.round(count * scale));
   };
 }
 
@@ -98,33 +104,4 @@ export function frost(
   diffuseColor.rgb=mix(diffuseColor.rgb,mix(clay,packed,winter),laneMix);`,
       );
   };
-}
-
-// Rings taper along a bent crown. The last three turn down towards the pom.
-export function capGeometry(side: number) {
-  const mesh = new T.CylinderGeometry(1, 1, 1, 18, 6, true);
-  const pos = mesh.attributes.position;
-  const rings = [
-    [2.41, 3.15, 0.095, 2.38],
-    [2.3, 3.67, 0.31, 1.93],
-    [1.84, 4.1, 0.54, 1.33],
-    [1.22, 4.21, 0.88, 0.62],
-    [0.67, 3.91, 1.39, 0.23],
-    [0.28, 3.18, 1.93, 0.035],
-    [0, 2.27, 2.27, 0],
-  ];
-  for (let i = 0; i < pos.count; i++) {
-    const [offset, height, radius, tilt] = rings[Math.floor(i / 19)];
-    const x = pos.getX(i),
-      z = pos.getZ(i),
-      fold = 1 + 0.048 * Math.sin(Math.atan2(z, x) * 7 + height);
-    pos.setXYZ(
-      i,
-      side * offset + x * radius * fold * Math.cos(tilt),
-      height - x * radius * fold * Math.sin(tilt) * side,
-      z * radius * fold + 0.18 * offset,
-    );
-  }
-  mesh.computeVertexNormals();
-  return mesh;
 }

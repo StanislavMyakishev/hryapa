@@ -131,14 +131,32 @@
         title="Light cigarette (C)"
         aria-keyshortcuts="C"
       >
-        <svg viewBox="0 0 24 20" fill="currentColor" aria-hidden="true">
-          <path d="M1 12h5v5H1z" fill="#d39145" />
-          <path d="M7 12h12v5H7zM18 10V7h-3V4h-2V1h2v2h2v3h3v4z" />
-          <path fill="#f54b1a" d="M20 12h3v5h-3z" /></svg
+        <svg
+          viewBox="0 0 28 28"
+          aria-hidden="true"
+          shape-rendering="crispEdges"
+        >
+          <path
+            fill="#eee7da"
+            d="M20 1h2v3h2v4h-2V5h-2zM17 4h2v2h2v2h-2V7h-2z"
+          />
+          <path
+            fill="#120c0d"
+            d="M3 19h3v-2h3v-2h3v-2h3v-2h3V9h5v2h2v5h-3v2h-3v2h-3v2h-3v2h-3v2H5v-2H3z"
+          />
+          <path
+            fill="#bcaaa5"
+            d="M5 20h3v-2h3v-2h3v-2h3v-2h3v-1h2v2h1v2h-3v2h-3v2h-3v2h-3v2H8v1H6z"
+          />
+          <path fill="#fff9db" d="M8 18h3v-2h3v-2h3v-2h3v2h-2v2h-3v2h-3v2H9z" />
+          <path fill="#bd6329" d="M5 20h3v-2h2v2h2v2h-2v1H8v1H6v-2H5z" />
+          <path fill="#ffd26d" d="M5 20h3v-2h2v2H8v2H5z" />
+          <path fill="#e7421b" d="M19 11h3v2h1v2h-2v-1h-2z" />
+          <path fill="#ffb132" d="M19 11h2v2h-2z" /></svg
         ><span>C</span>
       </button>
       <button id="pause" aria-label="Pause" aria-keyshortcuts="Escape P">
-        <span>Ⅱ</span><kbd>Esc</kbd><span>Pause</span>
+        <span>Ⅱ</span><kbd>Esc</kbd>
       </button>
       <div id="cross">+</div>
       <div id="captions">
@@ -208,7 +226,23 @@
         ><button id="reload">RELOAD</button>
       </div>
     </div>
+    <div id="fps" hidden>
+      <div><span id="fps-now">–</span> FPS</div>
+      <div>MIN <span id="fps-min">–</span></div>
+      <canvas width="100" height="10" aria-hidden="true"></canvas>
+      <div id="fps-quality" hidden></div>
+    </div>
     <div id="options">
+      <button
+        id="fps-toggle"
+        type="button"
+        aria-label="Toggle FPS counter"
+        aria-pressed="false"
+        aria-keyshortcuts="F"
+        title="Toggle FPS counter (F)"
+      >
+        FPS
+      </button>
       <button
         id="fullscreen"
         type="button"

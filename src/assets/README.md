@@ -1,28 +1,58 @@
 # Runtime assets
 
-Vite resolves these assets at build time. The hosted build emits hashed filenames and the offline build embeds its dependencies. A fresh checkout contains all runtime inputs.
+Vite resolves these assets at build time. The hosted build emits hashed filenames and the offline build embeds its dependencies. A fresh checkout contains all runtime inputs. See the [Blender library](../../art/README.md) for editable models, shared image paths and GLB export.
 
 | File | Purpose and origin |
 | --- | --- |
 | [models/hog.glb](models/hog.glb) | Shared body and skeleton, derived from [Grab3D Pig](https://grab3d.com/models/animals/pig/) under CC0. The game adds the separate human face, hair and accessories. |
+| [winter-angel.bin](models/winter-angel.bin), [winter-santa.bin](models/winter-santa.bin), [winter-reindeer.bin](models/winter-reindeer.bin) | Original Blender costume meshes fitted to the shared pig rig. Each file stores the head accessories and cape with baked vertex colours, occlusion and material properties. The game binds the cape to the existing skeleton at load time. |
 | [textures/skin.ts](textures/skin.ts) | Face colors baked from the supplied 1672 × 941 hybrid concept, ordered Nastya, Stas, Dilyara. The source reference is described in the [brief](../../docs/concept.md). |
-| [textures/mud.jpg](textures/mud.jpg) | Ground surface from [Poly Haven Brown Mud 02](https://polyhaven.com/a/brown_mud_02), CC0. |
-| [textures/planks.jpg](textures/planks.jpg) | Barn siding from [Poly Haven Weathered Planks](https://polyhaven.com/a/weathered_planks), CC0. |
-| [textures/handlebars.png](textures/handlebars.png) and [textures/sleigh.png](textures/sleigh.png) | Two 720 × 216 views per vehicle, lit inside the barn and outdoors. The [cockpit](../cockpit.ts) blends them during the ride. |
+| [textures/fair-vista.webp](textures/classic/fair-vista.webp) and [textures/fair-corn.webp](textures/classic/fair-corn.webp) | Classic hill panorama and maize silhouette strip. Original OpenAI image generation for the autumn fair concept, encoded as WebP. |
+| [textures/fair-barnskin.webp](textures/classic/fair-barnskin.webp) and [textures/fair-soil.webp](textures/classic/fair-soil.webp) | Classic four-quadrant material atlas and repeating dirt. Original OpenAI image generation for this project, encoded as WebP. |
+| [textures/fair-grass.webp](textures/classic/fair-grass.webp) | Classic farm turf with clover and cut grass. Original OpenAI image generation for this project, encoded as WebP. |
+| [textures/fair-foliage.webp](textures/classic/fair-foliage.webp) | Classic tree crowns and shrubs. A single transparent autumn bough generated with OpenAI ImageGen for this project and encoded as WebP. Colour, placement and motion are set in the grove shader. |
+| [textures/mud.jpg](textures/mud.jpg) | Winter ground surface from [Poly Haven Brown Mud 02](https://polyhaven.com/a/brown_mud_02), CC0. |
+| [textures/planks.jpg](textures/planks.jpg) | Winter barn siding from [Poly Haven Weathered Planks](https://polyhaven.com/a/weathered_planks), CC0. |
+| [textures/handlebars.png](textures/classic/handlebars.png) and [textures/sleigh.png](textures/sleigh.png) | Two 720 × 216 views per vehicle, lit inside the barn and outdoors. The [cockpit](../cockpit.ts) blends them during the ride. |
 | [audio/hog.mp3](audio/hog.mp3) | Pig vocalizations sampled at different offsets and pitches for attacks, hits and the letters on the results screen. |
 | [audio/feeding.mp3](audio/feeding.mp3) and [audio/snore.mp3](audio/snore.mp3) | Original OpenAI Sound recordings for the Classic morning scene. The 32-second acoustic loop and the pigs’ snores fade out when the pigs wake up. |
 | [audio/arrival.mp3](audio/arrival.mp3) | Original OpenAI Sound car interior, engine and door recording. The Classic exchange appears in English subtitles only. |
 | [audio/howl.mp3](audio/howl.mp3) | Death cry edited from squeals and additional boar calls. |
-| [audio/hryapa-cry.mp3](audio/hryapa-cry.mp3) | Spoken line from the supplied Hryapa-2 build, played on boss death in Classic only. |
+| [audio/outrage.wav](audio/outrage.wav) | Two consecutive 1.5-second pig reactions from an original OpenAI Sound take. Edited to the eye pop and two angry jaw accents. Classic only. |
 | [snout.svg](../../public/snout.svg) | Supplied Hryapa-2 icon. The PNG exports in `public/` cover Apple touch icons and Android home screen sizes. |
 | [audio/revolver.mp3](audio/revolver.mp3) | Trimmed revolver report with outdoor reflections. |
-| [audio/violent-night.mp3](audio/violent-night.mp3) | Original OpenAI Sound effects and Santa performance. Cues start at 0 s for the laugh, 3 s for the PA greeting, 6.39 s for the cough, 8 s for bells and 10.24 s for snow. The existing pig sample supplies the final honk. |
-| [audio/pig-bells.mp3](audio/pig-bells.mp3) | Christmas battle loop. The [public-domain chorus](https://www.loc.gov/item/2023838067/) is played by pitched pig honks, doubled an octave higher on the second pass. |
+| [audio/violent-night.mp3](audio/violent-night.mp3) | Original OpenAI Sound effects and Santa performance. The game uses the PA greeting at 3 s, cough at 6.39 s, bells at 8 s and snow at 10.24 s. The Winter master includes the opening laugh and the answering pig sample. |
+| [audio/pig-bells.mp3](audio/pig-bells.mp3) | Winter rock arrangement of the [public-domain Jingle Bells chorus](https://www.loc.gov/item/2023838067/). The original pig calls and Santa performance are mixed with bells, guitar, drums, bass, strings, brass, organ and choir parts made with OpenAI Sound. |
 | [audio/stampede.mp3](audio/stampede.mp3) | Previous 30-second metal loop with rhythmic pig calls, crossfaded at the seam. |
-| `audio/battle-{jungle,dub,rave}.mp3` | Three supplied Hryapa-2 tracks for Classic at 174, 168 and 176 BPM, respectively. |
-| `audio/chase-{jungle,dub,rave}.mp3` | Matching Hryapa-2 accompaniment. Each channel is a separate mono layer aligned to its main track. |
+| `audio/battle-{jungle,dub,rave}.mp3` | Opening stereo mixes of the Hryapa-2 Classic remixes at 174, 168 and 176 BPM, respectively. |
+| `audio/chase-{jungle,dub,rave}.mp3` | Full stereo mixes for two pigs remaining, with heavier percussion and bass. |
+| `audio/finale-{jungle,dub,rave}.mp3` | Full stereo mixes for the last pig, with brass, strings and synth leads. |
+
+The Winter master runs at 120 BPM. [BattleMusic](../music.ts) loops 16 seconds from each of 0, 16, 32 and 52.2 seconds. Keep the first three arrangements on the same beat grid. The blackout (48–52.2 seconds, including the laugh and honk) and victory (68.2–70.2 seconds) play once.
+
+Each Classic remix combines the supplied Hryapa-2 music and rhythmic hog samples with new instrumental parts generated with OpenAI Sound. All three mixes of a song start on the same downbeat and run for 128 beats. Keep them sample-aligned when exporting replacements. [BattleMusic](../music.ts) crossfades between them and preloads the finale on the first kill.
 
 The original Triple Trouble recordings and music use OpenAI Sound. [Web Audio](../audio.ts) adds the mechanical, impact and movement layers. [Third-party notices](../../public/NOTICE.txt) ship with both builds. The typography uses Jersey 10. License terms for individual dependencies and media are separate.
+
+## Classic autumn fair
+
+The [Classic folder](textures/classic/) owns the six yard images and the motorcycle dashboard. [Source IDs](textures/classic/index.ts) resolve to the original files. The [sampler profiles](../classic-textures.ts) own wrapping, filtering and colour interpretation. Keep one image per source, even when two consumers need different samplers. The yard requests six images when entering Classic. The dashboard stays lazy. Shared faces, the body and the family photograph stay in their shared locations.
+
+| File | Dimensions | Contract |
+| --- | --- | --- |
+| [fair-soil.webp](textures/classic/fair-soil.webp) | 1254 × 1254 | Tile both axes, raw shader samples |
+| [fair-grass.webp](textures/classic/fair-grass.webp) | 1254 × 1254 | Mirror both axes, raw shader samples |
+| [fair-barnskin.webp](textures/classic/fair-barnskin.webp) | 1254 × 1254 | sRGB atlas. Top row siding and doors, bottom row trim and hay. Preserve the 0.012 UV margin inside each quadrant. |
+| [fair-corn.webp](textures/classic/fair-corn.webp) | 1774 × 887 | Field cutout. The red channel drives coverage at 0.29. |
+| [fair-foliage.webp](textures/classic/fair-foliage.webp) | 768 × 651 | Keep transparency and space around the branch. |
+| [fair-vista.webp](textures/classic/fair-vista.webp) | 2172 × 724 | Keep the horizon and green-channel tree line. Raw mirrored sky and clamped sRGB window share one image. |
+| [handlebars.png](textures/classic/handlebars.png) | 720 × 432 | Two stacked 216-pixel views. Rebuild with [ride-sprites](../../scripts/ride-sprites.mjs). |
+
+To reuse an existing texture, bind a profile such as `classicTexture("turf")` as a material map or shader uniform. Treat the returned texture as shared and read-only. Add a profile referencing the same source if sampling differs. Use `handlebars().href` for the 2D dashboard.
+
+For an art revision, export once from the highest-quality available source. Keep the file name, layout, alpha and profile unless the corresponding shader also changes. The current WebPs are the available masters. Avoid repeated lossy conversion. For new yard art, register one literal URL, add its sampler, document provenance here and update the asset contract test. Keep generated builds and benchmark captures out of Git. Run `npm test`, `npm run build` and the [Classic comparison](../../docs/performance.md#classic-comparison) before publishing.
+
+[The yard](../classic-yard.ts) blends the WebP soil and grass textures on the wave mesh. [The meadow](../meadow.ts) uses the same coverage for the ground and the clumps of grass, keeping the route out of the barn clear. [The grove](../classic-grove.ts) groups the trees and shrubs beyond the rails. Only the interior lamp illuminates the inside of the barn. The panorama supplies the tree line that clips the sun and moon. The sky, ground and vegetation share three lighting weights for sunshine, overcast fog and moonlight. The storm layer uses the existing seeded weather texture projected onto the sky dome. All textures ship with the game and work offline.
 
 ## Family photo
 

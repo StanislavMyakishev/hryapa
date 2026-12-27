@@ -10,6 +10,8 @@ try {
       hasTouch: phone,
       isMobile: phone,
     });
+    // SwiftShader may still be presenting a batch of up to 52 frames.
+    p.setDefaultTimeout(90_000);
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
     await p.addInitScript(() => {

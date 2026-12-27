@@ -1,8 +1,24 @@
 # Triple Trouble performance
 
-The comparison uses `ca10e67` as the baseline on an Apple M4 Pro with Node 26.13.1 and Playwright WebKit 26.0. Both builds used the same mobile detail settings, a landscape 844 × 390 CSS viewport, DPR 3 and an 896 × 414 drawing buffer. Physical iPhone frame pacing, sustained GPU time, thermal throttling and memory pressure remain unmeasured.
+## Shared graphics settings
+
+Press **F** or enable the FPS counter from the menu. During play in either edition, `AUTO 5 · 100%` means full quality at the device's normal drawing-buffer size. The percentage is the scale on each axis. A 70% scale draws about 49% of the original pixels. The desktop limit is 1920 × 1080, the touch limit is 1280 × 640 and the software fallback limit is 960 × 414. The CSS controls and HUD retain their size.
+
+[Graphics](../src/graphics.ts) supplies one set of steps to the [renderer](../src/view.ts) across all phases and future levels. Each displayed gameplay frame contributes one interval. The fixed 60 Hz simulation, aiming, collision shapes and damage are independent. The adaptive profile normally targets 60 FPS without capping faster displays.
+
+- Step 5 retains the full image. Step 4 still uses 100% resolution. It limits distant grass and fallen leaves to cells within 36 m and uses the existing distant head mesh beyond 19 m on desktop. Close-ups, weapons, terrain and interactive props retain their meshes.
+- Steps 3, 2 and 1 use 90%, 80% and 70% resolution and ground ranges of 28, 23 and 18 m. The two lowest steps skip multisampling of the farm. Touch and software already use the compact path.
+- The renderer estimates a 30 Hz browser limit from regular frame intervals near 33.3 ms, including in the menu. It needs ten matching intervals, with a penalty of two for each miss. Five consecutive intervals faster than 36 FPS establish a faster clock. Once seen, a slowdown during rendering cannot lower the target. Pausing the game lets the browser cadence be checked again without 3D rendering. This is a timing estimate. A device that renders at exactly 30 FPS from startup can look like a capped browser.
+- At the normal target, each half-second window drops its slowest interval. Two consecutive windows below 54 FPS, or one below 40, lower quality by one step. Five consecutive windows above 58 FPS recover one step. If an upgrade fails within four windows, the next attempt needs twenty stable windows. With a 30 Hz clock the same checks use 27, 20 and 29 FPS respectively. The menu restores full quality. The counter always shows the measured FPS.
+- Classic, Winter and future levels share the same pixel budget, steps, timing and world multisampling. Winter scales the flake count with the drawing buffer while preserving the storm buildup. Reduced motion keeps its fixed 950 flakes.
+
+New levels using the shared draw path inherit the adaptive profile. Feed `graphics.current.groundRange` into any new decorative batches and invalidate cached visibility when the range changes. Keep gameplay objects visible at every step. Only the renderer samples the controller. A new scene or a new phase should reuse the current settings.
+
+For a visual regression check run the fixed-camera benchmark below. It passes 1/60 s per frame to hold full quality. To check transitions, the display tests feed slow and fast intervals and the browser suite checks the counter in both editions.
 
 ## Results
+
+The comparison uses `ca10e67` as the baseline on an Apple M4 Pro with Node 26.13.1 and Playwright WebKit 26.0. Both builds used the same mobile detail settings, a landscape 844 × 390 CSS viewport, DPR 3 and an 896 × 414 drawing buffer. Physical iPhone frame pacing, sustained GPU time, thermal throttling and memory pressure remain unmeasured.
 
 | Measurement | Baseline | Optimized |
 | --- | ---: | ---: |
@@ -87,3 +103,57 @@ After [installing test dependencies](testing.md), run `node scripts/profile.mjs`
 Submission time covers the HUD, smoke and draw calls. It excludes the game loop, physics, audio, browser composition and GPU completion. Repeat runs on the same machine and compare distributions. Particle counts and timing can vary. The table records a single run. Avoid using it as a CI threshold or a prediction of phone FPS.
 
 The cold-start, network, pixel comparisons and vertex reuse experiments above were separate probes. For a release check, record a fresh hosted game in Safari on a physical iPhone, then repeat after ten minutes of play. Cover immediate Skip, the barn reveal, sustained hits, a roll, a ground wave, a Winter restart and the exit. Compare matching camera poses, drawing-buffer sizes, HUD and screenshots. Keep resolution, models, textures, effects, simulation rate and audio quality fixed.
+
+## Classic comparison
+
+The initial optimization pass, before adaptive graphics, starts at `2851031` with the fitted Winter outfits. At full detail it keeps the original character models, maps, shader sampling, camera, timing, resolution policy and lighting. The [Classic image catalog](../src/assets/README.md#classic-autumn-fair) records the source and sampling contracts.
+
+- The yard requests its six images together before mesh construction. The sky and windows share an image with separate sampler profiles. This removes one embedded panorama from the offline build. All seven Classic image files, including the cockpit, retain their Git blob IDs.
+- The [visibility code](../src/yard-visibility.ts) packs static props directly into final attribute buffers. The floor uses its own Classic index over the live wave attributes. It checks 6 × 6 grid sections, including the maximum wave height. Adjacent spans stay in source order. The GPU gets one draw per batch and receives index updates only when visibility changes. Plant cells are three metres across and retain wind margins and paired leaf order.
+- A stationary camera reuses its visibility decisions. The reaction portraits share the immutable face shape and morphs. Damage colours and detail indices stay independent.
+
+### Reproduce
+
+Install dependencies in both checkouts. Run the script from the candidate checkout. Temporarily exposing the renderer in the benchmark builds leaves the release bundle free of test hooks.
+
+```sh
+git worktree add --detach ../classic-before 2851031
+(cd ../classic-before && npm ci)
+npm ci
+npx playwright install webkit
+# The older Winter build capped the raster at 960 × 414. Only compare matching sizes.
+scenes=car,yard,barn,window,away,classic,turn,roll,wave,near,dusk,night,reaction,return
+SCENES=$scenes FRAMES=2 WARM=2 node scripts/bench-classic.mjs ../classic-before .
+SCENES=$scenes DESKTOP=1 FRAMES=2 WARM=2 node scripts/bench-classic.mjs ../classic-before .
+SCENES=classic,winter,return FRAMES=2 WARM=2 node scripts/bench-classic.mjs .
+SCENES=car,yard,barn,classic,turn,roll,wave FRAMES=20 WARM=4 RUNS=6 \
+  node scripts/bench-classic.mjs ../classic-before . > /tmp/paired.jsonl
+```
+
+The runner starts local production previews and alternates the order of the two checkouts each run. Each sample opens a fresh browser context. Output is JSON Lines, with `index` 0 for the first checkout and 1 for the second. Set `CAPTURE` to an external directory to save each reference frame. The runner compares SHA-256 digests of the full WebGL RGBA buffer before and after each timed sequence. It exits with an error on any mismatch. The DOM overlay is outside the canvas comparison.
+
+The clock for `menu` starts at navigation. The three cumulative Classic timings start at edition selection. `setup` includes scene and game creation, `decoded` waits for the yard textures, and `classic` includes the first fully textured car draw and a WebGL readback. This is a local graphics test without audio or public network latency. FPS uses wall time across animation frames, with a final readback to include pending GPU work. A fixed animation step keeps the body poses, effects and quality settings consistent. The script does not use a fixed clock for timing.
+
+### Measurements on the Linux runner
+
+WebKit 26.0 used software graphics, with a touch viewport of 844 × 390 and a 1280 × 591 drawing buffer. The numbers below are medians of six runs per build. Other browser checks shared the host during this sample. Compare the direction and spread across runs before attributing small changes to the renderer. These are not measurements on a phone.
+
+| Scene | FPS before | FPS after | Triangles before | Triangles after |
+| --- | ---: | ---: | ---: | ---: |
+| Drive | 13.38 | 13.51 | 38,794 | 24,530 |
+| Feeding | 8.07 | 8.80 | 356,646 | 343,115 |
+| Barn entrance | 9.57 | 9.75 | 120,944 | 95,182 |
+| Three bosses | 8.27 | 8.64 | 318,926 | 303,977 |
+| Camera turn | 8.40 | 9.55 | 315,222 | 299,466 |
+| Roll | 8.13 | 8.90 | 325,606 | 310,657 |
+| Shockwave | 9.10 | 8.86 | 324,918 | 309,969 |
+
+For each run, divide 140 rendered frames by the sum of the seven timed intervals in seconds. The median of those rates rose from 8.71 to 9.41 FPS. The wave sample was slower despite submitting fewer triangles. Its individual results overlapped, ranging from 7.94 to 10.12 FPS before and 7.45 to 10.79 after.
+
+| Time from Classic selection | Before | After |
+| --- | ---: | ---: |
+| Scene setup | 216.5 ms | 153.0 ms |
+| Including texture decode | 541.5 ms | 416.5 ms |
+| Including the first car frame | 919.0 ms | 766.5 ms |
+
+The six yard files still total 2,717,282 bytes. The standalone HTML changed from 31,547,537 to 31,353,873 bytes. All 60 paired WebGL checks matched across 15 scenarios with two samples each at 1280 × 591 and 960 × 540. The scenarios include the barn windows, lighting changes, wave deformation, reaction close-up, Winter control and return to Classic.

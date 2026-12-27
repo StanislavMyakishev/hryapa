@@ -61,6 +61,8 @@ body > canvas[data-engine] {
 }
 body:not([data-state="menu"]) #menu,
 body:not([data-state="play"]) #hud,
+body:not([data-state="play"], [data-state="menu"]) #fps,
+body:not([data-state="menu"], [data-state="pause"]) #fps-toggle,
 [data-state="play"] #options,
 body:not([data-state="menu"], [data-state="pause"]) #fullscreen,
 body:not([data-state="menu"], [data-state="pause"]) #screen-note,
@@ -232,6 +234,78 @@ small {
 }
 #options svg {
   width: 26px;
+}
+#options #fps-toggle {
+  font-size: clamp(17px, 3vh, 22px);
+  letter-spacing: 0;
+  padding: 0;
+}
+#options #fps-toggle[aria-pressed="true"] {
+  color: #b7ed87;
+  border-color: currentColor;
+  background: #19210fee;
+}
+#fps {
+  position: fixed;
+  pointer-events: none;
+  z-index: 1;
+  top: max(3.3vh, env(safe-area-inset-top));
+  right: calc(max(2.4vw, env(safe-area-inset-right)) + 56px);
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  align-items: baseline;
+  width: 116px;
+  padding: 2px 6px 5px;
+  border: 1px solid #aa956c;
+  background: #180f0be6;
+  color: #fff1cf;
+  font-size: 16px;
+  line-height: 1;
+  white-space: nowrap;
+}
+#fps-quality {
+  grid-column: 1 / -1;
+  margin-top: 3px;
+  color: #e6ca90;
+}
+#fps-now {
+  font-size: 24px;
+}
+#fps canvas {
+  width: 100%;
+  height: 10px;
+  grid-column: 1 / -1;
+  image-rendering: pixelated;
+  background: #fff1cf10;
+}
+[data-state="menu"] #fps {
+  right: max(2.4vw, env(safe-area-inset-right));
+  top: calc(max(3.3vh, env(safe-area-inset-top)) + 54px);
+}
+@media (max-width: 1000px), (max-height: 540px) {
+  #fps {
+    font-size: 14px;
+    width: 96px;
+    padding: 2px 4px 4px;
+  }
+  #fps-now {
+    font-size: 19px;
+  }
+  #fps canvas {
+    height: 8px;
+  }
+}
+@media (max-width: 950px) {
+  [data-state="play"] #fps {
+    right: max(2.4vw, env(safe-area-inset-right));
+    top: calc(max(3.3vh, env(safe-area-inset-top)) + 54px);
+  }
+}
+/* Leave the entire weapon button clear when the quality row is visible. */
+[data-state="play"] #hud:has(#arsenal:not([hidden])) ~ #fps {
+  right: max(2.4vw, env(safe-area-inset-right));
+  top: calc(max(3.3vh, env(safe-area-inset-top)) + 101px);
 }
 #screen-note {
   position: absolute;
@@ -700,8 +774,7 @@ h2 {
   }
 }
 @media (pointer: coarse) {
-  #pause kbd,
-  #pause span:last-child {
+  #pause kbd {
     display: none;
   }
 }
@@ -709,25 +782,27 @@ h2 {
   #pause {
     width: auto;
     height: auto;
-    padding: 0.2em 0.45em;
-    display: flex;
-    gap: 0.4em;
-    align-items: center;
-    font-size: clamp(17px, 3.2vh, 26px);
-    background: #180f0bd9;
+    padding: 0.3em 0.4em;
+    font-size: clamp(16px, 2.6vh, 23px);
+    background: transparent;
     border: 0;
     box-shadow: none;
+    opacity: 0.64;
   }
-  #pause span:first-child {
+  #pause:is(:hover, :focus-visible) {
+    opacity: 1;
+  }
+  #pause span {
     display: none;
   }
   #pause kbd {
     font: inherit;
     line-height: 1;
-    color: var(--gold);
-    padding: 0 0.24em 0.07em;
-    border: 1px solid currentColor;
-    border-bottom-width: 2px;
+    color: #fff6e2;
+    padding: 0.06em 0.32em 0.11em;
+    background: #180f0ba6;
+    border: 1px solid #fff3d4a0;
+    text-shadow: 1px 1px #130e0b;
   }
 }
 @media (max-height: 540px) {
@@ -741,7 +816,7 @@ h2 {
     margin-top: 1vh;
   }
 }
-@media (max-aspect-ratio: 3/2), (max-width: 680px) {
+@media (max-aspect-ratio: 3/2) and (pointer: fine), (max-width: 680px) {
   #fullscreen {
     position: fixed;
     left: max(2.4vw, env(safe-area-inset-left));
@@ -766,28 +841,56 @@ h2 {
     z-index: 2;
   }
 }
+/* A single inventory slot. Reserve room above it for captions and pickups. */
+#hud {
+  --item: clamp(46px, min(8.35vh, 8.5vw), 80px);
+  --item-base: max(2.6vh, calc(4px + env(safe-area-inset-bottom)));
+  --above-item: calc(var(--item-base) + var(--item) + max(9px, 1.5vh));
+}
+#hud:is([data-phase="feeding"], [data-phase="fight"], [data-phase="won"])
+  #captions,
+#hud[data-phase="feeding"] #interact {
+  bottom: var(--above-item);
+}
 #smoke {
   position: absolute;
-  right: max(2.4vw, env(safe-area-inset-right));
-  top: calc(max(3.3vh, env(safe-area-inset-top)) + 53px);
+  left: 50%;
+  bottom: var(--item-base);
+  transform: translateX(-50%);
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
-  padding: 6px;
-  border: 2px solid #aca38b;
-  background: #16120fc2;
+  width: var(--item);
+  height: var(--item);
+  padding: 0;
+  border: 3px solid #21150f;
+  box-shadow:
+    inset 0 0 0 2px #ffc77e,
+    inset 0 0 0 5px #90603e,
+    inset 0 8px #36231e,
+    0 3px #160e0c;
+  background: linear-gradient(145deg, #261b19ee, #4c3227f7);
+  color: #fff4d2;
+}
+#smoke:is(:focus-visible, :hover) {
+  background: #69492e;
+  border-color: #ffdc93;
 }
 #smoke svg {
-  width: 100%;
+  width: 91%;
+  height: auto;
+  transform: translate(1%, -3%);
 }
 #smoke span {
   position: absolute;
-  bottom: -6px;
-  left: -4px;
-  font-size: 17px;
-  color: #ffca74;
-  text-shadow: var(--cast);
+  top: -0.23em;
+  left: -0.25em;
+  font-size: clamp(18px, 3.05vh, 30px);
+  line-height: 0.94;
+  color: #ffdc8a;
+  background: #21130f;
+  padding: 0 0.2em;
+  border: 1px solid #d59d5e;
+  text-shadow: 1px 2px #050301;
 }
 #smoke[data-lit="true"] {
   border-color: #f93;
@@ -809,7 +912,7 @@ h2 {
 #smoke[data-phase="hold"]::before {
   content: "HOLD";
   position: absolute;
-  right: calc(100% + 8px);
+  left: calc(100% + 10px);
   color: #ffe3b0;
   text-shadow: var(--cast);
   font-size: 18px;
@@ -834,18 +937,38 @@ h2 {
   #smoke span {
     display: none;
   }
-}
-@media (max-height: 540px), (max-width: 760px) {
-  #smoke {
-    top: calc(max(3.3vh, env(safe-area-inset-top)) + 41px);
-    width: 40px;
-    height: 40px;
+  #pause {
+    opacity: 0.68;
   }
+  #pause:active {
+    opacity: 1;
+  }
+}
+@media (max-aspect-ratio: 3/2) {
+  #meters {
+    font-size: min(4.5vh, 3.35vw);
+  }
+}
+@media (max-aspect-ratio: 7/5) {
+  #smoke[data-phase="hold"]::before {
+    font-size: 14px;
+  }
+}
+body[data-reaction] :is(#smear, #shade),
+body[data-reaction] #hud > :not(#pause) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+body[data-reaction] #hud > :not(#pause) * {
+  pointer-events: none !important;
+}
+body[data-reaction] #pause {
+  opacity: 0.25;
 }
 #arsenal {
   position: absolute;
   right: max(2.4vw, env(safe-area-inset-right));
-  top: calc(max(3.3vh, env(safe-area-inset-top)) + 108px);
+  top: calc(max(3.3vh, env(safe-area-inset-top)) + 53px);
   background: #20140de6;
   color: var(--gold);
   font-size: clamp(16px, 3.8vh, 22px);
@@ -855,7 +978,7 @@ h2 {
 }
 @media (max-height: 540px), (max-width: 760px) {
   #arsenal {
-    top: calc(max(3.3vh, env(safe-area-inset-top)) + 87px);
+    top: calc(max(3.3vh, env(safe-area-inset-top)) + 42px);
   }
 }
 [data-edition="winter"] .classic-subtitle,

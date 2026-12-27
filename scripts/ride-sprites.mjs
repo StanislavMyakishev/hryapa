@@ -24,7 +24,10 @@ try {
     });
     for (const [name, url] of Object.entries(frames)) {
       await writeFile(
-        "src/assets/textures/" + name + ".png",
+        "src/assets/textures/" +
+          (name === "handlebars" ? "classic/" : "") +
+          name +
+          ".png",
         Buffer.from(url.split(",")[1], "base64"),
       );
     }

@@ -15,6 +15,8 @@ try {
       hasTouch: mobile,
       isMobile: mobile,
     });
+    // Match the screenshot budget for the other stepped WebGL scenarios.
+    page.setDefaultTimeout(90_000);
     const errors = [],
       audio = new Set(),
       images = new Set();
@@ -45,7 +47,8 @@ try {
         }
       };
       window.songs = [];
-      window.lines = [];
+      window.snorts = [];
+      window.finales = [];
       window.mornings = [];
       window.snores = [];
       window.rides = [];
@@ -62,7 +65,7 @@ try {
         const clip = await decode.call(this, data);
         const url = clips.get(data) ?? "";
         clips.set(clip, url);
-        if (url.includes("hryapa-cry")) window.voiceClip = clip;
+        if (url.includes("outrage.wav")) window.snortClip = clip;
         if (url.includes("violent-night")) window.winterClip = clip;
         if (url.includes("snore.mp3")) window.snoreClip = clip;
         return clip;
@@ -75,8 +78,11 @@ try {
           mornings.push(this);
           this.addEventListener("ended", () => (window.morningEnded = true));
         } else if (url.includes("snore.mp3")) snores.push(this);
-        else if (url.includes("hryapa-cry")) lines.push(this);
-        else if (this.buffer.duration > 20) songs.push(this);
+        else if (url.includes("outrage.wav")) snorts.push(args.slice(1));
+        else if (this.buffer.duration > 20) {
+          songs.push(this);
+          if (url.includes("finale-")) finales.push(this);
+        }
         return start.apply(this, args);
       };
     });
@@ -98,7 +104,35 @@ try {
       const { Game } = await import(loaded("/src/sim.ts"));
       const { scene, cam, render } = await import(loaded("/src/view.ts"));
       const draw = render.render.bind(render);
+      // Simulate another accessory attached separately from the outfit.
+      // It must never be copied into an independent Classic portrait.
+      const heads = [];
+      scene.traverse((o) => {
+        if (o.morphTargetInfluences?.length === 3 && o.name !== "Santa cheek")
+          heads.push(o.parent);
+      });
+      for (const head of heads) {
+        const prop = head.clone(false);
+        prop.name = "Winter costume probe";
+        head.add(prop);
+      }
+      window.costumeProbes = heads.length;
+      window.faceGlow = (world = scene) => {
+        const colours = [];
+        world.traverseVisible((o) => {
+          if (o.morphTargetInfluences?.length === 3)
+            colours.push(o.material.emissive.getHex());
+        });
+        return colours;
+      };
       render.render = (world, camera) => {
+        if (document.body.hasAttribute("data-reaction")) {
+          window.portraitGlow = faceGlow(world);
+          if (world.getObjectByName("Winter costume probe"))
+            throw new Error(
+              "Seasonal accessory copied into a Classic portrait",
+            );
+        }
         if (render.shadowMap.enabled) window.workshop = world;
         draw(world, camera);
       };
@@ -150,10 +184,24 @@ try {
           pitch: 0,
           y: 0,
         });
+      window.outfits = () => {
+        let capes = 0,
+          accessories = 0;
+        scene.traverseVisible((o) => {
+          if (o.name === "Winter headwear") accessories++;
+          if (o.name !== "Winter cape") return;
+          const hog = o.parent.parent.getObjectByName("hog");
+          if (!o.isSkinnedMesh || !hog || o.skeleton !== hog.skeleton)
+            throw new Error("Cape is detached from the pig rig");
+          capes++;
+        });
+        return { capes, accessories };
+      };
       window.snowVisible = () => {
         let visible = false;
         scene.traverseVisible((o) => {
-          if (o.isPoints) visible = true;
+          // The Classic fair lights also use a points mesh.
+          if (o.isPoints && o.name === "Winter snowfall") visible = true;
         });
         return visible;
       };
@@ -221,6 +269,10 @@ try {
     );
     await page.evaluate(() => advance(16));
     assert.equal(await page.evaluate(() => snowVisible()), false);
+    assert.deepEqual(await page.evaluate(() => outfits()), {
+      capes: 0,
+      accessories: 0,
+    });
     assert.equal(
       await page.locator("#hud").getAttribute("data-phase"),
       "feeding",
@@ -328,6 +380,7 @@ try {
     assert.equal(songsLoaded.length, 2);
     for (const file of songsLoaded)
       assert(audio.has(file.replace("battle-", "chase-")));
+    assert(![...audio].some((file) => file.startsWith("finale-")));
     assert(!audio.has("pig-bells.mp3"));
     assert(!audio.has("violent-night.mp3"));
     await capture("classic");
@@ -385,12 +438,49 @@ try {
       "2× DMG · 10s",
     );
     await capture("power");
-    await wait(() => !!window.voiceClip);
+    await wait(() => !!window.snortClip);
+    assert.equal(await page.evaluate(() => costumeProbes), 3);
     await page.evaluate(() => {
       game.damage(game.bs[0], 160);
-      game.damage(game.bs[1], 160);
+      game.damage(game.bs[2], 160);
+      advance(3);
     });
-    assert.equal(await page.evaluate(() => lines.length), 1);
+    assert.deepEqual(await page.evaluate(() => snorts), [[1.5, 1.5]]);
+    assert.deepEqual(await page.evaluate(() => portraitGlow), [0]);
+    assert(
+      await page.evaluate(() => document.body.hasAttribute("data-reaction")),
+    );
+    const frozen = await page.evaluate(() => game.t);
+    await page.evaluate(() => advance(13));
+    assert.equal(await page.evaluate(() => game.t), frozen);
+    assert.deepEqual(await page.evaluate(() => portraitGlow), [0]);
+    await page.evaluate(() => advance(1));
+    assert(
+      !(await page.evaluate(() => document.body.hasAttribute("data-reaction"))),
+    );
+    assert.equal(await page.evaluate(() => snorts.length), 1);
+    assert.deepEqual(await page.evaluate(() => faceGlow()), [0]);
+    // Check both scheduled songs before victory cancels late mix loads.
+    // Slow renderers can advance the playlist while testing the cabinet.
+    await wait(() => finales.length >= 2);
+    const finalFiles = [...audio].filter((f) => f.startsWith("finale-"));
+    assert(finalFiles.length >= 2);
+    for (const file of finalFiles)
+      assert(audio.has(file.replace("finale-", "battle-")));
+    assert(
+      await page.evaluate(() =>
+        songs.every((s) => !s.loop && s.buffer.numberOfChannels === 2),
+      ),
+    );
+    await page.evaluate(() => {
+      game.damage(game.bs[1], 160);
+      game.bs[1].time = 0;
+      game.damage(game.bs[1], 1, true);
+      advance(2);
+    });
+    assert.equal(await page.evaluate(() => snorts.length), 1);
+    assert(await page.evaluate(() => game.outro >= 0.19));
+    assert(!audio.has("hryapa-cry.mp3"));
     assert(!images.has("handlebars.png") && !images.has("sleigh.png"));
     const openBarn = async (file) => {
       const request = page.waitForRequest((r) =>
@@ -416,14 +506,21 @@ try {
     assert.deepEqual(await page.evaluate(() => sleepFrames()), []);
     assert.equal(await page.evaluate(() => pigsty()), false);
     assert.equal(await page.evaluate(() => snowVisible()), true);
+    assert.deepEqual(await page.evaluate(() => outfits()), {
+      capes: 3,
+      accessories: 3,
+    });
     assert.equal(await page.locator("#coins").textContent(), "0 / 3");
     assert.equal(await page.locator("#hp").textContent(), "100");
     assert(await page.locator("#boost-time").isHidden());
     await page.evaluate(() => game.damage(game.bs[1], 160));
+    await wait(() =>
+      songs.some((s) => s.loop && s.loopStart === 16 && s.loopEnd === 32),
+    );
     assert.equal(
-      await page.evaluate(() => lines.length),
+      await page.evaluate(() => snorts.length),
       1,
-      "Classic voice leaked into Winter",
+      "Classic reaction leaked into Winter",
     );
     await openBarn("sleigh.png");
     assert(

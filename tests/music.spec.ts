@@ -37,11 +37,15 @@ class Node {
 class Source extends Node {
   buffer!: { name: string; duration: number };
   loop = false;
+  loopStart = 0;
+  loopEnd = 0;
+  duration?: number;
   stopped = false;
   at = 0;
   offset = 0;
   onended?: () => void;
-  start(at = 0, offset = 0) {
+  start(at = 0, offset = 0, duration?: number) {
+    this.duration = duration;
     this.at = at;
     this.offset = offset;
   }
@@ -55,15 +59,11 @@ function setup(channels = 2) {
   const ctx = {
     currentTime: 0,
     decodeAudioData: async (data: ArrayBuffer) => ({
-      duration: 44,
+      duration: new TextDecoder().decode(data) === "pig-bells.mp3" ? 70.2 : 44,
       numberOfChannels: channels,
       name: new TextDecoder().decode(data),
     }),
     createGain: () => new Node(),
-    createWaveShaper: () => new Node(),
-    createBiquadFilter: () =>
-      Object.assign(new Node(), { frequency: { value: 0 } }),
-    createChannelSplitter: () => new Node(),
     createBufferSource: () => {
       const node = new Source();
       sources.push(node);
@@ -87,6 +87,7 @@ test("winter loops once, replays immediately and releases its buffer in the menu
   const [loop] = live();
   expect(loop.buffer.name).toBe("pig-bells.mp3");
   expect(loop.loop).toBe(true);
+  expect([loop.loopStart, loop.loopEnd]).toEqual([0, 16]);
   music.stop(false);
   expect(live()).toHaveLength(0);
   music.play("winter");
@@ -96,6 +97,76 @@ test("winter loops once, replays immediately and releases its buffer in the menu
   expect(live()).toHaveLength(0);
   await settle();
   expect(live()[0].buffer).not.toBe(loop.buffer);
+});
+
+test("Winter kills preserve the downbeat and the boss has a separate loop", async () => {
+  const { ctx, music, live } = setup();
+  ctx.currentTime = 3;
+  music.play("winter");
+  await settle();
+  const [first] = live();
+  ctx.currentTime += 32.75;
+  music.play("winter", "duo");
+  expect(live()).toHaveLength(1);
+  const [duo] = live();
+  expect(duo.buffer).toBe(first.buffer);
+  expect([duo.loopStart, duo.loopEnd, duo.offset]).toEqual([16, 32, 16.75]);
+  ctx.currentTime += 0.01;
+  music.play("winter", "solo");
+  const [solo] = live();
+  expect([solo.loopStart, solo.loopEnd]).toEqual([32, 48]);
+  expect(solo.offset).toBeCloseTo(32.76);
+  expect(duo.stopped).toBe(true);
+  music.play("winter", "quiet");
+  const [intro] = live();
+  expect(intro.loop).toBe(false);
+  expect(intro.offset).toBe(48);
+  expect(intro.duration).toBeCloseTo(4.2);
+  ctx.currentTime += 2;
+  music.play("winter", "quiet", 2);
+  expect(live()).toEqual([intro]);
+  ctx.currentTime += 2.2;
+  music.play("winter", "santa");
+  const [boss] = live();
+  expect(boss.loop).toBe(true);
+  expect([boss.loopStart, boss.loopEnd, boss.offset]).toEqual([
+    52.2, 68.2, 52.2,
+  ]);
+  ctx.currentTime += 21;
+  music.play("winter", "santa");
+  expect(live()).toEqual([boss]);
+  music.play("winter", "won");
+  const [ending] = live();
+  expect(ending.loop).toBe(false);
+  expect(ending.offset).toBe(68.2);
+  expect(ending.duration).toBeCloseTo(2);
+  music.stop(false);
+  music.play("winter");
+  expect(live()).toHaveLength(1);
+  expect(live()[0].offset).toBe(0);
+});
+
+test("Winter joins the current scene after a slow decode and skips expired cues", async () => {
+  const { ctx, music, live } = setup();
+  music.play("winter");
+  music.play("winter", "duo");
+  music.play("winter", "quiet", 1.5);
+  ctx.currentTime = 0.25;
+  await settle();
+  expect(live()).toHaveLength(1);
+  expect(live()[0].offset).toBeCloseTo(49.75);
+  expect(live()[0].duration).toBeCloseTo(2.45);
+  music.stop(true);
+  music.play("winter", "quiet");
+  music.play("winter", "santa");
+  await settle();
+  expect(live()).toHaveLength(1);
+  expect(live()[0].offset).toBe(52.2);
+  music.stop(true);
+  music.play("winter", "won");
+  ctx.currentTime += 3;
+  await settle();
+  expect(live()).toHaveLength(0);
 });
 
 test("classic shuffles in threes, preloads without gaps and reuses the next song on replay", async () => {
@@ -122,40 +193,100 @@ test("classic shuffles in threes, preloads without gaps and reuses the next song
   expect(live("battle-")[0].buffer).toBe(queued);
 });
 
-test("chase channels follow the selected song and rapid kills preserve the fade", async () => {
+function matchingMix(sources: Source[], song: Source, name: string) {
+  return sources.find(
+    (s) => s.buffer.name === song.buffer.name.replace("battle-", name + "-"),
+  )!;
+}
+
+function target(s: Source) {
+  const gain = s.outputs[0];
+  return gain.automation.at(-1)?.value ?? gain.gain.value;
+}
+
+test("stereo mixes stay aligned across rapid kills and the next song", async () => {
   const { music, live, ctx } = setup();
   music.play("classic");
   await settle();
   const [song, queued] = live("battle-");
-  const chase = live("chase-").find(
-    (s) => s.buffer.name === song.buffer.name.replace("battle-", "chase-"),
-  )!;
+  const chase = matchingMix(live(), song, "chase");
   expect(chase.at - chase.offset).toBe(song.at);
-  const [left, right] = chase.outputs[0].outputs;
-  const gains = [song.outputs[0], left, right];
-  const target = () => gains.map((g) => g.automation.at(-1)?.value);
-  expect(target()).toEqual([1, 0, 0]);
+  expect(live("finale-")).toHaveLength(0);
+  const volume = target(song);
+  expect(volume).toBeGreaterThan(0);
+  expect(target(chase)).toBe(0);
   ctx.currentTime = 3.2;
   music.setStage(1);
-  expect(target()).toEqual([0.925, 0.265, 0]);
-  const [, start, end] = left.automation;
+  await settle();
+  const finale = matchingMix(live(), song, "finale");
+  expect(finale.at - finale.offset).toBeCloseTo(song.at, 6);
+  const mixes = [song, chase, finale];
+  expect(mixes.map(target)).toEqual([0, volume, 0]);
+  const [, start, end] = chase.outputs[0].automation;
   expect(start.time).toBeGreaterThan(ctx.currentTime);
   const bpm = song.buffer.name.includes("dub")
     ? 168
     : song.buffer.name.includes("jungle")
       ? 174
       : 176;
-  expect(end.time - start.time).toBeCloseTo(180 / bpm, 6);
+  const beat = 60 / bpm;
+  expect(start.time / beat).toBeCloseTo(Math.round(start.time / beat), 6);
+  expect(end.time - start.time).toBeCloseTo(3 * beat, 6);
   ctx.currentTime = (start.time + end.time) / 2;
   music.setStage(2);
-  expect(left.automation[0].value).toBeCloseTo(0.1325, 6);
-  expect(target()).toEqual([0.851, 0, 0.265]);
-  expect(queued.outputs[0].automation.at(-1)?.value).toBe(0.851);
+  for (const mix of [song, chase])
+    expect(mix.outputs[0].automation[0].value).toBeCloseTo(volume / 2, 6);
+  expect(mixes.map(target)).toEqual([0, 0, volume]);
+  const nextFinale = matchingMix(live(), queued, "finale");
+  expect(nextFinale.at).toBe(queued.at);
+  expect(target(nextFinale)).toBe(volume);
+  expect(target(queued)).toBe(0);
   music.setStage(3);
-  expect(target()).toEqual([0, 0, 0]);
+  expect(live().map(target)).toEqual([0, 0, 0, 0, 0, 0]);
+  const [, fadeStart, fadeEnd] = finale.outputs[0].automation;
+  expect(fadeEnd.time - fadeStart.time).toBeCloseTo(4 * beat, 6);
+  ctx.currentTime = queued.at;
+  song.onended!();
+  await settle();
+  expect(live().every((s) => target(s) === 0)).toBe(true);
+  music.stop(true);
+  expect(live()).toHaveLength(0);
 });
 
-test("discard late loads and play the original track when chase is not stereo", async () => {
+test("a double kill keeps the chase audible until the finale arrives", async () => {
+  const { music, live, ctx } = setup();
+  music.play("classic");
+  await settle();
+  const [song] = live("battle-");
+  const chase = matchingMix(live(), song, "chase");
+  const volume = target(song);
+  ctx.currentTime = 2;
+  music.setStage(2);
+  expect(target(chase)).toBe(volume);
+  ctx.currentTime = 8;
+  await settle();
+  const finale = matchingMix(live(), song, "finale");
+  expect(finale.at).toBeGreaterThanOrEqual(ctx.currentTime);
+  expect(finale.at - finale.offset).toBeCloseTo(song.at, 6);
+  expect([song, chase, finale].map(target)).toEqual([0, 0, volume]);
+});
+
+test("a late finale cannot restart combat after victory or a menu exit", async () => {
+  for (const menu of [false, true]) {
+    const { music, live } = setup();
+    music.play("classic");
+    await settle();
+    music.setStage(1);
+    if (menu) music.stop(true);
+    else music.setStage(3);
+    await settle();
+    expect(live("finale-")).toHaveLength(0);
+    expect(live()).toHaveLength(menu ? 0 : 4);
+    expect(live().every((s) => target(s) === 0)).toBe(true);
+  }
+});
+
+test("discard late loads and keep the opening mix if alternates are mono", async () => {
   const { music, live } = setup(1);
   music.play("winter");
   music.stop(true);
@@ -167,7 +298,7 @@ test("discard late loads and play the original track when chase is not stereo", 
   expect(live()).toHaveLength(2);
   for (const node of live()) {
     expect(node.buffer.name).toMatch(/^battle-/);
-    expect(node.outputs[0].gain.value).toBe(1);
+    expect(node.outputs[0].gain.value).toBeGreaterThan(0);
     expect(node.outputs[0].automation).toEqual([]);
   }
 });

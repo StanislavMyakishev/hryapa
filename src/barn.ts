@@ -1,3 +1,4 @@
+import { barnFinishes, workshopGlass } from "./classic-barn";
 import * as T from "three";
 import { barn, local, world } from "./yard";
 import { bake, box, cyl, group, orb, shape } from "./shapes";
@@ -62,7 +63,11 @@ export function rideCamera(
   }
 }
 
-function carpentry(root: T.Group, boards: T.Texture) {
+function carpentry(
+  root: T.Group,
+  boards: T.Texture,
+  finishes: ReturnType<typeof barnFinishes>,
+) {
   const wood = group(root),
     beams = group(root),
     glass = group(root);
@@ -122,7 +127,7 @@ function carpentry(root: T.Group, boards: T.Texture) {
   for (let j = -3; j <= 3; j++)
     box(beams, 0x503428, j * 1.94, 3.58, -5.33, 0.17, 7.16, 0.16);
   box(wood, 0x795039, 0, 6.36, 5.36, 6.8, 1.49, 0.15);
-  bake(
+  const panels = bake(
     wood,
     grade(
       new T.MeshStandardMaterial({
@@ -131,9 +136,13 @@ function carpentry(root: T.Group, boards: T.Texture) {
         roughness: 0.91,
       }),
     ),
-  ).receiveShadow = true;
-  bake(beams);
-  bake(glass, new T.MeshBasicMaterial({ vertexColors: true }));
+  );
+  panels.receiveShadow = true;
+  finishes.add(panels, "room");
+  finishes.add(bake(beams), "props");
+  return workshopGlass(
+    bake(glass, new T.MeshBasicMaterial({ vertexColors: true })),
+  );
 }
 
 function lamp(root: T.Group) {
@@ -230,8 +239,15 @@ function lamp(root: T.Group) {
   );
   motes.frustumCulled = false;
   root.add(motes);
-  return (time: number, refreshShadow: boolean) => {
-    if (refreshShadow) spot.shadow.needsUpdate = true;
+  return (time: number, refreshShadow: boolean, classic: boolean) => {
+    motes.material.opacity = classic ? 0.33 : 0.57;
+    if (refreshShadow) {
+      spot.angle = classic ? 0.92 : 0.79;
+      spot.intensity = classic ? 82 : 108;
+      spill.intensity = classic ? 31 : 28;
+      glow.scale.setScalar(classic ? 3.6 : 2.8);
+      spot.shadow.needsUpdate = true;
+    }
     for (let i = 0; i < positions.count; i++) {
       const h = (i * 0.413 + time * 0.036) % 1;
       const r = (0.25 + h * 2.9) * (0.3 + 0.68 * ((i * 0.127) % 1));
@@ -270,9 +286,13 @@ export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
   let photo: ReturnType<typeof familyPhoto>;
   let apples: ReturnType<typeof appleCrate>;
   let light: ReturnType<typeof lamp>;
+  const finishes = barnFinishes();
+  let windows: ReturnType<typeof workshopGlass>;
   const batches = [
-    () => carpentry(root, boards),
-    () => barnProps(root),
+    () => {
+      windows = carpentry(root, boards, finishes);
+    },
+    () => finishes.add(barnProps(root), "props"),
     () => {
       photo = familyPhoto(root, snapshot);
       apples = appleCrate(root);
@@ -281,9 +301,11 @@ export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
   ];
   // Signal the first complete model so the renderer can prepare its shaders.
   function prepareStep(edition: Edition) {
+    finishes.classic(edition === "classic");
     const batch = batches.shift();
     if (batch) batch();
-    else if (!vehicles[edition]) {
+    windows(edition === "classic");
+    if (!batch && !vehicles[edition]) {
       vehicles[edition] = vehicle(edition);
       return true;
     }
@@ -292,6 +314,11 @@ export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
 
   function update(g: Game, reduced: boolean) {
     while (batches.length) prepareStep(g.edition);
+    const classic = g.edition === "classic";
+    finishes.classic(classic);
+    windows(classic, !!g.feeding);
+    ambient.intensity = classic ? (g.feeding ? 1.44 : 0.95) : 0.72;
+    fill.intensity = classic ? (g.feeding ? 1.37 : 0.81) : 0.78;
     apples.crate.visible = !!g.feeding;
     apples.pickup.visible = g.feeding?.stage === "fetch";
     const next =
@@ -308,9 +335,10 @@ export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
       ? 0
       : (g.feeding?.time ?? g.barnTime + (g.ride?.time ?? 0));
     photo(g.photoTaken, time);
-    light(time, changed);
+    light(time, changed, classic);
   }
-  scene.add(new T.HemisphereLight(0xffefd7, 0x925847, 0.72));
+  const ambient = new T.HemisphereLight(0xffefd7, 0x925847, 0.72);
+  scene.add(ambient);
   const fill = new T.DirectionalLight(0xb7dcff, 0.78);
   fill.position.set(1, 2.3, 4);
   scene.add(fill);

@@ -629,7 +629,7 @@ function buildMachine(cab: T.Group, displays: ReturnType<typeof makeDisplays>) {
   detail(lever, ball, 0xffbc8e, -0.04, 1.39, 0.133, 0.043, 0.039, 0.028);
 
   for (const part of [chassis, button, lever]) bakeDetails(part);
-  return { lamps, glass, drums, button, lever };
+  return { lamps, glass, drums, button, lever, metal, enamel };
 }
 
 function makeTokens(
@@ -717,7 +717,10 @@ export function makeHogCabinet(scene: T.Scene) {
   base.name = "HOG SPIN";
 
   const displays = makeDisplays();
-  const { drums, lamps, button, glass, lever } = buildMachine(cab, displays);
+  const { drums, lamps, button, glass, lever, metal, enamel } = buildMachine(
+    cab,
+    displays,
+  );
   const plane = new T.PlaneGeometry(),
     haze = makeGlow();
   const updateTokens = makeTokens(world, displays.tokenMap, haze);
@@ -759,6 +762,9 @@ export function makeHogCabinet(scene: T.Scene) {
       t = game.t + game.outro + game.barnTime,
       run = q.spin,
       won = q.result && q.result.type !== "miss";
+    // Spread the narrow sun reflections across the curved trim.
+    metal.roughness = game.night ? 0.35 : 0.53;
+    enamel.roughness = game.night ? 0.43 : 0.52;
     displays.update(q);
     updateTokens(game, t);
     for (let i = 0; i < 3; i++) drums[i].rotation.x = (q.reel(i) * Math.PI) / 2;
