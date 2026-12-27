@@ -13,6 +13,18 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
     window.pours = [];
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (...args) {
+      if (this.closest("body") === null && this.playbackRate === 1.16)
+        window.track = this;
+      return play.apply(this, args);
+    };
+    const text = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (value, ...args) {
+      if (this.canvas.closest("#factory") && /^\d+ \/ /.test(value))
+        window.score = value;
+      return text.call(this, value, ...args);
+    };
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
       if (this.loop && this.loopStart === 0.25) {
@@ -51,6 +63,33 @@ try {
   await page.keyboard.press("Escape");
   await page.waitForSelector("#factory", { state: "hidden" });
   await page.click("#level5");
+  await page.evaluate(() => window.track.pause());
+  async function seek(time) {
+    await page.evaluate(async (t) => {
+      const track = window.track;
+      await new Promise((resolve) => {
+        track.addEventListener("seeked", resolve, { once: true });
+        track.currentTime = t;
+      });
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+    }, time);
+  }
+  await seek(7.105);
+  await page.keyboard.down("Space");
+  await seek(7.9);
+  assert.match(await page.evaluate(() => window.score), /^0 \//);
+  await seek(8.72);
+  await page.keyboard.up("Space");
+  assert.match(await page.evaluate(() => window.score), /^1 .*x1$/);
+  await seek(15.79);
+  await page.keyboard.press("3");
+  await page.keyboard.down("Space");
+  await seek(16.2);
+  await page.keyboard.up("Space");
+  await seek(17.42);
+  assert.match(await page.evaluate(() => window.score), /^1 .*x0$/);
   await page.locator("#factory button").last().click();
   assert(await page.locator("#classic").isVisible());
   assert.deepEqual(errors, []);

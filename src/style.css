@@ -1015,7 +1015,7 @@ body:not([data-edition="winter"]) .violent {
 }
 #factory::backdrop {background:#100b15}
 #factory canvas {display:block;width:100%;outline:none;touch-action:none;image-rendering:pixelated}
-#factory button {position:absolute;bottom:0;height:12%;width:21%;font-size:min(3vw,5vh);background:#693368}
+#factory button {position:absolute;bottom:0;height:10%;width:16%;font-size:min(2.6vw,4.4vh);background:#693368}
 #factory button:last-child {right:0}
 #pie-prize {
   position: absolute;

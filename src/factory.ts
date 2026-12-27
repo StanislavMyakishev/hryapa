@@ -23,9 +23,26 @@ const phrases = [
   "2-2-321-0-1-232-",
   "1-1-232-1-0-1---",
 ];
+// Start and length in eighth notes. Leave room to release before the next pie.
+const holds = new Map<number, [number, number]>([
+  [0, [10, 4]],
+  [2, [0, 4]],
+  [3, [8, 6]],
+  [4, [4, 3]],
+  [5, [10, 4]],
+  [7, [8, 6]],
+  [8, [0, 3]],
+  [9, [8, 4]],
+  [10, [0, 3]],
+  [11, [8, 6]],
+]);
+const durations: number[] = [];
+const speed = 2.7;
 phrases.forEach((phrase, section) => {
   for (const [i, lane] of [...phrase].entries()) {
-    if (lane === "-") continue;
+    const [head, length] = holds.get(section) ?? [-1, 0];
+    if (lane === "-" || (i > head && i <= head + length)) continue;
+    durations.push(i === head ? (length * 30) / 76 : 0);
     beats.push(((4 + section * 8 + i / 2) * 60) / 76);
     chart.push(Number(lane));
   }
@@ -35,8 +52,8 @@ function build() {
     camera = new T.PerspectiveCamera(42, 16 / 9, 0.05, 60);
   scene.background = new T.Color(0x48272a);
   scene.fog = new T.FogExp2(0x60332b, 0.043);
-  camera.position.set(0, 5.25, 8.7);
-  camera.lookAt(0, 1.42, 0.65);
+  camera.position.set(0, 6.7, 10.6);
+  camera.lookAt(0, 0.99, 1.6);
   scene.add(new T.HemisphereLight(0xffefe3, 0x987373, 1.7));
   const sun = new T.DirectionalLight(0xffebce, 2.2);
   sun.position.set(-4, 8, 5);
@@ -213,9 +230,53 @@ function build() {
   bake(cream);
   const pies = chart.map((lane, i) => {
     const root = group(scene, laneX(lane), 0, 0);
-    root.add(i ? crust.clone() : crust);
+    const length = durations[i] * speed;
+    if (length) {
+      const pan = group(root);
+      const mid = length / 2;
+      for (const end of [0, length]) {
+        cyl(pan, 0xb4592e, 0, 0.16, end, 0.67, 0.2);
+        cyl(pan, 0xe29d57, 0, 0.26, end, 0.6, 0.03);
+        for (let j = 0; j <= 12; j++) {
+          const a = (j * Math.PI) / 12;
+          orb(
+            pan,
+            0xe2954e,
+            0.616 * Math.cos(a),
+            0.31,
+            end + (end ? 1 : -1) * 0.616 * Math.sin(a),
+            0.095,
+            0.075,
+            0.097,
+          );
+        }
+      }
+      box(pan, 0xb4592e, 0, 0.16, mid, 1.34, 0.2, length);
+      box(pan, 0xe29d57, 0, 0.26, mid, 1.2, 0.03, length);
+      for (const side of [-1, 1]) {
+        box(pan, 0xcc7138, side * 0.616, 0.29, mid, 0.16, 0.13, length);
+        for (let j = 0.14; j < length; j += 0.175)
+          orb(pan, 0xf2a958, side * 0.616, 0.32, j, 0.087, 0.065, 0.102);
+      }
+      for (let j = 0.56; j < length - 0.25; j += 0.48)
+        box(pan, colors[lane], 0, 0.284, j, 0.17, 0.01, 0.17).rotation.y =
+          Math.PI / 4;
+      for (const z of [0, length])
+        ring(pan, colors[lane], 0, 0.29, z, 0.36, 0.038).rotation.x =
+          Math.PI / 2;
+      bake(pan);
+    } else root.add(i ? crust.clone() : crust);
     const filling = i ? cream.clone() : cream;
     root.add(filling);
+    let ribbon;
+    if (length) {
+      ribbon = group(root);
+      box(ribbon, white, 0, 0.315, 0, 1.13, 0.086, 1);
+      bake(ribbon);
+      const cap = cream.clone();
+      root.add(cap);
+      return { root, filling, ribbon, cap };
+    }
     return { root, filling };
   });
   const streaks = Array.from({ length: 48 }, () => {
@@ -308,7 +369,31 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
     paintedUntil = 0,
     paintLane = -1;
   const tolerance = 0.18;
+  let active = -1;
+  const progress = new Float32Array(chart.length);
+  function finishHold(t: number, release = false) {
+    if (active < 0) return;
+    const elapsed = t - beats[active];
+    const duration = durations[active];
+    progress[active] = Math.min(1, Math.max(0, elapsed / duration));
+    if (elapsed >= duration - (release ? 0.11 : 0)) {
+      progress[active] = 1;
+      hits++;
+      streak++;
+    } else if (release) {
+      streak = 0;
+    } else return;
+    active = -1;
+    feedback = t;
+    paintedUntil = t + 0.1;
+  }
+  function release() {
+    finishHold(music.currentTime, true);
+    held = false;
+    effect.stop(true);
+  }
   function expire(t: number) {
+    if (!paused) finishHold(t);
     while (next < chart.length && t > beats[next] + tolerance) {
       feedback = t;
       streak = 0;
@@ -316,7 +401,7 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
     }
   }
   function pour() {
-    if (paused || done) return;
+    if (paused || done || active >= 0) return;
     const t = music.currentTime;
     expire(t);
     held = true;
@@ -327,6 +412,12 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
       Math.abs(t - beats[next]) <= tolerance &&
       chart[next] === lane
     ) {
+      if (durations[next]) {
+        active = next++;
+        paintLane = -1;
+        draw();
+        return;
+      }
       filled.add(next++);
       hits++;
       streak++;
@@ -347,7 +438,7 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
       world;
     const age = t - feedback;
     const pouring = held || t < until;
-    if (pouring && t >= paintedUntil) {
+    if (active < 0 && pouring && t >= paintedUntil) {
       if (paintLane !== lane || t > paintedUntil + 0.12) {
         markIndex = (markIndex + 1) % streaks.length;
         const stripe = streaks[markIndex];
@@ -360,7 +451,7 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
     for (const { mark, start, end, lane: track } of streaks) {
       mark.visible = end >= 0 && t - end < 2;
       if (!mark.visible) continue;
-      mark.position.set(laneX(track), 0.034, ((start + end) / 2 - t) * 2.7);
+      mark.position.set(laneX(track), 0.034, ((start + end) / 2 - t) * speed);
       mark.scale.set(0.26, 0.22, 0.33 + (end - start) * 2.29);
     }
     const x = laneX(lane);
@@ -369,16 +460,27 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
       (reduced.matches ? 1 : 1 - Math.exp(-dt * 29));
     body.position.y = reduced.matches ? 0 : 0.044 * Math.sin(t * Math.PI * 4);
     stream.visible = pouring;
-    const offset = t - splash < 0.16 ? (t - beats[next - 1]) * 2.7 : 0;
+    const offset = t - splash < 0.16 ? (t - beats[next - 1]) * speed : 0;
     stream.rotation.x = offset * 0.56;
     stream.position.z = -offset;
     stream.scale.y = offset ? 1 : 1.13;
     stream.position.y = offset ? 0 : -0.23;
-    tread.position.z = -((t * 2.7) % 0.45);
-    pies.forEach(({ root, filling }, i) => {
-      const z = (beats[i] - t) * 2.7;
-      root.visible = z < 6 && z > -5;
+    tread.position.z = -((t * speed) % 0.45);
+    pies.forEach(({ root, filling, ribbon, cap }, i) => {
+      const z = (beats[i] - t) * speed;
+      root.visible = z < 7 && z + durations[i] * speed > -5;
       root.position.z = z;
+      if (ribbon && cap) {
+        const length = progress[i] * durations[i] * speed;
+        filling.visible =
+          ribbon.visible =
+          cap.visible =
+            length > 0 || active === i;
+        cap.position.z = length;
+        ribbon.scale.z = Math.max(0.01, length);
+        ribbon.position.z = length / 2;
+        return;
+      }
       filling.visible = filled.has(i);
       const amount = Math.min(1, Math.max(0, (t - beats[i] + 0.08) * 7));
       filling.scale.set(amount, 1, amount);
@@ -387,11 +489,21 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
     c.drawImage(render.domElement, 0, 0, 800, 450);
     label("LEVEL 5   /   PIE SHIFT", 119, 35, 29, "#ffc450");
     label(hits + " / " + chart.length + "    x" + streak, 700, 35, 32);
-    if (age < 0.4)
+    const upcoming = durations[next] && beats[next] - t < 1.6;
+    if (!paused && !done && (active >= 0 || upcoming)) {
+      const x = lane < 2 ? 644 : 156;
+      label(active >= 0 ? "HOLD!" : "HOLD NEXT", x, 114, 32, "#ffdf78");
+      if (active >= 0) {
+        c.fillStyle = "#24101b";
+        c.fillRect(x - 79, 122, 158, 17);
+        c.fillStyle = "#ffcc58";
+        c.fillRect(x - 76, 125, 152 * progress[active], 11);
+      }
+    } else if (age < 0.4)
       label(
         streak ? "FILLED!" : "MISS",
-        400,
-        63,
+        lane < 2 ? 644 : 156,
+        114,
         29,
         streak ? "#ffde64" : "#ff7167",
       );
@@ -400,22 +512,22 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
       return;
     }
     for (let i = 0; i < 4; i++) {
-      const left = 165 + i * 118;
+      const left = 134 + i * 134;
       c.fillStyle = "#" + colors[i].toString(16);
-      c.fillRect(left, 404, 112, 42);
+      c.fillRect(left, 416, 128, 31);
       if (lane === i) {
         c.strokeStyle = "white";
         c.lineWidth = 4;
-        c.strokeRect(left, 404, 112, 42);
+        c.strokeRect(left, 416, 128, 31);
       }
-      label(String(i + 1), left + 56, 435, 30);
+      label(String(i + 1), left + 64, 441, 27);
     }
     if (t < 2 || paused) {
       label(
-        paused ? "PAUSED" : "← → MOVE   /   SPACE TO FILL   /   TAP LANES",
+        paused ? "PAUSED" : "← → MOVE   /   TAP OR SPACE   /   HOLD LONG PIES",
         400,
-        375,
-        33,
+        374,
+        28,
       );
     }
   }
@@ -439,6 +551,8 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
     until = paintedUntil = 0;
     feedback = splash = paintLane = -1;
     for (const stripe of world.streaks) stripe.end = -1;
+    active = -1;
+    progress.fill(0);
     filled.clear();
     hits = next = streak = 0;
     lane = 1;
@@ -451,9 +565,10 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
   }
   function toggle() {
     if (done) return start();
-    held = false;
     effect.stop();
     paused = !paused;
+    held = held && active >= 0;
+    if (!paused && held && !music.muted) effect.play();
     if (paused) music.pause();
     else playTrack();
     pause.textContent = paused ? "RESUME" : "PAUSE";
@@ -486,12 +601,13 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
   canvas.onpointerdown = (e) => {
     if (done || paused) return;
     const bounds = canvas.getBoundingClientRect();
+    if (active >= 0) return;
     lane = Math.max(
       0,
       Math.min(
         3,
         Math.floor(
-          (((e.clientX - bounds.left) * 800) / bounds.width - 162) / 118,
+          (((e.clientX - bounds.left) * 800) / bounds.width - 132) / 134,
         ),
       ),
     );
@@ -501,14 +617,10 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
   canvas.onpointerup =
     canvas.onpointercancel =
     canvas.onlostpointercapture =
-      () => {
-        held = false;
-        effect.stop(true);
-      };
+      release;
   dialog.onkeyup = (e) => {
     if (e.code === "Space") {
-      held = false;
-      effect.stop(true);
+      release();
     }
   };
   dialog.onkeydown = (e) => {
@@ -538,6 +650,8 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
     if (e.code === "ArrowRight" || e.code === "KeyD")
       lane = Math.min(3, lane + 1);
     if (/^[1-4]$/.test(e.key)) lane = Number(e.key) - 1;
+    if (active >= 0 && lane !== chart[active])
+      finishHold(music.currentTime, true);
   };
   window.addEventListener("blur", () => {
     if (dialog.open && !paused && !done) toggle();
