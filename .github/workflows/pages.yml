@@ -132,7 +132,7 @@ jobs:
   # Keep a single required check and fail closed if any suite did not run.
   test:
     needs: [build, browser]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
       - run: |
