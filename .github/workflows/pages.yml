@@ -97,20 +97,33 @@ jobs:
           KEY: ${{ steps.inputs.outputs.key }}
         run: node scripts/ci-reuse.mjs >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
-        if: steps.passed.outputs.cache-hit != 'true' && !steps.merged.outputs.run
+        if: matrix.artifact && steps.passed.outputs.cache-hit != 'true' && !steps.merged.outputs.run
         with:
           name: game
-      - name: Run browser suite
-        id: fresh
+      - name: Prepare Playwright
+        id: prepare
         if: steps.passed.outputs.cache-hit != 'true' && !steps.merged.outputs.run
         env:
-          SUITE: ${{ matrix.name }}
           BROWSERS: ${{ matrix.browsers }}
         run: |
-          npm ci
+          # The build already ran npm's audit on this lockfile.
+          npm ci --prefer-offline --no-audit
           read -ra browsers <<< "$BROWSERS"
-          npx playwright install --with-deps --only-shell "${browsers[@]}"
-          node scripts/test-all.mjs "$SUITE"
+          if [[ "$BROWSERS" == chromium ]]; then
+            # The Ubuntu image usually has the libraries for headless Chromium.
+            node_modules/.bin/playwright install --only-shell chromium
+            if ! node -e 'require("playwright").chromium.launch().then(b => b.close())'; then
+              node_modules/.bin/playwright install-deps chromium
+            fi
+          else
+            node_modules/.bin/playwright install --with-deps --only-shell "${browsers[@]}"
+          fi
+      - name: Run browser suite
+        id: fresh
+        if: steps.prepare.outcome == 'success'
+        env:
+          SUITE: ${{ matrix.name }}
+        run: node scripts/test-all.mjs "$SUITE"
       - name: Verified ${{ steps.inputs.outputs.key }}
         env:
           CACHED: ${{ steps.passed.outputs.cache-hit }}

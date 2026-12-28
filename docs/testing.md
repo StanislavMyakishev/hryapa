@@ -45,23 +45,31 @@ Run `node scripts/profile.mjs` to compare nine fixed views and the cost of a clo
 
 ## Continuous integration
 
-The build job runs `node --test scripts/ci-reuse.test.mjs`, `npm run build` and `npm test` every time. Three parallel jobs share its hosted and offline builds. The final `test` check requires the build and every browser suite to succeed. A new push to the same PR cancels the previous run.
+The build job runs the cache and rollback tests, `npm run build` and `npm test` every time. Eight parallel browser jobs follow. The final `test` check requires the build and every browser job to succeed. A new push to the same PR cancels the previous run.
 
-To reproduce a single job locally, run `npm run build` and then one of these commands.
+For a fresh browser run, the **Prepare Playwright** step installs the locked browser binaries. Chromium-only jobs first try launching the headless shell with the runner's installed libraries. If that fails, Playwright installs its Linux dependencies. The WebKit job always installs its dependencies. The **Run browser suite** step measures the scenarios separately.
 
-| Command | Coverage |
-| --- | --- |
-| `node scripts/test-all.mjs controls` | Desktop and touch controls, offline sky and mobile WebKit |
-| `node scripts/test-all.mjs combat` | Shooting, poses, menu captures, winter audio, wounds and roll |
-| `node scripts/test-all.mjs campaign` | Liquid attacks, death, barn exit and both editions |
+Use `node scripts/test-all.mjs <name>` with a job name to reproduce one CI job or with a local group to run the related checks together. Run `npm run build` first for jobs that use the preview or standalone HTML. The dev-only jobs start Vite from source and skip the artifact download.
+
+| Local group | CI job | Coverage |
+| --- | --- | --- |
+| `controls` | `input-1`, `input-2` | Two Playwright shards covering offline desktop and touch preview |
+| `controls` | `devices` | Offline sky, mobile WebKit and the motorcycle race |
+| `controls` | `factory` | Level 5 menus, both mini-games, playback and records |
+| `combat` | `weapons` | Shooting, menu captures, winter audio, wounds and roll |
+| `combat` | `poses` | Desktop and touch jump, impact, roll and shockwave cues |
+| `campaign` | `story` | Liquid attacks, death and barn exit (dev only) |
+| `campaign` | `editions` | Desktop and touch transitions through Classic and Winter (dev only) |
+
+Running `node scripts/test-all.mjs` without a name runs the complete browser suite once. Use `node scripts/ci-matrix.mjs` to validate the assignment and print the CI matrix.
 
 ### Reusing browser checks
 
 Each job summary shows whether the suite ran, reused its exact success marker or matched a passing PR run. Each key covers the suite inputs, hosted files, standalone HTML, runner OS, architecture, image, Node and npm versions. Each cache entry holds just a success marker.
 
-- A change to `tests/shooting.mjs` invalidates combat. Other browser entry points only affect their own group.
+- A change to `tests/shooting.mjs` invalidates only `weapons`. A change to `tests/browser.spec.ts` invalidates both input shards. Each shard has its own cache key.
 - Documentation, previews, the profiler and standalone unit test edits can reuse browser results. All unit tests still run.
-- Changes to game code, assets, the workflow, dependencies, shared test helpers or an unrecognized input invalidate all three groups. New browser scripts must be assigned to exactly one group in [browser-suites.mjs](../scripts/browser-suites.mjs).
+- Changes to game code, assets, the workflow, dependencies, shared test helpers or an unrecognized input invalidate all jobs. Assign each new browser script to exactly one suite in [browser-suites.mjs](../scripts/browser-suites.mjs).
 
 [GitHub scopes PR caches to their merge ref](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache). On a cache miss after merging, [ci-reuse.mjs](../scripts/ci-reuse.mjs) looks up the PR that produced the exact commit on `main`. It checks the source repository, branch and head SHA, the workflow and its overall result, the individual job and its successful `Verified` step.
 

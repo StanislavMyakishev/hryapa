@@ -1,76 +1,100 @@
-# hryapa · Triple Trouble
+# Triple Trouble
 
-[**Play on Cloudflare Pages**](https://triple-trouble-piglets.pages.dev/) · [Game concept](docs/concept.md) · [Blender library](art/README.md) · [Assets and credits](src/assets/README.md) · [Testing](docs/testing.md)
+[**Play in your browser**](https://triple-trouble-piglets.pages.dev/) · [Phone QR code](previews/play-qr.png) · [Controls](#farm-controls) · [Run locally](#run-locally) · [Testing](docs/testing.md)
 
-The game opens on the Classic farm. The loading screen stays up while the game prepares the menu font, the pigs and the farm textures. Winter costumes load in the background. The version appears in the lower right.
+Bring apples to three sleeping pigs, dodge the ambush and steal away on a motorcycle. Beat them on the farm and they’ll challenge you to a race. For a shorter game, put on the **Level 5** tape straight from the menu.
 
-Choose **Our Team** to meet Nastya, Stas and Dilyara. Drag a pig to turn it, then tap its head or rear to see how it reacts.
+Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.5](package.json)
 
-## Level 5 · Multiverse
+Contains graphic gore, crude humor, loud gunfire and animal screams.
 
-Choose **Level 5** to play the bonus tape. Answer **Yes** to the first question to reach the rhythm game choice. Use **Back** to change your answer without restarting the tape. **Back to Menu** ejects it.
+![Classic farm in warm sunlight with Nastya, Stas and Dilyara and the four main menu choices](previews/classic-menu.jpg)
 
-- **Pie Shift** — Choose **Yes** to the Guitar Hero question. The first move or pour starts the track. Use the arrow keys, A/D or 1–4 to select a lane, then press Space on the beat. On touchscreens, tap a lane to move and pour. Hold through the end of long pies.
-- **Cream Pie Counter** — Choose **No** to the Guitar Hero question. Watch the full intro. The 45-second clock starts with your first pour. Hold Space or touch the screen, then release just before the gold line. Cream rises faster in narrow sections, and a few drops still fall after you let go.
+## Where to start
 
-Both games show the controls until your first action. **Best** tracks filled pies and tips separately in this browser. Finish a round with a higher score to see **New Record!** If browser storage is blocked, scores last only until you reload.
+| Choose | What happens |
+| --- | --- |
+| **Classic** | Start Level 1 in a friend’s car. Feed the pigs, win the fight and ride out of the barn to reach **Hog Cup**. |
+| **Winter Edition** | Start in combat with six weapons, ice, explosive presents and a fourth boss. The run ends with a sleigh ride. [Winter guide](docs/violent-night.md) |
+| **Level 5** | Play **Pie Shift** or **Cream Pie Counter**. Both bonus games are available on your first visit. |
+| **[Our Team](previews/our-team.jpg)** | Drag a pig to turn it. Tap near Nastya’s or Stas’s head for a spray or near the tail for a rear blast. Dilyara shakes her head either way. |
 
-## The farm and Hog Cup
+The loading screen stays up until the first Classic frame is ready. Winter costumes load in the background. On a slow connection they may appear a moment after you select Winter.
 
-**Feeding time in Classic** — A friend drops you off at the farm. Press **Space** or tap **Skip** to skip the drive. The three pigs are asleep on straw by the barn. Follow the arrow inside, take the basket in your right hand and bring the apples to a pig. Your left hand is free to light a cigarette. When the pig turns around, sidestep the jet while you draw your revolver. Pause and choose **Skip Intro** to go straight to the ambush. Retrying after a defeat also starts there. Winter Edition goes straight into its usual fight.
+| Level 2 · Hog Cup | Level 5 · Multiverse |
+| --- | --- |
+| ![Drafting behind three rivals on the opening straight](previews/hog-cup.jpg) | ![The second question on the bonus tape, with Back and Back to Menu](previews/level-5.jpg) |
 
-**After the fight** — The barn doors slide open after the third pig in Classic or after Santa in Winter Edition. When the camera returns, follow the gold arrow inside. Walk around the vehicle to find a family photo on the workbench. Take it along to see it again on the results screen. Board the motorcycle in Classic or the sleigh in Winter Edition to ride through the farm gates and finish level 1. The results show fight time, shots fired and coins collected. Each character prints with a short grunt.
+## Level 1 · The farm
 
-**Hog Cup · Level 2** — Finish Classic on the motorcycle and choose **Continue to Level 2** on the stats screen. Race three pigs for two laps. Hold W for throttle, brake with S and steer with A/D. Swing to the right with Space or a click, smoke with C, toggle the soundtrack with M and pause with Esc. After a crash the rider gets back on the bike while the race continues.
+**Bring the apples.** In Classic, press **Space** or tap **Skip** to leave the car. Follow the arrow into the barn, take the basket and approach a sleeping pig. When it turns around, sidestep the jet. Your character draws the revolver automatically. To skip both the drive and the errand, pause and choose **Skip Intro**. A retry after defeat starts at the ambush.
 
-**Revolver and left hand** — In both editions each shot leaves an empty chamber in the cylinder. Watch it swing out and refill on reload. Press C or tap the cigarette to light it. The player takes an initial draw, exhales and returns the cigarette to the left hand. Hold the same control to take each of three more draws. Release to exhale. The player flicks the butt away after the last one. In Winter a quick second tap throws it early, and either throw can ignite fuel.
+**Pick your last opponent.** Get within 14 m and shoot the gold spots to break their armor. Each kill makes the survivors angrier. Finish the last pig with a shot to the pulsing red target. In Winter, watch the barn after the third kill. Santa gets a fight of his own.
 
-**Silent Night, Violent Night** — Choose Winter Edition for five extra weapons, destructible presents, frozen ponds and a fourth boss outside the barn. [Winter weapons and survival guide](docs/violent-night.md)
+| Pig | What to watch for |
+| --- | --- |
+| Nastya | Jump as the dirt wave reaches you. It travels under the barn. |
+| Stas | Put the barn between you and his eye lasers. |
+| Dilyara | Move out of the acid landing zones. The arcs can clear the roof. |
 
-**Wounds and retro splashes** — Bullet holes follow moving skin and stay until death. Bleeding tapers off over 8–12 seconds. Both editions use stepped droplets and pixelated stains. Press C or tap the cigarette beside the health bar to light up. A direct vomit or rear jet hit puts it out, even during damage immunity. You can relight after the hiss. Press the button again in Winter to flick a lit cigarette into the yard.
+All three can [roll and pull you closer](previews/roll.mp4). Back away when a pig crouches and folds its legs. The barn blocks direct [sprays](docs/liquid-spray.md).
 
-**Classic and Winter Edition** — Start on the original farm with three adaptive Jungle DnB tracks, or play in the snow with Pig Bells. Both editions share HOG SPIN and a revolver hand that changes as health falls. [Compare editions and learn how to play HOG SPIN](docs/editions.md)
+**Try HOG SPIN.** Collect three coins and face the machine left of the barn doors. Jump for coins marked with blue arrows. Three hearts restore up to 40 HP, three bolts double damage for 10 seconds, and a mixed row pays nothing. Keep moving while the reels turn.
 
-**Roll & Pull** — Watch for the crouch. The pig shifts its weight, folds its legs, rolls shoulder to shoulder and rocks back onto its hooves. Aim at the moving mouth during the pull. [Watch the roll](previews/roll.mp4)
+**Leave through the barn.** After the fight, follow the arrow inside. The optional family photo is on the workbench behind the vehicle. Keep it to see it again alongside your fight time, shots fired and coins collected. Ride out on the motorcycle in Classic or the sleigh in Winter.
 
-**Liquid attacks** — Dodge the three arcing bursts. The rear jet starts at full pressure, then sputters and falls short. [Mechanics and screenshots](docs/liquid-spray.md)
-
-**Christmas update** — Santa hats, falling snow, a frosted barn and a metal version of Jingle Bells led by pig honks. [Winter rendering](src/winter.ts) slows down snowfall when reduced motion is enabled.
-
-Once the fight starts, close the distance to break the gold targets, then decide which special attack you want to face in the last round. Each kill makes the survivors angrier. The final pig needs a precise shot at the pulsing red target.
-
-A single-player WebGL 2 shooter for desktop and landscape phones. Contains graphic gore, loud gunfire and animal screams.
-
-![The Christmas farm](previews/christmas.png)
+[Compare editions](docs/editions.md) · [Game concept](docs/concept.md)
 
 ## Farm controls
 
 | Action | Desktop | Phone |
 | --- | --- | --- |
 | Move | WASD | Left thumb pad |
-| Aim | Mouse, right drag or arrows | Drag on the right |
-| Take the apples in Classic | E near the basket | TAKE APPLES |
-| Shoot | Left click or hold | Press Fire and drag to track |
+| Aim | Mouse, right drag or arrow keys | Drag on the right |
+| Shoot | Click or hold the left mouse button | Hold **Fire** and drag to aim |
+| Jump / reload | Space / R | **Jump** / **Reload** |
+| Interact | E | **Take Apples**, **Spin**, **Take Photo**, **Keep Photo** or **Ride** |
 | Switch weapon in Winter | Q or 1–6 | Tap the weapon name |
-| Reload | R | Reload |
-| Light cigarette | C or cigarette button | Cigarette button |
-| Draw | Hold C, release to exhale | Hold the cigarette button, then release |
-| Flick early in Winter | Tap C again | Tap the cigarette again |
-| Jump | Space | Jump |
-| Spin at the machine | E | SPIN |
-| Pick up the photo | E at the workbench | TAKE PHOTO |
-| Keep the photo | E or click | Tap the photo |
-| Finish level 1 | E next to the vehicle | RIDE |
-| Pause | P or Escape | Pause button |
-| Fullscreen | Click the icon in the menu or on pause | Tap the same icon |
+| Light a cigarette | C | Cigarette beside the health bar |
+| Take a draw / exhale | Hold / release C | Hold / release the cigarette |
+| Throw it early in Winter | Tap C again | Tap the lit cigarette |
+| Pause | P or Esc | Pause button |
+| Show or hide FPS | F | **FPS** in the menu or on pause |
 
-For landscape play from the home screen, add **Triple Trouble** from your phone’s browser. On iPhone, use **Share → Add to Home Screen** in Safari and launch the game from the pig icon.
+Use the fullscreen and speaker icons in the main menu or on pause. On iPhone, choose **Share → Add to Home Screen** in Safari and open the game from the pig icon.
 
-Collect three coins and face the machine left of the barn doors. Jump for coins with blue arrows. Hearts restore up to 40 HP, lightning doubles damage for 10 seconds, and a mixed row pays nothing. The fight continues while the reels turn.
+![Winter Edition on a phone with the weapon selector, cigarette beside the health bar and touch controls](previews/winter-controls.jpg)
 
-Black blood means you are outside damage range. Move within 14 m of the boss’s center. Back away when a pig starts rolling. Use the barn against lasers and spray. Jump over the rising dirt when Nastya lands.
+## Level 2 · Hog Cup
 
-[Open the phone QR code](previews/play-qr.png) · [Mobile screenshot](previews/christmas-mobile.png)
+Choose **Continue to Level 2** on the Classic results screen. Hold **W** or the up arrow on the touchscreen to start. Race three rivals for two laps. Tuck in behind a rival for a speed boost, then pull alongside with the other bike on your right to land a hit.
+
+| Action | Desktop | Phone |
+| --- | --- | --- |
+| Accelerate / brake | W / S | ↑ / ↓ |
+| Steer | A / D | ← / → |
+| Swing right | Space or left click | Club button |
+| Smoke | C | Cigarette button |
+| Toggle music | M | Speaker button |
+| Pause | Esc | Pause button |
+
+Press **R** to restart from the grid. After the finish, choose **Race Again** or **Main Menu**.
+
+## Level 5 · Multiverse
+
+Choose **Level 5** to load the VHS tape. Use **Skip** to jump past the welcome. Answer **Yes** to “Do you like Elton John?” to reach the second question. If you answered **No**, choose **Back** to try again without reloading the tape. **Back to Menu** ejects it.
+
+### Yes to Guitar Hero · Pie Shift
+
+The first move or pour starts the song. Pick a lane with **← / →**, **A / D** or **1–4**. Press **Space** when the pie reaches the ring. On a touchscreen, tap a lane to move and pour in one action.
+
+Hold through the end of a long pie. Pour between pies and you’ll leave a stripe on the belt and lose your streak. When the song ends, drag the framed prize to rotate it.
+
+### No to Guitar Hero · Cream Pie Counter
+
+Watch the full opening scene. Your **45 seconds** start with the first pour. Hold **Space** or press the screen to fill the glass. Release just below the gold line. The level rises faster in narrow sections, and the last few drops keep falling after you let go. **Perfect** earns `$10` in tips and **Nice** earns `$5`.
+
+Both games show the controls until your first action. Press **P** or use **Pause** to take a break. **Best** tracks filled pies and tips separately in this browser. Set a new high score to see **New Record!** If browser storage is unavailable, scores last only until you reload.
 
 ## Run locally
 
@@ -83,7 +107,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL Vite prints. For a production build, run `npm run build`. Serve `dist/` with `npm run preview`, or open the generated **Triple Trouble.html** directly for offline play.
+Open the URL Vite prints. Run `npm run build` to generate both outputs. Serve `dist/` with `npm run preview`, or open **Triple Trouble.html** directly for offline play. The main menu displays the version from [package.json](package.json).
 
 ## Check the game
 
@@ -92,9 +116,11 @@ npx playwright install chromium webkit
 npm run test:all
 ```
 
-The runner builds both versions, checks combat, physics, the slot machine, weapon and music, opens the game in browsers and checks controls, attacks, audio playback and replay. It starts and closes its own local servers. See [the test guide](docs/testing.md) for individual commands, capture paths and physical phone checks.
+The local runner builds the hosted and offline versions, runs the unit tests and plays through the farm, Hog Cup and Level 5 in browsers. It starts and closes its own servers. See the [test guide](docs/testing.md) for individual scenarios, screenshots and physical phone checks.
 
 ## Project map
+
+[Blender library](art/README.md) · [Assets and credits](src/assets/README.md) · [Third-party notices](public/NOTICE.txt) · [Contributor instructions](AGENTS.md)
 
 | Location | Responsibility |
 | --- | --- |
@@ -104,18 +130,23 @@ The runner builds both versions, checks combat, physics, the slot machine, weapo
 | [main.ts](src/main.ts), [hud.ts](src/hud.ts) and [style.css](src/style.css) | Edition selection, input, HUD, pause and replay |
 | [loading.css](src/loading.css), [classic-textures.ts](src/classic-textures.ts) and [winter-outfit.ts](src/winter-outfit.ts) | Loading screen, menu textures and seasonal costumes |
 | [television.ts](src/television.ts), [factory.ts](src/factory.ts) and [cream-counter.ts](src/cream-counter.ts) | Level 5 tape, Pie Shift and Cream Pie Counter |
+| [race-main.ts](src/ride/race-main.ts), [race.ts](src/ride/race.ts) and [circuit.ts](src/ride/circuit.ts) | Hog Cup controls, race simulation and track layout |
+| [level5-records.ts](src/level5-records.ts) and [cream-shift.ts](src/cream-shift.ts) | Personal bests and timed cream orders |
 | [slots.ts](src/slots.ts), [cabinet.ts](src/cabinet.ts) and [slot-art.ts](src/slot-art.ts) | Coins, payouts, 3D cabinet, reel textures and symbols |
 | [weapon.ts](src/weapon.ts), [grip.ts](src/grip.ts) and [rewards.ts](src/rewards.ts) | Revolver, changing hands, healing and electricity |
 | [art.ts](src/art.ts), [retro.ts](src/retro.ts) and [rig.ts](src/rig.ts) | Farm, face meshes, rendering and skeletal poses |
 | [view.ts](src/view.ts) and [remains.ts](src/remains.ts) | Camera, ground waves, wounds, debris and collisions |
 | [audio.ts](src/audio.ts) and [music.ts](src/music.ts) | Web Audio effects, the winter loop and Classic playlist |
-| [art/blender](art/README.md) | Editable Classic and Winter scenes, linked source libraries and GLB export |
 | [src/assets](src/assets/) and [scripts](scripts/) | Runtime media, asset preparation and test runner |
 | [tests](tests/) and [previews](previews/) | Automated checks and gameplay stills |
 
 ## Deploy
 
-[GitHub Actions](https://github.com/StanislavMyakishev/hryapa/actions/workflows/pages.yml) builds the game and runs fast tests first. On `main`, the current commit can then publish to [Cloudflare Pages](https://triple-trouble-piglets.pages.dev/). The three [browser checks](docs/testing.md#continuous-integration) follow deployment. If a browser job fails while its release is still live, Actions restores the most recent earlier production deployment with a successful main workflow. The workflow stays red and Git history stays unchanged. If no verified deployment exists or the API fails, inspect the rollback job and use the Cloudflare dashboard. Cancelled runs do not trigger recovery. Pull requests skip deployment and run browser checks immediately after the build.
+[GitHub Actions](https://github.com/StanislavMyakishev/hryapa/actions/workflows/pages.yml) builds the game and runs fast tests on every PR to `main` and every push to `main`.
+
+- **Pull requests** run [eight parallel browser jobs](docs/testing.md#continuous-integration) after the build. The final `test` check requires all eight to pass. PRs never publish the game.
+- **On `main`**, the current build goes live on Cloudflare Pages after fast tests. The browser jobs then run against the same checkout and build. They can reuse an identical passing result from the merged PR when the test inputs, game build and runner environment match.
+- **If a browser job fails** while that release is still live, the rollback job tries to restore the most recent earlier production deployment with a successful main workflow. The workflow stays red and Git history stays unchanged. Cancelled runs do not trigger recovery. If no verified deployment exists or the API fails, inspect the rollback log and the Cloudflare dashboard.
 
 ### One-time setup
 
@@ -138,4 +169,4 @@ GAME_URL=https://triple-trouble-piglets.pages.dev npm run test:e2e
 GAME_URL=https://triple-trouble-piglets.pages.dev node tests/webkit.mjs
 ```
 
-Keep the previous deployment URL for rollback. [Version 3.4](https://fe243ebb.triple-trouble-piglets.pages.dev/) is the release with the death sequence and original soundtrack. See [third-party notices](public/NOTICE.txt) for bundled credits.
+Keep the previous deployment URL for a manual rollback. The automatic rollback job only manages releases published by the workflow.

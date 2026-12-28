@@ -2,13 +2,10 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { suites } from "./browser-suites.mjs";
+import { jobs, selectSuites, suites } from "./browser-suites.mjs";
 
-const groups = Object.entries(suites).map(([name, group]) => ({
-  name,
-  files: [...(group.preview ?? []), ...(group.dev ?? [])],
-}));
-const entries = groups.flatMap(({ files }) => files);
+const filesOf = ({ preview = [], dev = [] }) => [...preview, ...dev];
+const entries = Object.values(suites).flatMap(filesOf);
 assert.deepEqual(
   entries.toSorted(),
   readdirSync("tests")
@@ -17,7 +14,15 @@ assert.deepEqual(
   "Assign every browser test to exactly one suite",
 );
 
-const matrix = groups.map(({ name, files }) => {
+const matrix = jobs.map((job) => {
+  // A duplicate name or local alias could run the wrong files under this key.
+  assert.deepEqual(selectSuites(job.name), [job]);
+  const files = filesOf(job);
+  if (job.shard)
+    assert(
+      !job.dev && files.every((file) => file.endsWith(".spec.ts")),
+      "Only the Playwright runner supports sharding",
+    );
   // Keep unknown files and shared helpers in the key. Unit tests run in
   // every build and the browser runner never imports the profiler.
   const exclude = entries.filter((file) => !files.includes(file));
@@ -33,14 +38,22 @@ const matrix = groups.map(({ name, files }) => {
     ":!docs/*.md",
     ":!scripts/profile.mjs",
     ":!scripts/ci-reuse.test.mjs",
-    ...["sim", "weapon", "display", "music", "slots"].map(
-      (spec) => `:!tests/${spec}.spec.ts`,
-    ),
+    ...[
+      "sim",
+      "weapon",
+      "display",
+      "music",
+      "slots",
+      "ride",
+      "race",
+      "level5",
+    ].map((spec) => `:!tests/${spec}.spec.ts`),
     ...exclude.map((file) => ":!tests/" + file),
   ]);
   return {
-    name,
-    browsers: files.includes("webkit.mjs") ? "chromium webkit" : "chromium",
+    name: job.name,
+    browsers: job.browsers ?? "chromium",
+    artifact: !!job.preview?.length,
     fingerprint: createHash("sha256").update(inputs).digest("hex"),
   };
 });
