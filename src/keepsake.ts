@@ -1,6 +1,7 @@
 import * as T from "three";
 import { group, bake, cyl, orb } from "./shapes";
 import { wipeHand } from "./wipe-hand";
+import { photoPose } from "./photo-pose";
 import { jacket } from "./jacket";
 import { keepDuration } from "./sim";
 
@@ -159,7 +160,17 @@ export function keepScene(map: T.Texture) {
   bake(drop);
   const target = new T.Vector3();
 
-  function update(t: number, aspect: number, reduced: boolean) {
+  const body = group(eye);
+  const arms = group(scene);
+  const classic = photoPose(body, arms, photo);
+
+  function update(
+    t: number,
+    aspect: number,
+    reduced: boolean,
+    isClassic: boolean,
+    hp: number,
+  ) {
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
     const dip = lookDown(t);
@@ -168,6 +179,18 @@ export function keepScene(map: T.Texture) {
     eye.rotation.x = -1.65 * (1 - dip);
     shade.material.opacity = (0.78 - 0.49 * dip) * (1 - lift);
     eyelids(t);
+    const size = Math.min(
+      (0.84 * aspect * 100) / 87,
+      1,
+      105000 / innerHeight / 87,
+    );
+    body.visible = arms.visible = isClassic;
+    if (isClassic) {
+      coat.visible = left.visible = right.visible = false;
+      classic(t, size, hp, reduced);
+      return { scene, camera };
+    }
+    coat.visible = left.visible = true;
 
     // Lower the print out of the way, then brush the eye with the
     // side of the finger. Perspective enlarges the knuckles on approach.
@@ -189,11 +212,6 @@ export function keepScene(map: T.Texture) {
     const tip = ease(t, 2.28, 2.59);
     const tuck = ease(t, 2.54, 3.02);
     const release = ease(t, 2.81, 3.16);
-    const size = Math.min(
-      (0.84 * aspect * 100) / 87,
-      1,
-      105000 / innerHeight / 87,
-    );
     const scale = T.MathUtils.lerp(size * (1 - 0.16 * enter), 0.54, align);
     const shake = reduced ? 0 : Math.sin(22 * t) * 0.36 * enter * (1 - align);
     photo.scale.setScalar(scale);

@@ -1,16 +1,8 @@
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { maps } from "./hand-texture";
 import { grade } from "./retro";
-
-// The two Blender roots are already in the game's moving prop frames.
-const gun = new T.Group();
-const pinch = new T.Group();
-const triggerTargets: { weights: number[]; index: number }[] = [];
-
-// The finger and its nail are separate meshes with matching Blender shapes.
-export function pullTrigger(amount: number) {
-  for (const { weights, index } of triggerTargets) weights[index] = amount;
-}
 
 // Resting orientation of the scanned wrist, with local +Z along the filter.
 export const cigarettePose = new T.Quaternion(
@@ -20,21 +12,42 @@ export const cigarettePose = new T.Quaternion(
   0.2174995,
 ).normalize();
 
-export async function loadClassicHands() {
-  const { scene } = await new GLTFLoader().loadAsync(
-    new URL("./assets/models/classic-hands.glb", import.meta.url).href,
+const cloth = grade(
+  new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }),
+);
+const bone = grade(
+  new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.8,
+    flatShading: true,
+  }),
+);
+// Keep the same shader when the first hit replaces the neutral mask.
+const intact = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+intact.needsUpdate = true;
+
+function surface(roughness: number, inset: { value: number }) {
+  const mat = grade(
+    new T.MeshStandardMaterial({
+      roughness,
+      vertexColors: true,
+      alphaTest: 0.5,
+      map: intact,
+    }),
   );
-  const cloth = grade(
-    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }),
-  );
-  const nails = grade(cloth.clone());
-  nails.roughness = 0.48;
-  const skin = grade(cloth.clone());
-  const applyGrade = skin.onBeforeCompile;
-  // A hint of the face normal keeps the knuckles angular without splitting
-  // every triangle into three independent vertices in the GLB.
-  skin.onBeforeCompile = (shader, renderer) => {
-    applyGrade.call(skin, shader, renderer);
+  const applyGrade = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    applyGrade.call(mat, shader, renderer);
+    // Recede along the posed normals. This keeps the nail with the fingertip
+    // and leaves the joints at the same locations through all damage stages.
+    shader.uniforms.inset = inset;
+    shader.vertexShader =
+      "uniform float inset;\n" +
+      shader.vertexShader.replace(
+        "#include <morphtarget_vertex>",
+        `#include <morphtarget_vertex>
+       transformed -= inset * normalize(objectNormal);`,
+      );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <normal_fragment_begin>",
       `#include <normal_fragment_begin>
@@ -42,31 +55,101 @@ export async function loadClassicHands() {
        normal = normalize(mix(normal, facet, .14));`,
     );
   };
-  scene.traverse((mesh) => {
-    if (!(mesh instanceof T.Mesh)) return;
-    const index = mesh.morphTargetDictionary?.Trigger;
-    if (index !== undefined && mesh.morphTargetInfluences)
-      triggerTargets.push({ weights: mesh.morphTargetInfluences, index });
-    if (mesh.name.startsWith("Hand")) mesh.material = skin;
-    else if (mesh.name.startsWith("Nails")) mesh.material = nails;
-    else mesh.material = cloth;
-    mesh.frustumCulled = false;
-  });
-  gun.add(scene.getObjectByName("WristR")!);
-  pinch.add(scene.getObjectByName("WristL")!);
+  return mat;
 }
 
-export function classicHand(parent: T.Object3D, side: "left" | "right") {
-  const anchor = side === "left" ? pinch : gun;
+// Each prop has one action baked on the same scan, nail beds and inner bones.
+// The weapon is created before the GLB arrives, the other props on first use.
+class Hand extends T.Group {
+  private weights: number[][] = [];
+  private skin: T.Mesh[] = [];
+  private skeleton?: T.Mesh;
+  private tendons?: T.Mesh;
+  private inset = { value: 0 };
+  private stage = -1;
+
+  install(model: T.Object3D) {
+    this.add(model);
+    model.traverse((mesh) => {
+      if (!(mesh instanceof T.Mesh)) return;
+      if (mesh.morphTargetInfluences)
+        this.weights.push(mesh.morphTargetInfluences);
+      if (mesh.name.startsWith("Hand") || mesh.name.startsWith("Nails")) {
+        this.skin.push(mesh);
+        mesh.material = surface(
+          mesh.name.startsWith("Hand") ? 0.92 : 0.48,
+          this.inset,
+        );
+      } else if (mesh.name.startsWith("Skeleton")) {
+        this.skeleton = mesh;
+        mesh.material = bone;
+      } else if (mesh.name.startsWith("Tendons")) {
+        this.tendons = mesh;
+        mesh.material = bone;
+      } else mesh.material = cloth;
+      mesh.frustumCulled = false;
+    });
+    this.pose(100);
+  }
+
+  pose(hp: number, amount = 0) {
+    for (const weights of this.weights) weights[0] = amount;
+    const stage = hp >= 80 ? 0 : hp >= 60 ? 1 : hp >= 40 ? 2 : hp >= 20 ? 3 : 4;
+    if (this.stage === stage) return;
+    this.stage = stage;
+    this.inset.value = stage * 0.0014;
+    if (this.skeleton) this.skeleton.visible = stage >= 2;
+    if (this.tendons) this.tendons.visible = stage > 0 && stage < 4;
+    for (const mesh of this.skin) {
+      mesh.visible = stage < 4;
+      const material = mesh.material as T.MeshStandardMaterial;
+      material.map = stage ? maps[Math.min(3, stage)] : intact;
+      material.color.setHex(
+        [0xffffff, 0xffeee5, 0xe8c5c6, 0xc79991, 0xffffff][stage],
+      );
+    }
+  }
+}
+
+const poses = {
+  WristR: new Hand(),
+  WristL: new Hand(),
+  BasketGrip: new Hand(),
+  LighterGrip: new Hand(),
+  BottleGrip: new Hand(),
+  PhotoGrip: new Hand(),
+  TearGrip: new Hand(),
+};
+
+export const classicShirt = new T.Group();
+
+export async function loadClassicHands() {
+  const { scene } = await new GLTFLoader()
+    .setMeshoptDecoder(MeshoptDecoder)
+    .loadAsync(
+      new URL("./assets/models/classic-hands.glb", import.meta.url).href,
+    );
+  for (const [name, hand] of Object.entries(poses)) {
+    hand.install(scene.getObjectByName(name)!);
+  }
+  const shirt = scene.getObjectByName("ClassicShirt") as T.Mesh;
+  shirt.material = cloth;
+  classicShirt.add(shirt);
+}
+
+export function classicHand(parent: T.Object3D, name: keyof typeof poses) {
+  const anchor = poses[name];
   parent.add(anchor);
   return anchor;
 }
 
-// Give the reload its own pose. Keep the cigarette mesh untouched, sharing
-// only its sleeve and materials. The scan is in meters, fingers along +Y.
+// Keep the reload independent of the cigarette's current damage and finger spread.
+// The scan is in meters, fingers along +Y.
 export function loadingHand() {
-  const hand = pinch.children[0]?.clone();
-  if (!hand) return;
+  const source = poses.WristL.children[0];
+  if (!source) return;
+  const hand = new Hand();
+  hand.install(source.clone());
   const point = new T.Vector3();
   const ease = T.MathUtils.smoothstep;
   function curl(y: number, z: number, angle: number) {

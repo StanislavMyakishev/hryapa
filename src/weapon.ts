@@ -1,5 +1,5 @@
 import { makeLoader } from "./reload-view";
-import { classicHand, pullTrigger } from "./classic-hands";
+import { classicHand } from "./classic-hands";
 import { makeRevolver, showRounds } from "./revolver";
 import { armory } from "./holiday";
 import * as T from "three";
@@ -14,7 +14,7 @@ export function revolver(cam: T.Camera) {
   const switchGun = armory(arm);
   const grip = group(arm);
   const updateGrip = makeGrip(grip);
-  const painted = classicHand(arm, "right");
+  const painted = classicHand(arm, "WristR");
   const charge = chargedBarrel(pistol, cylinder);
   const drink = healingBottle(cam);
   let loader: ReturnType<typeof makeLoader> | undefined;
@@ -32,7 +32,7 @@ export function revolver(cam: T.Camera) {
     switchGun(gun);
     pistol.visible = !gun;
     grip.position.y = pistol.visible ? -0.024 : 0;
-    painted.visible = !g.night && p.hp >= 80 && painted.children.length > 0;
+    painted.visible = !g.night && painted.children.length > 0;
     grip.visible = !painted.visible;
     // Use the shot clock so returning the finger never depends on frame rate.
     const age = 0.31 - p.cd;
@@ -43,7 +43,7 @@ export function revolver(cam: T.Camera) {
         : 0;
     trigger.rotation.x = -0.49 * pull;
     if (grip.visible) updateGrip(p.hp, pull);
-    else pullTrigger(pull);
+    else painted.pose(p.hp, pull);
     const reload = g.night ? 1 - p.reload / reloadTime : 1;
     if (pistol.visible) {
       // Winter keeps its short reload animation. In Classic every visible
@@ -54,7 +54,7 @@ export function revolver(cam: T.Camera) {
       showRounds(cartridges, rounds);
       charge(slots.power, rounds, t, reduced);
     }
-    drink(slots.result, p.hp, reduced);
+    drink(slots.result, p.hp, reduced, !g.night);
     // Keep the reels in view, but immediately raise the gun when firing.
     const goal = Number(slots.focused(p) && p.cd < 0.1);
     lowered = reduced
