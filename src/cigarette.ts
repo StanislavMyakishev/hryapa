@@ -11,9 +11,11 @@ export const smoking = {
   minimum: 0.32,
   maximum: 1.65,
   lower: 0.52,
+  trailDelay: 1,
   release: 0.3,
   toss: 1.12,
   puffs: 3,
+  secondsPerPuff: 15,
 };
 
 type Phase = "lighting" | "hold" | "puff" | "lower" | "toss";
@@ -26,7 +28,9 @@ export class Cigarette {
   elapsed = 0;
   phase: Phase = "lighting";
   age = 0;
-  left = smoking.puffs;
+  // Measure paper in draws. A short last draw uses only the paper left.
+  spent = 0;
+  drawSize = 0;
   exhale = Infinity;
   duration = 0;
 
@@ -35,8 +39,23 @@ export class Cigarette {
     this.age = 0;
   }
 
+  get left() {
+    return Math.ceil(smoking.puffs - this.spent);
+  }
+
+  smoulder(seconds: number) {
+    if (this.phase !== "hold" && this.phase !== "lower") return;
+    this.spent = Math.min(
+      smoking.puffs,
+      this.spent + seconds / smoking.secondsPerPuff,
+    );
+    if (!this.left && this.phase === "hold") this.enter("toss");
+  }
+
   draw() {
-    if (this.phase === "hold") this.enter("puff");
+    if (this.phase !== "hold") return;
+    this.drawSize = Math.min(1, smoking.puffs - this.spent);
+    this.enter("puff");
   }
 
   private breathe(emit: Emit, duration: number) {
@@ -67,7 +86,7 @@ export class Cigarette {
         break;
       case "puff": {
         // A short second tap is Winter's manual throw. Lower the hand
-        // smoothly first, without shortening the unspent cigarette.
+        // smoothly first, without charging for a draw.
         if (!held && before < smoking.lift) {
           this.flickEarly = this.tapToFlick;
           this.enter("lower");
@@ -76,7 +95,8 @@ export class Cigarette {
         }
         if (crossed(smoking.lift)) emit("puff");
         const duration = this.age - smoking.lift;
-        if (crossed(smoking.lift + smoking.minimum)) this.left--;
+        if (crossed(smoking.lift + smoking.minimum))
+          this.spent += this.drawSize;
         if (
           duration >= smoking.maximum ||
           (!held && duration >= smoking.minimum)

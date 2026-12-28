@@ -276,6 +276,70 @@ test("Classic · leave the car, light up and keep smoke on the left of the apple
   expect(g.t).toBe(0);
 });
 
+test("inhaling stops new wisps without putting out the ember or suppressing the exhale", () => {
+  const { g, camera, mesh } = rig();
+  const pose = smokingHand(camera);
+  g.beginFeeding();
+  g.smoke();
+  const smoke = mesh("Breath").geometry;
+  const glow = mesh("Ember").parent!;
+  const advance = (frames: number) => {
+    for (let i = 0; i < frames; i++) {
+      g.step(frame);
+      pose(g, false);
+    }
+    return smoke.drawRange.count;
+  };
+  expect(advance(80)).toBe(0);
+  expect(glow.visible).toBe(true);
+  expect(advance(130)).toBeGreaterThan(0);
+  g.smoke();
+  g.input.smoke = true;
+  expect(advance(30)).toBeGreaterThan(0);
+  expect(advance(60)).toBe(0);
+  expect(glow.visible).toBe(true);
+  g.input.smoke = false;
+  expect(advance(8)).toBeGreaterThan(0);
+  // The exhale has filled its particle batch by 0.45s. Only the
+  // cigarette should add new wisps as we cross the one-second mark.
+  const exhale = advance(21);
+  expect(advance(31)).toBe(exhale);
+  expect(advance(1)).toBeGreaterThan(exhale);
+  expect(advance(120)).toBeGreaterThan(0);
+});
+
+test("the ember follows the receding paper through a partial last draw", () => {
+  const { g, camera, mesh } = rig();
+  const pose = smokingHand(camera);
+  g.beginFeeding();
+  g.smoke();
+  const c = g.cigarette!;
+  const paper = mesh("Paper").parent!;
+  const coal = mesh("Ember").parent!.parent!;
+  const read = () => {
+    pose(g, false);
+    expect(coal.position.z).toBeCloseTo(-paper.scale.z, 6);
+    return paper.scale.z;
+  };
+  for (let i = 0; i < 170; i++) g.step(frame);
+  const start = read();
+  c.smoulder(37.5);
+  let length = read();
+  expect(length).toBeLessThan(start);
+  expect(c.left).toBe(1);
+  g.smoke();
+  g.input.smoke = true;
+  for (let i = 0; i < 160; i++) {
+    g.step(frame);
+    const next = read();
+    expect(next).toBeLessThanOrEqual(length + 1e-8);
+    length = next;
+  }
+  expect(c.phase).toBe("toss");
+  expect(c.left).toBe(0);
+  expect(length).toBeCloseTo(0.043, 6);
+});
+
 test("the Classic lighter, smoke and bottle share the left hand while the gun can fire", () => {
   const { g, draw, camera, mesh } = rig();
   const pose = smokingHand(camera);

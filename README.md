@@ -39,7 +39,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 All three can [roll and pull you closer](previews/roll.mp4). Back away when a pig crouches and folds its legs. The barn blocks direct [sprays](docs/liquid-spray.md).
 
-**Try HOG SPIN.** Collect three coins and face the machine left of the barn doors. Jump for coins marked with blue arrows. Three hearts restore up to 40 HP, three bolts double damage for 10 seconds, and a mixed row pays nothing. Keep moving while the reels turn.
+**Try HOG SPIN.** Check your coin count beside the cigarette. Collect three coins and face the machine left of the barn doors. Jump for coins marked with blue arrows. Three hearts restore up to 40 HP, three bolts double damage for 10 seconds, and a mixed row pays nothing. Keep moving while the reels turn.
 
 **Leave through the barn.** After the fight, follow the arrow inside. The optional family photo is on the workbench behind the vehicle. Keep it to see it again alongside your fight time, shots fired and coins collected. Ride out on the motorcycle in Classic or the sleigh in Winter.
 
@@ -60,6 +60,10 @@ All three can [roll and pull you closer](previews/roll.mp4). Back away when a pi
 | Throw it early in Winter | Tap C again | Tap the lit cigarette |
 | Pause | P or Esc | Pause button |
 | Show or hide FPS | F | **FPS** in the menu or on pause |
+
+Check the revolver cylinder for remaining rounds. It swings out to reload. Other Winter weapons keep their ammo display.
+
+A cigarette gives up to three draws. It burns down on its own and burns faster as you move. Your character flicks it away when it runs out.
 
 Use the fullscreen and speaker icons in the main menu or on pause. On iPhone, choose **Share → Add to Home Screen** in Safari and open the game from the pig icon.
 

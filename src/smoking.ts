@@ -181,7 +181,7 @@ export function smokingHand(camera: T.Camera) {
     const heal = g.slots.result?.type === "heal";
     root.visible = !!c && (g.phase === "fight" || !!g.feeding) && !heal;
     if (!c || !root.visible) return;
-    const { phase, age, left } = c;
+    const { phase, age } = c;
     const t = c.elapsed + (damp ? wet : 0);
     const start = phase === "lighting";
     const puff = phase === "puff";
@@ -275,15 +275,12 @@ export function smokingHand(camera: T.Camera) {
       roll.rotateX(-16 * u);
       roll.rotateZ(-9 * u);
     }
-    const used = cue.puffs - left;
-    // The paper recedes while drawing. Settle the rest as the hand descends.
-    const unburnt = 1 - ease(c.duration, 0, cue.maximum);
-    const progress = puff
-      ? used -
-        Number(age >= cue.lift + cue.minimum) +
-        ease(intake, 0, cue.maximum)
-      : used - (used ? unburnt * (1 - ease(c.exhale, 0, 0.34)) : 0);
-    burn(progress, lit, heat);
+    // The counter charges at the minimum draw. Ease the paper and the
+    // glowing tip through that instant, including a partial final draw.
+    const pending = puff
+      ? Number(age >= cue.lift + cue.minimum) - ease(intake, 0, cue.maximum)
+      : (1 - ease(c.duration, 0, cue.maximum)) * (1 - ease(c.exhale, 0, 0.34));
+    burn(c.spent - c.drawSize * pending, lit, heat);
     lighter(start && !damp ? age : -1, g.p.hp, end, reduced);
     light.position.copy(end);
     light.position.y -= 0.018;
@@ -295,7 +292,10 @@ export function smokingHand(camera: T.Camera) {
           : lit
             ? 0.00055 + 0.003 * heat
             : 0;
-    smoke(c, t, end, lit, wet, reduced);
+    // Keep the coal bright during a draw. Only the rising trail stops.
+    const inhaling = start ? age < cue.breathe : puff && intake >= 0;
+    const trail = lit && !inhaling && c.exhale >= cue.trailDelay;
+    smoke(c, t, end, trail, wet, reduced);
     // Stow the hand while the reels settle so a healing bottle has priority.
     const busy = g.slots.spin
       ? ease(g.slots.spin.age, slotRules.stop[2] - 0.32, slotRules.stop[2])

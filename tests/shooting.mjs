@@ -82,11 +82,16 @@ try {
     window.advance(1, 34);
   });
   assert.equal(await p.locator("#ammo").textContent(), "5 / 6");
+  assert(await p.locator("#ammo").isHidden());
   await p.screenshot({ path: "/tmp/shot.png" });
   await p.evaluate(() => window.advance(1));
   await p.screenshot({ path: "/tmp/impact33.png" });
   await p.evaluate(() => window.advance(6));
   await p.screenshot({ path: "/tmp/drip.png" });
+  await p.keyboard.press("r");
+  await p.evaluate(() => window.advance(1));
+  assert.equal(await p.locator("#ammo").textContent(), "RELOADING");
+  assert(await p.locator("#ammo").isHidden());
   const shots = await p.evaluate(() => window.shots);
   assert.equal(shots.length, 1);
   assert(shots[0] > 1.3 && shots[0] < 1.5);
