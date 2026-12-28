@@ -1,3 +1,4 @@
+import { cigarettePose, classicHand } from "./classic-hands";
 import * as T from "three";
 import { makeBreath } from "./breath";
 import { smoking as cue } from "./cigarette";
@@ -138,7 +139,7 @@ function makeCigarette(root: T.Group) {
       fire.color.copy(resting).lerp(drawing, heat);
       band.scale.z = 0.8 + heat * 1.65;
       end
-        .set(0, 0, -length - 0.009)
+        .set(0, 0, (-length - 0.009) * roll.scale.z)
         .applyQuaternion(roll.quaternion)
         .add(roll.position);
     },
@@ -152,6 +153,9 @@ export function smokingHand(camera: T.Camera) {
     hand = group(wrist, -0.032, 0.084, 0.057);
   hand.scale.x = -1;
   const fingers = makeGrip(hand, pinch);
+  const painted = classicHand(root, "left");
+  const tilt = new T.Quaternion();
+  const relaxed = new T.Euler();
   const lighter = makeLighter(root);
   const { roll, end, burn } = makeCigarette(root);
   const smoke = makeBreath(root);
@@ -211,6 +215,18 @@ export function smokingHand(camera: T.Camera) {
     rest.setFromEuler(
       new T.Euler(0.57 + sway * 2, -0.23 - 0.24 * flick, 0, "YXZ"),
     );
+    roll.scale.setScalar(1);
+    const classic = !g.night && g.p.hp >= 80 && painted.children.length > 0;
+    if (classic) {
+      tilt.setFromEuler(
+        relaxed.set(-0.61, 0.32, -0.28 + sway * 2 - 0.25 * flick, "ZYX"),
+      );
+      rest.copy(tilt).multiply(cigarettePose);
+      roll.position.x -= 0.015 * (1 - raised);
+      roll.position.y -= 0.086 * (1 - raised);
+      roll.position.z -= 0.054 * (1 - raised);
+      roll.scale.setScalar(mix(0.84, 1, raised));
+    }
     roll.quaternion.copy(rest).slerp(mouth, raised);
     wrist.visible = reach > 0 && withdraw < 1;
     wrist.position.copy(roll.position);
@@ -223,7 +239,14 @@ export function smokingHand(camera: T.Camera) {
       "YXZ",
     );
     wrist.scale.setScalar(mix(0.94, 0.64, raised));
-    fingers(g.p.hp, Math.max(1 - reach, flick));
+    painted.visible = classic && wrist.visible;
+    if (classic) {
+      wrist.visible = false;
+      painted.position.copy(wrist.position);
+      painted.quaternion.copy(roll.quaternion);
+      painted.rotateZ(0.065 * (1 - raised));
+      painted.scale.setScalar(mix(0.88, 0.59, raised));
+    } else fingers(g.p.hp, Math.max(1 - reach, flick));
     roll.visible = true;
     if (c.released) {
       const u = age - cue.release;

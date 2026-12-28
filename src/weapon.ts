@@ -1,3 +1,4 @@
+import { classicHand } from "./classic-hands";
 import { makeRevolver, showRounds } from "./revolver";
 import { armory } from "./holiday";
 import * as T from "three";
@@ -12,6 +13,7 @@ export function revolver(cam: T.Camera) {
   const switchGun = armory(arm);
   const grip = group(arm);
   const updateGrip = makeGrip(grip);
+  const painted = classicHand(arm, "right");
   const charge = chargedBarrel(pistol, cylinder);
   const drink = healingBottle(cam);
   let lowered = 0;
@@ -28,7 +30,9 @@ export function revolver(cam: T.Camera) {
     switchGun(gun);
     pistol.visible = !gun;
     grip.position.y = pistol.visible ? -0.024 : 0;
-    updateGrip(p.hp);
+    painted.visible = !g.night && p.hp >= 80 && painted.children.length > 0;
+    grip.visible = !painted.visible;
+    if (grip.visible) updateGrip(p.hp);
     const reload = 1 - p.reload / reloadTime;
     if (pistol.visible) {
       // Seat the missing rounds while the drum is swung out. The firing

@@ -69,7 +69,9 @@ The [photograph](textures/piglets.png) on the workbench, the pickup and the keep
 
 ## First-person hands and weapons
 
-Both editions use the same [finger and bone geometry](../grip.ts), [skin textures](../hand-texture.ts) and [stitched leather cuff](../cuff.ts). The gun and bottle hands share four damage textures with the [lighter](../lighter.ts) and [cigarette](../smoking.ts) poses. Below 20 HP only the bones and sleeve remain.
+At 80 HP and above, Classic uses [vertex-painted hands](models/classic-hands.glb) with plaid sleeves for the revolver and cigarette. The meshes were modeled in Blender from the plaid-shirt concept using the props in Equipment.blend as guides. Preserve the Wrist.L and Wrist.R pivots, object names and vertex colors when exporting. The [loader](../classic-hands.ts) attaches each wrist to its animated prop.
+
+Below 80 HP, Classic uses the same [finger and bone geometry](../grip.ts), [skin textures](../hand-texture.ts) and [stitched leather cuff](../cuff.ts) as Winter. The [lighter](../lighter.ts) and bottle use this geometry at every health level. Below 20 HP only the bones and sleeve remain.
 
 Classic and Winter share a [revolver](../revolver.ts) with blued steel, brass and checkered walnut. A small procedural texture and vertex colors give it a worn finish. The brass cartridge heads and their powered inlays follow the same firing order as the cylinder rotates. Winter also has [five extra weapons](../holiday.ts).
 
