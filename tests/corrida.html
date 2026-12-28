@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Triple Trouble · Corrida rehearsal</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <script type="module">
+      // Dev-only rehearsal. Load the real menu, HUD and inputs without
+      // adding any test controls or shortcuts to the shipped game.
+      import { Game } from "/src/sim.ts";
+      const html = await (await fetch("/")).text();
+      const page = new DOMParser().parseFromString(html, "text/html");
+      page.body.querySelectorAll("script").forEach((s) => s.remove());
+      document.body.replaceWith(page.body);
+      const lost = Number(
+        new URLSearchParams(location.search).get("lost") ?? 1,
+      );
+      const step = Game.prototype.step;
+      Game.prototype.beginFeeding = Game.prototype.startAmbush = function () {
+        this.opening = false;
+        Object.assign(this.p, { x: 0, z: 17, yaw: 0, pitch: 0.02 });
+        const victim = this.bs[lost] ?? this.bs[1];
+        const [left, right] = this.bs.filter((b) => b !== victim);
+        Object.assign(left, { x: 0, z: 6, face: 0 });
+        Object.assign(right, { x: 9, z: 6.5, face: -0.71 });
+        Object.assign(victim, { x: -10, z: 1 });
+        this.step = function (dt) {
+          this.step = step;
+          this.damage(victim, 160);
+          step.call(this, dt);
+        };
+      };
+      await import("/src/main.ts");
+    </script>
+  </body>
+</html>

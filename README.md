@@ -4,7 +4,7 @@
 
 Bring apples to three sleeping pigs, dodge the ambush and steal away on a motorcycle. Beat them on the farm and they’ll challenge you to a race. For a shorter game, put on the **Level 5** tape straight from the menu.
 
-Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.7](package.json)
+Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.8](package.json)
 
 Contains graphic gore, crude humor, loud gunfire and animal screams.
 
@@ -38,6 +38,8 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 | Dilyara | Move out of the acid landing zones. The arcs can clear the roof. |
 
 **Watch the hooves.** In Classic, linger near any pig and it can crouch, jump and spin twice. Back out of the gold ring before the hooves hit. The kick can throw you beyond revolver range. You can still aim and reload. Each pig has its own cooldown, so watch the next one when you switch targets.
+
+**Set up a collision.** After the first Classic kill, the two survivors charge in turn. Sidestep when the gold arrows appear. Line the second pig up with the first and step aside again. If they collide, both stagger for four seconds. Start reloading right away to fit the full 3.8-second reload into that opening.
 
 All three can [roll and pull you closer](previews/roll.mp4). Back away when a pig crouches and folds its legs. The barn blocks direct [sprays](docs/liquid-spray.md).
 
@@ -132,6 +134,7 @@ The local runner builds the hosted and offline versions, runs the unit tests and
 | --- | --- |
 | [sim.ts](src/sim.ts) and [yard.ts](src/yard.ts) | Fixed-step combat, damage, pathfinding and barn cover |
 | [spin.ts](src/spin.ts) | Classic spin timing, hoof movement and safe knockback paths |
+| [corrida.ts](src/corrida.ts) | Shared Classic charge, escape routes and recovery after a collision |
 | [barn.ts](src/barn.ts) and [photo.ts](src/photo.ts) | Door reveal, vehicle lighting and the family photo |
 | [departure.ts](src/departure.ts), [road.ts](src/road.ts) and [cockpit.ts](src/cockpit.ts) | Farm exit, route and pixel-art riding view |
 | [main.ts](src/main.ts), [hud.ts](src/hud.ts) and [style.css](src/style.css) | Edition selection, input, HUD, pause and replay |

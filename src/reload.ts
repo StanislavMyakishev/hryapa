@@ -1,5 +1,9 @@
 // The Classic revolver uses the combat clock, including pauses between kills.
-export const reloadTiming = { open: 0.55, insert: 0.45, close: 0.35 } as const;
+export const reloadTiming = {
+  open: 0.55,
+  insert: 29 / 60,
+  close: 0.35,
+} as const;
 
 export class CylinderReload {
   elapsed = 0;

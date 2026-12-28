@@ -4,6 +4,7 @@ import { teamRunoff } from "./team-runoff";
 import type { Edition } from "./edition";
 import { makeHogCabinet } from "./cabinet";
 import { spin, spinPose } from "./spin";
+import { corrida, pawStroke } from "./corrida";
 import { contacts, rollPose } from "./roll";
 import { splodge } from "./pixels";
 import { liquid } from "./liquid";
@@ -40,6 +41,7 @@ import {
   waveLags,
   pullReach,
   Game,
+  type Boss,
   beam,
   zone,
   offset,
@@ -241,6 +243,100 @@ function line(a: T.Vector3, b: T.Vector3, c: number, r: number, opacity = 1) {
     lineDirection.subVectors(b, a).normalize(),
   );
 }
+const lane = new T.PlaneGeometry(1, 1);
+const star = new T.Shape();
+for (let i = 0; i < 10; i++) {
+  const a = (i * Math.PI) / 5,
+    r = i % 2 ? 0.48 : 1;
+  const x = r * Math.sin(a),
+    y = r * Math.cos(a);
+  if (i) star.lineTo(x, y);
+  else star.moveTo(x, y);
+}
+const dizzyStar = new T.ShapeGeometry(star);
+
+function chargeEffects(b: Boss) {
+  const { x, z, face, time: t } = b;
+  const running = b.act === "Charge" && t >= 0;
+  const locked = b.act === "Charge" && t >= -corrida.lock && !running;
+  const dazed = b.act === "Dazed";
+  if (dazed) {
+    const fade = clamp((corrida.stun - t) * 3, 0, 1);
+    for (let i = 0; i < 5; i++) {
+      const a = (i * 2 * Math.PI) / 5 + (reduced.matches ? 0 : t * 2.9);
+      const spark = obj(
+        dizzyStar,
+        i % 2 ? 0xffad29 : 0xffe26e,
+        x + 1.9 * Math.sin(a),
+        6.95 + 0.29 * Math.sin(a * 2),
+        z + 1.9 * Math.cos(a),
+        0.38 * fade,
+      );
+      spark.quaternion.copy(cam.quaternion);
+      spark.rotateZ(a * 0.7);
+    }
+  }
+  const sx = Math.sin(face),
+    sz = Math.cos(face);
+  const mark = (v: V, along: number, side: number) =>
+    v.set(x + sx * along + sz * side, 0.081, z + sz * along - sx * side);
+  if (locked) {
+    const length = Math.hypot(b.landing.x - x, b.landing.z - z);
+    const mid = mark(streakStart, length / 2, 0);
+    const floor = obj(lane, 0xf77a1a, mid.x, 0.042, mid.z, 1, 0.14);
+    floor.scale.set(2 * corrida.radius, length, 1);
+    floor.rotation.set(-Math.PI / 2, 0, face);
+    const progress = 1 + t / corrida.lock;
+    for (const side of [-1, 1]) {
+      const edge = side * corrida.radius;
+      line(
+        mark(streakStart, 0, edge),
+        mark(streakEnd, length, edge),
+        0xffbd42,
+        0.055,
+        0.86,
+      );
+      for (let d = 3; d < length - 1; d += 3.2) {
+        const bright = reduced.matches
+          ? 0.7
+          : 0.65 + 0.3 * Math.cos(d * 0.47 - progress * 6.28);
+        line(
+          mark(streakStart, d - 0.8, side * 1.25),
+          mark(streakEnd, d, 0),
+          0xffe486,
+          0.085,
+          bright,
+        );
+      }
+    }
+  }
+  const landing = b.act === "Brake" || dazed;
+  if (landing && t > 0.42) return;
+  // Hooves scrape the dirt before the charge. The wake follows the
+  // actual run, and the skid throws a short fan of soil to either side.
+  const count = reduced.matches ? 5 : running || landing ? 22 : 10;
+  for (let i = 0; i < count; i++) {
+    const seed = i * 0.618;
+    const u = landing ? t / 0.42 : (seed + (t + 3) * 2.5) % 1;
+    const side = (i % 2 ? 1 : -1) * (1.32 + (landing ? u * 3 : u * 1.3));
+    const d = running
+      ? -2.8 - Math.min(t * corrida.speed, u * 8)
+      : landing
+        ? Math.cos(i * 2.4) * 3.1
+        : 2.1 - u * 1.5;
+    const dust = obj(
+      sphere,
+      i % 3 ? 0xc38f58 : 0x71412c,
+      x + sx * d + sz * side,
+      0.1 + u * (1 - u) * (running || landing ? 6 : 2),
+      z + sz * d - sx * side,
+      (running || landing ? 0.48 : 0.23) * (1 + 0.4 * Math.cos(i)),
+      (1 - u) * 0.78,
+    );
+    dust.scale.y *= 0.72;
+  }
+}
+
 // The outer edge stays on the damage boundary throughout the warning.
 function spinDust(x: number, z: number, h: number, face: number) {
   const age = h - spin.active;
@@ -981,6 +1077,7 @@ export function draw(
       t,
       motion,
       act === "Spin" ? spinPose(h).spread : 0,
+      act === "Charge" ? pawStroke(h) : 0,
     );
     if (snowy) outfits[i]?.pose(bend, motion.brace, motion.impact);
     head.position.y = -0.38 * bend + 0.045 * Math.sin(t * 3 + i);
@@ -1003,6 +1100,11 @@ export function draw(
     if (act === "Spin") {
       morph[0] = 0.8 * motion.brace + motion.impact;
       morph[1] = h < 0 ? 1 - motion.brace : h < spin.active ? 1 : 0.4;
+      morph[2] = motion.brace;
+    }
+    if (act === "Charge" || act === "Dazed") {
+      morph[0] = act === "Dazed" ? 0.75 : 0.48 * motion.brace;
+      morph[1] = act === "Dazed" ? 0.27 : h >= 0 ? 0.92 : 0.12;
       morph[2] = motion.brace;
     }
     if (act === "Roll") {
@@ -1076,7 +1178,11 @@ export function draw(
       finish ? 0.93 : 0.45,
     );
     halo.lookAt(cam.position);
-    if (finish || act === "Idle") continue;
+    if (finish || act === "Idle" || act === "Watch") continue;
+    if (act === "Charge" || act === "Brake" || act === "Dazed") {
+      chargeEffects(b);
+      continue;
+    }
     const warn = h < 0;
     if (act === "Spin") {
       spinDust(x, z, h, face);

@@ -240,6 +240,10 @@ export function sound(
     "Laser eyes",
     "Acid rain",
     "Spin",
+    "Charge",
+    "lock charge",
+    "clash",
+    "skid",
     "spin land",
     "Roll",
     "hoof",
@@ -632,6 +636,22 @@ export function sound(
         snap ? 138 : 1350,
       );
     }
+  } else if (type === "Charge") {
+    squeal([1.54, 0.06, 2.13][id], 0.75, 0.48, 0.65);
+  } else if (type === "lock charge") {
+    cue(noise, 0, 0.36, 0.52, 1600, 140);
+    cue(null, 0, 0.22, 0.42, 168, 51);
+    squeal([1.54, 0.06, 2.13][id], 1.28, 0.59, 0.78);
+  } else if (type === "release Charge") {
+    cue(noise, 0, 0.51, 0.64, 220, 1650, 0, 1, 0.12);
+    cue(null, 0, 0.26, 0.52, 119, 38);
+  } else if (type === "skid") {
+    cue(noise, 0, 0.46, 0.45, 2400, 90);
+  } else if (type === "clash") {
+    cue(noise, 0, 0.55, 0.87, 1300, 95);
+    cue(null, 0, 0.51, 0.72, 156, 32);
+    cue(null, 0.07, 0.29, 0.39, 390, 116);
+    squeal([1.54, 0.06, 2.13][id], 0.63, 0.92, 0.85);
   } else if (attack === "Spin" && !release) {
     squeal([1.54, 0.06, 2.13][id], 1.12, 0.64, 0.84);
     cue(noise, 0, 0.66, 0.52, 200, 1900, 0, 1, 0.53);
