@@ -5,29 +5,40 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const greeting = new URL("./assets/audio/multiverse.wav", import.meta.url).href;
 
 // A short transport clunk followed by the tape head picking up static.
-function loadTape() {
+function loadTape(ejecting = false) {
   if (!window.AudioContext) return;
   const ctx = new AudioContext();
   const noise = ctx.createBuffer(
     1,
-    Math.floor(ctx.sampleRate * 0.88),
+    Math.floor(ctx.sampleRate * 2.64),
     ctx.sampleRate,
   );
   const samples = noise.getChannelData(0);
   for (let i = 0; i < samples.length; i++) {
     const t = i / ctx.sampleRate;
     const knock = (at: number) => (t < at ? 0 : Math.exp(-(t - at) * 55));
+    const motor = Math.sin(Math.PI * Math.min(1, t / 1.26));
+    const hum = Math.sin(6.283 * (91 * t + 29 * t * t));
+    const noiseLevel =
+      0.32 * knock(0) +
+      0.18 * knock(0.13) +
+      0.35 * knock(0.98) +
+      0.5 * knock(1.24);
+    const crackle =
+      t > 1.17 ? (Math.random() < 0.003 ? 0.37 : 0.065) * (2.64 - t) * 0.75 : 0;
     samples[i] =
-      (Math.random() - 0.5) *
-      (0.35 * knock(0) + 0.24 * knock(0.17) + 0.055 * (1 - t / 0.88));
+      (Math.random() - 0.5) * (noiseLevel + crackle + 0.042 * motor) +
+      0.038 * motor * hum +
+      0.12 * (knock(0.02) + knock(1.25)) * Math.sin(550 * t);
   }
   const source = ctx.createBufferSource();
   const filter = ctx.createBiquadFilter();
   filter.frequency.value = 2200;
+  if (ejecting) samples.reverse();
   source.buffer = noise;
   source.connect(filter).connect(ctx.destination);
   source.onended = () => void ctx.close();
-  source.start(ctx.currentTime + (reduced.matches ? 0 : 2.55));
+  source.start(ctx.currentTime + (reduced.matches || ejecting ? 0 : 2.56));
   return () => {
     if (ctx.state !== "closed") void ctx.close();
   };
@@ -181,9 +192,16 @@ export function setupTelevision(
     silent = false;
   let pullback: Animation[] = [];
   let returning = false;
+  const signal = document.createElement("canvas");
+  signal.width = 640;
+  signal.height = 360;
+  signal.id = "eject-static";
+  const staticArt = broadcastArt(signal);
   function finishZoom() {
     if (returning) {
       returning = false;
+      signal.remove();
+      room.classList.remove("loading", "ejecting");
       dialog.close();
       room.hidden = true;
     }
@@ -194,11 +212,13 @@ export function setupTelevision(
   }
   function zoom() {
     if (reduced.matches) return;
+    signal.style.width = dialog.offsetWidth + "px";
+    signal.style.height = dialog.offsetHeight + "px";
     const sx = dialog.offsetWidth / room.clientWidth,
       sy = dialog.offsetHeight / room.clientHeight;
     const timing: KeyframeAnimationOptions = {
       duration: 1050,
-      endDelay: returning ? 1650 : 0,
+      endDelay: returning ? 2850 : 0,
       easing: "cubic-bezier(.44,0,.2,1)",
       fill: "both",
     };
@@ -232,7 +252,7 @@ export function setupTelevision(
       (parseFloat(room.style.getPropertyValue("--deck")) / 100 - 0.5) *
       room.clientHeight;
     const tapeTiming: KeyframeAnimationOptions = {
-      duration: 1770,
+      duration: 2970,
       delay: 930,
       fill: "forwards",
     };
@@ -249,30 +269,44 @@ export function setupTelevision(
     const end = "translate(-50%,-50%) translateY(" + slot + "px) ";
     const tape = cassette.animate(
       [
-        { transform: start, opacity: 1, offset: 0, easing: "ease-out" },
+        {
+          transform: start,
+          visibility: "visible",
+          offset: 0,
+          easing: "ease-out",
+        },
         {
           transform:
-            "translate(-50%,-50%) translateY(3vh) rotate(-7deg) scale(1.48)",
-          offset: 0.38,
+            "translate(-50%,-50%) translateY(3vh) perspective(85vh) rotateZ(-9deg) rotateY(-42deg) rotateX(41deg) scale3d(1.48,1.48,1.48)",
+          offset: 0.24,
           easing: "ease-in-out",
         },
         {
           transform:
-            "translate(-50%,-50%) translateY(8vh) rotate(3deg) scale(1.42)",
-          offset: 0.56,
+            "translate(-50%,-50%) translateY(8vh) perspective(85vh) rotateZ(5deg) rotateY(34deg) rotateX(53deg) scale3d(1.4,1.4,1.4)",
+          offset: 0.47,
           easing: "ease-in-out",
         },
         {
-          transform: end + "perspective(90vh) rotateX(77deg)",
-          offset: 0.86,
-          opacity: 1,
+          transform:
+            end +
+            "perspective(62vh) translateZ(9vh) rotateX(69deg) translateZ(2.2vh)",
+          offset: 0.62,
+          visibility: "visible",
         },
         {
-          transform: end + "perspective(90vh) rotateX(85deg) scale(.93)",
-          offset: 0.96,
-          opacity: 1,
+          transform:
+            end +
+            "perspective(62vh) translateZ(-7vh) rotateX(89deg) translateZ(2.2vh)",
+          offset: 0.9,
+          visibility: "visible",
         },
-        { transform: end + "rotateX(90deg) scale(.93)", opacity: 0 },
+        {
+          transform:
+            end +
+            "perspective(62vh) translateZ(-10vh) rotateX(90deg) scale3d(1,1,.05) translateZ(2.2vh)",
+          visibility: "hidden",
+        },
       ],
       tapeTiming,
     );
@@ -281,9 +315,9 @@ export function setupTelevision(
       level.animate([{ opacity: 0 }, { opacity: 0 }], tapeTiming),
       shell.animate(
         [
-          { transform: "scale(.42,.27)", opacity: 0 },
-          { transform: "scale(1)", opacity: 1, offset: 0.29 },
-          { opacity: 1 },
+          { transform: "scale(.42,.27)", visibility: "hidden" },
+          { transform: "scale(1)", visibility: "visible", offset: 0.17 },
+          { transform: "scale(1)" },
         ],
         tapeTiming,
       ),
@@ -291,7 +325,7 @@ export function setupTelevision(
     if (returning) {
       // Run both timelines backwards from the instant the tape seats.
       for (const animation of pullback) {
-        animation.currentTime = 2700;
+        animation.currentTime = 3900;
         animation.playbackRate = -1.65;
         animation.play();
       }
@@ -333,6 +367,12 @@ export function setupTelevision(
       return;
     }
     returning = true;
+    if (!muted()) stop = loadTape(true);
+    elapsed = 0;
+    painted = -1;
+    room.classList.add("loading", "ejecting");
+    room.append(signal);
+    staticArt(0.1, true);
     intro.hidden = form.hidden = true;
     if (!dialog.open) dialog.showModal();
     fit();
@@ -403,15 +443,24 @@ export function setupTelevision(
     }
   };
   return (dt: number) => {
-    if (!dialog.open || returning) return false;
+    if (returning) {
+      elapsed += dt;
+      const frame = Math.floor(elapsed * 18);
+      if (frame !== painted && elapsed < 0.95) staticArt(elapsed, true);
+      painted = frame;
+      if (elapsed > 1.12) room.classList.remove("loading", "ejecting");
+      return false;
+    }
+    if (!dialog.open) return false;
     elapsed += dt;
     const frame = Math.floor(elapsed * 18);
     if (frame === painted) return true;
     painted = frame;
-    const time = (silent ? elapsed : voice.currentTime) - 2.7;
-    const volume = step === "intro" && time > -0.12 ? 0.22 : 0.73;
+    const time = (silent ? elapsed : voice.currentTime) - 4.35;
+    const volume = step === "intro" && time > -0.12 ? 1.04 : 1.22;
 
-    const tracking = step === "intro" && !reduced.matches && elapsed < 3.17;
+    const tracking = step === "intro" && !reduced.matches && elapsed < 5.2;
+    room.classList.toggle("loading", tracking);
     dialog.classList.toggle("tracking", tracking);
     if (!reduced.matches || frame < 3)
       artwork?.(reduced.matches ? 0 : elapsed, tracking);
@@ -422,7 +471,7 @@ export function setupTelevision(
     }
     if (ready && gain && context)
       gain.gain.setTargetAtTime(volume, context.currentTime, 0.23);
-    const seconds = Math.max(0, Math.floor(elapsed - 2.7));
+    const seconds = Math.max(0, Math.floor(elapsed - 5.2));
     const counter =
       "SP  00:" +
       String(Math.floor(seconds / 60) % 60).padStart(2, "0") +
@@ -431,15 +480,15 @@ export function setupTelevision(
     if (clock.textContent !== counter) clock.textContent = counter;
     if (step === "intro") {
       const line =
-        time < 0.65
+        time < 1.8
           ? ""
-          : time < 4.2
+          : time < 5.5
             ? "Welcome to the Level Five Multiverse."
-            : time < 8.35
+            : time < 9.1
               ? "This is where our wildest ideas come to life."
               : "Enjoy.";
       if (caption.textContent !== line) caption.textContent = line;
-      if ((silent && elapsed >= 12.7) || elapsed > 17) show("elton");
+      if ((silent && elapsed >= 14.35) || elapsed > 19) show("elton");
     }
     return true;
   };

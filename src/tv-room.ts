@@ -127,38 +127,12 @@ export function paintRoom(room: HTMLElement, screen: HTMLElement) {
   rect(0, desk + 29, w, 42, "#110b13");
   glow(w / 2, y + sh / 2, sw * 0.84, "#4274b897");
   glow(w / 2, desk, sw * 0.53, "#669ad960");
-  // A small pleated amber lamp casts a separate pool of light.
-  const ly = desk - 102;
-  glow(lamp, ly, 138, "#f46b2085");
-  glow(lamp, desk - 11, 60, "#ff953caa");
-  panel(lamp - 23, desk - 14, 46, 9, 5, "#20111a");
-  rect(lamp - 2, ly + 8, 5, 82, "#412129");
-  rect(lamp - 1, ly + 10, 1, 76, "#ffd275");
-  panel(
-    lamp - 16,
-    desk - 46,
-    32,
-    34,
-    14,
-    fade(desk - 46, 32, "#b35b33", "#41202a"),
-  );
-  rect(lamp - 10, desk - 42, 2, 15, "#efab60");
-  line(lamp + 20, ly + 13, lamp + 20, ly + 46, "#eda251");
-  rect(lamp + 19, ly + 46, 3, 5, "#ffe09a");
-  glow(lamp, ly + 8, 75, "#ff822db0");
-  for (let j = 0; j <= 42; j++) {
-    const width = 18 + Math.floor(j * 0.4);
-    rect(
-      lamp - width,
-      ly - 24 + j,
-      width * 2,
-      1,
-      j === 0 || j === 42 ? "#ad5032" : "#ffb953",
-    );
-    for (let i = 0; i < 14; i++)
-      rect(lamp - width + (i * width) / 7, ly - 24 + j, 2, 1, "#9f332a55");
-  }
-  glow(lamp, ly, 42, "#fff8aadb");
+  const ly = desk - 79;
+  glow(lamp, ly, 108, "#dc356383");
+  glow(lamp, desk - 6, 55, "#fa61399c");
+  panel(lamp - 21, desk - 7, 42, 6, 3, "#150f1e");
+  room.style.setProperty("--lamp-x", (lamp / w) * 100 + "%");
+  room.style.setProperty("--lamp-y", (desk / h) * 100 + "%");
   // Tapes on top of the set, with handwritten spine labels.
   for (let i = 0; i < 3; i++) {
     const tx = l + rim + 12 + (i === 1 ? 10 : 0),
@@ -271,19 +245,12 @@ export function paintRoom(room: HTMLElement, screen: HTMLElement) {
   c.globalCompositeOperation = "source-over";
   const moths = room.querySelector("#moths")!;
   moths.replaceChildren();
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 5; i++) {
     const moth = document.createElement("i");
-    moth.style.left =
-      ((i < 7
-        ? lamp + random() * 94 - 47
-        : i < 12
-          ? x - 15 - random() * 45
-          : w - x + 15 + random() * 45) /
-        w) *
-        100 +
-      "%";
-    moth.style.top =
-      ((i < 7 ? ly + random() * 108 - 68 : y + random() * sh) / h) * 100 + "%";
+    moth.style.left = ((lamp + random() * 58 - 29) / w) * 100 + "%";
+    moth.style.top = ((ly + random() * 65 - 50) / h) * 100 + "%";
+    moth.style.rotate = random() * 360 + "deg";
+    moth.style.scale = 0.55 + random() * 0.55 + "";
     moth.style.animationDelay = -random() * 8 + "s";
     moth.style.animationDuration = 2 + random() * 4 + "s";
     moths.append(moth);

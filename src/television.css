@@ -13,12 +13,11 @@
 }
 #moths i {
   position: absolute;
-  width: max(2px, 0.34vh);
-  height: max(2px, 0.29vh);
-  background: #ffe5a0;
-  box-shadow:
-    2px -1px #fff9cc88,
-    -2px -1px #fff9cc77;
+  width: max(2px, 0.22vh);
+  height: max(2px, 0.17vh);
+  border-radius: 50%;
+  background: #e0b977;
+  box-shadow: 0 0 3px #ffd48877;
   animation: flutter 4s ease-in-out infinite alternate;
 }
 @keyframes flutter {
@@ -28,7 +27,7 @@
   }
   29% {
     transform: translate(-3vh, 1vh) rotate(-60deg);
-    opacity: 0.9;
+    opacity: 0.56;
   }
   55% {
     transform: translate(0, -4vh) rotate(60deg);
@@ -36,7 +35,7 @@
   }
   81% {
     transform: translate(3vh, 2vh) rotate(-12deg);
-    opacity: 0.9;
+    opacity: 0.56;
   }
   100% {
     transform: translate(-1vh, 4vh) rotate(31deg);
@@ -143,7 +142,9 @@
 }
 #tv-caption {
   position: absolute;
-  bottom: 15%;
+  bottom: calc(5% + 2px);
+  max-width: 70%;
+  line-height: 1;
   font-size: 3.7cqw;
   text-shadow: var(--cast);
 }
@@ -248,7 +249,7 @@ body:not(.tv-zoom) #tv-room {
   left: 50%;
   top: 50%;
   transform-style: preserve-3d;
-  perspective: 80dvh;
+
   font:
     400 3.3dvh/1 "Jersey 10",
     monospace;
@@ -290,13 +291,19 @@ body:not(.tv-zoom) #tv-room {
 }
 .spine {
   position: absolute;
-  top: 100%;
-  left: 0;
-  width: 100%;
-  height: 2.7dvh;
+  top: calc(100% + 0.38dvh);
+  left: -0.38dvh;
+  width: calc(100% + 0.76dvh);
+  height: 4.4dvh;
   transform-origin: top;
   transform: rotateX(-90deg);
-  background: #161520;
+  padding-top: 0.75dvh;
+  background: linear-gradient(
+    #a3a6b8 0 5%,
+    #484c62 6% 14%,
+    #202231 15% 85%,
+    #080912 86%
+  );
   color: #dfcaa3;
   border: 0.24dvh solid #060610;
   font-size: 2dvh;
@@ -367,7 +374,7 @@ body:not(.tv-zoom) #tv-room {
   padding-top: 0.45vh;
 }
 #cassette {
-  opacity: 0;
+  visibility: hidden;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -390,5 +397,220 @@ body:not(.tv-zoom) #tv-room {
 @keyframes crt-drift {
   to {
     background-position: 0 100%;
+  }
+}
+
+.tape-left,
+.tape-right,
+.tape-back,
+.tape-shell::before {
+  position: absolute;
+  inset: -0.38dvh;
+  background: repeating-linear-gradient(#444958 0 2px, #272936 2px 4px);
+  border: 0.2dvh solid #090b17;
+}
+.tape-left,
+.tape-right {
+  width: 4.4dvh;
+  transform-origin: left;
+  transform: rotateY(90deg);
+}
+.tape-right {
+  left: auto;
+  transform-origin: right;
+  transform: rotateY(-90deg);
+}
+.tape-back {
+  transform: translateZ(-4.4dvh);
+}
+.tape-shell::before {
+  content: "";
+  height: 4.4dvh;
+  transform-origin: top;
+  transform: rotateX(-90deg);
+}
+.tape-shell::after {
+  content: "VHS     ✦    SP    /    T-120";
+  position: absolute;
+  bottom: 5%;
+  left: 5%;
+  font: bold 1.15dvh monospace;
+  color: #aaaabe;
+  white-space: pre;
+}
+.tape-shell i::after {
+  content: "";
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    #ffffff23 0deg 4deg,
+    transparent 5deg 30deg
+  );
+}
+body:has(#factory-choice[open]) #tv-room::after {
+  content: "";
+  position: absolute;
+  top: var(--deck);
+  left: calc(50% + 33dvh);
+  width: 0.85dvh;
+  height: 0.6dvh;
+  background: #49efc0;
+  box-shadow: 0 0 1dvh #49efc0;
+}
+body:has(#factory-choice[open]) #tv-room.loading::after {
+  background: #ffc04a;
+  box-shadow: 0 0 1dvh #ff932c;
+  animation: deck-blink 0.45s steps(2) infinite;
+}
+@keyframes deck-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.tape-left,
+.tape-right {
+  background: linear-gradient(
+    90deg,
+    #14151f,
+    #53596c 75%,
+    #9395a0 78%,
+    #242631 82%
+  );
+}
+.spine {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  box-shadow:
+    inset 0 0.28dvh #808598,
+    inset 0 -0.48dvh #080911;
+}
+.spine::before,
+.spine::after {
+  content: "";
+  position: absolute;
+  left: 4%;
+  width: 3.4dvh;
+  height: 2dvh;
+  background: repeating-linear-gradient(
+    90deg,
+    #070911 0 0.25dvh,
+    #494a59 0.25dvh 0.45dvh
+  );
+}
+.spine::after {
+  left: auto;
+  right: 4%;
+}
+
+body.tv-zoom #tv-room.ejecting {
+  background: #060611;
+}
+#eject-static {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  border-radius: 4%/7%;
+  animation: signal-loss 1s both;
+}
+@keyframes signal-loss {
+  0%,
+  68% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  86% {
+    transform: scale(0.92, 0.009);
+    opacity: 1;
+    filter: brightness(2);
+  }
+  100% {
+    transform: scale(0.02, 0.005);
+    opacity: 0;
+  }
+}
+#lava {
+  position: absolute;
+  left: var(--lamp-x);
+  top: var(--lamp-y);
+  transform: translate(-50%, -104%);
+  width: 9.4dvh;
+  height: 30dvh;
+  filter: drop-shadow(0 0 1.7dvh #ff416166);
+}
+#lava::before,
+#lava::after {
+  content: "";
+  position: absolute;
+  inset: 0 23% 91%;
+  background: linear-gradient(
+    90deg,
+    #20192f,
+    #746080 24%,
+    #392d47 55%,
+    #19152b
+  );
+  clip-path: polygon(10% 0, 90% 0, 100% 100%, 0 100%);
+}
+#lava::after {
+  inset: 78% 0 0;
+  clip-path: polygon(0 0, 100% 0, 78% 59%, 96% 100%, 4% 100%, 22% 59%);
+  box-shadow:
+    inset 0 0.45dvh #ee755d,
+    inset 0 -0.65dvh #100e20;
+}
+#lava div {
+  position: absolute;
+  inset: 9% 0 22%;
+  clip-path: polygon(23% 0, 77% 0, 100% 100%, 0 100%);
+  background:
+    linear-gradient(90deg, #4b173c, #fd8c954a 24%, transparent 42%, #520d4688),
+    linear-gradient(#58123c, #c92260 60%, #ff943b);
+}
+#lava i {
+  position: absolute;
+  left: 24%;
+  top: 6%;
+  width: 48%;
+  height: 28%;
+  border-radius: 56% 44% 64% 36%;
+  background: radial-gradient(
+    ellipse at 42% 72%,
+    #ffdd72,
+    #ff7d32 57%,
+    #ff4767
+  );
+  box-shadow: 0 0 1.2dvh #ff8e46;
+  animation: float-wax 9s ease-in-out infinite alternate;
+}
+#lava i:nth-child(2) {
+  animation-delay: -6s;
+  animation-duration: 12s;
+  scale: 0.63;
+  left: 39%;
+}
+#lava i:nth-child(3) {
+  animation-delay: -10s;
+  animation-duration: 14s;
+  scale: 0.45;
+  left: 9%;
+}
+@keyframes float-wax {
+  0% {
+    transform: translateY(-47%) scaleX(1.3);
+  }
+  50% {
+    transform: translateY(111%) rotate(35deg);
+  }
+  100% {
+    transform: translateY(292%) scale(1.85, 1.3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #lava i {
+    animation-play-state: paused;
   }
 }
