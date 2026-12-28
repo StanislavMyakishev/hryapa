@@ -1,25 +1,53 @@
 import * as T from "three";
-import { Octree } from "three/examples/jsm/math/Octree.js";
 import type { pig } from "./art";
 import type { Boss } from "./sim";
 import type { Packet } from "./spray";
 import { skullIndex } from "./retro";
 
-// Cache a neutral pose in mesh space. A turn only changes the ray transform.
+// Keep each triangle in just one leaf. The old octree duplicated faces
+// crossing cell boundaries, making the first hit expensive on dense meshes.
+type Surface = {
+  box: T.Box3;
+  faces: T.Triangle[];
+  children?: [Surface, Surface];
+};
+
+function split(faces: T.Triangle[], depth = 0): Surface {
+  const box = new T.Box3();
+  for (const { a, b, c } of faces)
+    box.expandByPoint(a).expandByPoint(b).expandByPoint(c);
+  if (faces.length <= 16 || depth >= 20) return { box, faces };
+  const size = box.getSize(new T.Vector3());
+  const axis =
+    size.x > size.y && size.x > size.z ? "x" : size.y > size.z ? "y" : "z";
+  const middle = (box.min[axis] + box.max[axis]) * 1.5;
+  const left: T.Triangle[] = [],
+    right: T.Triangle[] = [];
+  for (const face of faces) {
+    const { a, b, c } = face;
+    (a[axis] + b[axis] + c[axis] < middle ? left : right).push(face);
+  }
+  if (!left.length || !right.length) return { box, faces };
+  return {
+    box,
+    faces: [],
+    children: [split(left, depth + 1), split(right, depth + 1)],
+  };
+}
+
 function surface(mesh: T.Mesh, index: T.BufferAttribute) {
-  const tree = new Octree();
   const vertices: T.Vector3[] = [];
   function vertex(j: number) {
     const i = index.getX(j);
     return (vertices[i] ??= mesh.getVertexPosition(i, new T.Vector3()));
   }
+  const faces: T.Triangle[] = [];
   for (let j = 0; j < index.count; j += 3)
-    tree.addTriangle(new T.Triangle(vertex(j), vertex(j + 1), vertex(j + 2)));
-  tree.build();
-  return tree;
+    faces.push(new T.Triangle(vertex(j), vertex(j + 1), vertex(j + 2)));
+  return split(faces);
 }
 
-type Part = { mesh: T.Mesh; tree: Octree; inverse: T.Matrix4 };
+type Part = { mesh: T.Mesh; tree: Surface; inverse: T.Matrix4 };
 type Stream = {
   part: Part;
   path: T.Vector3[];
@@ -33,36 +61,54 @@ type Stream = {
 export function teamRunoff(actors: ReturnType<typeof pig>[]) {
   const streams: Stream[] = [];
   const parts: Part[][] = [];
-  let body: Octree | undefined;
+  let body: Surface | undefined;
   const ray = new T.Ray(),
     local = new T.Ray();
+  function warmPart() {
+    const i = parts.length;
+    const actor = actors[i];
+    if (!actor) return;
+    const hog = actor.root.getObjectByName("hog") as T.SkinnedMesh;
+    if (!body) {
+      body = surface(hog, hog.geometry.index!);
+      return;
+    }
+    parts.push([
+      { mesh: hog, tree: body, inverse: new T.Matrix4() },
+      {
+        mesh: actor.mesh,
+        tree: surface(actor.mesh, skullIndex(4)),
+        inverse: new T.Matrix4(),
+      },
+    ]);
+  }
   function prepare(bosses: Boss[]) {
+    while (parts.length < actors.length) warmPart();
     for (const [i, actor] of actors.entries()) {
       actor.root.rotation.y = bosses[i].face;
       actor.root.updateMatrixWorld(true);
-      if (!parts[i]) {
-        const hog = actor.root.getObjectByName("hog") as T.SkinnedMesh;
-        body ??= surface(hog, hog.geometry.index!);
-        parts[i] = [
-          { mesh: hog, tree: body, inverse: new T.Matrix4() },
-          {
-            mesh: actor.mesh,
-            tree: surface(actor.mesh, skullIndex(4)),
-            inverse: new T.Matrix4(),
-          },
-        ];
-      }
       for (const part of parts[i])
         part.inverse.copy(part.mesh.matrixWorld).invert();
     }
   }
 
+  const contact = new T.Vector3();
+  function nearest(tree: Surface, best = Infinity): number {
+    if (!local.intersectsBox(tree.box)) return best;
+    if (tree.children)
+      return nearest(tree.children[1], nearest(tree.children[0], best));
+    for (const { a, b, c } of tree.faces) {
+      if (local.intersectTriangle(a, b, c, true, contact))
+        best = Math.min(best, local.origin.distanceToSquared(contact));
+    }
+    return best;
+  }
   function cast(part: Part, max: number) {
     local.copy(ray).applyMatrix4(part.inverse);
-    const hit = part.tree.rayIntersect(local);
-    if (!hit) return;
+    const hit = nearest(part.tree);
+    if (hit === Infinity) return;
     const point = local
-      .at(hit.distance, new T.Vector3())
+      .at(Math.sqrt(hit), new T.Vector3())
       .applyMatrix4(part.mesh.matrixWorld);
     if (point.distanceTo(ray.origin) <= max) return point;
   }
@@ -205,6 +251,7 @@ export function teamRunoff(actors: ReturnType<typeof pig>[]) {
     }
   }
   return {
+    warmPart,
     prepare,
     pick,
     catchDrop,
