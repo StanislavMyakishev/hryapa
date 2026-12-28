@@ -656,6 +656,14 @@ function chargedTrace(
 }
 // Keep the optional Classic day/night timeline for future cutscenes.
 // Pass 0..1 for morning through moonrise. Omit to use gameplay weather.
+export function rearFacingCamera(x: number, z: number, face: number) {
+  return (
+    (cam.position.x - x) * Math.sin(face) +
+      (cam.position.z - z) * Math.cos(face) <
+    0
+  );
+}
+
 export function menuPose(i: number, t: number, turn = 0) {
   return {
     x: (i - 1) * 7.67,
@@ -670,7 +678,7 @@ export function draw(
   dt: number,
   reaction?: Reaction,
   cutsceneDay?: number,
-  turns?: readonly number[],
+  team?: { turns: readonly number[]; shakeStarted: number },
 ) {
   if (!menu && !snowy && reaction?.active && reactionView) {
     updateViewport(dt, false);
@@ -836,7 +844,7 @@ export function draw(
   for (const b of g.bs) {
     const { root, head, mesh, rig, pivot, rear, wound } = actors[b.i],
       i = b.i;
-    const { x, z, face } = menu ? menuPose(i, t, turns?.[i]) : b;
+    const { x, z, face } = menu ? menuPose(i, t, team?.turns[i]) : b;
     const act = b.act,
       h = b.time,
       alive = !b.dead,
@@ -902,6 +910,16 @@ export function draw(
       : act === "Idle"
         ? 0.022 * Math.cos(b.stride * 2.7)
         : 0;
+    head.rotation.y = 0;
+    if (team && i === 2) {
+      const phase = (g.t - team.shakeStarted) / 0.9;
+      if (phase >= 0 && phase < 1) {
+        const envelope = Math.sin(Math.PI * phase);
+        head.rotation.y = reduced.matches
+          ? 0.16 * envelope
+          : 0.54 * envelope * Math.sin(4 * Math.PI * phase);
+      }
+    }
     head.rotation.z = menu ? 0.052 * Math.sin(t * 1.8 + i) : motion.lag;
     if (!menu) head.rotation.x -= Math.max(0, b.flash) * 1.12;
     if (feeding) restingFace(actors[i], i, feeding, reduced.matches);
@@ -919,7 +937,7 @@ export function draw(
       0.48 / (1 + b.lift * 0.15),
     );
     shadow.scale.set(2.56 + 0.42 * motion.tuck, 4.45, 1);
-    shadow.rotation.z = b.face + (turns?.[i] ?? 0);
+    shadow.rotation.z = b.face;
     obj(
       circle,
       0x150f08,
