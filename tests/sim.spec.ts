@@ -525,9 +525,10 @@ test("weak spot and reload", () => {
   expect(b.armor).toBe(0);
   expect(b.hp).toBe(110);
   g.p.ammo = 0;
-  for (let j = 0; j < 108; j++) g.step(1 / 60);
+  // Recover from the shot, open the cylinder, then seat two rounds.
+  for (let j = 0; j < 19 + 33 + 2 * 29; j++) g.step(1 / 60);
   expect(g.p.ammo).toBe(2);
-  for (let j = 0; j < 127; j++) g.step(1 / 60);
+  for (let j = 0; j < 4 * 29 + 21; j++) g.step(1 / 60);
   expect(g.p.ammo).toBe(6);
   expect(g.p.reload).toBe(0);
 });
@@ -1376,7 +1377,9 @@ test("Classic spin can be dodged, hits late entries once and leaves reload runni
   expect(g.p.ammo).toBe(4);
   expect(g.p.z).toBeCloseTo(-19);
   expect(b.act).toBe("Spin");
-  step(67);
+  step(74);
+  expect(g.p.reload).toBeCloseTo(1 / 60);
+  step(1);
   expect(g.p.ammo).toBe(6);
   expect(g.p.reload).toBe(0);
 });
