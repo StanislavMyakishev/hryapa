@@ -13,10 +13,12 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
     window.counterText = new Set();
+    window.tvAudio = new Set();
     window.pours = [];
     window.counterCues = [];
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function (...args) {
+      if (this.dataset.tape) window.tvAudio.add(this);
       if (this.loop && this.volume === 0.31) window.counterMusic = this;
       if (this.closest("body") === null && this.playbackRate === 1.16)
         window.track = this;
@@ -31,6 +33,16 @@ try {
     };
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.loop && this.buffer?.duration === 24) {
+        window.tapeEarly =
+          document.body.classList.contains("tv-zoom") ||
+          document
+            .querySelector("#factory-choice")
+            .classList.contains("tracking");
+        this.addEventListener("ended", () => {
+          window.tapeStopped = true;
+        });
+      }
       if (this.buffer?.duration === 7 && args[2] === 0.95)
         window.counterCues.push(args[1]);
       if (this.loop && this.loopStart === 0.25) {
@@ -45,6 +57,32 @@ try {
   });
   await page.goto(process.env.GAME_URL);
   await page.tap("#level5");
+  await page.waitForSelector("#choose-counter", { timeout: 22000 });
+  assert.match(
+    await page.locator("#factory-question").innerText(),
+    /ELTON JOHN/,
+  );
+  assert.equal(await page.evaluate(() => window.tapeEarly), false);
+  await page.tap("#choose-counter");
+  assert.match(
+    await page.locator("#factory-question").innerText(),
+    /NOTHING TO OFFER/,
+  );
+  await page.tap("#tv-exit");
+  await page.waitForSelector("body.tv-zoom #cassette:not([hidden])", {
+    state: "attached",
+    timeout: 3000,
+  });
+  await page.waitForSelector("#tv-room", { state: "hidden" });
+  await page.waitForFunction(
+    () =>
+      window.tapeStopped &&
+      window.tvAudio.size === 1 &&
+      [...window.tvAudio].every((a) => a.paused),
+  );
+  await page.tap("#level5");
+  await page.tap("#tv-skip");
+  await page.tap("#choose-rhythm");
   await page.tap("#choose-rhythm");
   const scene = page.locator("#factory canvas");
   assert(await scene.isVisible());
@@ -70,6 +108,8 @@ try {
   await page.keyboard.press("Escape");
   await page.waitForSelector("#factory", { state: "hidden" });
   await page.click("#level5");
+  await page.click("#tv-skip");
+  await page.click("#choose-rhythm");
   await page.click("#choose-rhythm");
   await page.evaluate(() => window.track.pause());
   async function seek(time) {
@@ -122,8 +162,11 @@ try {
   await seek(17.42);
   assert.match(await page.evaluate(() => window.score), /^4 .*x0$/);
   await page.locator("#factory button").last().click();
+  await page.waitForSelector("#tv-room", { state: "hidden" });
   assert(await page.locator("#classic").isVisible());
   await page.tap("#level5");
+  await page.tap("#tv-skip");
+  await page.tap("#choose-rhythm");
   await page.tap("#choose-counter");
   await page.waitForFunction(() => window.counterText.has("!"));
   await page.waitForFunction(() => window.counterMusic?.currentTime > 0);
@@ -153,6 +196,7 @@ try {
   );
   assert(await page.evaluate(() => !window.counterMusic.paused));
   await page.tap("#cream-counter button:last-child");
+  await page.waitForSelector("#tv-room", { state: "hidden" });
   await page.waitForFunction(() => window.counterMusic.paused);
   assert(await page.locator("#level5").isVisible());
   assert.deepEqual(errors, []);

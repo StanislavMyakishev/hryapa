@@ -176,7 +176,7 @@ export function setupCounter(
   const dialog = document.querySelector<HTMLDialogElement>("#cream-counter")!;
   const canvas = dialog.querySelector("canvas")!,
     c = canvas.getContext("2d")!;
-  const [pause, menu] = dialog.querySelectorAll("button");
+  const pause = dialog.querySelector("button")!;
   const sound = pourAudio();
   const fx = counterAudio();
   function audioStep(previous: number) {
@@ -510,7 +510,6 @@ export function setupCounter(
     music.pause();
   };
   pause.onclick = toggle;
-  menu.onclick = () => dialog.close();
   window.addEventListener("blur", () => {
     if (dialog.open && !paused && game.time) toggle();
   });
