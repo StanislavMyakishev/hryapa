@@ -19,6 +19,7 @@ export function pourAudio() {
         .catch((error) => console.warn("Pour audio unavailable", error));
     }
     if (context.state === "suspended") void context.resume();
+    return context;
   }
 
   function stop(tap = false) {

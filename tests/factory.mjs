@@ -14,6 +14,7 @@ try {
   await page.addInitScript(() => {
     window.counterText = new Set();
     window.pours = [];
+    window.counterCues = [];
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function (...args) {
       if (this.loop && this.volume === 0.31) window.counterMusic = this;
@@ -30,6 +31,8 @@ try {
     };
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.buffer?.duration === 7 && args[2] === 0.95)
+        window.counterCues.push(args[1]);
       if (this.loop && this.loopStart === 0.25) {
         const pour = { ended: false };
         window.pours.push(pour);
@@ -130,6 +133,11 @@ try {
   await page.waitForFunction(() => window.counterText.has("SPILLED!"));
   await page.keyboard.up("Space");
   await page.waitForFunction(() => window.counterText.has("35%"));
+  // Miss, pickup, gulp, departing hooves, then a new glass.
+  assert.deepEqual(
+    await page.evaluate(() => window.counterCues.slice(-5)),
+    [5, 1, 2, 3, 0],
+  );
   await page.keyboard.press("p");
   assert(await page.evaluate(() => window.counterMusic.paused));
   assert(

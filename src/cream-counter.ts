@@ -1,9 +1,14 @@
+import { counterAudio } from "./counter-audio";
 import * as T from "three";
 import { group, box, cyl, ring, orb, bake } from "./shapes";
 import { pourAudio } from "./pour-audio";
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const shiftLength = 60;
+const serviceTime = 2.15;
+const cues = { lift: 0.43, gulp: 0.86, steps: 1.12, slide: 1.7 };
+const ease = (t: number) => T.MathUtils.smoothstep(t, 0, 1);
+
 const targets = [0.62, 0.35, 0.81, 0.48, 0.72, 0.26, 0.56, 0.88, 0.42, 0.67];
 
 export class CreamShift {
@@ -51,7 +56,7 @@ export class CreamShift {
       this.earned = error <= 0.035 ? 10 : error <= 0.08 ? 5 : 0;
       this.tips += this.earned;
       this.flow = 0;
-      this.reaction = 1.05;
+      this.reaction = serviceTime;
       this.pressing = false;
     }
   }
@@ -77,17 +82,25 @@ function counter(hall: T.Group, seat: T.Group, customers: Customers) {
   for (let i = 0; i < 5; i++)
     box(desk, 0x965333, 0, 0.24, i * 0.46, 10, 0.12, 0.45);
   box(desk, 0xec9943, 0, 0.17, 2.14, 10, 0.085, 0.06);
-  orb(desk, 0xd78e78, -1.47, 0.26, -0.46, 0.95, 0.89, 0.73);
-  orb(desk, 0xb02f38, -1.47, 0.42, 0.13, 0.69, 0.38, 0.28);
-  for (const x of [-2.29, -0.65]) {
-    orb(desk, 0xd78e78, x, 0.39, 0.39, 0.206, 0.17, 0.74);
-    orb(desk, 0xd78e78, x, 0.42, 1.09, 0.29, 0.17, 0.22);
-    for (const offset of [-0.09, 0.09])
-      orb(desk, 0x4f2b2c, x + offset, 0.38, 1.24, 0.095, 0.09, 0.13);
-  }
   bake(desk);
+  const guest = group(scene);
+  const torso = group(guest);
+  orb(torso, 0xd78e78, -1.47, 0.26, -0.46, 0.95, 0.89, 0.73);
+  orb(torso, 0xb02f38, -1.47, 0.42, 0.13, 0.69, 0.38, 0.28);
+  bake(torso);
+  const hands = [-2.29, -0.65].map((x) => {
+    const hand = group(guest, x, 0.42, 1.09);
+    orb(hand, 0xd78e78, 0, 0, 0, 0.29, 0.17, 0.22);
+    for (const offset of [-0.09, 0.09])
+      orb(hand, 0x4f2b2c, offset, -0.04, 0.15, 0.095, 0.09, 0.13);
+    bake(hand);
+    const arm = group(guest, x, 0.39, -0.28);
+    orb(arm, 0xd78e78, 0, 0, 0.5, 0.206, 0.17, 0.62);
+    bake(arm);
+    return { hand, arm, x };
+  });
   for (const { head } of customers) {
-    scene.add(head);
+    guest.add(head);
     head.scale.set(0.32, 0.33, 0.31);
   }
   const cup = group(scene, 1.34, 0.31, 0);
@@ -141,7 +154,18 @@ function counter(hall: T.Group, seat: T.Group, customers: Customers) {
   cyl(jet, 0xfff8d9, 0, -0.5, 0, 1, 1);
   bake(jet);
   jet.position.set(1.34, 2.6, 0.02);
-  return { scene, camera, actor, customers, cup, cream, foam, jet };
+  return {
+    scene,
+    camera,
+    actor,
+    customers,
+    cup,
+    cream,
+    foam,
+    jet,
+    guest,
+    hands,
+  };
 }
 
 export function setupCounter(
@@ -154,6 +178,30 @@ export function setupCounter(
     c = canvas.getContext("2d")!;
   const [pause, menu] = dialog.querySelectorAll("button");
   const sound = pourAudio();
+  const fx = counterAudio();
+  function audioStep(previous: number) {
+    if (muted()) return;
+    const age = serviceTime - game.reaction;
+    if (!previous && game.reaction) {
+      fx.play(
+        game.earned === 10 ? "perfect" : game.earned ? "tip" : "miss",
+        0.52,
+        -0.24,
+      );
+    } else if (previous) {
+      for (const name of ["lift", "gulp", "steps", "slide"] as const) {
+        if (serviceTime - previous < cues[name] && age >= cues[name]) {
+          const pan = { lift: 0.12, gulp: -0.32, steps: -0.65, slide: 0.42 };
+          fx.play(
+            name,
+            name === "slide" ? 0.48 : 0.35,
+            pan[name],
+            name === "slide" ? 1 : [1, 1.1, 0.92][game.orders % 3],
+          );
+        }
+      }
+    }
+  }
   const music = new Audio();
   music.preload = "none";
   music.loop = true;
@@ -189,6 +237,52 @@ export function setupCounter(
     c.fillStyle = color;
     c.fillText(message, x, y);
   }
+  function perfect(age: number) {
+    const t = clamp(age / 0.85);
+    if (t >= 1) return;
+    c.save();
+    c.globalAlpha = clamp((1 - t) * 3);
+    const x = 570,
+      y = 207;
+    if (!reduced.matches) {
+      const glow = c.createRadialGradient(x, y, 0, x, y, 180);
+      glow.addColorStop(0, "#fff8b6a0");
+      glow.addColorStop(1, "#ffb90000");
+      c.fillStyle = glow;
+      c.fillRect(x - 180, y - 180, 360, 360);
+      for (let i = 0; i < 24; i++) {
+        const a = i * 2.4,
+          d = 67 + ((i % 5) * 21 + 80) * (1 - (1 - t) ** 3);
+        c.save();
+        c.translate(x + Math.cos(a) * d, y + Math.sin(a) * d + 100 * t * t);
+        c.rotate(a + t * 4);
+        c.beginPath();
+        for (let j = 0; j < 10; j++) {
+          const r = (j % 2 ? 4 : 10) * (1.3 - 0.6 * t);
+          c.lineTo(
+            Math.cos((j * Math.PI) / 5) * r,
+            Math.sin((j * Math.PI) / 5) * r,
+          );
+        }
+        c.closePath();
+        c.fillStyle = i % 3 ? "#ffd041" : "#fff7bc";
+        c.fill();
+        c.lineWidth = 1.5;
+        c.strokeStyle = "#ac4a04";
+        c.stroke();
+        c.restore();
+      }
+    }
+    text(
+      "PERFECT!",
+      400,
+      113,
+      reduced.matches ? 58 : 58 + 10 * Math.sin(t * Math.PI),
+      gold,
+    );
+    text("+$10", 400, 156, 42);
+    c.restore();
+  }
   function draw() {
     const { scene, camera, actor, customers, cup, foam, cream, jet } = set;
     const p = clamp((intro - 1.6) / 1.55);
@@ -203,24 +297,61 @@ export function setupCounter(
     actor.position.y =
       0.66 +
       (reduced.matches ? 0 : 0.025 * game.flow * Math.sin(game.time * 19));
+    const age = game.reaction ? serviceTime - game.reaction : 0;
     const reaction = reduced.matches
       ? 0
-      : Math.sin((game.reaction * Math.PI) / 1.05);
+      : Math.sin(Math.PI * clamp(age / 0.76));
+    const lift = ease((age - cues.lift) / 0.44);
+    const sip = ease((age - cues.gulp) / 0.26);
+    const exit = ease((age - cues.steps) / 0.57);
+    const arriving = age >= cues.slide;
+    const slideIn = arriving
+      ? 1 - ease((age - cues.slide) / 0.43)
+      : 1 - ease((intro - 2.7) / 0.45);
+    const moving = !reduced.matches;
+    const carry = arriving || !moving ? 0 : lift;
+    const bounce = moving ? 0.055 * Math.sin(exit * 6 * Math.PI) : 0;
+    set.guest.position.set(
+      moving ? (arriving ? -3.8 * slideIn : -3.8 * exit) : 0,
+      bounce,
+      0,
+    );
+    const grip = carry * (1 - exit * 0.07);
+    for (const { hand, arm, x } of set.hands) {
+      hand.position.set(
+        x + (x < -1 ? 0.17 : -0.17) * grip,
+        0.42 + 0.45 * grip,
+        1.09 + 0.18 * grip,
+      );
+      const reach = hand.position.clone().sub(arm.position);
+      arm.scale.z = reach.length();
+      arm.lookAt(hand.getWorldPosition(new T.Vector3()));
+    }
+    cup.position.set(
+      1.34 -
+        2.79 * carry +
+        (moving ? 3.8 * (slideIn - (arriving ? 0 : exit)) : 0),
+      0.31 + 0.09 * carry + bounce,
+      1.22 * carry,
+    );
+    cup.rotation.x = moving && !arriving ? -0.26 * sip : 0;
     // Keep the Classic portrait until the last part of the pour. The same
     // expression frames as the farm cutscene signal surprise, then anger.
     const distance = game.target - game.amount;
     const tension = clamp(1 - distance / Math.min(0.22, game.target * 0.4));
     const over = distance < -0.08;
     const angry = over || (!!game.reaction && !game.earned);
-    const expression = angry
-      ? 32 + Math.min(44, Math.abs(distance) * 120)
-      : game.reaction
-        ? -1
-        : tension > 0
-          ? tension * 20
-          : -1;
+    const expression = arriving
+      ? -1
+      : angry
+        ? 32 + Math.min(44, Math.abs(distance) * 120)
+        : game.reaction
+          ? -1
+          : tension > 0
+            ? tension * 20
+            : -1;
     customers.forEach(({ head, customerPose }, i) => {
-      head.visible = game.orders % 3 === i;
+      head.visible = (game.orders + Number(arriving)) % 3 === i;
       if (!head.visible) return;
       customerPose(expression, reduced.matches);
       head.position.set(
@@ -234,7 +365,7 @@ export function setupCounter(
         game.earned ? 0.15 * reaction : -0.23 * reaction,
       );
     });
-    const level = 1.42 * game.amount;
+    const level = arriving ? 0 : 1.42 * game.amount * (1 - 0.53 * sip);
     cream.visible = foam.visible = level > 0;
     cream.scale.y = Math.max(0.001, level);
     foam.position.y = 0.21 + level;
@@ -269,43 +400,43 @@ export function setupCounter(
     } else {
       text("TIPS   $" + game.tips, 98, 42, 36, gold);
       text(Math.ceil(game.time) + " SEC", 707, 42, 36);
-      const good = game.earned > 0;
-      text(
-        game.reaction ? game.verdict : "CREAM PIE, PLEASE!",
-        220,
-        80,
-        32,
-        game.reaction && !good ? "#ff7662" : gold,
-      );
-      if (game.reaction)
-        text("+$" + game.earned, 214, 349, 45, good ? "#91ff93" : white);
-      // Project the requested height onto the visible face of the glass.
-      const point = new T.Vector3(
-        cup.position.x,
-        0.52 + 1.42 * game.target,
-        0.56,
-      ).project(camera);
-      const y = 225 * (1 - point.y),
-        x = 400 * (1 + point.x);
-      c.save();
-      c.lineWidth = 7;
-      c.strokeStyle = "#251326";
-      c.beginPath();
-      c.moveTo(x - 91, y);
-      c.lineTo(x + 91, y);
-      c.stroke();
-      c.strokeStyle = gold;
-      c.lineWidth = 4;
-      c.setLineDash([12, 5]);
-      c.stroke();
-      c.restore();
-      text(Math.round(game.target * 100) + "%", x + 123, y + 9, 27, gold);
-      text(
-        game.pressing ? "RELEASE TO SERVE" : "HOLD SPACE OR TOUCH TO POUR",
-        400,
-        432,
-        26,
-      );
+      if (game.reaction) {
+        if (game.earned === 10 && age < 0.85) perfect(age);
+        else if (age < 1.6) {
+          text(game.verdict, 220, 80, 32, game.earned ? gold : "#ff7662");
+          if (game.earned) text("+$" + game.earned, 214, 349, 45, "#91ff93");
+        }
+        text(arriving ? "NEXT ORDER" : "ORDER SERVED", 400, 432, 26);
+      } else {
+        text("CREAM PIE, PLEASE!", 220, 80, 32, gold);
+        // Project the requested height onto the visible face of the glass.
+        const point = new T.Vector3(
+          cup.position.x,
+          0.52 + 1.42 * game.target,
+          0.56,
+        ).project(camera);
+        const y = 225 * (1 - point.y),
+          x = 400 * (1 + point.x);
+        c.save();
+        c.lineWidth = 7;
+        c.strokeStyle = "#251326";
+        c.beginPath();
+        c.moveTo(x - 91, y);
+        c.lineTo(x + 91, y);
+        c.stroke();
+        c.strokeStyle = gold;
+        c.lineWidth = 4;
+        c.setLineDash([12, 5]);
+        c.stroke();
+        c.restore();
+        text(Math.round(game.target * 100) + "%", x + 123, y + 9, 27, gold);
+        text(
+          game.pressing ? "RELEASE TO SERVE" : "HOLD SPACE OR TOUCH TO POUR",
+          400,
+          432,
+          26,
+        );
+      }
     }
     if (paused) {
       c.fillStyle = "#190c20a8";
@@ -314,6 +445,7 @@ export function setupCounter(
     }
   }
   function start() {
+    fx.stop();
     game = new CreamShift();
     music.currentTime = 0;
     playMusic();
@@ -326,8 +458,10 @@ export function setupCounter(
   function toggle() {
     if (!game.time) return start();
     paused = !paused;
-    if (paused) music.pause();
-    else playMusic();
+    if (paused) {
+      fx.stop();
+      music.pause();
+    } else playMusic();
     game.pressing = false;
     sound.stop();
     pause.textContent = paused ? "RESUME" : "PAUSE";
@@ -372,6 +506,7 @@ export function setupCounter(
   };
   dialog.onclose = () => {
     sound.stop();
+    fx.stop();
     music.pause();
   };
   pause.onclick = toggle;
@@ -382,7 +517,7 @@ export function setupCounter(
   return {
     open() {
       set ??= counter(...make());
-      if (!muted()) sound.prepare();
+      if (!muted()) fx.prepare(sound.prepare());
       dialog.showModal();
       start();
     },
@@ -393,10 +528,17 @@ export function setupCounter(
         while (acc >= 1 / 60) {
           acc -= 1 / 60;
           if (intro < 3.15) intro = Math.min(3.15, intro + 1 / 60);
-          else game.step(1 / 60);
+          else {
+            const previous = game.reaction;
+            game.step(1 / 60);
+            audioStep(previous);
+          }
+          if (intro >= 2.7 && intro < 2.7 + 1 / 60 && !muted())
+            fx.play("slide", 0.48, 0.42);
         }
         if (game.reaction || !game.time) sound.stop();
         if (!game.time) {
+          fx.stop();
           music.pause();
           pause.textContent = "REPLAY";
         }
