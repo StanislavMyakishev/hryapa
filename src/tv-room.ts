@@ -100,7 +100,7 @@ export function paintRoom(room: HTMLElement, screen: HTMLElement) {
         rect(left + 4, bottom - high + 5 + j * 3, 3, 1, "#c0c6c352");
     }
   }
-  const lamp = r + Math.min(73, (w - r) * 0.54);
+  const lamp = Math.round(r + Math.max(23, Math.min(73, (w - r) * 0.54)));
   c.save();
   c.translate(lamp - 19, top + 18);
   c.rotate(0.06);
@@ -127,12 +127,40 @@ export function paintRoom(room: HTMLElement, screen: HTMLElement) {
   rect(0, desk + 29, w, 42, "#110b13");
   glow(w / 2, y + sh / 2, sw * 0.84, "#4274b897");
   glow(w / 2, desk, sw * 0.53, "#669ad960");
-  const ly = desk - 79;
-  glow(lamp, ly, 108, "#dc356383");
-  glow(lamp, desk - 6, 55, "#fa61399c");
-  panel(lamp - 21, desk - 7, 42, 6, 3, "#150f1e");
-  room.style.setProperty("--lamp-x", (lamp / w) * 100 + "%");
-  room.style.setProperty("--lamp-y", (desk / h) * 100 + "%");
+  const base = Math.floor(desk) - 5;
+  const ly = base - 70;
+  glow(lamp, ly, 108, "#bb315b66");
+  glow(lamp, base, 54, "#fa61397a");
+  panel(lamp - 24, base - 3, 48, 6, 3, "#100c19");
+  for (let j = 0; j < 12; j++)
+    rect(
+      lamp - 12 + random() * 11,
+      base + 4 + j * 2,
+      5 + random() * 15,
+      1,
+      "#e8655236",
+    );
+  // Stepped metal cap and foot share the TV's blue edge light.
+  function metal(y: number, radius: number) {
+    rect(lamp - radius, y, radius * 2, 1, "#100d1b");
+    rect(lamp - radius + 2, y, radius * 2 - 4, 1, "#312439");
+    rect(lamp - radius + 2, y, 2, 1, "#53617b");
+    rect(lamp - radius + 5, y, 3, 1, "#78647a");
+    rect(lamp + 1, y, radius - 4, 1, "#21192e");
+  }
+  for (let i = 0; i < 11; i++) metal(base - 123 + i, 10 + Math.floor(i / 4));
+  for (let i = 0; i < 26; i++)
+    metal(base - 26 + i, 12 + Math.floor(Math.abs(13 - i) * 0.51));
+  rect(lamp - 10, base - 123, 20, 1, "#9991a1");
+  rect(lamp - 11, base - 113, 22, 1, "#c86061");
+  rect(lamp - 16, base - 26, 32, 2, "#b84c43");
+  rect(lamp - 14, base - 24, 28, 1, "#603143");
+  rect(lamp - 19, base - 2, 38, 2, "#100e1a");
+  const glass = room.querySelector<HTMLCanvasElement>("#lava")!;
+  glass.style.left = ((lamp - 19) / w) * 100 + "%";
+  glass.style.top = ((base - 112) / h) * 100 + "%";
+  glass.style.width = (38 / w) * 100 + "%";
+  glass.style.height = (86 / h) * 100 + "%";
   // Tapes on top of the set, with handwritten spine labels.
   for (let i = 0; i < 3; i++) {
     const tx = l + rim + 12 + (i === 1 ? 10 : 0),
@@ -255,4 +283,89 @@ export function paintRoom(room: HTMLElement, screen: HTMLElement) {
     moth.style.animationDuration = 2 + random() * 4 + "s";
     moths.append(moth);
   }
+}
+
+// A small scalar field gives the wax a shared surface, including the pools
+// at either end of the glass. Only this sprite updates while the TV is on.
+export function waxAnimator(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext("2d")!;
+  const { width, height } = canvas;
+  const image = ctx.createImageData(width, height);
+  const field = new Float32Array(width * height);
+  const colors = [
+    "191322",
+    "684058",
+    "aa6771",
+    "461731",
+    "651b40",
+    "872046",
+    "a22948",
+    "d24543",
+    "ef6339",
+    "ff9c49",
+    "ffd779",
+    "ffc1a0",
+  ].map((hex) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)));
+  function blob(cx: number, cy: number, rx: number, ry: number) {
+    for (let y = 0; y < height; y++) {
+      const dy = (y - cy) / ry;
+      if (Math.abs(dy) > 2) continue;
+      for (let x = 0; x < width; x++) {
+        const dx = (x - cx) / rx;
+        const v = 1 - (dx * dx + dy * dy) * 0.25;
+        if (v > 0) field[y * width + x] += v * v * v;
+      }
+    }
+  }
+  let time = 0,
+    last = -1;
+  function animate(dt: number) {
+    time += dt;
+    const frame = Math.floor(time * 15);
+    if (frame === last) return;
+    last = frame;
+    field.fill(0);
+    blob(19, 91, 23, 13 + Math.sin(time * 0.5));
+    blob(18, -5, 13, 9);
+    for (let i = 0; i < 4; i++) {
+      const phase = time * (0.18 + i * 0.019) + i * 1.63 + 0.5;
+      const radius = [8, 5, 7, 4][i];
+      const stretch = 1 + 0.32 * Math.abs(Math.sin(phase));
+      blob(
+        19 + Math.sin(phase * 1.6 + i) * 4,
+        43 + 39 * Math.cos(phase),
+        radius / stretch,
+        radius * stretch,
+      );
+    }
+    for (let y = 0; y < height; y++) {
+      const half = 11 + Math.floor(y / 10);
+      for (let x = 19 - half; x < 19 + half; x++) {
+        const i = y * width + x;
+        const edge = half - Math.abs(x - 18.5) - 0.5;
+        const v = field[i];
+        let k =
+          v > 0.42
+            ? v > 0.82
+              ? 9
+              : v > 0.53
+                ? 8
+                : 7
+            : 3 + Math.floor(y / 30) + (v > 0.2 ? 1 : 0);
+        if (v > 0.42 && field[i + width] > v + 0.07) k = 10;
+        if (edge === 0) k = 0;
+        else if (edge === 1) k = x < 19 ? 2 : 1;
+        else if (x < 19 && edge === 3 && (y < 19 || (y > 23 && y < 39))) k = 11;
+        else if (edge === 2) k = 3;
+        const color = colors[k];
+        image.data[i * 4] = color[0];
+        image.data[i * 4 + 1] = color[1];
+        image.data[i * 4 + 2] = color[2];
+        image.data[i * 4 + 3] = 255;
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+  }
+  animate(0);
+  return animate;
 }

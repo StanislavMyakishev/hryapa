@@ -163,6 +163,7 @@
   align-items: center;
 }
 #health,
+#smoke .case,
 #ammo {
   display: flex;
   align-items: center;

@@ -7,6 +7,7 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <title>Triple Trouble</title>
+    <link rel="stylesheet" href="/src/style.css" />
     <meta name="theme-color" content="#160f09" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -19,7 +20,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/snout-180.png" />
     <link rel="manifest" href="/game.webmanifest" />
   </head>
-  <body data-state="menu">
+  <body data-state="menu" style="visibility: hidden">
     <div id="shade"></div>
     <div id="menu">
       <div class="brand">
@@ -55,7 +56,6 @@
           </button>
           <button class="primary" id="level5">LEVEL 5</button>
         </div>
-        <button id="how">HOW TO PLAY</button>
       </div>
       <button id="team-open" aria-haspopup="dialog">OUR TEAM</button>
       <small id="game-version"></small>
@@ -65,7 +65,7 @@
       <div class="brand"><div id="team-title">OUR <em>TEAM</em></div></div>
       <div id="members"></div>
     </dialog>
-    <div id="tv-room" hidden aria-hidden="true"><canvas></canvas><div id="lava"><div><i></i><i></i><i></i></div></div><div id="moths"></div></div>
+    <div id="tv-room" hidden aria-hidden="true"><canvas></canvas><canvas id="lava" width="38" height="86"></canvas><div id="moths"></div></div>
     <div id="cassette" aria-hidden="true" hidden>
       <div class="tape-shell"><i></i><i></i><b class="tape-left"></b><b class="tape-right"></b><b class="tape-back"></b><div class="spine">VHS &nbsp; • &nbsp; LEVEL 5</div></div>
       <div class="tape-label">LEVEL 5</div>
@@ -157,43 +157,13 @@
       </div>
       <div id="bosses"></div>
       <canvas id="ember" width="160" height="128" aria-hidden="true"></canvas>
-      <button
-        id="smoke"
-        type="button"
-        aria-label="Light cigarette"
-        title="Light cigarette (C)"
-        aria-keyshortcuts="C"
-      >
-        <svg
-          viewBox="0 0 28 28"
-          aria-hidden="true"
-          shape-rendering="crispEdges"
-        >
-          <path
-            fill="#eee7da"
-            d="M20 1h2v3h2v4h-2V5h-2zM17 4h2v2h2v2h-2V7h-2z"
-          />
-          <path
-            fill="#120c0d"
-            d="M3 19h3v-2h3v-2h3v-2h3v-2h3V9h5v2h2v5h-3v2h-3v2h-3v2h-3v2h-3v2H5v-2H3z"
-          />
-          <path
-            fill="#bcaaa5"
-            d="M5 20h3v-2h3v-2h3v-2h3v-2h3v-1h2v2h1v2h-3v2h-3v2h-3v2h-3v2H8v1H6z"
-          />
-          <path fill="#fff9db" d="M8 18h3v-2h3v-2h3v-2h3v2h-2v2h-3v2h-3v2H9z" />
-          <path fill="#bd6329" d="M5 20h3v-2h2v2h2v2h-2v1H8v1H6v-2H5z" />
-          <path fill="#ffd26d" d="M5 20h3v-2h2v2H8v2H5z" />
-          <path fill="#e7421b" d="M19 11h3v2h1v2h-2v-1h-2z" />
-          <path fill="#ffb132" d="M19 11h2v2h-2z" /></svg
-        ><span>C</span>
-      </button>
       <button id="pause" aria-label="Pause" aria-keyshortcuts="Escape P">
         <span>Ⅱ</span><kbd>Esc</kbd>
       </button>
       <div id="cross">+</div>
       <div id="captions">
         <strong id="objective" hidden>Feed the pigs</strong>
+        <div id="control-tip" hidden></div>
         <div id="warning"></div>
         <div id="notice"></div>
         <div id="distance" hidden>MOVE CLOSER</div>
@@ -251,6 +221,36 @@
             ><span class="wound"></span><span class="blood"></span
           ></span>
         </div>
+        <button
+          id="smoke"
+          type="button"
+          aria-label="Light cigarette"
+          title="Light cigarette (C)"
+          aria-keyshortcuts="C"
+        >
+          <span class="case"><svg
+            viewBox="0 0 28 28"
+            aria-hidden="true"
+            shape-rendering="crispEdges"
+          >
+            <path
+              fill="#eee7da"
+              d="M20 1h2v3h2v4h-2V5h-2zM17 4h2v2h2v2h-2V7h-2z"
+            />
+            <path
+              fill="#120c0d"
+              d="M3 19h3v-2h3v-2h3v-2h3v-2h3V9h5v2h2v5h-3v2h-3v2h-3v2h-3v2h-3v2H5v-2H3z"
+            />
+            <path
+              fill="#bcaaa5"
+              d="M5 20h3v-2h3v-2h3v-2h3v-2h3v-1h2v2h1v2h-3v2h-3v2h-3v2h-3v2H8v1H6z"
+            />
+            <path fill="#fff9db" d="M8 18h3v-2h3v-2h3v-2h3v2h-2v2h-3v2h-3v2H9z" />
+            <path fill="#bd6329" d="M5 20h3v-2h2v2h2v2h-2v1H8v1H6v-2H5z" />
+            <path fill="#ffd26d" d="M5 20h3v-2h2v2H8v2H5z" />
+            <path fill="#e7421b" d="M19 11h3v2h1v2h-2v-1h-2z" />
+            <path fill="#ffb132" d="M19 11h2v2h-2z" /></svg></span><kbd>C</kbd>
+        </button>
         <div id="ammo"><span id="rounds">6 / 6</span></div>
       </div>
       <div id="touch">

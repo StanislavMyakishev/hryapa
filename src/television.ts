@@ -1,5 +1,4 @@
-import "./television.css";
-import { paintRoom } from "./tv-room";
+import { paintRoom, waxAnimator } from "./tv-room";
 
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const greeting = new URL("./assets/audio/multiverse.wav", import.meta.url).href;
@@ -216,6 +215,10 @@ export function setupTelevision(
     signal.style.height = dialog.offsetHeight + "px";
     const sx = dialog.offsetWidth / room.clientWidth,
       sy = dialog.offsetHeight / room.clientHeight;
+    // Crop only the scenery. Keep all menu controls inside the CRT.
+    const cover = Math.max(sx, sy);
+    const fitMenu = Math.min(sx, sy);
+    const button = level.getBoundingClientRect();
     const timing: KeyframeAnimationOptions = {
       duration: 1050,
       endDelay: returning ? 2850 : 0,
@@ -226,28 +229,22 @@ export function setupTelevision(
     for (const node of document.querySelectorAll(
       "body > canvas[data-engine], #shade, #menu",
     )) {
+      const scale = node.id === "menu" ? fitMenu : cover;
       pullback.push(
         node.animate(
-          [
-            { transform: "scale(1)" },
-            { transform: "scale(" + sx + "," + sy + ")" },
-          ],
+          [{ transform: "scale(1)" }, { transform: `scale(${scale})` }],
           timing,
         ),
       );
     }
     const bezel = room.animate(
-      [
-        { transform: "scale(" + 1 / sx + "," + 1 / sy + ")" },
-        { transform: "scale(1)" },
-      ],
+      [{ transform: `scale(${1 / fitMenu})` }, { transform: "scale(1)" }],
       timing,
     );
     pullback.push(bezel);
     // Anchor the cassette label to the actual button in the scaled menu.
-    const button = level.getBoundingClientRect();
-    const cx = (button.x + button.width / 2 - innerWidth / 2) * sx;
-    const cy = (button.y + button.height / 2 - innerHeight / 2) * sy;
+    const cx = (button.x + button.width / 2 - innerWidth / 2) * fitMenu;
+    const cy = (button.y + button.height / 2 - innerHeight / 2) * fitMenu;
     const slot =
       (parseFloat(room.style.getPropertyValue("--deck")) / 100 - 0.5) *
       room.clientHeight;
@@ -257,7 +254,57 @@ export function setupTelevision(
       fill: "forwards",
     };
     cassette.hidden = false;
-    const initial = (button.width * sx) / (cassette.offsetWidth * 0.44);
+    const end = "translate(-50%,-50%) translateY(" + slot + "px) ";
+    if (returning) {
+      // Pull the tape toward the viewer and below the viewport before zooming in.
+      for (const animation of pullback) {
+        animation.currentTime = 3900;
+        animation.playbackRate = -1.65;
+        animation.play();
+      }
+      pullback.push(
+        cassette.animate(
+          [
+            {
+              transform:
+                end +
+                "perspective(62vh) translateZ(-10vh) rotateX(90deg) scale3d(1,1,.05) translateZ(2.2vh)",
+              visibility: "visible",
+            },
+            {
+              transform:
+                end +
+                "perspective(62vh) translateZ(-7vh) rotateX(89deg) translateZ(2.2vh)",
+              offset: 0.12,
+              easing: "ease-out",
+            },
+            {
+              transform:
+                end +
+                "perspective(62vh) translateZ(5vh) rotateX(76deg) translateZ(2.2vh)",
+              offset: 0.47,
+              easing: "ease-in-out",
+            },
+            {
+              transform:
+                end +
+                "perspective(62vh) translateZ(17vh) rotateX(69deg) translateZ(2.2vh)",
+              offset: 0.73,
+              easing: "ease-in",
+            },
+            {
+              transform:
+                "translate(-50%,-50%) translateY(76dvh) perspective(62vh) translateZ(23vh) rotateX(69deg) translateZ(2.2vh)",
+              visibility: "visible",
+            },
+          ],
+          { duration: 1540, fill: "both" },
+        ),
+      );
+      bezel.onfinish = finishZoom;
+      return;
+    }
+    const initial = (button.width * fitMenu) / (cassette.offsetWidth * 0.44);
     const start =
       "translate(-50%,-50%) translate(" +
       cx +
@@ -266,7 +313,6 @@ export function setupTelevision(
       "px) scale(" +
       initial +
       ")";
-    const end = "translate(-50%,-50%) translateY(" + slot + "px) ";
     const tape = cassette.animate(
       [
         {
@@ -322,21 +368,16 @@ export function setupTelevision(
         tapeTiming,
       ),
     );
-    if (returning) {
-      // Run both timelines backwards from the instant the tape seats.
-      for (const animation of pullback) {
-        animation.currentTime = 3900;
-        animation.playbackRate = -1.65;
-        animation.play();
-      }
-      bezel.onfinish = finishZoom;
-    } else tape.onfinish = finishZoom;
+    tape.onfinish = finishZoom;
   }
   function fit() {
     const active = screens.find((s) => s.hasAttribute("open"));
     room.hidden = !active;
     if (active) paintRoom(room, active);
   }
+  const animateWax = waxAnimator(
+    room.querySelector<HTMLCanvasElement>("#lava")!,
+  );
   const resize = new ResizeObserver(fit);
   resize.observe(room);
   for (const screen of screens) {
@@ -443,6 +484,7 @@ export function setupTelevision(
     }
   };
   return (dt: number) => {
+    if (!room.hidden && !reduced.matches) animateWax(dt);
     if (returning) {
       elapsed += dt;
       const frame = Math.floor(elapsed * 18);
@@ -454,7 +496,9 @@ export function setupTelevision(
     if (!dialog.open) return false;
     elapsed += dt;
     const frame = Math.floor(elapsed * 18);
-    if (frame === painted) return true;
+    // Let the farm render on every frame until the tape covers the menu.
+    const coversMenu = pullback.length === 0;
+    if (frame === painted) return coversMenu;
     painted = frame;
     const time = (silent ? elapsed : voice.currentTime) - 4.35;
     const volume = step === "intro" && time > -0.12 ? 1.04 : 1.22;
@@ -490,6 +534,6 @@ export function setupTelevision(
       if (caption.textContent !== line) caption.textContent = line;
       if ((silent && elapsed >= 14.35) || elapsed > 19) show("elton");
     }
-    return true;
+    return coversMenu;
   };
 }
