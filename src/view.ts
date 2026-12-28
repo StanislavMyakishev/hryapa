@@ -15,7 +15,7 @@ import { barn, flight, width, depth } from "./yard";
 import { headDetail, surface } from "./retro";
 import { Graphics, raster, worldSamples } from "./graphics";
 import * as T from "three";
-import { reactionShot } from "./reaction-shot";
+import { counterPortraits, reactionShot } from "./reaction-shot";
 import type { Reaction } from "./reaction";
 import { fairPhase } from "./fair-light";
 import { worldTarget } from "./world-target";
@@ -238,6 +238,9 @@ function line(a: T.Vector3, b: T.Vector3, c: number, r: number, opacity = 1) {
   );
 }
 const actors = [0, 1, 2].map((i) => pig(scene, i));
+export function classicCustomers() {
+  return counterPortraits(actors);
+}
 const updateSleepMarks = sleepMarks(actors);
 const { draw: dress, sideHeads } = holiday(scene, actors);
 const outfits = actors.map((actor, i) =>

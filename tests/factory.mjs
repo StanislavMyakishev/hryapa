@@ -12,21 +12,27 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
+    window.counterText = new Set();
     window.pours = [];
+    window.counterCues = [];
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function (...args) {
+      if (this.loop && this.volume === 0.31) window.counterMusic = this;
       if (this.closest("body") === null && this.playbackRate === 1.16)
         window.track = this;
       return play.apply(this, args);
     };
     const text = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function (value, ...args) {
+      if (this.canvas.closest("#cream-counter")) window.counterText.add(value);
       if (this.canvas.closest("#factory") && /^\d+ \/ /.test(value))
         window.score = value;
       return text.call(this, value, ...args);
     };
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.buffer?.duration === 7 && args[2] === 0.95)
+        window.counterCues.push(args[1]);
       if (this.loop && this.loopStart === 0.25) {
         const pour = { ended: false };
         window.pours.push(pour);
@@ -39,6 +45,7 @@ try {
   });
   await page.goto(process.env.GAME_URL);
   await page.tap("#level5");
+  await page.tap("#choose-rhythm");
   const scene = page.locator("#factory canvas");
   assert(await scene.isVisible());
   await page.waitForTimeout(500);
@@ -63,6 +70,7 @@ try {
   await page.keyboard.press("Escape");
   await page.waitForSelector("#factory", { state: "hidden" });
   await page.click("#level5");
+  await page.click("#choose-rhythm");
   await page.evaluate(() => window.track.pause());
   async function seek(time) {
     await page.evaluate(async (t) => {
@@ -115,6 +123,38 @@ try {
   assert.match(await page.evaluate(() => window.score), /^4 .*x0$/);
   await page.locator("#factory button").last().click();
   assert(await page.locator("#classic").isVisible());
+  await page.tap("#level5");
+  await page.tap("#choose-counter");
+  await page.waitForFunction(() => window.counterText.has("!"));
+  await page.waitForFunction(() => window.counterMusic?.currentTime > 0);
+  await page.tap("#cream-counter canvas");
+  await page.waitForFunction(() => window.counterText.has("62%"));
+  await page.keyboard.down("Space");
+  await page.waitForFunction(() => window.counterText.has("SPILLED!"));
+  await page.keyboard.up("Space");
+  await page.waitForFunction(() => window.counterText.has("35%"));
+  // Miss, pickup, gulp, departing hooves, then a new glass.
+  assert.deepEqual(
+    await page.evaluate(() => window.counterCues.slice(-5)),
+    [5, 1, 2, 3, 0],
+  );
+  await page.keyboard.press("p");
+  assert(await page.evaluate(() => window.counterMusic.paused));
+  assert(
+    (await page.locator("#cream-counter button").first().innerText()) ===
+      "RESUME",
+  );
+  await page.keyboard.press("p");
+  await page.tap("#cream-counter canvas");
+  await page.waitForFunction(
+    () => window.counterText.has("TOO LITTLE!"),
+    null,
+    { timeout: 5000 },
+  );
+  assert(await page.evaluate(() => !window.counterMusic.paused));
+  await page.tap("#cream-counter button:last-child");
+  await page.waitForFunction(() => window.counterMusic.paused);
+  assert(await page.locator("#level5").isVisible());
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

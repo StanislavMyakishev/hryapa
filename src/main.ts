@@ -23,7 +23,16 @@ import { setupFPS } from "./fps";
 import type { Edition } from "./edition";
 import { slotRules } from "./slots";
 import { Game, clamp, controls, range } from "./sim";
-import { ready, draw, burst, render, mark, setEdition, graphics } from "./view";
+import {
+  classicCustomers,
+  ready,
+  draw,
+  burst,
+  render,
+  mark,
+  setEdition,
+  graphics,
+} from "./view";
 const $ = (id: string) => document.getElementById(id)!;
 const touch = matchMedia("(pointer:coarse)").matches;
 type Screen = "menu" | "play" | "how" | "pause" | "lost" | "complete";
@@ -536,7 +545,7 @@ document.onlostpointercapture =
     };
 let last = performance.now(),
   acc = 0;
-const factoryFrame = setupFactory(render, () => mute);
+const factoryFrame = setupFactory(render, () => mute, classicCustomers);
 function frame(now: number) {
   const dt = clamp((now - last) / 1000, 0, 0.1);
   last = now;

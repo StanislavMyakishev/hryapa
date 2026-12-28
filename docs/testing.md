@@ -105,3 +105,5 @@ For a deployed site, use the [production checks](../README.md#deploy). Setting `
 Emulated browser tests do not establish physical-device performance. The source of the gameplay goals and the separate reference checklist are in [the concept brief](concept.md).
 
 The controls group runs `tests/factory.mjs` to check Level 5 entry, pause, touch, Escape and return to the menu in Chromium. Use arrows or tap lanes 1 to 4. Press Space on the beat to fill a pie. Touch selects the lane and pours in one tap. For a long pie, keep holding on its lane until the trailing ring arrives. Releasing early or switching lanes breaks the streak. Hold between beats to leave a moving cream stripe.
+
+Choose **Yes** on the Level 5 question for Pie Shift. Choose **No** for the 60-second cream counter. Watch the close-up and camera descent or skip with Space or a tap. Hold to pour, then release slightly before the line. Check that the last drops settle, that orders change, and that replay resets the timer and tips.
