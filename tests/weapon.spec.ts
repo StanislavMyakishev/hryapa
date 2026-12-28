@@ -11,6 +11,7 @@ import { headDetail, skull } from "../src/retro";
 import { woundHit } from "../src/wound-hit";
 
 const frame = 1 / 60;
+const insertTicks = 29;
 
 test("a wound query poses each shared vertex once and releases the pose immediately", () => {
   const plane = new T.PlaneGeometry(2, 2);
@@ -210,7 +211,9 @@ for (const edition of ["classic", "winter"] as const)
           step(1);
         }
         const duration =
-          edition === "classic" ? 0.9 + spent * 0.45 : reloadTime;
+          edition === "classic"
+            ? 0.9 + spent * insertTicks * frame
+            : reloadTime;
         expect(g.p.reload).toBeCloseTo(duration);
         const shots = g.shotsFired;
         g.input.fire = true;
@@ -221,7 +224,7 @@ for (const edition of ["classic", "winter"] as const)
           const progress = T.MathUtils.lerp(0.38, 0.69, loaded / spent);
           const target =
             edition === "classic"
-              ? 33 + loaded * 27
+              ? 33 + loaded * insertTicks
               : Math.round((progress * reloadTime) / frame);
           step(target - elapsed);
           elapsed = target;
@@ -513,10 +516,10 @@ test("Classic reload opens, seats each missing round and snaps shut on the exact
         cues.push(name);
     };
     g.step(frame);
-    const total = 33 + 27 * (6 - initial) + 21;
+    const total = 33 + insertTicks * (6 - initial) + 21;
     for (let tick = 1; tick <= total; tick++) {
       g.step(frame);
-      const seated = Math.max(0, Math.floor((tick - 33) / 27));
+      const seated = Math.max(0, Math.floor((tick - 33) / insertTicks));
       if (g.p.ammo !== initial + seated)
         throw new Error("Wrong chamber count at tick " + tick);
       if (g.p.reload === 0 && tick !== total)
@@ -546,7 +549,7 @@ test("a healing sip hides the left hand and its loose cartridge together", () =>
   draw();
   expect(mesh("Drink").visible).toBe(true);
   expect(reach.visible).toBe(false);
-  for (let i = 0; i < 7; i++) g.step(frame);
+  for (let i = 53; i < 33 + insertTicks; i++) g.step(frame);
   expect(g.p.ammo).toBe(4);
 });
 
@@ -562,7 +565,7 @@ test("Classic fresh fire ends after the current round, including on an empty cyl
     g.input.z = -1;
     g.input.reload = true;
     g.step(frame);
-    const end = 33 + 27 * (final - initial) + 21;
+    const end = 33 + insertTicks * (final - initial) + 21;
     for (let tick = 1; tick <= end; tick++) {
       g.input.fire = tick === request;
       g.input.jump = tick === 20;
@@ -594,13 +597,13 @@ test("Classic held fire rides through auto-reload until a new press, then resume
   g.input.fire = true;
   for (let i = 0; i < 20; i++) g.step(frame);
   expect(g.p.ammo).toBe(0);
-  expect(g.p.reload).toBeCloseTo(3.6);
+  expect(g.p.reload).toBeCloseTo(3.8);
   for (let i = 0; i < 65; i++) g.step(frame);
   expect(g.loading?.target).toBe(6);
   expect(g.p.ammo).toBe(1);
   // A release and re-press can both happen between two simulation ticks.
   g.input.firePressed = true;
-  for (let i = 65; i < 108; i++) g.step(frame);
+  for (let i = 65; i < 33 + 2 * insertTicks + 21; i++) g.step(frame);
   expect(g.p.reload).toBe(0);
   expect(g.p.ammo).toBe(2);
   expect(g.shotsFired).toBe(1);

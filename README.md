@@ -39,7 +39,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 **Watch the hooves.** In Classic, linger near any pig and it can crouch, jump and spin twice. Back out of the gold ring before the hooves hit. The kick can throw you beyond revolver range. You can still aim and reload. Each pig has its own cooldown, so watch the next one when you switch targets.
 
-**Set up a collision.** After the first Classic kill, the two survivors charge in turn. Sidestep when the gold arrows appear. Line the second pig up with the first and step aside again. If they collide, both stagger for four seconds, long enough to reload all six rounds.
+**Set up a collision.** After the first Classic kill, the two survivors charge in turn. Sidestep when the gold arrows appear. Line the second pig up with the first and step aside again. If they collide, both stagger for four seconds. Start reloading right away to fit the full 3.8-second reload into that opening.
 
 All three can [roll and pull you closer](previews/roll.mp4). Back away when a pig crouches and folds its legs. The barn blocks direct [sprays](docs/liquid-spray.md).
 

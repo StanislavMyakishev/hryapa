@@ -1576,7 +1576,9 @@ test("Any Classic pair takes the first safe turn and locks two straight charges"
     expect([first.act, second.act]).toEqual(["Dazed", "Dazed"]);
     expect(g.p.hp).toBe(100);
     g.p.ammo = 0;
-    step(218);
+    step(228);
+    expect(g.p.reload).toBeCloseTo(1 / 60);
+    step(1);
     expect(g.p.ammo).toBe(6);
     expect(g.p.reload).toBe(0);
     expect(first.act).toBe("Dazed");
