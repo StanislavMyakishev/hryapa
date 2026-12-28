@@ -373,7 +373,8 @@ try {
     await capture("ambush");
     await page.evaluate(() => advance(11));
     assert.equal(await page.evaluate(() => game.p.hp), 100);
-    assert(await page.locator("#ammo").isVisible());
+    assert(await page.locator("#ammo").isHidden());
+    assert(await page.locator("#smoke").isVisible());
     await wait(() => songs.length === 4);
     assert.equal(await page.evaluate(() => songs.every((s) => !s.loop)), true);
     const songsLoaded = [...audio].filter((f) => f.startsWith("battle-"));
@@ -394,14 +395,14 @@ try {
       atMachine();
       advance(3);
     });
-    assert.equal(await page.locator("#coins").textContent(), "× 3");
+    assert.equal(await page.locator("#coins").textContent(), "3");
     assert(await page.locator("#health.critical").isVisible());
     assert(await page.locator("#spin-btn").isEnabled());
     await capture("cabinet");
     if (mobile) await page.locator("#spin-btn").tap();
     else await page.keyboard.press("e");
     await page.evaluate(() => advance(4));
-    assert.equal(await page.locator("#coins").textContent(), "0 / 3");
+    assert.equal(await page.locator("#coins").textContent(), "0");
     assert.equal(await page.locator("#slot-result").textContent(), "SPINNING");
     await page.keyboard.press("p");
     await wait(() => songs[0].context.state === "suspended");
@@ -432,7 +433,8 @@ try {
       game.p.yaw = 0;
       advance(23);
     });
-    assert(await page.locator("#ammo.charged").isVisible());
+    assert(await page.locator("#ammo").isHidden());
+    assert(await page.locator("#boost-time").isVisible());
     assert.equal(
       await page.locator("#boost-time").textContent(),
       "2× DMG · 10s",
@@ -510,7 +512,7 @@ try {
       capes: 3,
       accessories: 3,
     });
-    assert.equal(await page.locator("#coins").textContent(), "0 / 3");
+    assert.equal(await page.locator("#coins").textContent(), "0");
     assert.equal(await page.locator("#hp").textContent(), "100");
     assert(await page.locator("#boost-time").isHidden());
     await page.evaluate(() => game.damage(game.bs[1], 160));

@@ -1,7 +1,7 @@
-/* The wallet doubles as a compact compass while carrying enough coins. */
+/* Compass, slot results and remaining boost time. */
 #slot-hud {
   position: absolute;
-  top: calc(2vh + clamp(20px, 5.6vh, 60px) + 6px);
+  top: max(2vh, env(safe-area-inset-top));
   left: max(2.4vw, env(safe-area-inset-left));
   display: grid;
   justify-items: start;
@@ -15,7 +15,6 @@
 #slot-hud canvas {
   image-rendering: pixelated;
 }
-#wallet,
 #machine-guide,
 #boost-time,
 #slot-feedback {
@@ -25,19 +24,6 @@
   padding: 0.1em 0.3em;
   background: #180f0bd9;
   border: 2px solid #6c5540;
-}
-#wallet-coin {
-  width: 0.91em;
-  height: 0.91em;
-}
-#wallet.ready {
-  border-color: #ffb724;
-  color: #ffdd5a;
-}
-#wallet.collected {
-  background: #9e4b10;
-  color: #fff4af;
-  border-color: #fff191;
 }
 #machine-guide {
   color: #ffd75a;
@@ -114,7 +100,6 @@
 @media (max-height: 540px) {
   #slot-hud {
     gap: 2px;
-    top: max(42px, calc(2vh + clamp(20px, 5.6vh, 60px) + 6px));
   }
   #slot-line {
     width: 72px;
@@ -134,6 +119,11 @@
   }
 }
 
+@media (max-width: 620px), (max-aspect-ratio: 5/4) {
+  #slot-hud {
+    top: max(42px, 9vh);
+  }
+}
 @media (max-height: 280px) {
   #distance {
     font-size: 14px;
@@ -164,6 +154,7 @@
 }
 #health,
 #smoke .case,
+#wallet-coin,
 #ammo {
   display: flex;
   align-items: center;
@@ -190,6 +181,27 @@
     inset 0 0.115em #b29064,
     inset 0 -0.13em #524134,
     inset 0 0 0 0.125em #745844;
+}
+#wallet {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.06em;
+}
+#wallet-coin {
+  width: 1.55em;
+  padding: 0.21em;
+  image-rendering: pixelated;
+}
+#coins {
+  font-size: max(16px, 0.8em);
+  line-height: 0.8;
+  text-shadow: var(--cast);
+}
+#wallet.ready {
+  color: #ffdd5a;
+}
+#wallet.collected #wallet-coin {
+  background: #9e4b10;
 }
 #pulse {
   width: 1.38em;
@@ -222,8 +234,7 @@
     0 0.09em 0 0.05em #926648;
 }
 .blood,
-.wound,
-.meter-rail::after {
+.wound {
   position: absolute;
   inset: 0 auto 0 0;
   width: var(--hp, 100%);
@@ -244,19 +255,13 @@
 }
 .meter-rail::after {
   content: "";
-  width: 100%;
-  background:
-    linear-gradient(
-      to right,
-      transparent 49%,
-      #180e0c 49% 51%,
-      transparent 51%
-    ),
-    repeating-linear-gradient(
-      to right,
-      transparent 0 calc(10% - 0.05em),
-      #27110e calc(10% - 0.05em) 10%
-    );
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(10% - 1px),
+    #27110e calc(10% - 1px) 10%
+  );
 }
 .drinking .meter-rail {
   box-shadow:

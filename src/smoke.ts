@@ -13,9 +13,9 @@ export function drawSmoke(g: Game) {
     btn.dataset.phase = phase;
     btn.dataset.left = left;
     const label = cig
-      ? `Hold to inhale · ${left} left${g.night ? " · Tap to flick" : ""}`
+      ? `Hold to inhale${g.night ? " · Tap to flick" : ""}`
       : "Light cigarette";
-    btn.setAttribute("aria-label", label);
+    btn.setAttribute("aria-label", cig ? `${label} · ${left} left` : label);
     btn.title = label + " (C)";
   }
 

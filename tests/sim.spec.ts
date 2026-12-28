@@ -10,6 +10,7 @@ import {
   acidPath,
   pigBeds,
   trough,
+  width,
 } from "../src/yard";
 import { farmExit, roadSide } from "../src/departure";
 import type { Edition } from "../src/edition";
@@ -884,6 +885,62 @@ test("mouth remains hittable at all four roll contacts", () => {
     g.shot();
     expect(b.armor).toBe(2);
   }
+});
+
+test("smouldering follows travel, not the movement keys or camera", () => {
+  const g = new Game("classic");
+  g.beginFeeding();
+  g.smoke();
+  const c = g.cigarette!;
+  const step = (frames: number) => {
+    for (let i = 0; i < frames; i++) g.step(1 / 60);
+  };
+  step(165);
+  expect(c.spent).toBe(0);
+  step(61);
+  const idle = c.spent;
+  expect(idle).toBeCloseTo(1 / 15, 2);
+  g.input.x = 1;
+  const start = c.spent;
+  step(60);
+  expect(c.spent - start).toBeCloseTo(2 / 15);
+  g.p.x = width - 0.38;
+  g.p.yaw = 0;
+  const blocked = c.spent;
+  step(60);
+  expect(c.spent - blocked).toBeCloseTo(1 / 15);
+  g.input.x = 0;
+  const still = c.spent;
+  for (let i = 0; i < 60; i++) {
+    g.p.yaw += 0.1;
+    step(1);
+  }
+  expect(c.spent - still).toBeCloseTo(1 / 15);
+});
+
+test("a cigarette left alone loses draws and is tossed once without a puff", () => {
+  const g = new Game("classic");
+  g.beginFeeding();
+  const events: string[] = [];
+  g.event = (name) => events.push(name);
+  g.smoke();
+  const c = g.cigarette!;
+  const step = (frames: number) => {
+    for (let i = 0; i < frames; i++) g.step(1 / 60);
+  };
+  step(170);
+  events.length = 0;
+  for (const left of [2, 1, 0]) {
+    step(15 * 60);
+    expect(c.left).toBe(left);
+  }
+  expect(c.phase).toBe("toss");
+  step(80);
+  expect(events.filter((e) => ["puff", "exhale", "flick"].includes(e))).toEqual(
+    ["flick"],
+  );
+  expect(g.cigarette).toBeUndefined();
+  expect(g.litAt).toBe(-Infinity);
 });
 
 test("Classic lights once, draws on hold and flicks after three manual draws", () => {

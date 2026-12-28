@@ -85,8 +85,8 @@ export function fairYard(
     uniform vec2 twilight;
     uniform vec4 orbit;
     ${fogShader}
-    // Project the existing layered noise onto a continuous dome. The lower
-    // bank follows the hill silhouettes; the tops catch diffuse silver light.
+    // At the horizon the panorama lies beyond the fogged trees. Only the
+    // upper sky may contribute texture to the overcast cloud layer.
     vec3 clouds(vec3 n,vec3 panorama) {
       float h=max(0.,n.y);
       vec2 uv=n.xz*(.23/(h+.25))+.18;
@@ -95,14 +95,12 @@ export function fairYard(
       vec3 wisps=texture2D(weather,uv*8.15+.095*b.rg).rgb;
       float v=dot(a,vec3(.11,.38,.23))+dot(b,vec3(.044,.144,.092));
       v+=dot(wisps-.5,vec3(.039,.077,.055));
-      float ridge=dot(panorama,vec3(.3,.55,.15));
-      float cover=smoothstep(.15,.83,v+.26*(.56-ridge));
+      float light=mix(.6,dot(panorama,vec3(.3,.55,.15)),smoothstep(.15,.26,h));
+      float cover=smoothstep(.15,.83,v+.26*(.56-light));
       vec3 overhead=mix(vec3(.71,.74,.77),vec3(.27,.31,.36),cover);
       overhead+=vec3(.13,.12,.10)*smoothstep(.42,1.,dot(n,normalize(vec3(-.6,.59,-1.))));
-      overhead+=.15*(ridge-.6);
-      float hills=(1.-smoothstep(.34,.72,ridge))*(1.-smoothstep(.06,.18,h));
-      vec3 low=bankColor+.040*(ridge-.48)-vec3(.069,.065,.060)*hills;
-      return mix(low,overhead,smoothstep(.025,.52,h));
+      overhead+=.15*(light-.6);
+      return mix(bankColor,overhead,smoothstep(.085,.51,h));
     }
     void main(){
       vec3 n=normalize(ray);
@@ -325,17 +323,31 @@ function roadsideGrain(strip: (a: Pt, b: Pt, h: number) => void) {
       const along = gateDistance + d;
       return world(roadOffset(along) + sign * offset, along);
     }
+    // The road runs diagonally across the south fence. Starting every row at
+    // the same road distance put the west end of the field inside the yard.
+    // Leave the same grassy verge as the ground shader, measured in world Z.
+    const start = offsets.map((offset) => {
+      const edge = depth + 5.2 + 0.65 * Math.sin(offset * 0.86);
+      let d = 7;
+      while (d < 79 && point(d, offset).z < edge) d += 0.5;
+      return d;
+    });
     for (let j = 0; j < offsets.length; j++) {
       const offset = offsets[j];
       const h = 1.08 + Math.min(j, 4) * 0.17 + 0.06 * Math.sin(j * 3.7);
-      for (let d = 7; d < 79; d += 6) {
+      for (let d = start[j]; d < 79; d += 6) {
         const a = point(d, offset),
-          b = point(d + 6, offset);
-        if (Math.abs(a.x) < 78 && Math.abs(b.x) < 78) strip(a, b, h);
+          b = point(Math.min(79, d + 6), offset);
+        if (Math.abs(a.x) < 78 && Math.abs(b.x) < 78)
+          strip(a, b, d === start[j] ? h * 0.83 : h);
       }
       if (j > 0) {
-        for (const d of [7, 79])
-          strip(point(d, offsets[j - 1]), point(d, offset), h);
+        strip(
+          point(start[j - 1], offsets[j - 1]),
+          point(start[j], offset),
+          h * 0.68,
+        );
+        strip(point(79, offsets[j - 1]), point(79, offset), h);
       }
     }
   }

@@ -4,7 +4,7 @@
 
 Bring apples to three sleeping pigs, dodge the ambush and steal away on a motorcycle. Beat them on the farm and they’ll challenge you to a race. For a shorter game, put on the **Level 5** tape straight from the menu.
 
-Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.5](package.json)
+Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.6](package.json)
 
 Contains graphic gore, crude humor, loud gunfire and animal screams.
 
@@ -39,7 +39,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 All three can [roll and pull you closer](previews/roll.mp4). Back away when a pig crouches and folds its legs. The barn blocks direct [sprays](docs/liquid-spray.md).
 
-**Try HOG SPIN.** Collect three coins and face the machine left of the barn doors. Jump for coins marked with blue arrows. Three hearts restore up to 40 HP, three bolts double damage for 10 seconds, and a mixed row pays nothing. Keep moving while the reels turn.
+**Try HOG SPIN.** Check your coin count beside the cigarette. Collect three coins and face the machine left of the barn doors. Jump for coins marked with blue arrows. Three hearts restore up to 40 HP, three bolts double damage for 10 seconds, and a mixed row pays nothing. Keep moving while the reels turn.
 
 **Leave through the barn.** After the fight, follow the arrow inside. The optional family photo is on the workbench behind the vehicle. Keep it to see it again alongside your fight time, shots fired and coins collected. Ride out on the motorcycle in Classic or the sleigh in Winter.
 
@@ -60,6 +60,10 @@ All three can [roll and pull you closer](previews/roll.mp4). Back away when a pi
 | Throw it early in Winter | Tap C again | Tap the lit cigarette |
 | Pause | P or Esc | Pause button |
 | Show or hide FPS | F | **FPS** in the menu or on pause |
+
+Check the revolver cylinder for remaining rounds. It swings out to reload. Other Winter weapons keep their ammo display.
+
+A cigarette gives up to three draws. It burns down on its own and burns faster as you move. Your character flicks it away when it runs out.
 
 Use the fullscreen and speaker icons in the main menu or on pause. On iPhone, choose **Share → Add to Home Screen** in Safari and open the game from the pig icon.
 
@@ -133,7 +137,8 @@ The local runner builds the hosted and offline versions, runs the unit tests and
 | [race-main.ts](src/ride/race-main.ts), [race.ts](src/ride/race.ts) and [circuit.ts](src/ride/circuit.ts) | Hog Cup controls, race simulation and track layout |
 | [level5-records.ts](src/level5-records.ts) and [cream-shift.ts](src/cream-shift.ts) | Personal bests and timed cream orders |
 | [slots.ts](src/slots.ts), [cabinet.ts](src/cabinet.ts) and [slot-art.ts](src/slot-art.ts) | Coins, payouts, 3D cabinet, reel textures and symbols |
-| [weapon.ts](src/weapon.ts), [grip.ts](src/grip.ts) and [rewards.ts](src/rewards.ts) | Revolver, changing hands, healing and electricity |
+| [weapon.ts](src/weapon.ts), [classic-hands.ts](src/classic-hands.ts), [smoking.ts](src/smoking.ts) and [grip.ts](src/grip.ts) | Revolver, Classic hand models, cigarette poses and visible wounds |
+| [rewards.ts](src/rewards.ts) | Healing bottle and charged barrel effects |
 | [art.ts](src/art.ts), [retro.ts](src/retro.ts) and [rig.ts](src/rig.ts) | Farm, face meshes, rendering and skeletal poses |
 | [view.ts](src/view.ts) and [remains.ts](src/remains.ts) | Camera, ground waves, wounds, debris and collisions |
 | [audio.ts](src/audio.ts) and [music.ts](src/music.ts) | Web Audio effects, the winter loop and Classic playlist |

@@ -27,13 +27,19 @@ export type HandPose = {
 };
 
 const gunPose: HandPose = {
+  flex(i, p) {
+    if (i !== 0) return;
+    const curl = T.MathUtils.smoothstep(-p.z, 0, 52);
+    p.z += curl * 12;
+    p.x -= curl * 6;
+  },
   fingers: [
     [
       [40, -91, 128],
       [54, -80, 9],
-      [51, -83, -49],
-      [19, -90, -67],
-      [-15, -88, -53],
+      [49, -83, -64],
+      [10, -92, -79],
+      [-23, -92, -66],
     ],
     [
       [48, -109, 132],
