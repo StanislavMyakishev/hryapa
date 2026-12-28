@@ -16,6 +16,7 @@ try {
     window.pours = [];
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function (...args) {
+      if (this.loop && this.volume === 0.31) window.counterMusic = this;
       if (this.closest("body") === null && this.playbackRate === 1.16)
         window.track = this;
       return play.apply(this, args);
@@ -122,6 +123,7 @@ try {
   await page.tap("#level5");
   await page.tap("#choose-counter");
   await page.waitForFunction(() => window.counterText.has("!"));
+  await page.waitForFunction(() => window.counterMusic?.currentTime > 0);
   await page.tap("#cream-counter canvas");
   await page.waitForFunction(() => window.counterText.has("62%"));
   await page.keyboard.down("Space");
@@ -129,6 +131,7 @@ try {
   await page.keyboard.up("Space");
   await page.waitForFunction(() => window.counterText.has("35%"));
   await page.keyboard.press("p");
+  assert(await page.evaluate(() => window.counterMusic.paused));
   assert(
     (await page.locator("#cream-counter button").first().innerText()) ===
       "RESUME",
@@ -140,7 +143,9 @@ try {
     null,
     { timeout: 5000 },
   );
+  assert(await page.evaluate(() => !window.counterMusic.paused));
   await page.tap("#cream-counter button:last-child");
+  await page.waitForFunction(() => window.counterMusic.paused);
   assert(await page.locator("#level5").isVisible());
   assert.deepEqual(errors, []);
 } finally {

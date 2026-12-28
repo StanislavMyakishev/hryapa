@@ -154,6 +154,18 @@ export function setupCounter(
     c = canvas.getContext("2d")!;
   const [pause, menu] = dialog.querySelectorAll("button");
   const sound = pourAudio();
+  const music = new Audio();
+  music.preload = "none";
+  music.loop = true;
+  music.volume = 0.31;
+  music.src = new URL("./assets/counter-music.wav", import.meta.url).href;
+  function playMusic() {
+    if (muted()) return;
+    void music.play().catch((error) => {
+      if (error.name !== "AbortError")
+        console.warn("Counter music unavailable", error);
+    });
+  }
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let set: ReturnType<typeof counter>,
     game: CreamShift,
@@ -194,12 +206,23 @@ export function setupCounter(
     const reaction = reduced.matches
       ? 0
       : Math.sin((game.reaction * Math.PI) / 1.05);
-    customers.forEach(({ head, face }, i) => {
-      const morph = face.morphTargetInfluences!;
-      morph[0] = !reduced.matches && game.time % 3 < 0.11 ? 1 : 0;
-      morph[1] = 0.55 + reaction * (game.earned ? -0.51 : 0.44);
-      morph[2] = game.earned ? 0 : reaction;
+    // Keep the Classic portrait until the last part of the pour. The same
+    // expression frames as the farm cutscene signal surprise, then anger.
+    const distance = game.target - game.amount;
+    const tension = clamp(1 - distance / Math.min(0.22, game.target * 0.4));
+    const over = distance < -0.08;
+    const angry = over || (!!game.reaction && !game.earned);
+    const expression = angry
+      ? 32 + Math.min(44, Math.abs(distance) * 120)
+      : game.reaction
+        ? -1
+        : tension > 0
+          ? tension * 20
+          : -1;
+    customers.forEach(({ head, customerPose }, i) => {
       head.visible = game.orders % 3 === i;
+      if (!head.visible) return;
+      customerPose(expression, reduced.matches);
       head.position.set(
         -1.47,
         1.43 + 0.17 * reaction * (game.earned ? 1 : -1),
@@ -207,7 +230,7 @@ export function setupCounter(
       );
       head.rotation.set(
         0.06 + 0.16 * reaction,
-        0.42 - 0.36 * reaction,
+        0.42 - 0.36 * Math.max(reaction, clamp((expression + 1) / 7)),
         game.earned ? 0.15 * reaction : -0.23 * reaction,
       );
     });
@@ -292,6 +315,8 @@ export function setupCounter(
   }
   function start() {
     game = new CreamShift();
+    music.currentTime = 0;
+    playMusic();
     intro = acc = 0;
     paused = false;
     pause.textContent = "PAUSE";
@@ -301,6 +326,8 @@ export function setupCounter(
   function toggle() {
     if (!game.time) return start();
     paused = !paused;
+    if (paused) music.pause();
+    else playMusic();
     game.pressing = false;
     sound.stop();
     pause.textContent = paused ? "RESUME" : "PAUSE";
@@ -343,7 +370,10 @@ export function setupCounter(
   dialog.onkeyup = (e) => {
     if (e.code === "Space") release();
   };
-  dialog.onclose = () => sound.stop();
+  dialog.onclose = () => {
+    sound.stop();
+    music.pause();
+  };
   pause.onclick = toggle;
   menu.onclick = () => dialog.close();
   window.addEventListener("blur", () => {
@@ -366,7 +396,10 @@ export function setupCounter(
           else game.step(1 / 60);
         }
         if (game.reaction || !game.time) sound.stop();
-        if (!game.time) pause.textContent = "REPLAY";
+        if (!game.time) {
+          music.pause();
+          pause.textContent = "REPLAY";
+        }
         draw();
       }
       return true;

@@ -83,7 +83,9 @@ Run these commands from the repository root only if changing those assets. They 
 
 The [farm](../art.ts), [revolver](../revolver.ts), [face geometry and palette](../retro.ts), [terrain deformation](../view.ts) and [debris mesh](../remains.ts) are generated in code. The [previews](../../previews/) directory contains gameplay captures and a QR code for the public deployment.
 
-- `pie-shift.wav` is a Level 5 edit of the user-provided recording “Болоньезе для сеньора кабаньезе” by Так себе чел and Шизазавр, with two choruses and the intervening verse.
+- `pie-shift.wav` is a Level 5 edit of the user-provided recording “Болоньезе для сеньора кабаньезе” by Так себе чел and Шизазавр, with two choruses and the intervening verse. The vocal was isolated with Demucs. The backing uses pitched, layered pig sounds generated with Sound.
+
+- `counter-music.wav` is an original 24-second instrumental loop generated with Sound for the cream counter.
 
 - `pie-prize.jpg` is the user-supplied pie photograph for the Level 5 prize.
 

@@ -257,7 +257,31 @@ function portrait(source: Actor, id: number, sheet: T.Texture) {
     );
     return reduced ? 1 : 1 + 0.108 * furious + 0.065 * glare + 0.00038 * f;
   }
-  return { rig, pose };
+  function customerPose(frame: number, reduced: boolean) {
+    stare.visible = frame >= 0;
+    if (frame >= 0) {
+      pose(frame, -1, reduced);
+      head.position.y += 0.2;
+    } else {
+      mark.visible = jaw.visible = false;
+      head.rotation.set(0, 0, 0);
+      head.position.set(0, 0, 0);
+      head.scale.setScalar(1);
+      const morph = face.morphTargetInfluences!;
+      morph[0] = 0;
+      morph[1] = 0.55;
+      morph[2] = 0;
+    }
+  }
+  return { rig, pose, customerPose };
+}
+
+export function counterPortraits(actors: Actor[]) {
+  const sheet = expressions();
+  return actors.map((actor, i) => {
+    const { rig, customerPose } = portrait(actor, i, sheet);
+    return { head: rig, customerPose };
+  });
 }
 
 // Angular screen tones and the brushwork of the panel gutters. All motion
