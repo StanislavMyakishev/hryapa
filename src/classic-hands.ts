@@ -5,10 +5,20 @@ import { grade } from "./retro";
 // The two Blender roots are already in the game's moving prop frames.
 const gun = new T.Group();
 const pinch = new T.Group();
-export const cigarettePose = new T.Quaternion().setFromUnitVectors(
-  new T.Vector3(0, 0, 1),
-  new T.Vector3(128, -132, 0).normalize(),
-);
+const triggerTargets: { weights: number[]; index: number }[] = [];
+
+// The finger and its nail are separate meshes with matching Blender shapes.
+export function pullTrigger(amount: number) {
+  for (const { weights, index } of triggerTargets) weights[index] = amount;
+}
+
+// Resting orientation of the scanned wrist, with local +Z along the filter.
+export const cigarettePose = new T.Quaternion(
+  0.199389,
+  0.8554122,
+  -0.4256853,
+  0.2174995,
+).normalize();
 
 export async function loadClassicHands() {
   const { scene } = await new GLTFLoader().loadAsync(
@@ -34,6 +44,9 @@ export async function loadClassicHands() {
   };
   scene.traverse((mesh) => {
     if (!(mesh instanceof T.Mesh)) return;
+    const index = mesh.morphTargetDictionary?.Trigger;
+    if (index !== undefined && mesh.morphTargetInfluences)
+      triggerTargets.push({ weights: mesh.morphTargetInfluences, index });
     if (mesh.name.startsWith("Hand")) mesh.material = skin;
     else if (mesh.name.startsWith("Nails")) mesh.material = nails;
     else mesh.material = cloth;

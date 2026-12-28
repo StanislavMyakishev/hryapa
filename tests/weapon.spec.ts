@@ -131,6 +131,27 @@ test("both editions share one revolver and Winter can swap in all five extra wea
   expect(arm.getObjectsByProperty("name", "Skin")).toHaveLength(1);
 });
 
+test("the trigger and index finger pull and release together on successive shots", () => {
+  for (const edition of ["classic", "winter"] as const) {
+    const { g, draw, mesh } = rig(edition);
+    const trigger = mesh("Trigger");
+    const finger = mesh("Skin").morphTargetInfluences!;
+    const bone = mesh("Skeleton").morphTargetInfluences!;
+    expect(trigger.rotation.x).toBeCloseTo(0);
+    g.input.fire = true;
+    const pulls = new Set<number>();
+    for (let tick = 0; tick < 37; tick++) {
+      g.step(frame);
+      draw(g.t);
+      expect(bone[0]).toBeCloseTo(finger[0]);
+      expect(trigger.rotation.x).toBeCloseTo(-0.49 * finger[0]);
+      if (finger[0] === 1) pulls.add(g.shotsFired);
+    }
+    expect([...pulls]).toEqual([1, 2]);
+    expect(finger[0]).toBe(0);
+  }
+});
+
 // Read the actual drawn triangles in cylinder space. Matching counts alone
 // would miss a glowing cap left over a different, empty chamber.
 function occupied(mesh: T.Mesh) {

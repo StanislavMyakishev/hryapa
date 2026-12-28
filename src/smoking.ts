@@ -165,6 +165,13 @@ export function smokingHand(camera: T.Camera) {
   const mouth = new T.Quaternion().setFromEuler(
     new T.Euler(0.27, 0.64, 0, "YXZ"),
   );
+  // Align the filter to the lips without spinning the wrist around it.
+  const classicMouth = new T.Quaternion()
+    .setFromUnitVectors(
+      new T.Vector3(0, 0, 1).applyQuaternion(cigarettePose),
+      new T.Vector3(0, 0, 1).applyQuaternion(mouth),
+    )
+    .multiply(cigarettePose);
   const rest = new T.Quaternion();
 
   return (g: Game, reduced: boolean) => {
@@ -202,7 +209,7 @@ export function smokingHand(camera: T.Camera) {
 
     // Scale the filter and fingers together so the pinch stays closed throughout the draw.
     const classic = !g.night && g.p.hp >= 80 && painted.children.length > 0;
-    const gripScale = mix(0.88, 0.7, raised);
+    const gripScale = mix(1, 0.7, raised);
     roll.scale.setScalar(classic ? gripScale * 0.9 : 1);
     // From below the camera to the corner of the mouth. The hand goes away
     // with the lighter and meets the same filter again before drawing back.
@@ -212,24 +219,22 @@ export function smokingHand(camera: T.Camera) {
       .add(lips);
     if (start) contact.y -= 0.24 * (1 - ease(age, 0, 0.33));
     roll.position.set(
-      (classic ? -0.404 : -0.318) - 0.044 * wind + 0.041 * flick,
-      (classic ? -0.246 : -0.184) + sway - 0.06 * wind + 0.085 * flick,
-      (classic ? -0.625 : -0.566) - 0.105 * flick,
+      (classic ? -0.31 : -0.318) - 0.044 * wind + 0.041 * flick,
+      (classic ? -0.23 : -0.184) + sway - 0.06 * wind + 0.085 * flick,
+      (classic ? -0.619 : -0.566) - 0.105 * flick,
     );
     roll.position.lerp(contact, raised);
     roll.position.y += 0.028 * Math.sin(Math.PI * raised);
     if (classic) {
       rest
-        .setFromEuler(
-          relaxed.set(-0.83, 0.48, -0.105 + sway * 2 - 0.25 * flick, "ZYX"),
-        )
+        .setFromEuler(relaxed.set(0, 0, sway * 2 - 0.25 * flick, "ZYX"))
         .multiply(cigarettePose);
     } else {
       rest.setFromEuler(
         relaxed.set(0.57 + sway * 2, -0.23 - 0.24 * flick, 0, "YXZ"),
       );
     }
-    roll.quaternion.copy(rest).slerp(mouth, raised);
+    roll.quaternion.copy(rest).slerp(classic ? classicMouth : mouth, raised);
     wrist.visible = reach > 0 && withdraw < 1;
     wrist.position.copy(roll.position);
     wrist.position.x -= 0.21 * (1 - reach) + 0.12 * withdraw;
@@ -246,7 +251,6 @@ export function smokingHand(camera: T.Camera) {
       wrist.visible = false;
       painted.position.copy(wrist.position);
       painted.quaternion.copy(roll.quaternion);
-      painted.rotateZ(0.19 * (1 - raised));
       painted.scale.setScalar(gripScale);
     } else fingers(g.p.hp, Math.max(1 - reach, flick));
     roll.visible = true;

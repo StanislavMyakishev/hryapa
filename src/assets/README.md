@@ -69,11 +69,13 @@ The [photograph](textures/piglets.png) on the workbench, the pickup and the keep
 
 ## First-person hands and weapons
 
-At 80 HP and above, Classic uses [vertex-painted hands](models/classic-hands.glb) with plaid sleeves for the revolver and cigarette. The meshes were modeled in Blender from the plaid-shirt concept using the props in Equipment.blend as guides. Preserve the Wrist.L and Wrist.R pivots, object names and vertex colors when exporting. The [loader](../classic-hands.ts) attaches each wrist to its animated prop.
+At 80 HP and above, Classic uses [vertex-painted hands](models/classic-hands.glb) with plaid sleeves for the revolver and cigarette. Both hands use Dan Ulrich’s “Hand - Realistic” from Blender Studio’s [Human Base Meshes 1.4.1](https://download.blender.org/demo/asset-bundles/human-base-meshes/) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). The mesh was mirrored for the left hand, posed separately for each prop and painted in Blender. The plaid sleeves were modeled for Classic.
+
+Preserve the Wrist.L and Wrist.R pivots, object names and vertex colors when exporting. Keep the matching `Trigger` shape keys on Hand.R and Nails.R so the index finger and nail move together. The [loader](../classic-hands.ts) attaches each wrist to its animated prop. Wrist.L sits at the paper and filter seam with +Z pointing toward the mouthpiece in game coordinates.
 
 Below 80 HP, Classic uses the same [finger and bone geometry](../grip.ts), [skin textures](../hand-texture.ts) and [stitched leather cuff](../cuff.ts) as Winter. The [lighter](../lighter.ts) and bottle use this geometry at every health level. Below 20 HP only the bones and sleeve remain.
 
-Classic and Winter share a [revolver](../revolver.ts) with blued steel, brass and checkered walnut. A small procedural texture and vertex colors give it a worn finish. The brass cartridge heads and their powered inlays follow the same firing order as the cylinder rotates. Winter also has [five extra weapons](../holiday.ts).
+Classic and Winter share a [revolver](../revolver.ts) with a curved walnut grip, a blued steel backstrap and brass trim. A small procedural texture and vertex colors give it a worn finish. The trigger and index finger follow the same shot timer. The brass cartridge heads and their powered inlays follow the same firing order as the cylinder rotates. Winter also has [five extra weapons](../holiday.ts).
 
 ## Optional asset rebuilds
 
