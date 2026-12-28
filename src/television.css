@@ -47,14 +47,26 @@
   background: transparent;
 }
 :is(#factory, #cream-counter, #factory-choice) {
-  width: min(87vw, 148dvh);
+  width: min(81vw, 135dvh);
   max-width: none;
   max-height: none;
   aspect-ratio: 16/9;
   padding: 0;
   border: 0;
   overflow: hidden;
-  border-radius: 4% / 7%;
+  border-radius: 5% / 9%;
+  clip-path: shape(
+    from 5% 1.6%,
+    curve to 95% 1.6% with 50% -1.6%,
+    curve to 99% 9% with 99% 2%,
+    curve to 99% 91% with 101% 50%,
+    curve to 95% 98.4% with 99% 98%,
+    curve to 5% 98.4% with 50% 101.6%,
+    curve to 1% 91% with 1% 98%,
+    curve to 1% 9% with -1% 50%,
+    curve to 5% 1.6% with 1% 2%,
+    close
+  );
   box-shadow:
     0 0 2vh #82ccff44,
     0 0 9vh #639aff30;
@@ -65,13 +77,15 @@
   inset: 0;
   pointer-events: none;
   background:
+    radial-gradient(ellipse 32% 10% at 29% 1%, #d7edff30, transparent),
+    radial-gradient(ellipse 5% 35% at 99% 54%, #ffcd9329, transparent),
     repeating-linear-gradient(#10072700 0 2px, #0b001c22 2px 3px),
     radial-gradient(ellipse at center, transparent 58%, #07082045 100%);
   box-shadow: inset 0 0 1.4vh #060412b0;
   border-radius: inherit;
 }
 #factory-choice {
-  width: min(70vw, 106dvh);
+  width: min(63vw, 95dvh);
   container-type: inline-size;
   background: #080d22;
   color: #fff4db;
@@ -190,10 +204,10 @@
 }
 @media (max-height: 500px) {
   #factory-choice {
-    width: min(77vw, 108dvh);
+    width: min(69vw, 99dvh);
   }
   :is(#factory, #cream-counter) {
-    width: min(92vw, 159dvh);
+    width: min(86vw, 145dvh);
   }
   #tv-skip,
   #tv-exit {
@@ -354,4 +368,27 @@ body:not(.tv-zoom) #tv-room {
 }
 #cassette {
   opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(#factory, #cream-counter, #factory-choice)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 3;
+    background: linear-gradient(
+        transparent 46%,
+        #daeaff09 49.8%,
+        #fff1 50%,
+        transparent 50.3%
+      )
+      0 0 / 100% 220%;
+    animation: crt-drift 11s linear infinite;
+  }
+}
+@keyframes crt-drift {
+  to {
+    background-position: 0 100%;
+  }
 }

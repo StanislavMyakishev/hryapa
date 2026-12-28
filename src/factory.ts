@@ -616,7 +616,6 @@ export function setupFactory(
     start();
   });
   pause.onclick = toggle;
-  dialog.querySelectorAll("button")[1].onclick = () => dialog.close();
   dialog.onclose = () => {
     effect.stop();
     music.pause();

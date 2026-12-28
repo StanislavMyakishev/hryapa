@@ -33,6 +33,16 @@ try {
     };
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.loop && this.buffer?.duration === 24) {
+        window.tapeEarly =
+          document.body.classList.contains("tv-zoom") ||
+          document
+            .querySelector("#factory-choice")
+            .classList.contains("tracking");
+        this.addEventListener("ended", () => {
+          window.tapeStopped = true;
+        });
+      }
       if (this.buffer?.duration === 7 && args[2] === 0.95)
         window.counterCues.push(args[1]);
       if (this.loop && this.loopStart === 0.25) {
@@ -52,16 +62,23 @@ try {
     await page.locator("#factory-question").innerText(),
     /ELTON JOHN/,
   );
+  assert.equal(await page.evaluate(() => window.tapeEarly), false);
   await page.tap("#choose-counter");
   assert.match(
     await page.locator("#factory-question").innerText(),
     /NOTHING TO OFFER/,
   );
   await page.tap("#tv-exit");
+  await page.waitForSelector("body.tv-zoom #cassette:not([hidden])", {
+    state: "attached",
+    timeout: 3000,
+  });
   await page.waitForSelector("#tv-room", { state: "hidden" });
   await page.waitForFunction(
     () =>
-      window.tvAudio.size === 2 && [...window.tvAudio].every((a) => a.paused),
+      window.tapeStopped &&
+      window.tvAudio.size === 1 &&
+      [...window.tvAudio].every((a) => a.paused),
   );
   await page.tap("#level5");
   await page.tap("#tv-skip");
@@ -145,6 +162,7 @@ try {
   await seek(17.42);
   assert.match(await page.evaluate(() => window.score), /^4 .*x0$/);
   await page.locator("#factory button").last().click();
+  await page.waitForSelector("#tv-room", { state: "hidden" });
   assert(await page.locator("#classic").isVisible());
   await page.tap("#level5");
   await page.tap("#tv-skip");
@@ -178,6 +196,7 @@ try {
   );
   assert(await page.evaluate(() => !window.counterMusic.paused));
   await page.tap("#cream-counter button:last-child");
+  await page.waitForSelector("#tv-room", { state: "hidden" });
   await page.waitForFunction(() => window.counterMusic.paused);
   assert(await page.locator("#level5").isVisible());
   assert.deepEqual(errors, []);

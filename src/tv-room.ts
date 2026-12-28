@@ -191,6 +191,19 @@ export function paintRoom(room: HTMLElement, screen: HTMLElement) {
     fade(y, sh, "#090916", "#58657b"),
   );
   panel(x - 4, y - 4, sw + 8, sh + 8, rim, "#060b18");
+  // Raised trim, recessed side vents and screw heads.
+  for (const edge of [l + rim * 0.26, r - rim * 0.26]) {
+    for (let i = -8; i <= 8; i++) {
+      rect(edge - 3, h / 2 + i * 4 + 1, 6, 2, "#686779");
+      rect(edge - 3, h / 2 + i * 4, 6, 2, "#080916");
+    }
+    for (const sy of [top + 9, b - 10]) {
+      panel(edge - 2, sy - 2, 5, 5, 2, "#10101b");
+      rect(edge - 1, sy, 3, 1, "#818292");
+    }
+  }
+  rect(x + 12, y - 7, sw - 24, 1, "#72819b");
+  rect(x + 12, y + sh + 5, sw - 24, 1, "#9eb1cd");
   const cy = y + sh + rim * 0.98;
   for (const start of [x, x + sw * 0.74]) {
     for (let i = 0; i < sw * 0.24; i += 3)
@@ -205,6 +218,7 @@ export function paintRoom(room: HTMLElement, screen: HTMLElement) {
   rect(w / 2 + 57, cy - 2, 5, 3, "#ff5233");
   glow(w / 2 + 60, cy, 9, "#ff45279c");
   for (let i = 0; i < 4; i++) rect(w / 2 + 68 + i * 8, cy - 3, 6, 6, "#555264");
+  for (let i = 0; i < 4; i++) rect(w / 2 + 68 + i * 8, cy - 3, 6, 1, "#aaaabb");
   if (screen.id === "factory-choice") {
     const deck = b + 3;
     panel(w / 2 - 149, deck, 298, 35, 3, "#060711");

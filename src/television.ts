@@ -135,9 +135,36 @@ export function setupTelevision(
   const clock = document.getElementById("tape-time")!;
   const voice = new Audio();
   voice.dataset.tape = "voice";
-  const bed = new Audio();
-  bed.dataset.tape = "music";
-  bed.loop = true;
+  let context: AudioContext | undefined;
+  let loop: Promise<AudioBuffer> | undefined;
+  let bed: AudioBufferSourceNode | undefined;
+  let gain: GainNode | undefined;
+  let ready = false;
+  function stopMusic() {
+    ready = false;
+    bed?.stop();
+    bed = undefined;
+    gain = undefined;
+  }
+  function prepareMusic() {
+    if (!window.AudioContext) return;
+    const ctx = (context ??= new AudioContext());
+    void ctx.resume();
+    const source = (bed = ctx.createBufferSource());
+    source.loop = true;
+    gain = ctx.createGain();
+    source.connect(gain).connect(ctx.destination);
+    loop ??= fetch(new URL("./assets/audio/night-tape.wav", import.meta.url))
+      .then((response) => response.arrayBuffer())
+      .then((data) => ctx.decodeAudioData(data));
+    void loop
+      .then((buffer) => {
+        if (bed === source) source.buffer = buffer;
+      })
+      .catch(() => {
+        loop = undefined;
+      });
+  }
   const cassette = document.getElementById("cassette")!;
   const level = document.getElementById("level5")!;
   const shell = cassette.querySelector(".tape-shell")!;
@@ -153,7 +180,13 @@ export function setupTelevision(
     painted = -1,
     silent = false;
   let pullback: Animation[] = [];
+  let returning = false;
   function finishZoom() {
+    if (returning) {
+      returning = false;
+      dialog.close();
+      room.hidden = true;
+    }
     cassette.hidden = true;
     document.body.classList.remove("tv-zoom");
     for (const animation of pullback) animation.cancel();
@@ -165,6 +198,7 @@ export function setupTelevision(
       sy = dialog.offsetHeight / room.clientHeight;
     const timing: KeyframeAnimationOptions = {
       duration: 1050,
+      endDelay: returning ? 1650 : 0,
       easing: "cubic-bezier(.44,0,.2,1)",
       fill: "both",
     };
@@ -254,7 +288,15 @@ export function setupTelevision(
         tapeTiming,
       ),
     );
-    tape.onfinish = finishZoom;
+    if (returning) {
+      // Run both timelines backwards from the instant the tape seats.
+      for (const animation of pullback) {
+        animation.currentTime = 2700;
+        animation.playbackRate = -1.65;
+        animation.play();
+      }
+      bezel.onfinish = finishZoom;
+    } else tape.onfinish = finishZoom;
   }
   function fit() {
     const active = screens.find((s) => s.hasAttribute("open"));
@@ -268,13 +310,41 @@ export function setupTelevision(
     screen.addEventListener("close", () => {
       if (screen === dialog && !dialog.open) {
         finishZoom();
-        bed.pause();
+        stopMusic();
         voice.pause();
         stop?.();
         stop = undefined;
       }
       fit();
     });
+  }
+  function eject() {
+    if (returning) return;
+    finishZoom();
+    voice.pause();
+    stopMusic();
+    stop?.();
+    stop = undefined;
+    for (const screen of screens.slice(1)) {
+      if (screen instanceof HTMLDialogElement && screen.open) screen.close();
+    }
+    if (reduced.matches) {
+      dialog.close();
+      return;
+    }
+    returning = true;
+    intro.hidden = form.hidden = true;
+    if (!dialog.open) dialog.showModal();
+    fit();
+    zoom();
+  }
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    eject();
+  };
+  for (const screen of screens.slice(1)) {
+    screen.querySelector<HTMLButtonElement>("button:last-child")!.onclick =
+      eject;
   }
   function show(next: "elton" | "hero" | "end") {
     finishZoom();
@@ -301,7 +371,7 @@ export function setupTelevision(
   function answer(value: boolean) {
     if (step === "elton") return show(value ? "hero" : "end");
     if (step !== "hero") return;
-    bed.pause();
+    stopMusic();
     dialog.close();
     play(value);
     fit();
@@ -323,14 +393,7 @@ export function setupTelevision(
     zoom();
     silent = muted();
     if (!silent) {
-      if (!bed.src)
-        bed.src = new URL(
-          "./assets/audio/night-tape.wav",
-          import.meta.url,
-        ).href;
-      bed.volume = 0.73;
-      bed.currentTime = 0;
-      void bed.play().catch(() => {});
+      prepareMusic();
       stop = loadTape();
       if (!voice.src) voice.src = greeting;
       voice.currentTime = 0;
@@ -340,18 +403,25 @@ export function setupTelevision(
     }
   };
   return (dt: number) => {
-    if (!dialog.open) return false;
+    if (!dialog.open || returning) return false;
     elapsed += dt;
     const frame = Math.floor(elapsed * 18);
     if (frame === painted) return true;
     painted = frame;
     const time = (silent ? elapsed : voice.currentTime) - 2.7;
     const volume = step === "intro" && time > -0.12 ? 0.22 : 0.73;
-    if (!bed.paused) bed.volume += (volume - bed.volume) * 0.18;
+
     const tracking = step === "intro" && !reduced.matches && elapsed < 3.17;
     dialog.classList.toggle("tracking", tracking);
     if (!reduced.matches || frame < 3)
       artwork?.(reduced.matches ? 0 : elapsed, tracking);
+    if (bed?.buffer && gain && !tracking && !pullback.length && !ready) {
+      ready = true;
+      gain.gain.value = 0;
+      bed.start();
+    }
+    if (ready && gain && context)
+      gain.gain.setTargetAtTime(volume, context.currentTime, 0.23);
     const seconds = Math.max(0, Math.floor(elapsed - 2.7));
     const counter =
       "SP  00:" +
