@@ -57,6 +57,19 @@ no API keys or separate copy of Hryapa-2.
   [the asset guide](src/assets/README.md). Check hosted and offline loading.
   Keep local generation files, temporary captures and credentials out of Git.
 
+## Game version
+
+- Bump the game version once per player-facing update. Keep the same number for
+  follow-up edits in that PR. Skip documentation-only and tooling-only changes.
+- Check the latest main version and release tags before merging. Use
+  `npm version patch --no-git-tag-version` for routine fixes, polish and small
+  additions. Reserve minor bumps for substantial features such as a new mode
+  and major bumps for a new generation of the game.
+- Commit both package files. The bottom-right main menu label reads the version
+  from package.json. Verify it shows `vX.Y.Z` in the built game.
+- When publishing a release, tag the released main commit as `vX.Y.Z` matching
+  that label and use the same tag for the GitHub release.
+
 ## Verification
 
 Use the smallest relevant check while iterating. For a change spanning

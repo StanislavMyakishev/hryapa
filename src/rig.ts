@@ -3,9 +3,30 @@ import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { clamp, jumpMotion } from "./sim";
-const source = new GLTFLoader().loadAsync(
-  new URL("./assets/models/hog.glb", import.meta.url).href,
-);
+const source = new GLTFLoader()
+  .loadAsync(new URL("./assets/models/hog.glb", import.meta.url).href)
+  .then((asset) => {
+    // Mask only the projecting sliver of the underlying hog mesh. Keep
+    // the separate ear meshes and all vertex positions and normals intact.
+    const body = asset.scene.getObjectByName("hog") as T.SkinnedMesh;
+    const position = body.geometry.getAttribute("position");
+    const index = body.geometry.getIndex()!;
+    for (let i = 0; i < index.count; i += 3) {
+      for (let j = i; j < i + 3; j++) {
+        const v = index.getX(j);
+        if (
+          position.getX(v) < -0.5 &&
+          position.getY(v) > 4.8 &&
+          position.getZ(v) > 2.45
+        ) {
+          index.setX(i + 1, index.getX(i));
+          index.setX(i + 2, index.getX(i));
+          break;
+        }
+      }
+    }
+    return asset;
+  });
 export function mount(pivot: T.Group, id: number) {
   const group = new T.Group();
   pivot.add(group);

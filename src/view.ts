@@ -1,3 +1,4 @@
+import { teamRunoff } from "./team-runoff";
 import type { Edition } from "./edition";
 import { makeHogCabinet } from "./cabinet";
 import { contacts, rollPose } from "./roll";
@@ -238,6 +239,7 @@ function line(a: T.Vector3, b: T.Vector3, c: number, r: number, opacity = 1) {
   );
 }
 const actors = [0, 1, 2].map((i) => pig(scene, i));
+export const runoff = teamRunoff(actors);
 export function classicCustomers() {
   return counterPortraits(actors);
 }
@@ -654,6 +656,35 @@ function chargedTrace(
     );
   }
 }
+export function teamHit(clientX: number, clientY: number, fallback: number) {
+  const box = canvas.getBoundingClientRect();
+  const x = (clientX - box.left) / box.width;
+  const y = (clientY - box.top) / box.height;
+  const ray = new T.Raycaster();
+  ray.setFromCamera(new T.Vector2(x * 2 - 1, 1 - y * 2), cam);
+  const hit = runoff.pick(ray.ray);
+  if (hit) return hit;
+
+  // Hair, ears and the gap between the legs are outside the collision mesh.
+  const { root, head } = actors[fallback];
+  const front = head.getWorldPosition(new T.Vector3()).project(cam);
+  const back = root.localToWorld(new T.Vector3(0, 3.12, -2.65)).project(cam);
+  const distance = (v: T.Vector3) =>
+    Math.hypot(
+      (x - (v.x + 1) / 2) * box.width,
+      (y - (1 - v.y) / 2) * box.height,
+    );
+  return { i: fallback, rear: distance(back) < distance(front) };
+}
+
+export function menuPose(i: number, t: number, turn = 0) {
+  return {
+    x: (i - 1) * 7.67,
+    z: i === 1 ? 1 : -1,
+    face: (1 - i) * 0.81 + Math.sin(t * 0.38 + i) * 0.12 + turn,
+  };
+}
+
 // Keep the optional Classic day/night timeline for future cutscenes.
 // Pass 0..1 for morning through moonrise. Omit to use gameplay weather.
 export function draw(
@@ -662,6 +693,7 @@ export function draw(
   dt: number,
   reaction?: Reaction,
   cutsceneDay?: number,
+  team?: { turns: readonly number[]; shakeStarted: number },
 ) {
   if (!menu && !snowy && reaction?.active && reactionView) {
     updateViewport(dt, false);
@@ -827,16 +859,13 @@ export function draw(
   for (const b of g.bs) {
     const { root, head, mesh, rig, pivot, rear, wound } = actors[b.i],
       i = b.i;
-    const x = menu ? (i - 1) * 7.67 : b.x,
-      z = menu ? (i === 1 ? 1 : -1) : b.z;
+    const { x, z, face } = menu ? menuPose(i, t, team?.turns[i]) : b;
     const act = b.act,
       h = b.time,
       alive = !b.dead,
       finish = act === "Finish";
     root.position.set(x, b.lift, z);
-    root.rotation.y = menu
-      ? (1 - i) * 0.81 + Math.sin(t * 0.38 + i) * 0.12
-      : b.face;
+    root.rotation.y = face;
     root.scale.setScalar(alive ? 1 : 1 + Math.min(0.1, b.dead * 0.86));
     root.visible = b.dead < 0.115;
     if (!root.visible && !exploded.has(i)) {
@@ -896,6 +925,16 @@ export function draw(
       : act === "Idle"
         ? 0.022 * Math.cos(b.stride * 2.7)
         : 0;
+    head.rotation.y = 0;
+    if (team && i === 2) {
+      const phase = (g.t - team.shakeStarted) / 0.9;
+      if (phase >= 0 && phase < 1) {
+        const envelope = Math.sin(Math.PI * phase);
+        head.rotation.y = reduced.matches
+          ? 0.16 * envelope
+          : 0.54 * envelope * Math.sin(4 * Math.PI * phase);
+      }
+    }
     head.rotation.z = menu ? 0.052 * Math.sin(t * 1.8 + i) : motion.lag;
     if (!menu) head.rotation.x -= Math.max(0, b.flash) * 1.12;
     if (feeding) restingFace(actors[i], i, feeding, reduced.matches);
@@ -1124,7 +1163,12 @@ export function draw(
     bleed(g, dt);
     uploadInstances(holes);
   }
-  drawLiquid(g, scale < 0.9 || render.domElement.height < 340);
+  drawLiquid(
+    g,
+    scale < 0.9 || render.domElement.height < 340,
+    !menu,
+    team ? runoff.draw : undefined,
+  );
   meat.draw(dt);
   if (g.afterFight) debris.length = 0;
   drops.count = 0;

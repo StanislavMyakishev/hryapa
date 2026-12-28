@@ -140,7 +140,7 @@ function playWinter(g: Game) {
   }
 }
 
-export function playAudio(edition: Edition, game: Game, fresh: boolean) {
+export function resumeEffects() {
   if (!window.AudioContext) return;
   if (!ctx) {
     const c = (ctx = new AudioContext());
@@ -173,6 +173,12 @@ export function playAudio(edition: Edition, game: Game, fresh: boolean) {
       .then((b) => (hog = b))
       .catch(() => console.warn("Animal sample unavailable"));
   }
+  void ctx.resume();
+}
+
+export function playAudio(edition: Edition, game: Game, fresh: boolean) {
+  resumeEffects();
+  if (!ctx) return;
   if (fresh) stopEffects();
   if (edition === "classic") {
     festive = undefined;
@@ -187,7 +193,6 @@ export function playAudio(edition: Edition, game: Game, fresh: boolean) {
       new URL("./assets/audio/violent-night.mp3", import.meta.url),
     );
   }
-  void ctx.resume();
   if (game.afterFight) return;
   if (game.feeding && game.feeding.stage !== "wake") {
     feeding ??= feedingAudio(ctx, effects, game);

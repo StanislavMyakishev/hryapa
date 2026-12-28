@@ -23,7 +23,7 @@ export function outlet(b: Boss) {
   };
 }
 type Point = Pt & { y: number };
-type Packet = Point & {
+export type Packet = Point & {
   rear: boolean;
   vx: number;
   vy: number;
@@ -71,7 +71,7 @@ export class Spray {
   private nextSound = 0;
   private serial = 0;
   // Three distinct heaves. Aim is sampled once at release, never in flight.
-  emit(b: Boss, previous: number, now: number) {
+  emit(b: Boss, previous: number, now: number, teamAngle?: number) {
     const rear = b.act === "Rear blast",
       hz = rear ? 60 : 30;
     const index = Math.floor(b.time * hz + 1e-6);
@@ -85,21 +85,27 @@ export class Spray {
     // A waning jet sputters before the last heavy drops leave the outlet.
     if (rear && pulse < 0.29 && index % 5 !== 0 && index % 5 !== 1) return;
     const k = index + 17 * b.i;
-    const angle =
-      b.angle +
+    const spread =
       (rear ? 0.022 + 0.095 * (1 - pulse) : 0.046) *
         Math.sin(k * (rear ? 0.34 : 0.73)) +
       0.009 * Math.sin(k * 3.1);
+    const angle =
+      teamAngle === undefined ? b.angle + spread : teamAngle + spread * 0.4;
     const target = clamp(
       Math.hypot(b.aim.x - origin.x, b.aim.z - origin.z),
       1,
       30,
     );
-    const speed = rear
-      ? 2.3 + 42 * pulse
-      : Math.min(22, 14 + target * 0.32) +
-        4 * pulse +
-        0.65 * Math.cos(k * 1.35);
+    const speed =
+      teamAngle !== undefined
+        ? rear
+          ? 26 + 5 * pulse
+          : 24 + 4 * pulse
+        : rear
+          ? 2.3 + 42 * pulse
+          : Math.min(22, 14 + target * 0.32) +
+            4 * pulse +
+            0.65 * Math.cos(k * 1.35);
     // Keep the rear nozzle's pitch fixed as pressure falls. Aiming again at
     // lower speed would lift the tail back up and artificially preserve range.
     const flight = target / (rear ? 44.3 : speed);
@@ -108,14 +114,18 @@ export class Spray {
       rear ? -23 : -15,
       7.6,
     );
-    const vy = Math.min(
-      (gravity * 16) / speed - (origin.y * speed) / 32,
-      rear
-        ? (launch * speed) / 44.3 -
-            3.4 * (1 - pulse) +
-            0.52 * Math.sin(k * 0.39)
-        : launch + 0.74 * Math.sin(k * 0.88),
-    );
+    // In the lineup, aim at face height instead of the player's waist.
+    const vy =
+      teamAngle !== undefined
+        ? 2.15 + 0.3 * Math.sin(k)
+        : Math.min(
+            (gravity * 16) / speed - (origin.y * speed) / 32,
+            rear
+              ? (launch * speed) / 44.3 -
+                  3.4 * (1 - pulse) +
+                  0.52 * Math.sin(k * 0.39)
+              : launch + 0.74 * Math.sin(k * 0.88),
+          );
     this.packets.push({
       ...origin,
       rear,
@@ -156,6 +166,13 @@ export class Spray {
     p: Point,
     hit: (rear: boolean) => void,
     splash: (x: number, z: number) => void,
+    catchDrop?: (
+      q: Packet,
+      dx: number,
+      dy: number,
+      dz: number,
+      now: number,
+    ) => boolean,
   ) {
     while (this.contacts.length && now - this.contacts[0].time > 1.3)
       this.contacts.shift();
@@ -164,6 +181,10 @@ export class Spray {
         dx = q.vx * dt,
         dz = q.vz * dt,
         dy = (q.vy - gravity * dt * 0.5) * dt;
+      if (catchDrop?.(q, dx, dy, dz, now)) {
+        this.packets.splice(i, 1);
+        continue;
+      }
       const length = Math.hypot(dx, dz);
       // Peak height stays below the lowest eave even on the longest shot.
       const building =

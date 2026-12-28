@@ -1,3 +1,4 @@
+import type { teamRunoff } from "./team-runoff";
 import { pixelDrop } from "./pixels";
 import { uploadInstances } from "./shapes";
 import * as T from "three";
@@ -46,7 +47,12 @@ export function liquid(
     mesh.setMatrixAt(mesh.count, pose.matrix);
     mesh.setColorAt(mesh.count++, color.setHex(c));
   }
-  return (g: Game, low: boolean) => {
+  return (
+    g: Game,
+    low: boolean,
+    paintGround = true,
+    runoff?: ReturnType<typeof teamRunoff>["draw"],
+  ) => {
     mesh.count = 0;
     for (const b of g.bs) {
       if (b.dead || !spraying(b)) continue;
@@ -151,7 +157,7 @@ export function liquid(
       if (q.kind === "player") continue;
       const wall = q.kind === "barn",
         base = q.angle + (wall ? Math.PI : 0);
-      if (!painted.has(q) && !wall) {
+      if (paintGround && !painted.has(q) && !wall) {
         stain(q.x, q.z, q.rear ? "#522606df" : "#807306cd", 6 + q.r * 16);
         painted.add(q);
       }
@@ -200,6 +206,7 @@ export function liquid(
         );
       }
     }
+    runoff?.(g.t, drop);
     uploadInstances(mesh);
   };
 }

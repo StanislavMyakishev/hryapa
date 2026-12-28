@@ -1,5 +1,7 @@
+import { version } from "../package.json";
 import { setupFactory } from "./factory";
 import "./style.css";
+import { outlet } from "./spray";
 import { Reaction } from "./reaction";
 import { guns } from "./night";
 import { splodge } from "./pixels";
@@ -7,6 +9,7 @@ import { drawSmoke } from "./smoke";
 import {
   endAudio,
   playSnort,
+  resumeEffects,
   pauseAudio,
   playAudio,
   printGrunt,
@@ -22,7 +25,7 @@ import { setupFullscreen } from "./fullscreen";
 import { setupFPS } from "./fps";
 import type { Edition } from "./edition";
 import { slotRules } from "./slots";
-import { Game, clamp, controls, range } from "./sim";
+import { Game, names, clamp, controls, range } from "./sim";
 import {
   classicCustomers,
   ready,
@@ -30,6 +33,9 @@ import {
   burst,
   render,
   mark,
+  menuPose,
+  teamHit,
+  runoff,
   setEdition,
   graphics,
 } from "./view";
@@ -435,7 +441,133 @@ function look(dx: number, dy: number, k: number) {
   g.p.yaw += dx * k;
   g.p.pitch = clamp(g.p.pitch - dy * k, -1.34, 1.34);
 }
+$("game-version").textContent = "v" + version;
+const team = $("team") as HTMLDialogElement;
+let summer = new Game("classic");
+const turns = names.map(() => 0);
+const teamPose = { turns, shakeStarted: -Infinity };
+$("team-open").onclick = () => {
+  summer = new Game("classic");
+  turns.fill(0);
+  teamPose.shakeStarted = -Infinity;
+  runoff.clear();
+  team.showModal();
+  setEdition("classic");
+};
+team.onclose = () => {
+  stopEffects();
+  setEdition(edition);
+};
+
+// Nudge a near miss toward the nearest cheek without steering a forward shot.
+function teamAim(b: (typeof summer.bs)[number]) {
+  const origin = outlet(b);
+  let angle = b.angle,
+    nearest = Infinity;
+  for (const other of summer.bs) {
+    if (other === b) continue;
+    const dx = other.x + 2.25 * Math.sin(other.face) - origin.x;
+    const dz = other.z + 2.25 * Math.cos(other.face) - origin.z;
+    const delta = Math.atan2(dx, dz) - b.angle;
+    const offset = Math.atan2(Math.sin(delta), Math.cos(delta));
+    const distance = Math.hypot(dx, dz);
+    if (Math.abs(offset) < 0.85 && distance < nearest) {
+      nearest = distance;
+      angle = b.angle + clamp(offset, -0.38, 0.38);
+    }
+  }
+  return angle;
+}
+
+function updateTeam(dt: number) {
+  summer.t = g.t;
+  for (const b of summer.bs) {
+    Object.assign(b, menuPose(b.i, summer.t, turns[b.i]));
+    b.angle = b.face + (b.act === "Rear blast" ? Math.PI : 0);
+  }
+  if (summer.bs.some((b) => b.act !== "Idle") || summer.spray.packets.length)
+    runoff.prepare(summer.bs);
+  // Keep the Classic spray cadence even when rendering below 30 fps.
+  const steps = Math.ceil(dt * 60);
+  for (let j = 0; j < steps; j++) {
+    const now = summer.t - dt + ((j + 1) * dt) / steps;
+    for (const b of summer.bs) {
+      if (b.act !== "Spray" && b.act !== "Rear blast") continue;
+      const previous = b.time;
+      b.time += dt / steps;
+      if (b.time > 1.05) b.act = "Idle";
+      else summer.spray.emit(b, previous, now, teamAim(b));
+    }
+    summer.spray.advance(
+      dt / steps,
+      now,
+      summer.p,
+      () => {},
+      () => {},
+      runoff.catchDrop,
+    );
+  }
+}
+names.forEach((name, i) => {
+  const member = document.createElement("button");
+  const role = document.createElement("span");
+  role.textContent = i === 2 ? "CPO" : "нейрослопяра";
+  if (i !== 2) role.lang = "ru";
+  member.append(name, role);
+  $("members").append(member);
+  let start = 0,
+    angle = 0,
+    startY = 0,
+    dragged = false;
+  member.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    member.setPointerCapture(e.pointerId);
+    dragged = false;
+    startY = e.clientY;
+    start = e.clientX;
+    angle = turns[i];
+  };
+  member.onpointermove = (e) => {
+    if (!member.hasPointerCapture(e.pointerId)) return;
+    if (Math.hypot(e.clientX - start, e.clientY - startY) > 6) dragged = true;
+    if (dragged)
+      turns[i] = angle + ((e.clientX - start) * Math.PI) / member.clientWidth;
+  };
+  member.onkeydown = (e) => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      turns[i] += e.key === "ArrowLeft" ? -0.3 : 0.3;
+    }
+  };
+  member.onclick = (e) => {
+    if (e.detail && dragged) return;
+    const selected = summer.bs[i];
+    let target = i;
+    let rear = Math.cos(selected.face) < 0;
+    if (
+      e.detail &&
+      e.clientY <
+        member.getBoundingClientRect().bottom - member.clientHeight * 0.2
+    ) {
+      runoff.prepare(summer.bs);
+      ({ i: target, rear } = teamHit(e.clientX, e.clientY, i));
+    }
+    if (names[target] === "Dilyara") {
+      teamPose.shakeStarted = summer.t;
+      return;
+    }
+    const b = summer.bs[target];
+    b.act = rear ? "Rear blast" : "Spray";
+    b.time = -0.001;
+    if (!mute) {
+      resumeEffects();
+      sound("release " + b.act, summer, b.x, target, b.z);
+    }
+  };
+});
+
 document.onkeydown = (e) => {
+  if (team.open) return;
   if (e.code === "KeyF" && !e.metaKey && !e.ctrlKey && !e.altKey) {
     e.preventDefault();
     if (!e.repeat) fps.toggle();
@@ -589,7 +721,10 @@ function frame(now: number) {
     if (g.phase === "complete") mode("complete");
   } else if (state === "menu" || state === "how") g.t += dt;
   else if (typing && !document.hidden && typing(dt)) typing = undefined;
-  if (state === "menu" || state === "play" || state === "how")
+  if (team.open) {
+    updateTeam(dt);
+    draw(summer, true, dt, undefined, undefined, teamPose);
+  } else if (state === "menu" || state === "play" || state === "how")
     draw(g, state !== "play", dt, state === "play" ? reaction : undefined);
   if (state === "menu" || state === "play")
     fps.frame(now, state === "play" ? graphics : undefined);

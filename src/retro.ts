@@ -60,7 +60,7 @@ export function breadth(y: number, id: number) {
 }
 // Use the very same vertices, normals and morph targets at both distances.
 // Wounds stay attached to their original triangle when the detail changes.
-function skullIndex(step: number) {
+export function skullIndex(step: number) {
   const tris = [];
   const row = 193 * step;
   for (let j = step; j <= 96; j += step)
