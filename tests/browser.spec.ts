@@ -57,8 +57,8 @@ for (const touch of [false, true])
       await expect(fullscreen).toBeVisible();
       const subtitle = page.locator(".violent");
       const piglets = page.locator(".classic-subtitle");
-      await expect(subtitle).toBeVisible();
-      await expect(piglets).toBeHidden();
+      await expect(subtitle).toBeHidden();
+      await expect(piglets).toBeVisible();
       if (!touch) {
         await page.locator("#classic").hover();
         await expect(subtitle).toBeHidden();
@@ -66,6 +66,8 @@ for (const touch of [false, true])
         await page.locator("#start").hover();
         await expect(subtitle).toBeVisible();
         await expect(piglets).toBeHidden();
+        await page.mouse.move(0, 0);
+        await expect(piglets).toBeVisible();
         await page.locator("#classic").focus();
         await expect(subtitle).toBeHidden();
         await page.keyboard.press("Tab");
@@ -121,15 +123,11 @@ for (const touch of [false, true])
         document.dispatchEvent(new Event("fullscreenerror")),
       );
       await expect(screenNote).toBeVisible();
-      await page.locator("#how").click();
-      await expect(screenNote).toHaveJSProperty("hidden", true, {
-        timeout: 1000,
-      });
-      await expect(page.locator("#info")).toContainText("Break the gold spots");
-      await expect(page.locator("#info")).toContainText("14 m");
-      await expect(page.locator("#info")).toContainText("VIOLENT NIGHT");
-      await expect(page.locator("#info")).toContainText(
-        touch ? "tap SPIN" : "press E",
+      await expect(page.locator("#how")).toHaveCount(0);
+      await page.locator("#start").click();
+      await expect(screenNote).toHaveJSProperty("hidden", true);
+      await expect(page.locator("#control-tip")).toContainText(
+        touch ? "Left pad" : "WASD",
       );
       const arsenal = page.locator("#arsenal");
       const expectFight = async (edition: "winter" | "classic") => {
@@ -220,7 +218,6 @@ for (const touch of [false, true])
         await waitForHand("hold", "2");
         await expect(page.locator("#ammo")).toHaveText("6 / 6");
       };
-      await page.locator("#ok").click();
       await expectFight("winter");
       await checkCigarette("winter");
       await expect(fullscreen).toBeHidden();
@@ -272,6 +269,12 @@ for (const touch of [false, true])
         await page.keyboard.press("Escape");
       }
       await expect(page.locator("h2")).toHaveText("PAUSED");
+      await expect(page.locator("#info")).toContainText("Break the gold spots");
+      await expect(page.locator("#info")).toContainText("14 m");
+      await expect(page.locator("#info")).toContainText("VIOLENT NIGHT");
+      await expect(page.locator("#info")).toContainText(
+        touch ? "tap SPIN" : "press E",
+      );
       await expect(fullscreen).toBeVisible();
       await (touch ? fpsButton.tap() : fpsButton.click());
       await expect(fpsButton).toHaveAttribute("aria-pressed", "true");

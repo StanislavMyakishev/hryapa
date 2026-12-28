@@ -1,6 +1,5 @@
 import { version } from "../package.json";
 import { setupFactory } from "./factory";
-import "./style.css";
 import { outlet } from "./spray";
 import { Reaction } from "./reaction";
 import { guns } from "./night";
@@ -41,10 +40,10 @@ import {
 } from "./view";
 const $ = (id: string) => document.getElementById(id)!;
 const touch = matchMedia("(pointer:coarse)").matches;
-type Screen = "menu" | "play" | "how" | "pause" | "lost" | "complete";
+type Screen = "menu" | "play" | "pause" | "lost" | "complete";
 let state: Screen = "menu";
 let typing: ReturnType<typeof printStats> | undefined;
-let edition: Edition = "winter";
+let edition: Edition = "classic";
 let reaction = new Reaction();
 let g = new Game(edition),
   mute = false,
@@ -206,7 +205,7 @@ function mode(s: Screen) {
     if (s === "pause") pauseAudio();
     // The barn reveal already stopped the battle music and cached the rematch.
     else if (s === "complete") stopEffects();
-    else endAudio(s === "menu" || s === "how");
+    else endAudio(s === "menu");
     smear.getAnimations().forEach((a) => a.cancel());
   }
   state = s;
@@ -231,7 +230,6 @@ function mode(s: Screen) {
   }
   $("panel").querySelector("h2")!.textContent = {
     pause: "PAUSED",
-    how: "HOW TO PLAY",
     lost: "YOU DIED",
     complete: "LEVEL 1 STATS",
   }[s];
@@ -271,15 +269,12 @@ function mode(s: Screen) {
       : score +
         `<p>${walk}</p><p>${action} near the ${edition === "winter" ? "sleigh" : "motorcycle"} to leave the farm.</p>`;
   } else info.innerHTML = s === "lost" ? score : help;
-  const editionTitle = edition === "winter" ? "WINTER EDITION" : "CLASSIC";
   $("ok").textContent =
     s === "pause"
       ? "RESUME"
-      : s === "how"
-        ? editionTitle
-        : s === "complete"
-          ? "PLAY AGAIN"
-          : "FIGHT AGAIN";
+      : s === "complete"
+        ? "PLAY AGAIN"
+        : "FIGHT AGAIN";
 }
 function play(fresh = state !== "pause") {
   if (fresh) {
@@ -407,7 +402,6 @@ $("next-level").onclick = async () => {
 $("ok").onclick = () => play();
 $("restart").onclick = () => play(true);
 $("back").onclick = () => mode("menu");
-$("how").onclick = () => mode("how");
 $("pause").onclick = pause;
 $("skip-trip").onpointerdown = (e) => {
   if (state !== "play" || e.button !== 0) return;
@@ -719,19 +713,19 @@ function frame(now: number) {
     if (!g.afterFight) drawSmoke(g);
     if (g.phase === "lost") mode("lost");
     if (g.phase === "complete") mode("complete");
-  } else if (state === "menu" || state === "how") g.t += dt;
+  } else if (state === "menu") g.t += dt;
   else if (typing && !document.hidden && typing(dt)) typing = undefined;
   if (team.open) {
     updateTeam(dt);
     draw(summer, true, dt, undefined, undefined, teamPose);
-  } else if (state === "menu" || state === "play" || state === "how")
+  } else if (state === "menu" || state === "play")
     draw(g, state !== "play", dt, state === "play" ? reaction : undefined);
   if (state === "menu" || state === "play")
     fps.frame(now, state === "play" ? graphics : undefined);
   requestAnimationFrame(frame);
 }
-document.body.style.visibility = "hidden";
-ready
+// Render the first menu with the same typeface as the rest of the game.
+Promise.all([ready, document.fonts.load('18px "Jersey 10"').catch(() => {})])
   .then(() => {
     document.body.style.visibility = "";
     requestAnimationFrame(frame);

@@ -219,6 +219,19 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
     $("skip-trip").hidden = !trip.inCar;
     return;
   }
+  const tip = g.feeding
+    ? g.feeding.stage === "fetch" && g.feeding.age < 6 && !g.canTakeApples
+      ? touch
+        ? "Left pad to walk · Drag right to look"
+        : "WASD to walk · Mouse to look"
+      : ""
+    : phase === "fight" && g.t < 6 && !g.shotsFired
+      ? touch
+        ? "Left pad to move · Drag FIRE to aim and shoot"
+        : "WASD to move · Mouse to aim · Hold left click to fire"
+      : "";
+  $("control-tip").hidden = !tip;
+  label("control-tip", tip);
   if (g.feeding) return feedingHud(g, touch);
   $("objective").hidden = true;
   if (g.afterFight) return barnHud(g, touch);
