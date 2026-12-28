@@ -12,6 +12,7 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
+    window.counterText = new Set();
     window.pours = [];
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function (...args) {
@@ -21,6 +22,7 @@ try {
     };
     const text = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function (value, ...args) {
+      if (this.canvas.closest("#cream-counter")) window.counterText.add(value);
       if (this.canvas.closest("#factory") && /^\d+ \/ /.test(value))
         window.score = value;
       return text.call(this, value, ...args);
@@ -39,6 +41,7 @@ try {
   });
   await page.goto(process.env.GAME_URL);
   await page.tap("#level5");
+  await page.tap("#choose-rhythm");
   const scene = page.locator("#factory canvas");
   assert(await scene.isVisible());
   await page.waitForTimeout(500);
@@ -63,6 +66,7 @@ try {
   await page.keyboard.press("Escape");
   await page.waitForSelector("#factory", { state: "hidden" });
   await page.click("#level5");
+  await page.click("#choose-rhythm");
   await page.evaluate(() => window.track.pause());
   async function seek(time) {
     await page.evaluate(async (t) => {
@@ -115,6 +119,29 @@ try {
   assert.match(await page.evaluate(() => window.score), /^4 .*x0$/);
   await page.locator("#factory button").last().click();
   assert(await page.locator("#classic").isVisible());
+  await page.tap("#level5");
+  await page.tap("#choose-counter");
+  await page.waitForFunction(() => window.counterText.has("!"));
+  await page.tap("#cream-counter canvas");
+  await page.waitForFunction(() => window.counterText.has("62%"));
+  await page.keyboard.down("Space");
+  await page.waitForFunction(() => window.counterText.has("SPILLED!"));
+  await page.keyboard.up("Space");
+  await page.waitForFunction(() => window.counterText.has("35%"));
+  await page.keyboard.press("p");
+  assert(
+    (await page.locator("#cream-counter button").first().innerText()) ===
+      "RESUME",
+  );
+  await page.keyboard.press("p");
+  await page.tap("#cream-counter canvas");
+  await page.waitForFunction(
+    () => window.counterText.has("TOO LITTLE!"),
+    null,
+    { timeout: 5000 },
+  );
+  await page.tap("#cream-counter button:last-child");
+  assert(await page.locator("#level5").isVisible());
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

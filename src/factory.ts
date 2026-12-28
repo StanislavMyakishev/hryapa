@@ -1,3 +1,4 @@
+import { setupCounter, type Customers } from "./cream-counter";
 import { pourAudio } from "./pour-audio";
 import * as T from "three";
 import { group, bake, orb, box, cyl, ring } from "./shapes";
@@ -210,6 +211,7 @@ function build() {
       0.07,
     );
   bake(stream);
+  stream.name = "rhythm-stream";
   const crust = group(scene);
   cyl(crust, 0x241a1c, 0, 0.05, 0, 0.73, 0.02);
   cyl(crust, 0xb4592e, 0, 0.16, 0, pieRadius, 0.2);
@@ -286,9 +288,13 @@ function build() {
     scene.add(mark);
     return { mark, start: 0, end: 0, lane: 0 };
   });
-  return { scene, camera, carriage, body, tread, pies, stream, streaks };
+  return { hall, scene, camera, carriage, body, tread, pies, stream, streaks };
 }
-export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
+export function setupFactory(
+  render: T.WebGLRenderer,
+  muted: () => boolean,
+  customers: () => Customers,
+) {
   const dialog = document.querySelector<HTMLDialogElement>("#factory")!;
   const canvas = dialog.querySelector("canvas")!,
     c = canvas.getContext("2d")!;
@@ -598,7 +604,18 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
     pause.textContent = "REPLAY";
     draw();
   };
-  document.getElementById("level5")!.onclick = () => {
+  const choice = document.querySelector<HTMLDialogElement>("#factory-choice")!;
+  const counter = setupCounter(render, muted, () => {
+    world ??= build();
+    return [world.hall, world.carriage, customers()];
+  });
+  document.getElementById("level5")!.onclick = () => choice.showModal();
+  choice.querySelector<HTMLButtonElement>("#choose-counter")!.onclick = () => {
+    choice.close();
+    counter.open();
+  };
+  choice.querySelector<HTMLButtonElement>("#choose-rhythm")!.onclick = () => {
+    choice.close();
     world ??= build();
     dialog.showModal();
     start();
@@ -673,7 +690,7 @@ export function setupFactory(render: T.WebGLRenderer, muted: () => boolean) {
     if (dialog.open && !paused && !done) toggle();
   });
   return (dt: number) => {
-    if (!dialog.open) return false;
+    if (!dialog.open) return counter.frame(dt);
     if (!paused && !done) draw(dt);
     return true;
   };

@@ -238,6 +238,14 @@ function line(a: T.Vector3, b: T.Vector3, c: number, r: number, opacity = 1) {
   );
 }
 const actors = [0, 1, 2].map((i) => pig(scene, i));
+export function classicCustomers() {
+  return actors.map((actor) => {
+    const { head, face } = actor.classicPortrait();
+    face.material = actor.mesh.material.clone();
+    face.material.emissive.setHex(0);
+    return { head, face };
+  });
+}
 const updateSleepMarks = sleepMarks(actors);
 const { draw: dress, sideHeads } = holiday(scene, actors);
 const outfits = actors.map((actor, i) =>
