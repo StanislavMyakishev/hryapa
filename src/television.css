@@ -83,8 +83,15 @@
   box-shadow: inset 0 0 1.4vh #060412b0;
   border-radius: inherit;
 }
-#factory-choice {
+#tv-aperture {
+  position: absolute;
+  aspect-ratio: 16/9;
+}
+#tv-aperture,
+#factory-choice:not(.tuning) {
   width: min(63vw, 95dvh);
+}
+#factory-choice {
   container-type: inline-size;
   background: #080d22;
   color: #fff4db;
@@ -118,7 +125,8 @@
   justify-content: center;
   align-items: center;
 }
-#tv-title {
+#tv-title,
+.tape-heading {
   color: #fff6c1;
   font-size: 17cqw;
   line-height: 0.75;
@@ -204,10 +212,11 @@
   margin-right: 0.42em;
 }
 @media (max-height: 500px) {
-  #factory-choice {
+  #tv-aperture,
+  #factory-choice:not(.tuning) {
     width: min(69vw, 99dvh);
   }
-  :is(#factory, #cream-counter) {
+  :is(#factory, #cream-counter, #factory-choice.tuning) {
     width: min(86vw, 145dvh);
   }
   #tv-skip,
@@ -448,7 +457,7 @@ body:not(.tv-zoom) #tv-room {
     transparent 5deg 30deg
   );
 }
-body:has(#factory-choice[open]) #tv-room::after {
+body #tv-room::after {
   content: "";
   position: absolute;
   top: var(--deck);
@@ -458,7 +467,7 @@ body:has(#factory-choice[open]) #tv-room::after {
   background: #49efc0;
   box-shadow: 0 0 1dvh #49efc0;
 }
-body:has(#factory-choice[open]) #tv-room.loading::after {
+body #tv-room.loading::after {
   background: #ffc04a;
   box-shadow: 0 0 1dvh #ff932c;
   animation: deck-blink 0.45s steps(2) infinite;
@@ -535,4 +544,45 @@ body.tv-zoom #tv-room.ejecting {
 #lava {
   position: absolute;
   pointer-events: none;
+}
+
+#mode-card {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 3.5cqw;
+  background: linear-gradient(transparent, #140d31ba 48%, #18093550);
+}
+#mode-card .tape-heading {
+  transform: skew(-8deg);
+  font-size: 14cqw;
+  letter-spacing: 0.015em;
+}
+#mode-card.counter .tape-heading {
+  font-size: 11.2cqw;
+  color: #fff6e2;
+  text-shadow:
+    0 0.4cqw #ffa285,
+    0 0.9cqw #e23e79,
+    0 1.4cqw #6a2771,
+    0 0 4cqw #ff528b;
+}
+#mode-card .mode-rule {
+  color: #b4faff;
+  font-size: 3.65cqw;
+  letter-spacing: 0.06em;
+  text-shadow: 0 0.24cqw #28204d;
+}
+#mode-card .mode-best {
+  position: absolute;
+  bottom: 8%;
+  width: 100%;
+  color: #ffda84;
+  font-size: 4cqw;
+  letter-spacing: 0.06em;
+  text-shadow: 0 0.3cqw #351640;
+}
+#factory-choice.tuning #tape-osd {
+  opacity: 0.68;
 }

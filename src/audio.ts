@@ -140,10 +140,24 @@ function playWinter(g: Game) {
   }
 }
 
+// Opening the audio device can block the main thread on first use. Keep it
+// silent during startup and defer all sample requests until a user gesture.
+let standby: AudioContext | undefined;
+export function prepareAudio() {
+  if (!window.AudioContext || ctx || standby) return;
+  try {
+    standby = new AudioContext();
+    if (standby.state === "running") void standby.suspend();
+  } catch {
+    // Some mobile browsers require a gesture even to construct the context.
+  }
+}
+
 export function resumeEffects() {
   if (!window.AudioContext) return;
   if (!ctx) {
-    const c = (ctx = new AudioContext());
+    const c = (ctx = standby ?? new AudioContext());
+    standby = undefined;
     bus = c.createDynamicsCompressor();
     bus.threshold.value = -16;
     bus.ratio.value = 7;

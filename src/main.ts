@@ -8,6 +8,7 @@ import { drawSmoke } from "./smoke";
 import {
   endAudio,
   playSnort,
+  prepareAudio,
   resumeEffects,
   pauseAudio,
   playAudio,
@@ -446,6 +447,7 @@ $("team-open").onclick = () => {
   teamPose.shakeStarted = -Infinity;
   runoff.clear();
   team.showModal();
+  if (!mute) resumeEffects();
   setEdition("classic");
 };
 team.onclose = () => {
@@ -720,10 +722,12 @@ function frame(now: number) {
     draw(summer, true, dt, undefined, undefined, teamPose);
   } else if (state === "menu" || state === "play")
     draw(g, state !== "play", dt, state === "play" ? reaction : undefined);
+  if (state === "menu") runoff.warmPart();
   if (state === "menu" || state === "play")
     fps.frame(now, state === "play" ? graphics : undefined);
   requestAnimationFrame(frame);
 }
+prepareAudio();
 // Render the first menu with the same typeface as the rest of the game.
 Promise.all([ready, document.fonts.load('18px "Jersey 10"').catch(() => {})])
   .then(() => {

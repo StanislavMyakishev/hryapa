@@ -128,7 +128,7 @@ let updatePigsty: ReturnType<typeof pigsty> | undefined;
 let arrival: ReturnType<typeof arrivalView> | undefined;
 const snow = snowfall(snowCover);
 const cabinet = makeHogCabinet(scene);
-let winterMenuFrames = 0;
+let menuFrames = 0;
 let photoUploaded = false;
 const flare = new T.PointLight(0xffac59, 0, 4);
 weapon.arm.add(flare);
@@ -244,7 +244,7 @@ export function classicCustomers() {
   return counterPortraits(actors);
 }
 const updateSleepMarks = sleepMarks(actors);
-const { draw: dress, sideHeads } = holiday(scene, actors);
+const { draw: dress, sideHeads, root: winterProps } = holiday(scene, actors);
 const outfits = actors.map((actor, i) =>
   winterOutfit(actor, wardrobe[i], sideHeads[i]),
 );
@@ -1236,16 +1236,24 @@ export function draw(
     samples === undefined ? undefined : (msaa ??= worldTarget(cam, samples));
   resolve?.begin(render);
   render.render(scene, cam);
-  // Leave the first menu frame alone. The extra cabinet light in combat
-  // changes the shader variant for the whole farm in Winter.
-  if (menu && g.night && winterMenuFrames < 3) {
-    winterMenuFrames++;
-    if (winterMenuFrames === 2) render.compile(foreground, cam);
-    if (winterMenuFrames === 3) {
+  // Prepare the lighting variants after the menu and team models are ready.
+  // The cabinet and the holiday lamp each add a point light in combat.
+  if (menu && menuFrames < 10) {
+    menuFrames++;
+    if (menuFrames === 5) render.compile(foreground, cam);
+    if (menuFrames === 6 && !smoke) {
+      smoke = smokingHand(cam);
+      render.compile(foreground, cam);
+      smoke(g, reduced.matches);
+    }
+    if (menuFrames === 8 || menuFrames === 10) {
+      const wasVisible = winterProps.visible;
+      winterProps.visible = menuFrames === 10;
       cabinet.world.visible = true;
       try {
         render.compile(scene, cam);
       } finally {
+        winterProps.visible = wasVisible;
         cabinet.world.visible = false;
       }
     }

@@ -379,5 +379,5 @@ export function holiday(scene: T.Scene, actors: ReturnType<typeof pig>[]) {
       }
     presents.forEach((g, i) => (g.visible = i < k));
   }
-  return { draw, sideHeads };
+  return { draw, sideHeads, root };
 }

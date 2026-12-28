@@ -1,5 +1,8 @@
+import { bestScore } from "./level5-records";
+import { shiftLength } from "./cream-shift";
 import { paintRoom, waxAnimator } from "./tv-room";
 
+const titleDuration = 3050;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const greeting = new URL("./assets/audio/multiverse.wav", import.meta.url).href;
 
@@ -127,13 +130,29 @@ function broadcastArt(canvas: HTMLCanvasElement) {
   };
 }
 
+// Prime playback during the choice gesture for browsers that restrict
+// autoplay. No track time or game time should elapse behind the title.
+export function cueTrack(track: HTMLAudioElement) {
+  void track.play().catch(() => {});
+  track.pause();
+}
+
 export function setupTelevision(
   muted: () => boolean,
-  play: (rhythm: boolean) => void,
+  select: (rhythm: boolean) => { warm: () => void; open: () => void },
 ) {
   const dialog = document.querySelector<HTMLDialogElement>("#factory-choice")!;
   const room = document.getElementById("tv-room")!;
   const form = dialog.querySelector("form")!;
+  const card = document.getElementById("mode-card")!;
+  const aperture = document.getElementById("tv-aperture")!;
+  let tuning: Animation[] = [];
+  function endCard() {
+    for (const animation of tuning) animation.cancel();
+    tuning = [];
+    dialog.classList.remove("tuning");
+    card.hidden = true;
+  }
   const intro = document.getElementById("broadcast")!;
   const skip = document.getElementById("tv-skip")!;
   const question = document.getElementById("factory-question")!;
@@ -183,7 +202,7 @@ export function setupTelevision(
     document.getElementById("factory")!,
     document.getElementById("cream-counter")!,
   ];
-  let step: "intro" | "elton" | "hero" | "end" = "intro";
+  let step: "intro" | "elton" | "hero" | "end" | "title" = "intro";
   let artwork: ReturnType<typeof broadcastArt> | undefined;
   let stop: ReturnType<typeof loadTape>;
   let elapsed = 0,
@@ -200,6 +219,7 @@ export function setupTelevision(
     if (returning) {
       returning = false;
       signal.remove();
+      room.after(cassette);
       room.classList.remove("loading", "ejecting");
       dialog.close();
       room.hidden = true;
@@ -370,20 +390,34 @@ export function setupTelevision(
     );
     tape.onfinish = finishZoom;
   }
+  // Paint the room at the original camera distance. Move the entire set
+  // together, without redrawing the furniture or changing the CRT's shape.
+  let roomW = 0,
+    roomH = 0;
   function fit() {
     const active = screens.find((s) => s.hasAttribute("open"));
     room.hidden = !active;
-    if (active) paintRoom(room, active);
+    if (!active) return;
+    if (roomW !== room.clientWidth || roomH !== room.clientHeight) {
+      roomW = room.clientWidth;
+      roomH = room.clientHeight;
+      paintRoom(room);
+    }
+    const scale = active.offsetWidth / aperture.offsetWidth;
+    room.style.scale = String(scale);
+    return scale;
   }
   const animateWax = waxAnimator(
     room.querySelector<HTMLCanvasElement>("#lava")!,
   );
-  const resize = new ResizeObserver(fit);
+  const resize = new ResizeObserver(() => {
+    if (!room.hidden) fit();
+  });
   resize.observe(room);
   for (const screen of screens) {
-    resize.observe(screen);
     screen.addEventListener("close", () => {
       if (screen === dialog && !dialog.open) {
+        endCard();
         finishZoom();
         stopMusic();
         voice.pause();
@@ -407,6 +441,7 @@ export function setupTelevision(
       dialog.close();
       return;
     }
+    const gameScale = room.style.scale;
     returning = true;
     if (!muted()) stop = loadTape(true);
     elapsed = 0;
@@ -418,6 +453,15 @@ export function setupTelevision(
     if (!dialog.open) dialog.showModal();
     fit();
     zoom();
+    if (gameScale !== "1") {
+      room.append(cassette);
+      pullback.push(
+        room.animate([{ scale: gameScale }, { scale: 1 }], {
+          duration: 560,
+          easing: "ease-in-out",
+        }),
+      );
+    }
   }
   form.onsubmit = (event) => {
     event.preventDefault();
@@ -452,14 +496,66 @@ export function setupTelevision(
   function answer(value: boolean) {
     if (step === "elton") return show(value ? "hero" : "end");
     if (step !== "hero") return;
-    stopMusic();
-    dialog.close();
-    play(value);
-    fit();
+    step = "title";
+    const mode = select(value);
+    form.hidden = true;
+    card.hidden = false;
+    card.classList.toggle("counter", !value);
+    card.querySelector(".tv-label")!.textContent = value
+      ? "TRACK 01  /  RHYTHM"
+      : "TRACK 02  /  " + shiftLength + " SEC";
+    const best = bestScore(value ? "pie-shift" : "cream-counter");
+    card.querySelector(".mode-best")!.textContent = best
+      ? "BEST   " +
+        (value ? best + (best === 1 ? " PIE" : " PIES") : "$" + best)
+      : "";
+    card.querySelector(".tape-heading")!.textContent = value
+      ? "PIE SHIFT"
+      : "CREAM PIE COUNTER";
+    card.querySelector(".mode-rule")!.textContent = value
+      ? "MOVE  •  TAP  •  HOLD"
+      : "POUR TO THE GOLD LINE";
+    dialog.classList.add("tuning");
+    const scale = fit()!;
+    const timing = {
+      duration: titleDuration,
+      easing: "cubic-bezier(.36,0,.2,1)",
+    };
+    if (!reduced.matches) {
+      tuning.push(
+        room.animate([{ scale: 1 }, { scale }], timing),
+        dialog.animate([{ scale: 1 / scale }, { scale: 1 }], timing),
+      );
+    }
+    const title = card.animate(
+      [
+        { opacity: 0 },
+        { opacity: 1, offset: 0.09 },
+        { opacity: 1, offset: 0.92 },
+        { opacity: 0 },
+      ],
+      { duration: timing.duration, fill: "both" },
+    );
+    tuning.push(title);
+    // Let the browser paint the title before building the selected scene.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (dialog.open && tuning.includes(title)) mode.warm();
+      }),
+    );
+    title.onfinish = () => {
+      if (!dialog.open || !tuning.includes(title)) return;
+      stopMusic();
+      dialog.close();
+      endCard();
+      mode.open();
+      fit();
+    };
   }
   yes.onclick = () => answer(true);
   no.onclick = () => answer(false);
   level.onclick = () => {
+    endCard();
     elapsed = 0;
     painted = -1;
     step = "intro";
@@ -501,7 +597,16 @@ export function setupTelevision(
     if (frame === painted) return coversMenu;
     painted = frame;
     const time = (silent ? elapsed : voice.currentTime) - 4.35;
-    const volume = step === "intro" && time > -0.12 ? 1.04 : 1.22;
+    const volume =
+      step === "title"
+        ? 1.22 *
+          Math.min(
+            1,
+            Math.max(0, (titleDuration - Number(tuning[0]?.currentTime)) / 600),
+          )
+        : step === "intro" && time > -0.12
+          ? 1.04
+          : 1.22;
 
     const tracking = step === "intro" && !reduced.matches && elapsed < 5.2;
     room.classList.toggle("loading", tracking);
