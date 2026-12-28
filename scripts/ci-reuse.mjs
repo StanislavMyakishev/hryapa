@@ -43,7 +43,7 @@ export function mergedResult(read, commit, suite, key) {
   if (status === "success") return latest.id;
   if (status !== "skipped") return;
 
-  // A docs-only push can leave all three suites cached on the PR head.
+  // A docs-only push can leave all suites cached on the PR head.
   // Require an actual execution with this key before seeding main's cache.
   const branch = encodeURIComponent(head.ref);
   const recent = read(`${runs}&branch=${branch}&status=success&per_page=10`);

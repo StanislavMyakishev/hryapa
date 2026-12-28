@@ -97,7 +97,7 @@ jobs:
           KEY: ${{ steps.inputs.outputs.key }}
         run: node scripts/ci-reuse.mjs >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
-        if: steps.passed.outputs.cache-hit != 'true' && !steps.merged.outputs.run
+        if: matrix.artifact && steps.passed.outputs.cache-hit != 'true' && !steps.merged.outputs.run
         with:
           name: game
       - name: Run browser suite

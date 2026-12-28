@@ -115,7 +115,7 @@ The runner builds both versions, checks combat, physics, the slot machine, weapo
 
 ## Deploy
 
-[GitHub Actions](https://github.com/StanislavMyakishev/hryapa/actions/workflows/pages.yml) builds the game and runs fast tests first. On `main`, the current commit can then publish to [Cloudflare Pages](https://triple-trouble-piglets.pages.dev/). The three [browser checks](docs/testing.md#continuous-integration) follow deployment. If a browser job fails while its release is still live, Actions restores the most recent earlier production deployment with a successful main workflow. The workflow stays red and Git history stays unchanged. If no verified deployment exists or the API fails, inspect the rollback job and use the Cloudflare dashboard. Cancelled runs do not trigger recovery. Pull requests skip deployment and run browser checks immediately after the build.
+[GitHub Actions](https://github.com/StanislavMyakishev/hryapa/actions/workflows/pages.yml) builds the game and runs fast tests first. On `main`, the current commit can then publish to [Cloudflare Pages](https://triple-trouble-piglets.pages.dev/). The eight parallel [browser checks](docs/testing.md#continuous-integration) follow deployment. If a browser job fails while its release is still live, Actions restores the most recent earlier production deployment with a successful main workflow. The workflow stays red and Git history stays unchanged. If no verified deployment exists or the API fails, inspect the rollback job and use the Cloudflare dashboard. Cancelled runs do not trigger recovery. Pull requests skip deployment and run browser checks immediately after the build.
 
 ### One-time setup
 
