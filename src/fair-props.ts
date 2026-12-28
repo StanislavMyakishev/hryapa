@@ -34,6 +34,109 @@ function beam(
   stick.quaternion.setFromUnitVectors(up, direction.normalize());
 }
 
+// The houses sit beyond the last windbreak. Keep the silhouettes legible
+// from the fence and let the existing prop batch handle fog and culling.
+function hamlet(
+  root: T.Group,
+  x: number,
+  z: number,
+  yaw: number,
+  count: number,
+) {
+  const lane = group(root, x, 0, z);
+  lane.rotation.y = yaw;
+  const cottages = [
+    [-10, -3, 4.4, 0xe5bb83, 0x54362d],
+    [0, 0, 4.6, 0xf5ddb6, 0xa0391e],
+    [12, -5, 3.8, 0xbd6541, 0x393436],
+  ];
+  for (const [offset, setback, height, paint, roof] of cottages.slice(
+    0,
+    count,
+  )) {
+    const house = group(lane, offset, 0, setback);
+    house.rotation.y = offset * 0.028;
+    house.scale.setScalar(count === 3 ? 0.85 : 0.74);
+    const halfDepth = 2.5,
+      rise = 1.5,
+      overhang = 0.4;
+    const pitch = Math.atan2(rise, halfDepth);
+    const run = halfDepth + overhang;
+    const outline = new T.Shape();
+    outline.moveTo(-halfDepth, 0);
+    outline.lineTo(halfDepth, 0);
+    outline.lineTo(0, rise);
+    outline.closePath();
+    const gable = new T.ShapeGeometry(outline);
+    box(house, roof, 0, height + rise, 0, 7.8, 0.22, 0.28);
+    box(house, 0x603a2b, -1.08, 1.21, 2.53, 1, 2.42, 0.12);
+    box(house, paint, 0, height / 2, 0, 7, height, 5);
+    for (const side of [-1, 1]) {
+      shape(house, gable, paint, side * 3.5, height, 0, 1, 1, 1).rotation.y =
+        (side * Math.PI) / 2;
+      box(
+        house,
+        roof,
+        0,
+        height + rise - run * 0.5 * Math.tan(pitch),
+        side * run * 0.5,
+        7.8,
+        0.22,
+        run / Math.cos(pitch),
+      ).rotation.x = side * pitch;
+      box(house, 0x51331f, side * 3.51, height + 0.42, 0, 0.06, 0.47, 0.54);
+      for (const wx of [-2.2, 0, 2.2])
+        box(house, 0x3c3028, wx, height - 1.25, side * 2.52, 0.83, 1.22, 0.1);
+    }
+    box(house, 0x654138, 2, height + 1.35, -0.65, 0.78, 2.7, 0.76);
+  }
+}
+
+// A dark silhouette at the headland, baked into the existing prop batch.
+function scarecrow(root: T.Group) {
+  const post = group(root, -5, 0, -35);
+  post.rotation.y = 0.12;
+  post.rotation.z = -0.09;
+  box(post, oak, 0, 1.72, 0, 0.16, 3.44, 0.16);
+  box(post, oak, 0, 3.07, 0, 3.65, 0.11, 0.14);
+  const shirt = 0xa53520;
+  for (const side of [-1, 1]) {
+    const sleeve = group(post, side * 0.9, 3.01);
+    sleeve.rotation.z = -side * 0.11;
+    box(sleeve, shirt, 0, 0, 0, 1.03, 0.39, 0.45);
+    box(sleeve, 0x692513, side * 0.44, 0, 0, 0.15, 0.45, 0.5);
+    for (let j = 0; j < 3; j++)
+      box(
+        sleeve,
+        0xe7ac44,
+        side * 0.67,
+        -0.14 + j * 0.12,
+        0.05,
+        0.45,
+        0.065,
+        0.09,
+      ).rotation.z = side * (j - 1) * 0.32;
+  }
+  box(post, shirt, 0, 2.63, 0, 1.02, 1.18, 0.65);
+  box(post, 0x33404a, 0, 2.42, 0.34, 0.69, 0.76, 0.08);
+  for (const side of [-1, 1]) {
+    box(post, 0x33404a, side * 0.29, 2.99, 0.34, 0.13, 0.45, 0.08);
+    box(post, 0x33404a, side * 0.32, 1.97, 0, 0.48, 0.67, 0.71).rotation.z =
+      side * 0.19;
+  }
+  const head = group(post, 0, 3.69);
+  head.rotation.z = 0.2;
+  box(head, 0xe5ae63, 0, 0, 0, 0.81, 0.83, 0.76);
+  for (const side of [-1, 1])
+    box(head, 0x281713, side * 0.21, 0.03, 0.4, 0.12, 0.14, 0.06);
+  box(head, 0x46201c, 0, -0.18, 0.39, 0.47, 0.047, 0.04);
+  for (const x of [-0.15, 0, 0.15])
+    box(head, 0x46201c, x, -0.18, 0.39, 0.04, 0.14, 0.04).rotation.z = 0.26;
+  cyl(head, 0xd19235, 0, 0.34, 0, 0.87, 0.12);
+  cyl(head, 0xe5a945, 0, 0.58, 0, 0.48, 0.44);
+  cyl(head, 0x5e2e1b, 0, 0.46, 0, 0.5, 0.13);
+}
+
 // The structure is batched with the fence dressing. Only the vanes turn.
 function windmill(root: T.Group, parent: T.Group) {
   const mast = group(root, -40, 0, -23.9);
@@ -369,6 +472,10 @@ export function fairProps(parent: T.Group, weights: T.Vector3) {
     box(silo, iron, -3.14, 0.24 + 0.46 * i, 0, 0.088, 0.084, 1.04);
   const mill = windmill(root, parent);
   lights(parent, root, weights);
+  scarecrow(root);
+  hamlet(root, 12, -68, -0.25, 3);
+  hamlet(root, 68, 20, -1.72, 1);
+  hamlet(root, 29, 82, 2.78, 2);
   const props = bakeSections(root);
   const leaves = litter(parent, rand);
   const hay = group(parent);

@@ -203,7 +203,6 @@ button:focus-visible {
 }
 #how,
 #team form button,
-#team-hint,
 #back,
 #info,
 #team-open,
@@ -1169,12 +1168,6 @@ body:has(#team[open]) :is(#menu, #options, #fps) {
   letter-spacing: 0.04em;
   line-height: 1.25;
   color: var(--cream);
-}
-#team-hint {
-  position: absolute;
-  bottom: 2%;
-  width: 100%;
-  letter-spacing: 0.06em;
 }
 
 #members span:lang(ru) {

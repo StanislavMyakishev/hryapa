@@ -1,8 +1,9 @@
+import { plantVisibility } from "./yard-visibility";
 import { classicTexture } from "./classic-textures";
 import { fogShader } from "./fair-light";
 import * as T from "three";
-import { barn, width, depth } from "./yard";
-import { farmExit, roadSide } from "./departure";
+import { barn, width, depth, world, type Pt } from "./yard";
+import { farmExit, gateDistance, roadOffset } from "./departure";
 
 // A single wrapping tile holds three different patch sizes and a fine grain.
 // Its seed is independent of the farm layout and the character generators.
@@ -110,7 +111,10 @@ export function fairYard(
       // adjacent pixels then select the same mip level instead of a bright seam.
       uv.x=1.-abs(1.-abs(uv.x));
       uv.y+=.078*(1.-smoothstep(-.07,.095,n.y));
+      // Below the skyline, fade to the distant crop colour before the
+      // sampler reaches the last texel. Clamping there creates vertical streaks.
       vec3 a=texture2D(vista,uv).rgb;
+      a=mix(vec3(.94,.74,.43),a,smoothstep(.002,.031,uv.y));
       a=mix(a,vec3(.11,.47,.59),smoothstep(.88,1.3,uv.y));
       vec3 sky=vec3(0.);
       if(beats.y>0.) sky+=beats.y*clouds(n,a);
@@ -222,6 +226,14 @@ export function fairYard(
         // A short contact falloff under the rails, including the gate opening.
         vec2 outside=abs(soil)-fence.xy;
         float edge=length(max(outside,0.))+min(0.,max(outside.x,outside.y));
+        // Cultivated land starts beyond the verge. Use the existing noise
+        // samples and filter the furrows as they recede below a pixel.
+        float field=smoothstep(4.,7.,edge)*smoothstep(9.,12.,x+step(road.y,0.)*12.);
+        float row=outside.x>outside.y?soil.x:soil.y;
+        float furrow=abs(fract(row/1.6)-.5);
+        float ridges=(1.-smoothstep(.05,.21,furrow))*(1.-smoothstep(.18,1.,fwidth(row)));
+        vec3 straw=vec3(.78,.535,.19)*(.84+.29*drift.b+.22*(grit.a-.5)-.23*ridges);
+        clay=mix(clay,straw,field);
         float gate=soil.y>0.?max(0.,fence.w-abs(soil.x-fence.z)):0.;
         float shade=1.-.33*(1.-smoothstep(.05,.92,length(vec2(edge,gate))));
         shade*=1.-verge.y*(.69+.22*grit.b);
@@ -243,78 +255,184 @@ export function fairYard(
   return { earth, sky };
 }
 
-// Field strips are outside the playable fence. Leave a corridor along
-// the entire curved exit route, including the drive after the final gate.
-export function cornField(weights: T.Vector3, twilight: T.Vector2) {
-  const corn = classicTexture("corn");
+// A six-metre strip, repeated at a fixed scale. Draw stalks across the
+// seam so the same texture also works on the short rows along the track.
+function ryeTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 192;
+  const ctx = canvas.getContext("2d")!;
+  let seed = 919;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const straw = ["#996022", "#ca892e", "#d9a13e", "#efbd55", "#ffd77e"];
+  for (let layer = 0; layer < 3; layer++) {
+    for (let x = 0; x < 512; x += 2) {
+      const y =
+        16 + 17 * layer + 22 * rand() + 5 * Math.sin((x * Math.PI) / 64);
+      const lean = 9 + 12 * rand();
+      const tone = Math.floor(rand() * 3);
+      for (const start of [x, x - 512]) {
+        ctx.strokeStyle = straw[tone];
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(start, 192);
+        ctx.lineTo(start + lean, y + 9);
+        ctx.stroke();
+        // Short diagonal leaves break up the vertical stems at eye level.
+        for (const sign of [-1, 1]) {
+          const base = y + 60 + 19 * sign;
+          const sx = start + (lean * (192 - base)) / (192 - y);
+          ctx.fillStyle = straw[tone + (sign > 0 ? 1 : 0)];
+          ctx.beginPath();
+          ctx.moveTo(sx, base);
+          ctx.lineTo(sx + sign * 12, base - 21);
+          ctx.lineTo(sx + sign * 4, base - 4);
+          ctx.fill();
+        }
+        ctx.strokeStyle = straw[tone + 2];
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(start + lean, y + 13);
+        ctx.lineTo(start + lean + 4, y);
+        ctx.stroke();
+        ctx.fillStyle = straw[tone + 1];
+        ctx.fillRect(start + lean + 4, y - 6, 1, 7);
+      }
+    }
+  }
+  const texture = new T.CanvasTexture(canvas);
+  texture.wrapS = T.RepeatWrapping;
+  return texture;
+}
+
+// Parallel rows with access lanes between plots.
+const plots = [
+  // Start x, start z, direction along the row, number of six-metre tiles.
+  [-68, -38, 0, 10],
+  [-5, -38, 0, 7],
+  [40, -38, 0, 5],
+  [49, 37, Math.PI / 2, 12],
+  [-45, -35, -Math.PI / 2, 12],
+] as const;
+const rows = [0, 1.6, 4.8, 11.2, 22.4, 33.6];
+
+// Follow the bend instead of chopping straight rows off at the road.
+// Each outside edge joins its neighbour at both ends of the parcel.
+function roadsideGrain(strip: (a: Pt, b: Pt, h: number) => void) {
+  for (const sign of [-1, 1]) {
+    const offsets = [12, 13.2, 15, 18, 22, 28, 36, 44];
+    function point(d: number, offset: number) {
+      const along = gateDistance + d;
+      return world(roadOffset(along) + sign * offset, along);
+    }
+    for (let j = 0; j < offsets.length; j++) {
+      const offset = offsets[j];
+      const h = 1.08 + Math.min(j, 4) * 0.17 + 0.06 * Math.sin(j * 3.7);
+      for (let d = 7; d < 79; d += 6) {
+        const a = point(d, offset),
+          b = point(d + 6, offset);
+        if (Math.abs(a.x) < 78 && Math.abs(b.x) < 78) strip(a, b, h);
+      }
+      if (j > 0) {
+        for (const d of [7, 79])
+          strip(point(d, offsets[j - 1]), point(d, offset), h);
+      }
+    }
+  }
+}
+
+export function grainField(
+  parent: T.Group,
+  weights: T.Vector3,
+  twilight: T.Vector2,
+) {
+  const rye = ryeTexture();
+  const wind = { value: 0 };
+  const segments: { a: Pt; b: Pt; h: number }[] = [];
+  roadsideGrain((a, b, h) => segments.push({ a, b, h }));
   const field = new T.InstancedMesh(
     new T.PlaneGeometry(),
     new T.ShaderMaterial({
       side: T.DoubleSide,
       alphaToCoverage: true,
       uniforms: {
-        corn: { value: corn },
+        rye: { value: rye },
+        wind,
         beats: { value: weights },
         twilight: { value: twilight },
       },
       vertexShader: `
-     varying vec2 v;
-     varying float d;
-     void main(){
-       v=uv;
-       vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);
-       d=length(p.xyz);
-       gl_Position=projectionMatrix*p;
-     }`,
-      fragmentShader: `
-     uniform sampler2D corn;
-     ${fogShader}
+     uniform float wind;
      uniform vec3 beats;
      uniform vec2 twilight;
+     ${fogShader}
      varying vec2 v;
-     varying float d;
+     varying vec3 light, haze;
      void main(){
-      vec3 c=texture2D(corn,v).rgb;
-      float coverage=clamp(.5+(c.r-.29)/max(fwidth(c.r),.001),0.,1.);
-      if(c.r<.29)discard;
+       v=uv;
+       v.x*=length(instanceMatrix[0].xyz)/6.;
+       vec4 p=instanceMatrix*vec4(position,1.);
+       v.x+=.173*dot(p.xz,instanceMatrix[2].xz);
+       p.x+=.1*v.y*sin(wind*1.25+p.x*.72+p.z*.42);
+       vec4 eye=modelViewMatrix*p;
+       gl_Position=projectionMatrix*eye;
+       float d=fogDistance(length(eye.xyz),gl_Position.w,beats.y);
+       float mist=fogOpacity(d,.000114,beats.y);
       vec3 tint=beats.x*vec3(1.,1.,.95)+beats.y*vec3(.76,.80,.85)+beats.z*vec3(.2,.32,.56)
         +twilight.x*vec3(.97,.72,.68)+twilight.y*vec3(.49,.43,.61);
       vec3 fog=beats.x*vec3(.97,.76,.53)+beats.y*bankColor+beats.z*vec3(.12,.22,.33)
         +twilight.x*vec3(.98,.56,.27)+twilight.y*vec3(.5,.32,.55);
-      c*=tint*(.48+.65*v.y);
-      float depth=fogDistance(d,1./gl_FragCoord.w,beats.y);
-      gl_FragColor=vec4(mix(c,fog,fogOpacity(depth,.000114,beats.y)),coverage);
+      light=tint*vec3(1.08,1.04,1.)*(.46+.64*v.y)*(1.-mist);
+      haze=fog*mist;
+     }`,
+      fragmentShader: `
+     uniform sampler2D rye;
+     varying vec2 v;
+     varying vec3 light, haze;
+     void main(){
+      vec4 c=texture2D(rye,v);
+      float coverage=clamp(.5+(c.a-.4)/max(fwidth(c.a),.001),0.,1.);
+      if(c.a<.4)discard;
+      gl_FragColor=vec4(c.rgb*light+haze,coverage);
      }`,
     }),
-    32,
+    plots.reduce((sum, plot) => sum + rows.length * plot[3], segments.length),
   );
   const o = new T.Object3D();
-  let i = 0,
-    seed = 919;
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  // Three small plots. Stagger the outer rows and taper both ends.
-  for (const [cx, cz, angle, strips] of [
-    [14, -41, 0.13, 4],
-    [-47, 9, 1.42, 3],
-    [24, 42, -0.15, 3],
-  ]) {
-    for (let row = -1; row <= 1; row++) {
-      const n = strips - Math.abs(row);
-      for (let j = 0; j < n; j++) {
-        const along = (j - (n - 1) * 0.5) * 5.1 + rand() - 0.5;
-        const across = row * 2.85 + 0.75 * (rand() - 0.5);
-        const x = cx + Math.cos(angle) * along + Math.sin(angle) * across;
-        const z = cz - Math.sin(angle) * along + Math.cos(angle) * across;
-        if (roadSide({ x, z }) < 8) continue;
-        const h = 2.65 + rand() * 1.28 - 0.085 * Math.abs(along);
-        o.scale.set(6.7 + rand() * 0.65, h, 1);
-        o.position.set(x, h * 0.5 - 0.045, z);
-        o.rotation.y = angle + 0.42 * (rand() - 0.5) + (i % 2) * Math.PI;
+  let i = 0;
+  for (const [cx, cz, angle, strips] of plots) {
+    const ux = Math.cos(angle),
+      uz = -Math.sin(angle);
+    for (const offset of rows) {
+      for (let j = 0; j < strips; j++) {
+        const along = (j + 0.5) * 6;
+        const x = cx + ux * along + Math.sign(cx) * Math.abs(uz) * offset;
+        const z = cz + uz * along + Math.sign(cz) * Math.abs(ux) * offset;
+        if (Math.abs(x) > 74) continue;
+        const h = 2.08 + 0.08 * Math.cos(offset * 1.5);
+        o.scale.set(6.01, h, 1);
+        o.position.set(x, h * 0.5 - 0.04, z);
+        o.rotation.y = angle;
         o.updateMatrix();
         field.setMatrixAt(i++, o.matrix);
       }
     }
   }
+  for (const { a, b, h } of segments) {
+    const dx = b.x - a.x,
+      dz = b.z - a.z;
+    o.scale.set(Math.hypot(dx, dz) + 0.06, h, 1);
+    o.position.set((a.x + b.x) / 2, h * 0.5 - 0.04, (a.z + b.z) / 2);
+    o.rotation.y = Math.atan2(-dz, dx);
+    o.updateMatrix();
+    field.setMatrixAt(i++, o.matrix);
+  }
   field.count = i;
-  return field;
+  parent.add(field);
+  return {
+    cull: plantVisibility(field, 0.1),
+    sway(time: number) {
+      wind.value = time;
+    },
+  };
 }

@@ -2,8 +2,8 @@ import { fogShader } from "./fair-light";
 import { plantVisibility } from "./yard-visibility";
 import * as T from "three";
 import { plantFootprints } from "./classic-grove";
-import { roadOffset } from "./departure";
-import { barn, depth, width, local, trough } from "./yard";
+import { gateDistance, roadOffset } from "./departure";
+import { barn, depth, width, local, trough, world } from "./yard";
 
 const smooth = T.MathUtils.smoothstep;
 
@@ -147,11 +147,13 @@ export function meadow(
       void main(){gl_FragColor=vec4(blade,1.);}
     `,
   });
-  const grass = new T.InstancedMesh(clump, mat, mobile ? 3400 : 5500);
+  const budget = mobile ? 3400 : 5500;
+  const border = mobile ? 144 : 224;
+  const grass = new T.InstancedMesh(clump, mat, budget + 2 * border);
   const blade = new T.Object3D(),
     color = new T.Color();
   let n = 0;
-  for (let i = 0; i < 3200 && n < grass.count; i++) {
+  for (let i = 0; i < 3200 && n < budget; i++) {
     const x = (rand() - 0.5) * 2 * (width + 2);
     const z = (rand() - 0.5) * 2 * (depth + 2);
     const cover = grassCover(x, z);
@@ -159,7 +161,7 @@ export function meadow(
     const size = 0.12 + 0.54 * cover * (0.2 + rand());
     const straw = rand() * 0.6 + 0.4 * (1 - cover);
     const count = 2 + Math.floor(5 * rand());
-    for (let j = 0; j < count && n < grass.count; j++) {
+    for (let j = 0; j < count && n < budget; j++) {
       const px = x + rand() * 1.8 - 0.9,
         pz = z + rand() * 1.8 - 0.9;
       const growth = grassCover(px, pz);
@@ -174,6 +176,22 @@ export function meadow(
       const dry = straw + 0.18 * rand();
       color.setRGB(0.24 + 0.64 * dry, 0.41 + 0.26 * dry, 0.105 + 0.11 * dry);
       grass.setColorAt(n++, color.multiplyScalar(0.84 + 0.29 * rand()));
+    }
+  }
+  // The passenger sees these stalks in profile. Use the existing 3D grass
+  // fans for parallax in front of the distant rows without another draw.
+  for (const sign of [-1, 1]) {
+    for (let j = 0; j < border; j++) {
+      const along = gateDistance + 7 + (56 * j) / border;
+      const offset = 10.1 + 1.9 * rand();
+      const p = world(roadOffset(along) + sign * offset, along);
+      blade.position.set(p.x, -0.02, p.z);
+      blade.rotation.y = rand() * Math.PI * 2;
+      blade.scale.set(0.55, 0.25 + 0.32 * (offset - 10) + 0.37 * rand(), 0.55);
+      blade.updateMatrix();
+      grass.setMatrixAt(n, blade.matrix);
+      color.setRGB(0.7 + 0.28 * rand(), 0.45 + 0.22 * rand(), 0.12);
+      grass.setColorAt(n++, color);
     }
   }
   grass.count = n;

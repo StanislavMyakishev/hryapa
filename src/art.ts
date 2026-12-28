@@ -9,7 +9,7 @@ import {
 import { grove } from "./classic-grove";
 import { meadow, meadowFloor } from "./meadow";
 import { barnFinishes, classicFinish } from "./classic-barn";
-import { cornField, fairYard } from "./classic-yard";
+import { grainField, fairYard } from "./classic-yard";
 import { fairLights } from "./fair-light";
 import { fairProps } from "./fair-props";
 import { frost } from "./winter";
@@ -522,6 +522,7 @@ export function farm(scene: T.Scene, mobile = false) {
       fair.props.cull(frustum, camera.position, range);
       fair.grass.cull(frustum, camera.position, range);
       fair.trees.cull(frustum);
+      fair.crops.cull(frustum);
     }
     return frustum;
   }
@@ -545,13 +546,14 @@ export function farm(scene: T.Scene, mobile = false) {
     warmClassicTextures();
     meadowFloor(terrain);
     const stand = group(scene);
-    stand.add(cornField(weights, twilight));
+    const crops = grainField(stand, weights, twilight);
     const trees = grove(stand, weights, twilight);
     const props = fairProps(stand, weights);
     const grass = meadow(stand, weights, mobile, twilight);
     return {
       ...fairYard(weights, orbit, twilight),
       trees,
+      crops,
       stand,
       props,
       grass,
@@ -564,6 +566,7 @@ export function farm(scene: T.Scene, mobile = false) {
     fair?.props.turn(time);
     fair?.grass.sway(time);
     fair?.trees.sway(time);
+    fair?.crops.sway(time);
     if (stage === current && cutsceneDay === currentCutsceneDay) return false;
     current = stage;
     currentCutsceneDay = cutsceneDay;
