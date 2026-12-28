@@ -1,3 +1,4 @@
+import { spin } from "./spin";
 import { guns } from "./night";
 import {
   type Game,
@@ -225,7 +226,10 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
         ? "Left pad to walk · Drag right to look"
         : "WASD to walk · Mouse to look"
       : ""
-    : phase === "fight" && g.t < 6 && !g.shotsFired
+    : phase === "fight" &&
+        g.t < 6 &&
+        !g.shotsFired &&
+        !g.bs.some((b) => b.act === "Spin")
       ? touch
         ? "Left pad to move · Drag FIRE to aim and shoot"
         : "WASD to move · Mouse to aim · Hold left click to fire"
@@ -264,8 +268,12 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
       (b.dead ? " ×" : b.level ? " ⚡" : "");
     if (item.firstElementChild!.textContent !== title)
       item.firstElementChild!.textContent = title;
+    if (!b.dead && b.act === "Spin" && b.time < spin.active) {
+      danger = names[b.i] + " · Spin · Back away";
+    }
     if (
       !b.dead &&
+      b.act !== "Spin" &&
       b.act !== "Idle" &&
       (b.time < 0 || b.act === "Roll" || b.act === "Shockwave")
     ) {

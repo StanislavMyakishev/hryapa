@@ -239,6 +239,8 @@ export function sound(
     "Shockwave",
     "Laser eyes",
     "Acid rain",
+    "Spin",
+    "spin land",
     "Roll",
     "hoof",
     "launch",
@@ -614,6 +616,17 @@ export function sound(
         snap ? 138 : 1350,
       );
     }
+  } else if (attack === "Spin" && !release) {
+    squeal([1.54, 0.06, 2.13][id], 1.12, 0.64, 0.84);
+    cue(noise, 0, 0.66, 0.52, 200, 1900, 0, 1, 0.53);
+  } else if (attack === "Spin") {
+    for (const at of [0, 0.25, 0.5, 0.75]) {
+      cue(noise, at, 0.31, 0.42, 3200, 130, 0, 1, 0.075);
+      cue(null, at, 0.21, 0.21, 148, 48);
+    }
+  } else if (attack === "spin land") {
+    cue(noise, 0, 0.43, 0.48, 1200, 120);
+    cue(null, 0, 0.39, 0.48, 114, 39);
   } else if (boss && !release) {
     squeal(
       [1.54, 0.06, 2.13][id],

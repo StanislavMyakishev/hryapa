@@ -6,6 +6,7 @@ import {
   local,
   barn,
   inside,
+  overTrough,
   blocked,
   acidPath,
   pigBeds,
@@ -1240,4 +1241,135 @@ test("Classic roll suction stops at the trough but Winter has no invisible obsta
   const beyond = atTrough((41 * 8.8) / 60 - 3, 0);
   expect(winter.p.x).toBeCloseTo(beyond.x);
   expect(winter.p.z).toBeCloseTo(beyond.z);
+});
+
+function spinFixture(edition: Edition = "classic") {
+  const g = new Game(edition);
+  g.opening = false;
+  g.nextJump = g.trio = g.nextRoll = 100;
+  for (const pig of g.bs) pig.wait = 100;
+  g.bs[0].x = -26;
+  g.bs[2].x = 26;
+  const b = g.bs[1];
+  Object.assign(g.p, { z: 6, yaw: 0 });
+  const step = (frames: number) => {
+    for (let i = 0; i < frames; i++) g.step(1 / 60);
+  };
+  return { g, b, step };
+}
+
+test("Classic spin waits for a close player and gives 42 frames to escape", () => {
+  const { g, b, step } = spinFixture();
+  step(29);
+  expect(b.act).toBe("Idle");
+  g.p.z = 8;
+  step(1);
+  g.p.z = 6;
+  step(29);
+  expect(b.act).toBe("Idle");
+  step(1);
+  expect(b.act).toBe("Spin");
+  expect(b.time).toBeCloseTo(-0.7);
+  expect(g.nextSpin - g.t).toBeCloseTo(12);
+  step(41);
+  expect(g.p.hp).toBe(100);
+  step(1);
+  expect(g.p.hp).toBe(90);
+  expect(g.p.z).toBeCloseTo(6);
+  step(27);
+  expect(g.p.z).toBeCloseTo(12);
+  expect(g.p.yaw).toBe(0);
+  expect(b.lift).toBeGreaterThan(0.8);
+  Object.assign(g.p, { z: 6, ifr: 0 });
+  step(33);
+  expect(g.p.hp).toBe(90);
+  expect(b.face - b.from).toBeCloseTo(4 * Math.PI);
+  expect(b.lift).toBeCloseTo(0);
+  expect(b.act).toBe("Spin");
+  step(61);
+  expect(b.act).toBe("Idle");
+  expect(b.face).toBeCloseTo(b.from);
+});
+
+test("Classic spin can be dodged, hits late entries once and leaves reload running", () => {
+  const { g, b, step } = spinFixture();
+  step(30);
+  g.p.ammo = 2;
+  g.input.reload = true;
+  g.input.z = -1;
+  step(21);
+  g.input.z = 0;
+  step(29);
+  expect(g.p.hp).toBe(100);
+  g.p.z = -6;
+  step(1);
+  expect(g.p.hp).toBe(90);
+  expect(g.p.reload).toBeGreaterThan(0);
+  step(29);
+  expect(g.p.ammo).toBe(6);
+  expect(g.p.z).toBeCloseTo(-12);
+  expect(b.act).toBe("Spin");
+});
+
+test("Spin cooldown survives a kill and does not apply the attack to Winter", () => {
+  const { g, b, step } = spinFixture();
+  step(31);
+  expect(b.act).toBe("Spin");
+  const until = g.nextSpin;
+  g.damage(b, 160);
+  const next = g.bs[0];
+  Object.assign(next, { x: 0, z: 0, wait: 50 });
+  step(55);
+  expect(g.p.hp).toBe(100);
+  expect(next.act).toBe("Idle");
+  expect(g.nextSpin).toBe(until);
+  const winter = spinFixture("winter");
+  winter.step(75);
+  expect(winter.g.nextSpin).toBe(0);
+  expect(winter.b.act).not.toBe("Spin");
+});
+
+test("Spin keeps an exit at the trough, cabinet and fence and skips a boxed corner", () => {
+  for (const [pig, player] of [
+    [atTrough(0, -8), atTrough(0, -2)],
+    [world(-5, 16), world(-5, 10)],
+    [{ x: 30, z: 18 }, { x: 36, z: 18 }],
+  ]) {
+    const { g, b, step } = spinFixture();
+    Object.assign(b, pig);
+    Object.assign(g.p, player);
+    step(30);
+    expect(b.act).toBe("Spin");
+    for (let i = 0; i < 75; i++) {
+      step(1);
+      expect(Math.abs(g.p.x)).toBeLessThanOrEqual(37.62);
+      expect(inside(g.p, 0.38)).toBe(false);
+      expect(overTrough(g.p, 0.38)).toBe(false);
+    }
+    expect(g.p.hp).toBe(90);
+    expect(Math.hypot(g.p.x - b.x, g.p.z - b.z)).toBeGreaterThan(7);
+  }
+  const { g, b, step } = spinFixture();
+  Object.assign(b, { x: 33.25, z: 27.25 });
+  Object.assign(g.p, { x: 37.5, z: 31.5 });
+  step(45);
+  expect(b.act).toBe("Idle");
+});
+
+test("Classic ambush lets the player retreat from a spin before the triple spray", () => {
+  const g = new Game("classic");
+  g.startAmbush();
+  g.input.z = 1;
+  for (let i = 0; i < 210 && !g.nextSpin; i++) g.step(1 / 60);
+  const b = g.bs[1];
+  expect(b.act).toBe("Spin");
+  const hp = g.p.hp;
+  g.input.z = -1;
+  for (let i = 0; i < 155; i++) {
+    if (i === 30) g.input.z = 0;
+    g.step(1 / 60);
+    expect(g.bs.every(o => o === b || o.act === "Idle")).toBe(true);
+  }
+  expect(g.p.hp).toBe(hp);
+  expect(g.bs.every(o => o.lift === 0)).toBe(true);
 });

@@ -4,7 +4,7 @@
 
 Bring apples to three sleeping pigs, dodge the ambush and steal away on a motorcycle. Beat them on the farm and they’ll challenge you to a race. For a shorter game, put on the **Level 5** tape straight from the menu.
 
-Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.5](package.json)
+Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.6](package.json)
 
 Contains graphic gore, crude humor, loud gunfire and animal screams.
 
@@ -36,6 +36,8 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 | Nastya | Jump as the dirt wave reaches you. It travels under the barn. |
 | Stas | Put the barn between you and his eye lasers. |
 | Dilyara | Move out of the acid landing zones. The arcs can clear the roof. |
+
+**Watch the hooves.** In Classic, linger near any pig and it can crouch, jump and spin twice. Back out of the gold ring before the hooves hit. You can keep aiming and reloading even if the spin knocks you back.
 
 All three can [roll and pull you closer](previews/roll.mp4). Back away when a pig crouches and folds its legs. The barn blocks direct [sprays](docs/liquid-spray.md).
 

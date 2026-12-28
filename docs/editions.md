@@ -16,6 +16,8 @@ Choose **Skip Intro** from the pause menu to skip both the drive and the feeding
 | Boss death | A brief reaction shot with an indignant snort. The survivors react together, then alone. The last hit goes straight to the explosion. | The original squeal |
 | Leaving the farm | Motorcycle with a working speedometer and engine sounds | Sleigh with lanterns and jingling bells |
 
+In Classic, any pig can spin if you stay within 6.5 m of its center for half a second during a break in the attacks. When it crouches, move beyond the 7 m ring. You have 0.7 seconds before two turns in one second. A hit costs up to 10 HP once and throws you up to 6 m. The pig wobbles for a second after landing. All three share a 12-second cooldown from the start of the crouch.
+
 Classic starts in sunshine. While the pigs wake and the barn doors close, the sky clouds over and fog rolls across the farm. Combat keeps the same light and fog regardless of health, deaths or elapsed time. The clock, hazards and controls wait during each 1.5-second reaction. Skipping the introduction or retrying starts directly in the fog. Only after victory does the light fade to moonlight for the ride home.
 
 **Keep the full day/night cycle for future Classic cutscenes. Do not remove it.**
