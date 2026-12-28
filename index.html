@@ -57,9 +57,15 @@
         </div>
         <button id="how">HOW TO PLAY</button>
       </div>
-      <div id="tag">SOLO &nbsp; / &nbsp; BOSS RUSH</div>
+      <button id="team-open" aria-haspopup="dialog">OUR TEAM</button>
       <small>V4.0</small>
     </div>
+    <dialog id="team" aria-labelledby="team-title">
+      <form method="dialog"><button autofocus>← BACK</button></form>
+      <div id="team-title">OUR TEAM</div>
+      <div id="members"></div>
+      <div id="team-hint">← DRAG TO ROTATE →</div>
+    </dialog>
     <dialog id="factory-choice" aria-labelledby="factory-question">
       <form method="dialog">
         <div>LEVEL 5</div>

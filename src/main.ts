@@ -22,7 +22,7 @@ import { setupFullscreen } from "./fullscreen";
 import { setupFPS } from "./fps";
 import type { Edition } from "./edition";
 import { slotRules } from "./slots";
-import { Game, clamp, controls, range } from "./sim";
+import { Game, names, clamp, controls, range } from "./sim";
 import {
   classicCustomers,
   ready,
@@ -435,7 +435,45 @@ function look(dx: number, dy: number, k: number) {
   g.p.yaw += dx * k;
   g.p.pitch = clamp(g.p.pitch - dy * k, -1.34, 1.34);
 }
+const team = $("team") as HTMLDialogElement;
+const summer = new Game("classic");
+const turns = names.map(() => 0);
+$("team-open").onclick = () => {
+  team.showModal();
+  setEdition("classic");
+};
+team.onclose = () => setEdition(edition);
+names.forEach((name, i) => {
+  const member = document.createElement("button");
+  const role = document.createElement("span");
+  role.textContent = i === 2 ? "CPO" : "нейрослопяра";
+  member.append(name, role);
+  $("members").append(member);
+  let start = 0,
+    angle = 0;
+  member.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    member.setPointerCapture(e.pointerId);
+    start = e.clientX;
+    angle = turns[i];
+  };
+  member.onpointermove = (e) => {
+    if (member.hasPointerCapture(e.pointerId))
+      turns[i] = angle + ((e.clientX - start) * Math.PI) / member.clientWidth;
+  };
+  member.onkeydown = (e) => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      turns[i] += e.key === "ArrowLeft" ? -0.3 : 0.3;
+    }
+  };
+  member.onclick = (e) => {
+    if (e.detail === 0) turns[i] += Math.PI / 4;
+  };
+});
+
 document.onkeydown = (e) => {
+  if (team.open) return;
   if (e.code === "KeyF" && !e.metaKey && !e.ctrlKey && !e.altKey) {
     e.preventDefault();
     if (!e.repeat) fps.toggle();
@@ -589,7 +627,10 @@ function frame(now: number) {
     if (g.phase === "complete") mode("complete");
   } else if (state === "menu" || state === "how") g.t += dt;
   else if (typing && !document.hidden && typing(dt)) typing = undefined;
-  if (state === "menu" || state === "play" || state === "how")
+  if (team.open) {
+    summer.t = g.t;
+    draw(summer, true, dt, undefined, undefined, turns);
+  } else if (state === "menu" || state === "play" || state === "how")
     draw(g, state !== "play", dt, state === "play" ? reaction : undefined);
   if (state === "menu" || state === "play")
     fps.frame(now, state === "play" ? graphics : undefined);

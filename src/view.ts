@@ -662,6 +662,7 @@ export function draw(
   dt: number,
   reaction?: Reaction,
   cutsceneDay?: number,
+  turns?: readonly number[],
 ) {
   if (!menu && !snowy && reaction?.active && reactionView) {
     updateViewport(dt, false);
@@ -735,11 +736,16 @@ export function draw(
   count = 0;
   earth(g, menu);
   cabinet.update(g, menu);
-  if (!menu && g.edition === "classic") updatePigsty ??= pigsty(scene);
-  updatePigsty?.(g, menu, reduced.matches);
+  if ((!menu || turns) && g.edition === "classic")
+    updatePigsty ??= pigsty(scene);
+  updatePigsty?.(g, menu && !turns, reduced.matches);
   cover.visible = !menu;
   rotor.rotation.z = t * 0.2;
-  if (menu) {
+  if (turns) {
+    cam.fov = 52;
+    cam.position.set(-4, 4.5, 1 + Math.max(16, 28 / cam.aspect));
+    cam.lookAt(-4, 3, 1);
+  } else if (menu) {
     const dst = Math.max(19, 25 / cam.aspect);
     cam.fov = 52;
     cam.position.set(0, 2.52, dst);
@@ -827,16 +833,18 @@ export function draw(
   for (const b of g.bs) {
     const { root, head, mesh, rig, pivot, rear, wound } = actors[b.i],
       i = b.i;
-    const x = menu ? (i - 1) * 7.67 : b.x,
-      z = menu ? (i === 1 ? 1 : -1) : b.z;
+    const x = turns ? -4 + (i - 1) * 8.5 : menu ? (i - 1) * 7.67 : b.x,
+      z = turns ? 1 : menu ? (i === 1 ? 1 : -1) : b.z;
     const act = b.act,
       h = b.time,
       alive = !b.dead,
       finish = act === "Finish";
     root.position.set(x, b.lift, z);
-    root.rotation.y = menu
-      ? (1 - i) * 0.81 + Math.sin(t * 0.38 + i) * 0.12
-      : b.face;
+    root.rotation.y = turns
+      ? (1 - i) * 0.46 + turns[i]
+      : menu
+        ? (1 - i) * 0.81 + Math.sin(t * 0.38 + i) * 0.12
+        : b.face;
     root.scale.setScalar(alive ? 1 : 1 + Math.min(0.1, b.dead * 0.86));
     root.visible = b.dead < 0.115;
     if (!root.visible && !exploded.has(i)) {
@@ -913,7 +921,7 @@ export function draw(
       0.48 / (1 + b.lift * 0.15),
     );
     shadow.scale.set(2.56 + 0.42 * motion.tuck, 4.45, 1);
-    shadow.rotation.z = b.face;
+    shadow.rotation.z = turns ? root.rotation.y : b.face;
     obj(
       circle,
       0x150f08,

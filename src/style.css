@@ -202,7 +202,7 @@ button:focus-visible {
 #how,
 #back,
 #info,
-#tag,
+#team-open,
 small {
   font-size: clamp(16px, 3.45vh, 32px);
   text-shadow: var(--cast);
@@ -320,13 +320,13 @@ small {
     sans-serif;
   pointer-events: none;
 }
-#tag,
+#team-open,
 small {
   position: absolute;
   bottom: 3.5vh;
   opacity: 0.72;
 }
-#tag {
+#team-open {
   left: 2.5vw;
 }
 small {
@@ -785,7 +785,6 @@ h2 {
     border-radius: 10%;
     background: #fff8;
   }
-  #tag,
   small {
     display: none;
   }
@@ -852,7 +851,6 @@ h2 {
   .brand {
     top: max(9%, 54px);
   }
-  #tag,
   small {
     display: none;
   }
@@ -1109,3 +1107,87 @@ body:not([data-edition="winter"]) .violent {
 #factory-choice .primary {min-width:35%}
 #factory-choice #choose-counter {--fill:#145679;--rim:#5fbadd;--shadow:#082233}
 #factory-choice form>button {margin-top:3vh;font-size:.57em}
+
+#team-open {
+  opacity: 1;
+  padding: 0.3em 0.55em;
+  color: var(--gold);
+  background: #180e09bb;
+  border: 2px solid currentColor;
+}
+#team-open:hover,
+#team-open:focus-visible {
+  color: white;
+}
+body:has(#team[open]) :is(#menu, #options, #fps) {
+  visibility: hidden;
+}
+#team::backdrop {
+  background: transparent;
+}
+#team {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  background: linear-gradient(transparent 62%, #1d0d06c9 90%);
+  text-align: center;
+  color: var(--cream);
+  text-shadow: var(--cast);
+}
+#team form {
+  position: absolute;
+  top: 5%;
+  left: 3%;
+}
+#team form button,
+#team-hint {
+  font-size: clamp(16px, 4vh, 36px);
+  text-shadow: var(--cast);
+}
+#team-title {
+  margin-top: 3vh;
+  font-size: 12vh;
+  color: var(--gold);
+  line-height: 1;
+}
+#members {
+  display: flex;
+  position: absolute;
+  inset: 16% 0 12%;
+  margin: auto;
+  width: min(93vw, 163vh);
+}
+#members button {
+  width: 33.333%;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  align-items: center;
+  cursor: grab;
+  touch-action: none;
+  padding: 0;
+  font-size: min(8vh, 6vw);
+  line-height: 1;
+  text-shadow: var(--cast);
+  color: var(--gold);
+}
+#members button:is(:hover, :focus-visible, :active) {
+  color: white;
+}
+#members button:active {
+  cursor: grabbing;
+}
+#members span {
+  font: bold min(3vh, 3vw) / 1.5 monospace;
+  color: var(--cream);
+}
+#team-hint {
+  position: absolute;
+  bottom: 2%;
+  width: 100%;
+  letter-spacing: 0.06em;
+}
