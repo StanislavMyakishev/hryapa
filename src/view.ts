@@ -656,6 +656,14 @@ function chargedTrace(
 }
 // Keep the optional Classic day/night timeline for future cutscenes.
 // Pass 0..1 for morning through moonrise. Omit to use gameplay weather.
+export function menuPose(i: number, t: number, turn = 0) {
+  return {
+    x: (i - 1) * 7.67,
+    z: i === 1 ? 1 : -1,
+    face: (1 - i) * 0.81 + Math.sin(t * 0.38 + i) * 0.12 + turn,
+  };
+}
+
 export function draw(
   g: Game,
   menu: boolean,
@@ -828,16 +836,13 @@ export function draw(
   for (const b of g.bs) {
     const { root, head, mesh, rig, pivot, rear, wound } = actors[b.i],
       i = b.i;
-    const x = menu ? (i - 1) * 7.67 : b.x,
-      z = menu ? (i === 1 ? 1 : -1) : b.z;
+    const { x, z, face } = menu ? menuPose(i, t, turns?.[i]) : b;
     const act = b.act,
       h = b.time,
       alive = !b.dead,
       finish = act === "Finish";
     root.position.set(x, b.lift, z);
-    root.rotation.y = menu
-      ? (1 - i) * 0.81 + Math.sin(t * 0.38 + i) * 0.12 + (turns?.[i] ?? 0)
-      : b.face;
+    root.rotation.y = face;
     root.scale.setScalar(alive ? 1 : 1 + Math.min(0.1, b.dead * 0.86));
     root.visible = b.dead < 0.115;
     if (!root.visible && !exploded.has(i)) {
@@ -1125,7 +1130,7 @@ export function draw(
     bleed(g, dt);
     uploadInstances(holes);
   }
-  drawLiquid(g, scale < 0.9 || render.domElement.height < 340);
+  drawLiquid(g, scale < 0.9 || render.domElement.height < 340, !menu);
   meat.draw(dt);
   if (g.afterFight) debris.length = 0;
   drops.count = 0;

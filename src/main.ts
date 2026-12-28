@@ -8,6 +8,7 @@ import { drawSmoke } from "./smoke";
 import {
   endAudio,
   playSnort,
+  resumeEffects,
   pauseAudio,
   playAudio,
   printGrunt,
@@ -31,6 +32,7 @@ import {
   burst,
   render,
   mark,
+  menuPose,
   setEdition,
   graphics,
 } from "./view";
@@ -438,14 +440,41 @@ function look(dx: number, dy: number, k: number) {
 }
 $("game-version").textContent = "v" + version;
 const team = $("team") as HTMLDialogElement;
-const summer = new Game("classic");
+let summer = new Game("classic");
 const turns = names.map(() => 0);
 $("team-open").onclick = () => {
+  summer = new Game("classic");
   turns.fill(0);
   team.showModal();
   setEdition("classic");
 };
-team.onclose = () => setEdition(edition);
+team.onclose = () => {
+  stopEffects();
+  setEdition(edition);
+};
+
+function updateTeam(dt: number) {
+  summer.t = g.t;
+  for (const b of summer.bs) {
+    Object.assign(b, menuPose(b.i, summer.t, turns[b.i]));
+    b.angle = b.face;
+    b.aim.x = b.x + Math.sin(b.face) * 10;
+    b.aim.z = b.z + Math.cos(b.face) * 10;
+  }
+  // Keep the Classic spray cadence even when rendering below 30 fps.
+  const steps = Math.ceil(dt * 60);
+  for (let j = 0; j < steps; j++) {
+    const now = summer.t - dt + ((j + 1) * dt) / steps;
+    for (const b of summer.bs) {
+      if (b.act !== "Spray") continue;
+      const previous = b.time;
+      b.time += dt / steps;
+      if (b.time > 1.05) b.act = "Idle";
+      else summer.spray.emit(b, previous, now);
+    }
+    summer.spray.advance(dt / steps, now, summer.p, () => {}, () => {});
+  }
+}
 names.forEach((name, i) => {
   const member = document.createElement("button");
   const role = document.createElement("span");
@@ -454,15 +483,21 @@ names.forEach((name, i) => {
   member.append(name, role);
   $("members").append(member);
   let start = 0,
-    angle = 0;
+    angle = 0,
+    startY = 0,
+    dragged = false;
   member.onpointerdown = (e) => {
     if (!e.isPrimary || e.button !== 0) return;
     member.setPointerCapture(e.pointerId);
+    dragged = false;
+    startY = e.clientY;
     start = e.clientX;
     angle = turns[i];
   };
   member.onpointermove = (e) => {
-    if (member.hasPointerCapture(e.pointerId))
+    if (!member.hasPointerCapture(e.pointerId)) return;
+    if (Math.hypot(e.clientX - start, e.clientY - startY) > 6) dragged = true;
+    if (dragged)
       turns[i] = angle + ((e.clientX - start) * Math.PI) / member.clientWidth;
   };
   member.onkeydown = (e) => {
@@ -472,7 +507,14 @@ names.forEach((name, i) => {
     }
   };
   member.onclick = (e) => {
-    if (e.detail === 0) turns[i] += Math.PI / 4;
+    if (e.detail && dragged) return;
+    const b = summer.bs[i];
+    b.act = "Spray";
+    b.time = -0.001;
+    if (!mute) {
+      resumeEffects();
+      sound("release Spray", summer, b.x, i, b.z);
+    }
   };
 });
 
@@ -632,7 +674,7 @@ function frame(now: number) {
   } else if (state === "menu" || state === "how") g.t += dt;
   else if (typing && !document.hidden && typing(dt)) typing = undefined;
   if (team.open) {
-    summer.t = g.t;
+    updateTeam(dt);
     draw(summer, true, dt, undefined, undefined, turns);
   } else if (state === "menu" || state === "play" || state === "how")
     draw(g, state !== "play", dt, state === "play" ? reaction : undefined);
