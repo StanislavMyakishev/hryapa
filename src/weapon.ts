@@ -1,3 +1,4 @@
+import { classicHand, pullTrigger } from "./classic-hands";
 import { makeRevolver, showRounds } from "./revolver";
 import { armory } from "./holiday";
 import * as T from "three";
@@ -8,10 +9,11 @@ import { clamp, feedingTiming, reloadTime, type Game } from "./sim";
 
 export function revolver(cam: T.Camera) {
   const arm = group(cam);
-  const { pistol, cylinder, cartridges, yoke } = makeRevolver(arm);
+  const { pistol, cylinder, cartridges, yoke, trigger } = makeRevolver(arm);
   const switchGun = armory(arm);
   const grip = group(arm);
   const updateGrip = makeGrip(grip);
+  const painted = classicHand(arm, "right");
   const charge = chargedBarrel(pistol, cylinder);
   const drink = healingBottle(cam);
   let lowered = 0;
@@ -28,7 +30,18 @@ export function revolver(cam: T.Camera) {
     switchGun(gun);
     pistol.visible = !gun;
     grip.position.y = pistol.visible ? -0.024 : 0;
-    updateGrip(p.hp);
+    painted.visible = !g.night && p.hp >= 80 && painted.children.length > 0;
+    grip.visible = !painted.visible;
+    // Use the shot clock so returning the finger never depends on frame rate.
+    const age = 0.31 - p.cd;
+    const pull =
+      pistol.visible && (!g.night || g.night.lastGun === 0)
+        ? T.MathUtils.smoothstep(age, -0.02, 0.035) *
+          (1 - T.MathUtils.smoothstep(age, 0.085, 0.23))
+        : 0;
+    trigger.rotation.x = -0.49 * pull;
+    if (grip.visible) updateGrip(p.hp, pull);
+    else pullTrigger(pull);
     const reload = 1 - p.reload / reloadTime;
     if (pistol.visible) {
       // Seat the missing rounds while the drum is swung out. The firing

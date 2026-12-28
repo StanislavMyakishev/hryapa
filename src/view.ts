@@ -1,3 +1,4 @@
+import { loadClassicHands } from "./classic-hands";
 import { warmClassicTextures } from "./classic-textures";
 import { teamRunoff } from "./team-runoff";
 import type { Edition } from "./edition";
@@ -311,6 +312,7 @@ export function classicCustomers() {
 const updateSleepMarks = sleepMarks(actors);
 const { draw: dress, sideHeads, root: winterProps } = holiday(scene, actors);
 export const ready = Promise.all([
+  loadClassicHands(),
   menuMaps,
   ...actors.map((actor) => actor.rig.ready),
 ]);

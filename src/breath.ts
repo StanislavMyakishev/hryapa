@@ -71,7 +71,7 @@ export function makeBreath(parent: T.Group) {
     c: Cigarette,
     t: number,
     end: T.Vector3,
-    lit: boolean,
+    emitTrail: boolean,
     wet: number,
     reduced: boolean,
   ) => {
@@ -82,7 +82,7 @@ export function makeBreath(parent: T.Group) {
       last = -Infinity;
     }
     const damp = wet < 0.6;
-    if (lit && !c.released && t - last >= 0.03) {
+    if (emitTrail && !c.released && t - last >= 0.03) {
       const w = trail[next];
       w.point.copy(end);
       w.at = last = t;

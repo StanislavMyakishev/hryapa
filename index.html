@@ -145,7 +145,6 @@
         aria-label="Switch weapon"
         aria-keyshortcuts="Q"
       ></button>
-      <div id="leftAlive"></div>
       <div id="barn-guide" hidden><span>↑</span><b></b></div>
       <button id="interact" type="button" aria-keyshortcuts="E" hidden></button>
       <div id="keepsake">
@@ -165,15 +164,6 @@
       <canvas id="cockpit" aria-hidden="true"></canvas>
       <div id="ride-fade"></div>
       <div id="slot-hud">
-        <div id="wallet">
-          <canvas
-            id="wallet-coin"
-            width="24"
-            height="24"
-            aria-label="Coins"
-          ></canvas
-          ><span id="coins">0 / 3</span>
-        </div>
         <div id="machine-guide">
           <svg id="machine-arrow" viewBox="0 0 14 16">
             <path d="M6 0h2v2h2v3h2v3h2v5H9v3H5v-3H0V8h2V5h2V2h2z" /></svg
@@ -281,7 +271,16 @@
             <path fill="#e7421b" d="M19 11h3v2h1v2h-2v-1h-2z" />
             <path fill="#ffb132" d="M19 11h2v2h-2z" /></svg></span><kbd>C</kbd>
         </button>
-        <div id="ammo"><span id="rounds">6 / 6</span></div>
+        <div id="wallet">
+          <canvas
+            id="wallet-coin"
+            width="24"
+            height="24"
+            aria-label="Coins"
+          ></canvas>
+          <span id="coins">0</span>
+        </div>
+        <div id="ammo" hidden><span id="rounds">6 / 6</span></div>
       </div>
       <div id="touch">
         <div id="stick"><i></i></div>

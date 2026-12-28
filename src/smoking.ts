@@ -1,3 +1,4 @@
+import { cigarettePose, classicHand } from "./classic-hands";
 import * as T from "three";
 import { makeBreath } from "./breath";
 import { smoking as cue } from "./cigarette";
@@ -138,7 +139,7 @@ function makeCigarette(root: T.Group) {
       fire.color.copy(resting).lerp(drawing, heat);
       band.scale.z = 0.8 + heat * 1.65;
       end
-        .set(0, 0, -length - 0.009)
+        .set(0, 0, (-length - 0.009) * roll.scale.z)
         .applyQuaternion(roll.quaternion)
         .add(roll.position);
     },
@@ -152,6 +153,8 @@ export function smokingHand(camera: T.Camera) {
     hand = group(wrist, -0.032, 0.084, 0.057);
   hand.scale.x = -1;
   const fingers = makeGrip(hand, pinch);
+  const painted = classicHand(root, "left");
+  const relaxed = new T.Euler();
   const lighter = makeLighter(root);
   const { roll, end, burn } = makeCigarette(root);
   const smoke = makeBreath(root);
@@ -162,6 +165,13 @@ export function smokingHand(camera: T.Camera) {
   const mouth = new T.Quaternion().setFromEuler(
     new T.Euler(0.27, 0.64, 0, "YXZ"),
   );
+  // Align the filter to the lips without spinning the wrist around it.
+  const classicMouth = new T.Quaternion()
+    .setFromUnitVectors(
+      new T.Vector3(0, 0, 1).applyQuaternion(cigarettePose),
+      new T.Vector3(0, 0, 1).applyQuaternion(mouth),
+    )
+    .multiply(cigarettePose);
   const rest = new T.Quaternion();
 
   return (g: Game, reduced: boolean) => {
@@ -171,7 +181,7 @@ export function smokingHand(camera: T.Camera) {
     const heal = g.slots.result?.type === "heal";
     root.visible = !!c && (g.phase === "fight" || !!g.feeding) && !heal;
     if (!c || !root.visible) return;
-    const { phase, age, left } = c;
+    const { phase, age } = c;
     const t = c.elapsed + (damp ? wet : 0);
     const start = phase === "lighting";
     const puff = phase === "puff";
@@ -197,21 +207,34 @@ export function smokingHand(camera: T.Camera) {
     const withdraw = toss ? ease(age, cue.release, cue.release + 0.43) : 0;
     const sway = reduced ? 0 : 0.005 * Math.sin(t * 3);
 
+    // Scale the filter and fingers together so the pinch stays closed throughout the draw.
+    const classic = !g.night && g.p.hp >= 80 && painted.children.length > 0;
+    const gripScale = mix(1, 0.7, raised);
+    roll.scale.setScalar(classic ? gripScale * 0.9 : 1);
     // From below the camera to the corner of the mouth. The hand goes away
     // with the lighter and meets the same filter again before drawing back.
-    contact.set(0, 0, -filter).applyQuaternion(mouth).add(lips);
+    contact
+      .set(0, 0, -filter * roll.scale.z)
+      .applyQuaternion(mouth)
+      .add(lips);
     if (start) contact.y -= 0.24 * (1 - ease(age, 0, 0.33));
     roll.position.set(
-      -0.318 - 0.044 * wind + 0.041 * flick,
-      -0.184 + sway - 0.06 * wind + 0.085 * flick,
-      -0.566 - 0.105 * flick,
+      (classic ? -0.31 : -0.318) - 0.044 * wind + 0.041 * flick,
+      (classic ? -0.23 : -0.184) + sway - 0.06 * wind + 0.085 * flick,
+      (classic ? -0.619 : -0.566) - 0.105 * flick,
     );
     roll.position.lerp(contact, raised);
     roll.position.y += 0.028 * Math.sin(Math.PI * raised);
-    rest.setFromEuler(
-      new T.Euler(0.57 + sway * 2, -0.23 - 0.24 * flick, 0, "YXZ"),
-    );
-    roll.quaternion.copy(rest).slerp(mouth, raised);
+    if (classic) {
+      rest
+        .setFromEuler(relaxed.set(0, 0, sway * 2 - 0.25 * flick, "ZYX"))
+        .multiply(cigarettePose);
+    } else {
+      rest.setFromEuler(
+        relaxed.set(0.57 + sway * 2, -0.23 - 0.24 * flick, 0, "YXZ"),
+      );
+    }
+    roll.quaternion.copy(rest).slerp(classic ? classicMouth : mouth, raised);
     wrist.visible = reach > 0 && withdraw < 1;
     wrist.position.copy(roll.position);
     wrist.position.x -= 0.21 * (1 - reach) + 0.12 * withdraw;
@@ -223,7 +246,13 @@ export function smokingHand(camera: T.Camera) {
       "YXZ",
     );
     wrist.scale.setScalar(mix(0.94, 0.64, raised));
-    fingers(g.p.hp, Math.max(1 - reach, flick));
+    painted.visible = classic && wrist.visible;
+    if (classic) {
+      wrist.visible = false;
+      painted.position.copy(wrist.position);
+      painted.quaternion.copy(roll.quaternion);
+      painted.scale.setScalar(gripScale);
+    } else fingers(g.p.hp, Math.max(1 - reach, flick));
     roll.visible = true;
     if (c.released) {
       const u = age - cue.release;
@@ -246,15 +275,12 @@ export function smokingHand(camera: T.Camera) {
       roll.rotateX(-16 * u);
       roll.rotateZ(-9 * u);
     }
-    const used = cue.puffs - left;
-    // The paper recedes while drawing. Settle the rest as the hand descends.
-    const unburnt = 1 - ease(c.duration, 0, cue.maximum);
-    const progress = puff
-      ? used -
-        Number(age >= cue.lift + cue.minimum) +
-        ease(intake, 0, cue.maximum)
-      : used - (used ? unburnt * (1 - ease(c.exhale, 0, 0.34)) : 0);
-    burn(progress, lit, heat);
+    // The counter charges at the minimum draw. Ease the paper and the
+    // glowing tip through that instant, including a partial final draw.
+    const pending = puff
+      ? Number(age >= cue.lift + cue.minimum) - ease(intake, 0, cue.maximum)
+      : (1 - ease(c.duration, 0, cue.maximum)) * (1 - ease(c.exhale, 0, 0.34));
+    burn(c.spent - c.drawSize * pending, lit, heat);
     lighter(start && !damp ? age : -1, g.p.hp, end, reduced);
     light.position.copy(end);
     light.position.y -= 0.018;
@@ -266,7 +292,10 @@ export function smokingHand(camera: T.Camera) {
           : lit
             ? 0.00055 + 0.003 * heat
             : 0;
-    smoke(c, t, end, lit, wet, reduced);
+    // Keep the coal bright during a draw. Only the rising trail stops.
+    const inhaling = start ? age < cue.breathe : puff && intake >= 0;
+    const trail = lit && !inhaling && c.exhale >= cue.trailDelay;
+    smoke(c, t, end, trail, wet, reduced);
     // Stow the hand while the reels settle so a healing bottle has priority.
     const busy = g.slots.spin
       ? ease(g.slots.spin.age, slotRules.stop[2] - 0.32, slotRules.stop[2])

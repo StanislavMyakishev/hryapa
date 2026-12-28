@@ -131,6 +131,27 @@ test("both editions share one revolver and Winter can swap in all five extra wea
   expect(arm.getObjectsByProperty("name", "Skin")).toHaveLength(1);
 });
 
+test("the trigger and index finger pull and release together on successive shots", () => {
+  for (const edition of ["classic", "winter"] as const) {
+    const { g, draw, mesh } = rig(edition);
+    const trigger = mesh("Trigger");
+    const finger = mesh("Skin").morphTargetInfluences!;
+    const bone = mesh("Skeleton").morphTargetInfluences!;
+    expect(trigger.rotation.x).toBeCloseTo(0);
+    g.input.fire = true;
+    const pulls = new Set<number>();
+    for (let tick = 0; tick < 37; tick++) {
+      g.step(frame);
+      draw(g.t);
+      expect(bone[0]).toBeCloseTo(finger[0]);
+      expect(trigger.rotation.x).toBeCloseTo(-0.49 * finger[0]);
+      if (finger[0] === 1) pulls.add(g.shotsFired);
+    }
+    expect([...pulls]).toEqual([1, 2]);
+    expect(finger[0]).toBe(0);
+  }
+});
+
 // Read the actual drawn triangles in cylinder space. Matching counts alone
 // would miss a glowing cap left over a different, empty chamber.
 function occupied(mesh: T.Mesh) {
@@ -253,6 +274,70 @@ test("Classic · leave the car, light up and keep smoke on the left of the apple
   expect(mesh("Smoking").visible).toBe(true);
   expect(g.cigarette?.left).toBe(2);
   expect(g.t).toBe(0);
+});
+
+test("inhaling stops new wisps without putting out the ember or suppressing the exhale", () => {
+  const { g, camera, mesh } = rig();
+  const pose = smokingHand(camera);
+  g.beginFeeding();
+  g.smoke();
+  const smoke = mesh("Breath").geometry;
+  const glow = mesh("Ember").parent!;
+  const advance = (frames: number) => {
+    for (let i = 0; i < frames; i++) {
+      g.step(frame);
+      pose(g, false);
+    }
+    return smoke.drawRange.count;
+  };
+  expect(advance(80)).toBe(0);
+  expect(glow.visible).toBe(true);
+  expect(advance(130)).toBeGreaterThan(0);
+  g.smoke();
+  g.input.smoke = true;
+  expect(advance(30)).toBeGreaterThan(0);
+  expect(advance(60)).toBe(0);
+  expect(glow.visible).toBe(true);
+  g.input.smoke = false;
+  expect(advance(8)).toBeGreaterThan(0);
+  // The exhale has filled its particle batch by 0.45s. Only the
+  // cigarette should add new wisps as we cross the one-second mark.
+  const exhale = advance(21);
+  expect(advance(31)).toBe(exhale);
+  expect(advance(1)).toBeGreaterThan(exhale);
+  expect(advance(120)).toBeGreaterThan(0);
+});
+
+test("the ember follows the receding paper through a partial last draw", () => {
+  const { g, camera, mesh } = rig();
+  const pose = smokingHand(camera);
+  g.beginFeeding();
+  g.smoke();
+  const c = g.cigarette!;
+  const paper = mesh("Paper").parent!;
+  const coal = mesh("Ember").parent!.parent!;
+  const read = () => {
+    pose(g, false);
+    expect(coal.position.z).toBeCloseTo(-paper.scale.z, 6);
+    return paper.scale.z;
+  };
+  for (let i = 0; i < 170; i++) g.step(frame);
+  const start = read();
+  c.smoulder(37.5);
+  let length = read();
+  expect(length).toBeLessThan(start);
+  expect(c.left).toBe(1);
+  g.smoke();
+  g.input.smoke = true;
+  for (let i = 0; i < 160; i++) {
+    g.step(frame);
+    const next = read();
+    expect(next).toBeLessThanOrEqual(length + 1e-8);
+    length = next;
+  }
+  expect(c.phase).toBe("toss");
+  expect(c.left).toBe(0);
+  expect(length).toBeCloseTo(0.043, 6);
 });
 
 test("the Classic lighter, smoke and bottle share the left hand while the gun can fire", () => {

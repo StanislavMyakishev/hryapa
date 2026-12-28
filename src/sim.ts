@@ -36,6 +36,7 @@ export const keepDuration = 3.8;
 const gravity = 22;
 const photo = world(photoSpot.x, photoSpot.z);
 export const reloadTime = 1.28;
+const walkSpeed = 8.8;
 export const jumpMotion = { rise: 14.5, air: 2.38, crouch: 0.56 };
 export const waveSpeed = 15;
 export const pullReach = 26;
@@ -224,13 +225,16 @@ export class Game {
     this.cigarette = new Cigarette(!!this.night);
     this.litAt = this.t;
   }
-  private advanceCigarette(dt: number) {
+  private advanceCigarette(dt: number, distance: number) {
     const cigarette = this.cigarette;
     if (!cigarette) return;
     if (!cigarette.released && !Number.isFinite(this.litAt)) {
       if (this.t - this.wetAt >= 0.6) this.cigarette = undefined;
       return;
     }
+    // At full walking speed the ember burns twice as fast. A blocked
+    // step or a turn in place adds no airflow.
+    cigarette.smoulder(dt + Math.min(dt, distance / walkSpeed));
     const done = cigarette.tick(dt, this.input.smoke, this.event);
     if (cigarette.released && Number.isFinite(this.litAt)) {
       this.litAt = -Infinity;
@@ -655,7 +659,8 @@ export class Game {
       c = this.input,
       s = Math.sin(p.yaw),
       f = Math.cos(p.yaw);
-    let speed = this.phase === "fight" && this.night?.freeze ? 4 : 8.8;
+    const { x, y, z } = p;
+    let speed = this.phase === "fight" && this.night?.freeze ? 4 : walkSpeed;
     if (this.phase !== "fight") {
       const pos = local(p);
       if (Math.abs(pos.x) < barn.w && Math.abs(pos.z) < barn.h + 1) speed = 3.9;
@@ -682,6 +687,7 @@ export class Game {
     p.vy -= gravity * dt;
     p.y = Math.max(floor, p.y + p.vy * dt);
     if (floor && p.y === floor) p.vy = 0;
+    return this.cigarette ? Math.hypot(p.x - x, p.y - y, p.z - z) : 0;
   }
   // Keep the explosion, reload and any paid spin moving after the last hit.
   // No input, pickups or AI run while the score clock is frozen.
@@ -735,8 +741,8 @@ export class Game {
       return;
     }
     if (this.feeding) {
-      if (this.canMove) this.walk(dt);
-      this.advanceCigarette(dt);
+      const distance = this.canMove ? this.walk(dt) : 0;
+      this.advanceCigarette(dt, distance);
       this.feeding.step(this, dt);
       return;
     }
@@ -749,12 +755,12 @@ export class Game {
     this.t += dt;
     this.night?.tick(this, dt);
     if (this.phase !== "fight") return;
-    this.walk(dt);
+    const distance = this.walk(dt);
     const p = this.p,
       c = this.input;
     const reloading = p.reload > 0;
     this.advanceTimers(dt);
-    this.advanceCigarette(dt);
+    this.advanceCigarette(dt, distance);
     if (!reloading) {
       if (
         this.night?.gun === 2

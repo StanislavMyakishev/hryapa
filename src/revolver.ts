@@ -38,7 +38,7 @@ function finish() {
       const patina = Math.sin(0.22 * x + 0.37 * y) * Math.cos(0.16 * y);
       let value = 190 + 25 * noise() + 16 * patina + 27 * streak;
       if (y < 64) {
-        const grain = Math.sin(y * 1.7 + 0.05 * x + 2.6 * patina);
+        const grain = Math.sin(x * 0.95 + 0.06 * y + 2.6 * patina);
         value = 189 + 27 * grain + 23 * patina + 16 * noise();
         if (
           x > 14 &&
@@ -137,6 +137,75 @@ function disc(
   shape(g, stamp, color, x, y, z, r, h, 1);
 }
 
+// Rounded walnut sides between the steel neck and flared butt plate.
+// Each profile row gives height, front, back, half width and heel rise.
+function stock(g: T.Group) {
+  type Row = [number, number, number, number, number];
+  const neck: Row = [-99, 2, 104, 35, -5];
+  const foot: Row = [-221, 36, 152, 47, 13];
+  const trim: Row = [-225, 36, 153, 47, 13];
+  const sides = 20;
+  const round = (t: number) => Math.sign(t) * Math.pow(Math.abs(t), 0.73);
+  function shell(color: number, rows: Row[], wood = false) {
+    const geo = new T.CylinderGeometry(1, 1, 1, sides, rows.length - 1, true);
+    const { position, uv } = geo.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const [y, front, back, width, rise] = rows[Math.floor(i / (sides + 1))];
+      const depth = 0.5 + 0.5 * round(position.getZ(i));
+      position.setXYZ(
+        i,
+        width * round(position.getX(i)),
+        y + rise * (depth - 0.5),
+        T.MathUtils.lerp(front, back, depth),
+      );
+      // Wood occupies the bottom strip of the finish atlas.
+      if (wood) uv.setXY(i, Math.abs(uv.getX(i) * 2 - 1), uv.getY(i) - 1);
+    }
+    geo.computeVertexNormals();
+    shape(g, geo, color, 0, 0, 0, 1, 1, 1);
+  }
+  shell(iron, [
+    [-76, 63, 63, 0, 0],
+    [-77, 42, 94, 17, -2],
+    [-84, -5, 106, 25, -5],
+    [-92, -2, 108, 31, -5],
+    neck,
+  ]);
+  const walnut: Row[] = [
+    neck,
+    [-105, 4, 103, 38, -3],
+    [-122, 5, 105, 41, 1],
+    [-150, 15, 112, 43, 3],
+    [-178, 26, 121, 42, 6],
+    [-197, 33, 134, 43, 9],
+    [-212, 36, 148, 46, 12],
+    foot,
+  ];
+  shell(0xaf5c32, walnut, true);
+  // Follow the same curve with a slim blued steel backstrap.
+  const strap = new T.PlaneGeometry(1, 1, 4, walnut.length - 1);
+  const pos = strap.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const [y, , back, , rise] = walnut[Math.floor(i / 5)];
+    const x = pos.getX(i) * 2;
+    pos.setXYZ(i, 8 * x, y + rise / 2, back + 1.8 - 3.2 * x * x);
+  }
+  strap.computeVertexNormals();
+  shape(g, strap, iron, 0, 0, 0, 1, 1, 1);
+  shell(brass, [foot, trim]);
+  shell(iron, [
+    trim,
+    [-230, 36, 153, 47, 13],
+    [-234, 43, 146, 41, 13],
+    [-234, 94, 94, 0, 0],
+  ]);
+  for (const s of [-1, 1]) {
+    pin(g, bronze, 43 * s, -156, 66, 10, 4).rotation.z = -s * quarter;
+    pin(g, gold, 45 * s, -156, 66, 6, 2).rotation.z = -s * quarter;
+    box(g, oxide, 46 * s, -156, 66, 2, 2, 9).rotation.x = 0.6;
+  }
+}
+
 function frame(g: T.Group) {
   // Barrel, interrupted sight rib, ejector rod and dovetailed front sight.
   turned(
@@ -207,25 +276,9 @@ function frame(g: T.Group) {
   box(spur, oxide, 0, -1, 19, 24, 5, 2);
   for (let i = 0; i < 5; i++) box(spur, edge, 0, 7, i * 7 - 14, 31, 2, 3);
 
-  const guard = new T.TorusGeometry(39, 5, 4, 10);
-  shape(g, guard, bronze, 0, -81, -54, 1.12, 0.91, 1).rotation.y = quarter;
-  box(g, steel, 0, -85, -47, 11, 45, 11).rotation.x = -0.24;
-
-  // Wood occupies the bottom strip of the finish atlas.
-  const wood = new T.BoxGeometry();
-  const uv = wood.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i) - 1);
-  const handle = group(g, 0, -126, 53);
-  handle.rotation.x = -0.37;
-  box(handle, iron, 0, -32, 0, 73, 104, 84);
-  for (const s of [-1, 1]) {
-    shape(handle, wood, 0xb76438, 37 * s, -34, 1, 10, 94, 78);
-    pin(handle, brass, 43 * s, -26, 0, 9, 4).rotation.z = -s * quarter;
-    box(handle, oxide, 46 * s, -26, 0, 2, 2, 12).rotation.x = 0.6;
-  }
-  shape(handle, wood, 0xaf562c, 0, -34, 41, 67, 94, 9);
-  box(handle, bronze, 0, -84, 0, 84, 6, 89);
-  box(handle, iron, 0, -90, 0, 85, 9, 91);
+  const guard = new T.TorusGeometry(43, 5, 6, 16);
+  shape(g, guard, bronze, 0, -108, -58, 1.18, 0.8, 1).rotation.y = quarter;
+  stock(g);
 }
 
 function drum(g: T.Group, rounds: T.Group) {
@@ -286,6 +339,11 @@ export function makeRevolver(arm: T.Group) {
     return mesh;
   }
   finishPart(body);
+  const trigger = group(pistol, 0, -0.094, -0.052);
+  trigger.name = "Trigger";
+  box(trigger, steel, 0, -12, -2, 12, 26, 9).rotation.x = 0.15;
+  box(trigger, edge, 0, -30, -8, 12, 17, 8).rotation.x = 0.56;
+  finishPart(trigger);
   finishPart(cylinder);
   const cartridges = finishPart(rounds);
   cartridges.name = "Cartridges";
@@ -294,5 +352,5 @@ export function makeRevolver(arm: T.Group) {
   box(yoke, iron, -0.5, 0, 0, 1, 0.024, 0.03);
   box(yoke, steel, -0.5, 0.009, 0.015, 1, 0.004, 0.002);
   bake(yoke, metal);
-  return { pistol, cylinder, cartridges, yoke };
+  return { pistol, cylinder, cartridges, yoke, trigger };
 }

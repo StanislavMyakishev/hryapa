@@ -41,6 +41,9 @@ function meters(game: Game) {
   ammo.classList.toggle("charged", power > 0);
   ammo.classList.toggle("loading", p.reload > 0);
   const night = game.night;
+  // The revolver shows each cartridge and the reload on its cylinder.
+  const revolver = !night?.gun;
+  if (ammo.hidden !== revolver) ammo.hidden = revolver;
   let rounds = p.ammo + " / 6";
   if (p.reload) rounds = "RELOADING";
   else if (night?.gun) {
@@ -65,7 +68,7 @@ function slotHud(game: Game, touch: boolean) {
     near = slots.near(p);
   const busy = !!(spin || result),
     playing = game.phase === "fight";
-  label("coins", ready ? "× " + wallet : wallet + " / " + cost);
+  label("coins", String(wallet));
   $("wallet").classList.toggle("collected", flash > 0);
   $("wallet").classList.toggle("ready", ready);
   action.hidden = !near || busy || !playing;
@@ -248,7 +251,6 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
   if (n) label("arsenal", guns[n.gun].toUpperCase() + " ›");
   slotHud(g, touch);
   const p = g.p;
-  label("leftAlive", "PIGS " + g.bs.filter((b) => !b.dead).length);
   $("shade").style.boxShadow =
     p.ifr > 0 ? "inset 0 0 15vh rgba(255,0,0," + p.ifr + ")" : "";
   $("distance").hidden = !g.shot(true);
