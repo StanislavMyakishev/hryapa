@@ -3,6 +3,7 @@ import { warmClassicTextures } from "./classic-textures";
 import { teamRunoff } from "./team-runoff";
 import type { Edition } from "./edition";
 import { makeHogCabinet } from "./cabinet";
+import { spin, spinPose } from "./spin";
 import { contacts, rollPose } from "./roll";
 import { splodge } from "./pixels";
 import { liquid } from "./liquid";
@@ -240,6 +241,69 @@ function line(a: T.Vector3, b: T.Vector3, c: number, r: number, opacity = 1) {
     lineDirection.subVectors(b, a).normalize(),
   );
 }
+// The outer edge stays on the damage boundary throughout the warning.
+function spinDust(x: number, z: number, h: number, face: number) {
+  const age = h - spin.active;
+  if (age < 0) {
+    const wind = h < 0;
+    const r = spin.radius;
+    obj(ring, wind ? 0xffc13e : 0xff672a, x, 0.076, z, r, wind ? 0.9 : 0.53);
+    obj(circle, 0xda4412, x, 0.044, z, r, wind ? 0.11 : 0.055);
+    // Tangential marks distinguish this warning from a jump landing.
+    for (let j = 0; j < 8; j++) {
+      const a = (j * Math.PI) / 4 + (reduced.matches ? 0 : h * 2);
+      const px = x + (r - 0.8) * Math.sin(a);
+      const pz = z + (r - 0.8) * Math.cos(a);
+      const trail = obj(sphere, 0xffe88a, px, 0.097, pz, 1, 0.82);
+      trail.scale.set(0.7, 0.04, 0.1);
+      trail.rotation.y = a;
+    }
+  }
+  if (h < 0) return;
+  if (age < 0.38) {
+    // Two bands of soil follow the hooves, then fall outwards on landing.
+    for (let j = 0; j < (reduced.matches ? 8 : 24); j++) {
+      const u =
+        ((j * 0.618 + Math.min(h, spin.active) * 2.7) % 1) +
+        Math.max(0, age) / 0.38;
+      if (u >= 1) continue;
+      const a = face + j * 2.4 - u * 0.8;
+      const r = 3.2 + 3.55 * u;
+      const size = 0.13 + u * 0.38;
+      const dust = obj(
+        sphere,
+        j % 3 ? 0xcaa877 : 0x7d4929,
+        x + r * Math.sin(a),
+        0.1 + (0.7 + 0.5 * Math.sin(j)) * Math.sin(Math.PI * u),
+        z + r * Math.cos(a),
+        size,
+        (1 - u) * 0.8,
+      );
+      dust.rotation.y = a;
+      dust.scale.x *= 1.65;
+    }
+  }
+  if (age < 0 && !reduced.matches) {
+    const opacity = 0.62 * spinPose(h).spread;
+    for (let j = 0; j < 8; j++) {
+      const a = face + (j * Math.PI) / 4;
+      const r = 4.65 + 0.47 * (j % 2);
+      const y = 1.75 + 0.45 * Math.sin(j * 7 + h * 6);
+      line(
+        streakStart.set(x + r * Math.sin(a), y, z + r * Math.cos(a)),
+        streakEnd.set(
+          x + r * Math.sin(a - 0.44),
+          y - 0.17,
+          z + r * Math.cos(a - 0.44),
+        ),
+        0xffe3ab,
+        0.041,
+        opacity,
+      );
+    }
+  }
+}
+
 const actors = [0, 1, 2].map((i) => pig(scene, i));
 export const runoff = teamRunoff(actors);
 export function classicCustomers() {
@@ -916,6 +980,7 @@ export function draw(
       act === "Slam" || act === "Shockwave",
       t,
       motion,
+      act === "Spin" ? spinPose(h).spread : 0,
     );
     if (snowy) outfits[i]?.pose(bend, motion.brace, motion.impact);
     head.position.y = -0.38 * bend + 0.045 * Math.sin(t * 3 + i);
@@ -935,6 +1000,11 @@ export function draw(
     if (!blasting && spraying(b) && h >= 0)
       head.position.z += 0.13 * Math.sin(h * 17);
     morph[2] = active && h < 0 ? clamp(h + 1.5, 0, 1) : 0;
+    if (act === "Spin") {
+      morph[0] = 0.8 * motion.brace + motion.impact;
+      morph[1] = h < 0 ? 1 - motion.brace : h < spin.active ? 1 : 0.4;
+      morph[2] = motion.brace;
+    }
     if (act === "Roll") {
       morph[0] = Math.max(morph[0], motion.impact, 0.54 * motion.brace);
       morph[1] = Math.max(0, morph[1] - 0.59 * motion.tuck);
@@ -1008,7 +1078,9 @@ export function draw(
     halo.lookAt(cam.position);
     if (finish || act === "Idle") continue;
     const warn = h < 0;
-    if (act === "Roll") {
+    if (act === "Spin") {
+      spinDust(x, z, h, face);
+    } else if (act === "Roll") {
       for (const at of contacts) {
         const age = h - at;
         if (age < 0 || age > 0.32) continue;

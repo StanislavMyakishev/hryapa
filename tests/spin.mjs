@@ -1,0 +1,135 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+
+// Walk straight from Skip Intro to Stas. No attack, damage or position overrides.
+const browser = await chromium.launch({
+  args: ["--enable-unsafe-swiftshader"],
+});
+try {
+  for (const mobile of [false, true]) {
+    const page = await browser.newPage({
+      viewport: mobile
+        ? { width: 667, height: 375 }
+        : { width: 960, height: 540 },
+      hasTouch: mobile,
+      isMobile: mobile,
+      reducedMotion: mobile ? "reduce" : "no-preference",
+    });
+    page.setDefaultTimeout(90000);
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      let frames = [],
+        clock = performance.now();
+      window.requestAnimationFrame = (f) => frames.push(f);
+      window.advance = (n) => {
+        for (let i = 0; i < n; i++) {
+          const pending = frames;
+          frames = [];
+          clock += 100;
+          for (const f of pending) f(clock);
+        }
+      };
+    });
+    await page.goto(process.env.GAME_URL || "http://127.0.0.1:5181");
+    await page.waitForFunction(
+      () => document.body.style.visibility !== "hidden",
+      null,
+      { polling: 100 },
+    );
+    await page.evaluate(async () => {
+      const loaded = (path) =>
+        performance
+          .getEntriesByType("resource")
+          .find((r) => new URL(r.name).pathname === path).name;
+      const { scene } = await import(loaded("/src/view.ts"));
+      window.spinRing = () =>
+        scene.children.some(
+          (m) =>
+            m.visible &&
+            m.geometry?.type === "RingGeometry" &&
+            m.scale.x === 7 &&
+            m.material.color.getHex() === 0xffc13e,
+        );
+      const hog = scene.children.flatMap(
+        (n) => n.getObjectByName("hog") || [],
+      )[1];
+      window.shoulders = () =>
+        [0, 1, 2, 3].map(
+          (i) => hog.skeleton.getBoneByName("upper" + i).rotation.z,
+        );
+      advance(2);
+      document.getElementById("classic").click();
+      advance(1);
+      document.getElementById("pause").click();
+      document.getElementById("restart").click();
+      advance(1);
+    });
+    const touch = mobile ? await page.context().newCDPSession(page) : null;
+    const move = async (direction) => {
+      if (!touch) {
+        if (direction) await page.keyboard.down(direction > 0 ? "w" : "s");
+        else await page.keyboard.up("w");
+        return;
+      }
+      const stick = await page.locator("#stick").boundingBox();
+      const x = stick.x + stick.width / 2,
+        y = stick.y + stick.height / 2;
+      if (direction) {
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x, y }],
+        });
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x, y: y - 44 * direction }],
+        });
+      } else
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchEnd",
+          touchPoints: [],
+        });
+    };
+    await move(1);
+    await page.evaluate(() => advance(26));
+    await move(0);
+    await page.evaluate(() => advance(5));
+    const warning = page.locator("#warning");
+    assert(await page.evaluate(() => spinRing()));
+    assert(await warning.isHidden());
+    assert(await page.locator("#notice").isHidden());
+    const hp = async () => Number(await page.locator("#hp").textContent());
+    const before = await hp();
+    await page.evaluate(() => {
+      document.getElementById("pause").click();
+      advance(12);
+      document.getElementById("ok").click();
+      advance(1);
+    });
+    assert.equal(await hp(), before);
+    assert(await page.evaluate(() => spinRing()));
+    assert(await warning.isHidden());
+    if (mobile) await move(-1);
+    await page.evaluate(() => advance(8));
+    if (mobile) await move(0);
+    const limbs = await page.evaluate(() => shoulders());
+    assert(!(await page.evaluate(() => spinRing())));
+    assert(await warning.isHidden());
+    assert(
+      limbs.every((z, i) => (i < 2 ? z < -1 : z > 1)),
+      "All four hooves should swing out",
+    );
+    await page.evaluate(() => advance(10));
+    assert.equal(await hp(), before - (mobile ? 0 : 10));
+    if (!mobile) assert(await page.locator("#distance").isVisible());
+    assert.equal(await warning.textContent(), "");
+    assert(
+      (await page.evaluate(() => shoulders())).every((z) => Math.abs(z) < 0.3),
+    );
+    assert.deepEqual(errors, []);
+    console.log(mobile ? "Touch retreat" : "Desktop knockback", "passed");
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}

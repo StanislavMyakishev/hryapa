@@ -1,3 +1,5 @@
+import { CylinderReload } from "./reload";
+import { closeSpinner, spin, spinLane, spinPose } from "./spin";
 import { Night } from "./night";
 import { Cigarette } from "./cigarette";
 import { Feeding, feedingTiming } from "./feeding";
@@ -32,6 +34,7 @@ export { type Pt, wall, width, depth } from "./yard";
 export const range = 14;
 export const reveal = { start: 0.4, open: 2.65, end: 4.3 };
 export const keepDuration = 3.8;
+const gravity = 22;
 const photo = world(photoSpot.x, photoSpot.z);
 export const reloadTime = 1.28;
 const walkSpeed = 8.8;
@@ -67,11 +70,13 @@ export const controls = () => ({
   x: 0,
   z: 0,
   fire: false,
+  firePressed: false,
   smoke: false,
   jump: false,
   reload: false,
 });
 export type Action =
+  | "Spin"
   | "Roll"
   | "Rear blast"
   | "Idle"
@@ -106,6 +111,8 @@ export function boss(i: number) {
     paths: [] as ReturnType<typeof acidPath>[],
     from: 0,
     stride: 0,
+    closeTime: 0,
+    nextSpin: 0,
     crushed: false,
     rolls: 0,
     dead: 0,
@@ -190,6 +197,8 @@ export class Game {
   bs = [0, 1, 2].map(boss);
   input = controls();
   shotsFired = 0;
+  loading?: CylinderReload;
+  private firing = false;
   t = 0;
   outro = 0;
   phase:
@@ -243,6 +252,7 @@ export class Game {
   scheduledJumps = 0;
   nextJump = 8;
   nextRoll = 7.25;
+  private shove?: { x: number; z: number; age: number };
   next = 0;
   pools: { x: number; z: number; life: number; max: number; owner: number }[] =
     [];
@@ -373,6 +383,7 @@ export class Game {
     if (b.hp) return;
     const rest = this.bs.filter((v) => !v.dead && v !== b);
     if (!rest.length) {
+      this.shove = undefined;
       b.act = "Finish";
       b.time = -0.55;
       b.lift = 0;
@@ -395,7 +406,8 @@ export class Game {
     this.event("rage");
   }
   shot(preview = false) {
-    if (this.drawTime < feedingTiming.draw) return false;
+    if (this.drawTime < feedingTiming.draw || (!preview && this.loading))
+      return false;
     const p = this.p;
     if (this.night?.gun) return preview ? false : this.night.fire(this);
     if (!preview) {
@@ -519,19 +531,27 @@ export class Game {
   }
   start(b: Boss, act: Action, leap = false) {
     b.act = act;
+    if (act === "Spin") {
+      b.crushed = false;
+      b.yawSpeed = 0;
+      b.nextSpin = this.t + spin.cooldown;
+    }
     if (act === "Roll") {
       b.crushed = false;
       b.rolls++;
       this.nextRoll = this.t + 12.5;
     }
     const jump = act === "Slam" || act === "Shockwave";
-    b.time = jump
-      ? -(jumpMotion.air + jumpMotion.crouch)
-      : act === "Rear blast"
-        ? -2.65
-        : act === "Triple spray"
-          ? -1.65
-          : -1.18;
+    b.time =
+      act === "Spin"
+        ? -spin.windup
+        : jump
+          ? -(jumpMotion.air + jumpMotion.crouch)
+          : act === "Rear blast"
+            ? -2.65
+            : act === "Triple spray"
+              ? -1.65
+              : -1.18;
     b.angle = b.face + (act === "Rear blast" ? Math.PI : 0);
     b.from = b.face;
     b.speed = 0;
@@ -626,11 +646,23 @@ export class Game {
     }
     return false;
   }
-  private advanceTimers(dt: number) {
+  private advanceTimers(dt: number, interrupt = false) {
     const p = this.p;
     p.ifr -= dt;
     p.cd -= dt;
-    if (p.reload > 0) {
+    if (this.loading) {
+      const load = this.loading;
+      load.advance(dt, interrupt);
+      p.reload = load.remaining;
+      if (p.ammo !== load.seated) {
+        p.ammo = load.seated;
+        this.event("seat round");
+      }
+      if (!p.reload) {
+        this.loading = undefined;
+        this.event("lock cylinder");
+      }
+    } else if (p.reload > 0) {
       p.reload = Math.max(0, p.reload - dt);
       if (!p.reload) {
         p.ammo = 6;
@@ -650,6 +682,17 @@ export class Game {
       const pos = local(p);
       if (Math.abs(pos.x) < barn.w && Math.abs(pos.z) < barn.h + 1) speed = 3.9;
     }
+    if (this.shove) {
+      // Decelerate into the landing, returning steering continuously.
+      const k = this.shove;
+      const old = k.age / spin.flight;
+      k.age = Math.min(spin.flight, k.age + dt);
+      const u = k.age / spin.flight;
+      const step = (1 - old) ** 2 - (1 - u) ** 2;
+      this.travel(p, k.x * step, k.z * step, 0.38, dt);
+      speed *= u * u;
+      if (u >= 1) this.shove = undefined;
+    }
     const v = (speed * dt) / Math.max(1, Math.hypot(c.x, c.z));
     this.travel(p, (f * c.x + s * c.z) * v, (s * c.x - f * c.z) * v, 0.38, dt);
     const floor =
@@ -658,7 +701,7 @@ export class Game {
         : 0;
     if (c.jump && p.y === floor) p.vy = 9;
     c.jump = false;
-    p.vy -= 22 * dt;
+    p.vy -= gravity * dt;
     p.y = Math.max(floor, p.y + p.vy * dt);
     if (floor && p.y === floor) p.vy = 0;
     return this.cigarette ? Math.hypot(p.x - x, p.y - y, p.z - z) : 0;
@@ -675,6 +718,7 @@ export class Game {
     return (
       this.phase === "won" &&
       this.outro >= 2.8 - 1e-8 &&
+      !this.loading &&
       !this.slots.spin &&
       this.slots.result?.type !== "heal"
     );
@@ -733,7 +777,10 @@ export class Game {
     const p = this.p,
       c = this.input;
     const reloading = p.reload > 0;
-    this.advanceTimers(dt);
+    const pressed = c.firePressed || (c.fire && !this.firing);
+    this.firing = c.fire;
+    c.firePressed = false;
+    this.advanceTimers(dt, pressed);
     this.advanceCigarette(dt, distance);
     if (!reloading) {
       if (
@@ -744,7 +791,8 @@ export class Game {
             (c.reload || (!p.ammo && p.cd <= 0)) &&
             p.ammo < 6
       ) {
-        p.reload = reloadTime;
+        if (!this.night) this.loading = new CylinderReload(p.ammo);
+        p.reload = this.loading?.duration ?? reloadTime;
         this.event("load");
       } else if (c.fire && p.cd <= 0 && (p.ammo || this.night?.gun))
         this.shot();
@@ -761,8 +809,20 @@ export class Game {
       this.opening = false;
       this.start(this.bs[1], "Slam");
     }
+    // Reserve the next safe opening. Recheck distance and the escape lane
+    // every tick so leaving the pig immediately releases its turn.
+    const pendingSpin = !this.night && closeSpinner(this, live, dt);
+    const spinner =
+      pendingSpin &&
+      !this.spray.packets.length &&
+      live.every((b) => b.act === "Idle")
+        ? pendingSpin
+        : undefined;
+    if (spinner) this.start(spinner, "Spin");
+    const spinning = live.find((o) => o.act === "Spin");
     this.trio -= dt;
     if (
+      !pendingSpin &&
       live.length === 3 &&
       this.trio <= 0 &&
       live.every((b) => b.act === "Idle")
@@ -772,7 +832,7 @@ export class Game {
     }
     // Give suction a guaranteed turn when a clear, escapable lane opens.
     const roller =
-      this.t >= this.nextRoll && this.pools.length === 0
+      !pendingSpin && this.t >= this.nextRoll && this.pools.length === 0
         ? live
             .filter(
               (o) =>
@@ -788,6 +848,7 @@ export class Game {
       this.start(roller, "Roll");
     // Reserve a clear takeoff and landing for the least recent jumper.
     const jumper =
+      !pendingSpin &&
       this.t >= this.nextJump &&
       (this.trio > 0 || live.length !== 3) &&
       live.every((o) => o.act === "Idle")
@@ -803,6 +864,7 @@ export class Game {
       );
     for (const b of [...this.bs].sort((a, b) => a.wait - b.wait)) {
       b.flash -= dt;
+      if (b === spinner) continue; // Show the entire windup before contact.
       if (b.dead) {
         b.dead += dt;
         continue;
@@ -845,6 +907,7 @@ export class Game {
         idle ||
         (!hidden &&
           b.act !== "Roll" &&
+          b.act !== "Spin" &&
           // The ambush is already aimed when control returns. Leave a dodge window.
           !(rear && this.drawTime <= 0) &&
           (!jump || b.time < -jumpMotion.air));
@@ -864,6 +927,23 @@ export class Game {
       if (b.act === "Idle") {
         b.wait -= dt;
         const old = { x: b.x, z: b.z };
+        // Leave the spinning pig room to extend its hooves. Its neighbors
+        // shuffle clear before the launch instead of following the player in.
+        if (spinning && spinning.time < spin.active) {
+          const gap = dist(b, spinning);
+          const step = Math.min(3.2 * dt, Math.max(0, 10.5 - gap));
+          b.speed = 0;
+          if (step && gap) {
+            move(
+              b,
+              ((b.x - spinning.x) * step) / gap,
+              ((b.z - spinning.z) * step) / gap,
+              4.6,
+            );
+            b.stride += dist(old, b);
+          }
+          continue;
+        }
         const targetSpeed =
           (goal !== p || d > 8.5 ? 1.88 : d < 5.9 ? -0.68 : 0) *
           Math.max(0, Math.cos(delta));
@@ -885,6 +965,8 @@ export class Game {
             move(b, Math.sin(u) * dt * 1.4, Math.cos(u) * dt * 1.4, 4.6);
           }
         if (
+          !pendingSpin &&
+          !spinning &&
           !roller &&
           b.wait <= 0 &&
           (this.t < this.nextJump || live.every((o) => blocked(o, p))) &&
@@ -949,6 +1031,11 @@ export class Game {
       }
       const prev = b.time,
         t = (b.time += dt);
+      if (b.act === "Spin") {
+        const pose = spinPose(t);
+        b.face = b.from + pose.yaw;
+        b.lift = pose.lift;
+      }
       if (jump) {
         const u = clamp(1 + t / jumpMotion.air, 0, 1);
         if (prev < -jumpMotion.air && t >= -jumpMotion.air)
@@ -958,13 +1045,32 @@ export class Game {
         b.z = b.takeoff.z + (b.landing.z - b.takeoff.z) * u;
       }
       if (t < 0) continue;
-      b.lift = 0;
+      if (b.act !== "Spin") b.lift = 0;
       let end = 1.05;
       if (prev < 0 && jump)
         this.impact = { time: this.t, distance: dist(p, b) };
       if (prev < 0) this.night?.release(this, b);
       if (prev < 0) this.event("release " + b.act, b.x, b.i, b.z);
-      if (b.act === "Roll") end = rollTime;
+      if (b.act === "Spin") {
+        end = spin.active + spin.settle;
+        if (t < spin.active && !b.crushed && !hidden && d < spin.radius) {
+          b.crushed = true;
+          const lane = spinLane(this, b, spin.push);
+          this.shove = {
+            x: lane.x * lane.length,
+            z: lane.z * lane.length,
+            age: 0,
+          };
+          // Match the arc to the horizontal shove under the same gravity as a jump.
+          if (p.y === 0) p.vy = (gravity * (spin.flight + dt)) / 2;
+          this.hurt(spin.damage);
+        }
+        if (prev < spin.active && t >= spin.active) {
+          this.impact = { time: this.t, distance: d };
+          this.event("spin land", b.x, b.i, b.z);
+        }
+        if (t > end) b.face = b.from;
+      } else if (b.act === "Roll") end = rollTime;
       else if (spraying(b)) {
         if (prev < 0) b.aim = { x: p.x, z: p.z };
         this.spray.emit(b, prev, this.t);

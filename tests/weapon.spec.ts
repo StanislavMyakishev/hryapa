@@ -196,7 +196,7 @@ for (const edition of ["classic", "winter"] as const)
           const angle = cylinder.rotation.z;
           g.input.fire = true;
           step(1);
-          g.input.fire = false;
+          g.input.fire = i === 6;
           expect(g.p.ammo).toBe(6 - i);
           check(6 - i);
           expect(cylinder.rotation.z).toBeCloseTo(angle);
@@ -205,10 +205,13 @@ for (const edition of ["classic", "winter"] as const)
           check(6 - i);
         }
         if (spent < 6) {
+          g.input.fire = true;
           g.input.reload = true;
           step(1);
         }
-        expect(g.p.reload).toBe(reloadTime);
+        const duration =
+          edition === "classic" ? 0.9 + spent * 0.45 : reloadTime;
+        expect(g.p.reload).toBeCloseTo(duration);
         const shots = g.shotsFired;
         g.input.fire = true;
         // Check every round as it seats in the open drum. Holding fire
@@ -216,16 +219,20 @@ for (const edition of ["classic", "winter"] as const)
         let elapsed = 0;
         for (let loaded = 0; loaded <= spent; loaded++) {
           const progress = T.MathUtils.lerp(0.38, 0.69, loaded / spent);
-          const target = Math.round((progress * reloadTime) / frame);
+          const target =
+            edition === "classic"
+              ? 33 + loaded * 27
+              : Math.round((progress * reloadTime) / frame);
           step(target - elapsed);
           elapsed = target;
           expect(cylinder.position.x).toBeLessThan(-0.1);
           check(6 - spent + loaded);
+          if (edition === "classic") expect(g.p.ammo).toBe(6 - spent + loaded);
         }
-        const lastFrame = Math.ceil(reloadTime / frame) - 1;
+        const lastFrame = Math.ceil(duration / frame - 1e-8) - 1;
         step(lastFrame - elapsed);
-        expect(g.p.ammo).toBe(6 - spent);
-        expect(g.p.reload).toBeCloseTo(reloadTime - lastFrame * frame);
+        expect(g.p.ammo).toBe(edition === "classic" ? 6 : 6 - spent);
+        expect(g.p.reload).toBeCloseTo(duration - lastFrame * frame);
         step(1);
         expect(g.shotsFired).toBe(shots);
         expect(g.p.reload).toBe(0);
@@ -493,4 +500,111 @@ test("charged chambers follow ammo, and reduced motion stops the pulse and arcs"
   draw();
   expect(arcs.visible).toBe(false);
   expect(mesh("Charged chambers").parent!.visible).toBe(false);
+});
+
+test("Classic reload opens, seats each missing round and snaps shut on the exact ticks", () => {
+  for (let initial = 0; initial < 6; initial++) {
+    const g = new Game();
+    g.p.ammo = initial;
+    g.input.reload = true;
+    const cues: string[] = [];
+    g.event = (name) => {
+      if (["load", "seat round", "lock cylinder"].includes(name))
+        cues.push(name);
+    };
+    g.step(frame);
+    const total = 33 + 27 * (6 - initial) + 21;
+    for (let tick = 1; tick <= total; tick++) {
+      g.step(frame);
+      const seated = Math.max(0, Math.floor((tick - 33) / 27));
+      if (g.p.ammo !== initial + seated)
+        throw new Error("Wrong chamber count at tick " + tick);
+      if (g.p.reload === 0 && tick !== total)
+        throw new Error("Cylinder locked early at tick " + tick);
+    }
+    expect(g.p.ammo).toBe(6);
+    expect(g.p.reload).toBe(0);
+    expect(g.loading).toBeUndefined();
+    expect(cues).toEqual([
+      "load",
+      ...Array(6 - initial).fill("seat round"),
+      "lock cylinder",
+    ]);
+  }
+});
+
+test("a healing sip hides the left hand and its loose cartridge together", () => {
+  const { g, draw, mesh } = rig();
+  g.p.ammo = 3;
+  g.input.reload = true;
+  g.step(frame);
+  for (let i = 0; i < 53; i++) g.step(frame);
+  draw();
+  const reach = mesh("Fresh round").parent!;
+  expect(reach.visible).toBe(true);
+  g.slots.result = { type: "heal", gained: 40, left: 1.55 };
+  draw();
+  expect(mesh("Drink").visible).toBe(true);
+  expect(reach.visible).toBe(false);
+  for (let i = 0; i < 7; i++) g.step(frame);
+  expect(g.p.ammo).toBe(4);
+});
+
+test("Classic fresh fire ends after the current round, including on an empty cylinder", () => {
+  for (const [initial, request, final] of [
+    [0, 10, 1],
+    [1, 49, 2],
+    [1, 72, 3],
+    [3, 104, 6],
+  ]) {
+    const { g, draw, mesh } = rig();
+    g.p.ammo = initial;
+    g.input.z = -1;
+    g.input.reload = true;
+    g.step(frame);
+    const end = 33 + 27 * (final - initial) + 21;
+    for (let tick = 1; tick <= end; tick++) {
+      g.input.fire = tick === request;
+      g.input.jump = tick === 20;
+      g.step(frame);
+      if (tick === 40) expect(g.p.y).toBeGreaterThan(1);
+      if (tick === 53) {
+        draw();
+        expect(mesh("Fresh round").visible).toBe(true);
+        expect(mesh("Cylinder").position.x).toBeLessThan(-0.15);
+      }
+    }
+    draw();
+    expect(g.p.z).toBeGreaterThan(28);
+    expect(g.p.reload).toBe(0);
+    expect(g.p.ammo).toBe(final);
+    expect(g.shotsFired).toBe(0);
+    expect(mesh("Reload").visible).toBe(false);
+    expect(mesh("Cylinder").position.x).toBeCloseTo(0);
+    g.input.fire = true;
+    g.step(frame);
+    expect(g.p.ammo).toBe(final - 1);
+    expect(g.shotsFired).toBe(1);
+  }
+});
+
+test("Classic held fire rides through auto-reload until a new press, then resumes", () => {
+  const g = new Game();
+  g.p.ammo = 1;
+  g.input.fire = true;
+  for (let i = 0; i < 20; i++) g.step(frame);
+  expect(g.p.ammo).toBe(0);
+  expect(g.p.reload).toBeCloseTo(3.6);
+  for (let i = 0; i < 65; i++) g.step(frame);
+  expect(g.loading?.target).toBe(6);
+  expect(g.p.ammo).toBe(1);
+  // A release and re-press can both happen between two simulation ticks.
+  g.input.firePressed = true;
+  for (let i = 65; i < 108; i++) g.step(frame);
+  expect(g.p.reload).toBe(0);
+  expect(g.p.ammo).toBe(2);
+  expect(g.shotsFired).toBe(1);
+  g.step(frame);
+  expect(g.shotsFired).toBe(2);
+  expect(g.p.ammo).toBe(1);
 });

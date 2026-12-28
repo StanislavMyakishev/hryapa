@@ -1,3 +1,4 @@
+import { spinPose } from "./spin";
 import type { Boss } from "./sim";
 
 export const rollTime = 1.85;
@@ -26,6 +27,18 @@ const neutral = {
 // One clock for bones, weak point, contact plumes, and the ray test.
 // Positive Z rotation drops the left shoulder first in the boss frame.
 export function rollPose(b: Boss) {
+  if (b.act === "Spin") {
+    const { brace, impact, wobble } = spinPose(b.time);
+    return {
+      ...neutral,
+      brace,
+      impact,
+      angle: 0.085 * brace + 0.105 * wobble,
+      drop: 0.42 * brace + 0.27 * impact,
+      twist: -0.1 * brace,
+      lag: -0.12 * brace + 0.15 * wobble,
+    };
+  }
   if (b.act !== "Roll") return neutral;
   const t = b.time,
     direction = (b.i + b.rolls) % 2 === 0 ? 1 : -1;

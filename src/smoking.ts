@@ -302,6 +302,10 @@ export function smokingHand(camera: T.Camera) {
       : g.slots.result
         ? ease(g.slots.result.left, slotRules.hold - 0.32, slotRules.hold)
         : 0;
-    root.position.y = -0.63 * Math.max(busy, damp ? ease(wet, 0.14, 0.53) : 0);
+    const loading = g.loading
+      ? ease(g.loading.elapsed, 0, 0.34) * ease(g.loading.remaining, 0, 0.18)
+      : 0;
+    root.position.y =
+      -0.63 * Math.max(busy, loading, damp ? ease(wet, 0.14, 0.53) : 0);
   };
 }

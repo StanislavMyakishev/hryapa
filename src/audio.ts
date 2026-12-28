@@ -239,6 +239,8 @@ export function sound(
     "Shockwave",
     "Laser eyes",
     "Acid rain",
+    "Spin",
+    "spin land",
     "Roll",
     "hoof",
     "launch",
@@ -599,6 +601,22 @@ export function sound(
         0.056,
       );
     }
+  } else if (type === "load" && !g.night) {
+    // The latch, then the spent brass. Only schedule sounds for this stage.
+    cue(noise, 0, 0.12, 0.37, 7600, 720);
+    cue(null, 0.04, 0.1, 0.17, 510, 146);
+    for (let i = 0; i < 6 - g.p.ammo; i++) {
+      const at = 0.29 + i * 0.031;
+      cue(noise, at, 0.065, 0.16, 8400, 1350);
+      cue(null, at, 0.08, 0.045, 2400 + 137 * i, 1530);
+    }
+  } else if (type === "seat round") {
+    cue(noise, 0, 0.074, 0.38, 7800, 680);
+    cue(null, 0, 0.073, 0.105, 1650 + 45 * g.p.ammo, 780);
+    cue(noise, 0.051, 0.067, 0.18, 3600, 380);
+  } else if (type === "lock cylinder") {
+    cue(noise, 0, 0.13, 0.5, 7200, 300);
+    cue(null, 0, 0.1, 0.24, 450, 104);
   } else if (type === "load") {
     for (const t of [
       0, 0.061, 0.28, 0.315, 0.37, 0.45, 0.68, 0.735, 0.824, 1.095, 1.134,
@@ -614,6 +632,17 @@ export function sound(
         snap ? 138 : 1350,
       );
     }
+  } else if (attack === "Spin" && !release) {
+    squeal([1.54, 0.06, 2.13][id], 1.12, 0.64, 0.84);
+    cue(noise, 0, 0.66, 0.52, 200, 1900, 0, 1, 0.53);
+  } else if (attack === "Spin") {
+    for (const at of [0, 0.25, 0.5, 0.75]) {
+      cue(noise, at, 0.31, 0.42, 3200, 130, 0, 1, 0.075);
+      cue(null, at, 0.21, 0.21, 148, 48);
+    }
+  } else if (attack === "spin land") {
+    cue(noise, 0, 0.43, 0.48, 1200, 120);
+    cue(null, 0, 0.39, 0.48, 114, 39);
   } else if (boss && !release) {
     squeal(
       [1.54, 0.06, 2.13][id],

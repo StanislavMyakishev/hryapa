@@ -16,6 +16,14 @@ Choose **Skip Intro** from the pause menu to skip both the drive and the feeding
 | Boss death | A brief reaction shot with an indignant snort. The survivors react together, then alone. The last hit goes straight to the explosion. | The original squeal |
 | Leaving the farm | Motorcycle with a working speedometer and engine sounds | Sleigh with lanterns and jingling bells |
 
+Classic leaves attack names and dodge instructions off the screen. Watch the pigs and ground markings and listen for the windup. **Move Closer** appears when you aim at a pig beyond the revolver's 14 m range. Winter keeps its attack captions.
+
+Stay within 6.5 m of a pig's center in Classic for half a second and it can spin. When it crouches, move beyond the 7 m ring. You have 0.7 seconds before two turns in one second. A hit costs up to 10 HP once and throws you up to 13 m over 0.75 seconds. This can put the pig beyond the revolver's 14 m range.
+
+Each pig has its own 12-second cooldown from the start of its crouch. Time at the snout counts during other attacks and during the one-second recovery after a spin. Rolls and the windup and active part of a spin reset the count. The next crouch waits for attacks to finish, the last spray droplets to land and an escape route to open. Leaving before the crouch cancels the pending spin.
+
+In Classic, press **R** or tap **Reload** to open the cylinder. Emptying it starts the same sequence after the last shot recovers. Opening and extraction take 0.55 seconds, each round takes 0.45 seconds and closing takes 0.35 seconds. One round takes 1.35 seconds in total and six take 3.6 seconds. You can move and jump throughout. Press fire again to finish the current round and close early. Release to hold your fire or keep pressing to shoot once the cylinder locks. Holding fire from the last shot lets the full reload finish. Winter keeps its 1.28-second revolver reload.
+
 Classic starts in sunshine. While the pigs wake and the barn doors close, the sky clouds over and fog rolls across the farm. Combat keeps the same light and fog regardless of health, deaths or elapsed time. The clock, hazards and controls wait during each 1.5-second reaction. Skipping the introduction or retrying starts directly in the fog. Only after victory does the light fade to moonlight for the ride home.
 
 **Keep the full day/night cycle for future Classic cutscenes. Do not remove it.**
