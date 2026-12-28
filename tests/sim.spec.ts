@@ -1270,18 +1270,21 @@ test("Classic spin waits for a close player and gives 42 frames to escape", () =
   step(1);
   expect(b.act).toBe("Spin");
   expect(b.time).toBeCloseTo(-0.7);
-  expect(g.nextSpin - g.t).toBeCloseTo(12);
+  expect(b.nextSpin - g.t).toBeCloseTo(12);
   step(41);
   expect(g.p.hp).toBe(100);
   step(1);
   expect(g.p.hp).toBe(90);
   expect(g.p.z).toBeCloseTo(6);
   step(27);
-  expect(g.p.z).toBeCloseTo(12);
-  expect(g.p.yaw).toBe(0);
   expect(b.lift).toBeGreaterThan(0.8);
+  expect(g.p.y).toBeGreaterThan(1);
+  step(18);
+  expect(g.p.z).toBeCloseTo(19);
+  expect(g.p.y).toBeCloseTo(0);
+  expect(g.p.yaw).toBe(0);
   Object.assign(g.p, { z: 6, ifr: 0 });
-  step(33);
+  step(15);
   expect(g.p.hp).toBe(90);
   expect(b.face - b.from).toBeCloseTo(4 * Math.PI);
   expect(b.lift).toBeCloseTo(0);
@@ -1305,27 +1308,71 @@ test("Classic spin can be dodged, hits late entries once and leaves reload runni
   step(1);
   expect(g.p.hp).toBe(90);
   expect(g.p.reload).toBeGreaterThan(0);
-  step(29);
+  step(45);
   expect(g.p.ammo).toBe(6);
-  expect(g.p.z).toBeCloseTo(-12);
+  expect(g.p.z).toBeCloseTo(-19);
   expect(b.act).toBe("Spin");
 });
 
-test("Spin cooldown survives a kill and does not apply the attack to Winter", () => {
+test("Holding forward takes nearly two seconds to reach Stas after a spin", () => {
+  const g = new Game("classic");
+  g.startAmbush();
+  g.input.z = 1;
+  const b = g.bs[1];
+  for (let i = 0; i < 240 && !b.crushed; i++) g.step(1 / 60);
+  expect(b.act).toBe("Spin");
+  expect(b.crushed).toBe(true);
+  for (let frame = 1; frame <= 120; frame++) {
+    g.step(1 / 60);
+    const d = Math.hypot(g.p.x - b.x, g.p.z - b.z);
+    if (frame === 40) expect(d).toBeGreaterThan(16);
+    if (frame === 60) expect(d).toBeGreaterThan(12);
+    if (frame === 110) expect(d).toBeGreaterThan(5.5);
+    if (frame === 120) expect(d).toBeCloseTo(4.8);
+  }
+  expect(g.p.hp).toBe(60);
+});
+
+test("Switching snouts allows a fresh spin only after Stas recovers", () => {
+  for (const id of [0, 2]) {
+    const g = new Game("classic");
+    g.startAmbush();
+    g.input.z = 1;
+    const stas = g.bs[1],
+      neighbor = g.bs[id];
+    for (let i = 0; i < 360 && !neighbor.nextSpin; i++) {
+      if (stas.crushed)
+        g.p.yaw = Math.atan2(neighbor.x - g.p.x, g.p.z - neighbor.z);
+      g.step(1 / 60);
+      expect(g.bs.filter((b) => b.act === "Spin").length).toBeLessThan(2);
+    }
+    expect(stas.act).toBe("Idle");
+    expect(stas.nextSpin).toBeGreaterThan(g.t);
+    expect(neighbor.act).toBe("Spin");
+    expect(neighbor.nextSpin - stas.nextSpin).toBeGreaterThanOrEqual(2.7);
+    expect(neighbor.time).toBeCloseTo(-0.7);
+  }
+});
+
+test("A pig's cooldown survives another kill and stays out of Winter", () => {
   const { g, b, step } = spinFixture();
   step(31);
   expect(b.act).toBe("Spin");
-  const until = g.nextSpin;
-  g.damage(b, 160);
-  const next = g.bs[0];
-  Object.assign(next, { x: 0, z: 0, wait: 50 });
-  step(55);
-  expect(g.p.hp).toBe(100);
-  expect(next.act).toBe("Idle");
-  expect(g.nextSpin).toBe(until);
+  const until = b.nextSpin;
+  g.damage(g.bs[0], 160);
+  b.wait = g.bs[2].wait = 100;
+  for (let i = 0; i < 700; i++) {
+    g.p.z = b.z + 5.5;
+    step(1);
+  }
+  expect(b.act).toBe("Idle");
+  expect(b.nextSpin).toBe(until);
+  step(21);
+  expect(b.act).toBe("Spin");
+  expect(b.nextSpin - until).toBeCloseTo(12, 1);
   const winter = spinFixture("winter");
   winter.step(75);
-  expect(winter.g.nextSpin).toBe(0);
+  expect(winter.b.nextSpin).toBe(0);
   expect(winter.b.act).not.toBe("Spin");
 });
 
@@ -1333,14 +1380,17 @@ test("Spin keeps an exit at the trough, cabinet and fence and skips a boxed corn
   for (const [pig, player] of [
     [atTrough(0, -8), atTrough(0, -2)],
     [world(-5, 16), world(-5, 10)],
-    [{ x: 30, z: 18 }, { x: 36, z: 18 }],
+    [
+      { x: 30, z: 18 },
+      { x: 36, z: 18 },
+    ],
   ]) {
     const { g, b, step } = spinFixture();
     Object.assign(b, pig);
     Object.assign(g.p, player);
     step(30);
     expect(b.act).toBe("Spin");
-    for (let i = 0; i < 75; i++) {
+    for (let i = 0; i < 90; i++) {
       step(1);
       expect(Math.abs(g.p.x)).toBeLessThanOrEqual(37.62);
       expect(inside(g.p, 0.38)).toBe(false);
@@ -1360,7 +1410,7 @@ test("Classic ambush lets the player retreat from a spin before the triple spray
   const g = new Game("classic");
   g.startAmbush();
   g.input.z = 1;
-  for (let i = 0; i < 210 && !g.nextSpin; i++) g.step(1 / 60);
+  for (let i = 0; i < 210 && !g.bs[1].nextSpin; i++) g.step(1 / 60);
   const b = g.bs[1];
   expect(b.act).toBe("Spin");
   const hp = g.p.hp;
@@ -1368,8 +1418,8 @@ test("Classic ambush lets the player retreat from a spin before the triple spray
   for (let i = 0; i < 155; i++) {
     if (i === 30) g.input.z = 0;
     g.step(1 / 60);
-    expect(g.bs.every(o => o === b || o.act === "Idle")).toBe(true);
+    expect(g.bs.every((o) => o === b || o.act === "Idle")).toBe(true);
   }
   expect(g.p.hp).toBe(hp);
-  expect(g.bs.every(o => o.lift === 0)).toBe(true);
+  expect(g.bs.every((o) => o.lift === 0)).toBe(true);
 });

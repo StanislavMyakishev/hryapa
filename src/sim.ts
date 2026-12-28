@@ -33,6 +33,7 @@ export { type Pt, wall, width, depth } from "./yard";
 export const range = 14;
 export const reveal = { start: 0.4, open: 2.65, end: 4.3 };
 export const keepDuration = 3.8;
+const gravity = 22;
 const photo = world(photoSpot.x, photoSpot.z);
 export const reloadTime = 1.28;
 export const jumpMotion = { rise: 14.5, air: 2.38, crouch: 0.56 };
@@ -108,6 +109,7 @@ export function boss(i: number) {
     from: 0,
     stride: 0,
     closeTime: 0,
+    nextSpin: 0,
     crushed: false,
     rolls: 0,
     dead: 0,
@@ -242,7 +244,6 @@ export class Game {
   scheduledJumps = 0;
   nextJump = 8;
   nextRoll = 7.25;
-  nextSpin = 0;
   private shove?: { x: number; z: number; age: number };
   next = 0;
   pools: { x: number; z: number; life: number; max: number; owner: number }[] =
@@ -524,7 +525,7 @@ export class Game {
     if (act === "Spin") {
       b.crushed = false;
       b.yawSpeed = 0;
-      this.nextSpin = this.t + spin.cooldown;
+      b.nextSpin = this.t + spin.cooldown;
     }
     if (act === "Roll") {
       b.crushed = false;
@@ -678,7 +679,7 @@ export class Game {
         : 0;
     if (c.jump && p.y === floor) p.vy = 9;
     c.jump = false;
-    p.vy -= 22 * dt;
+    p.vy -= gravity * dt;
     p.y = Math.max(floor, p.y + p.vy * dt);
     if (floor && p.y === floor) p.vy = 0;
   }
@@ -1021,7 +1022,8 @@ export class Game {
             z: lane.z * lane.length,
             age: 0,
           };
-          if (p.y === 0) p.vy = 5.2;
+          // Match the arc to the horizontal shove under the same gravity as a jump.
+          if (p.y === 0) p.vy = (gravity * (spin.flight + dt)) / 2;
           this.hurt(spin.damage);
         }
         if (prev < spin.active && t >= spin.active) {

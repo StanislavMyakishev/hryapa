@@ -10,8 +10,8 @@ export const spin = {
   turns: 2,
   radius: 7,
   damage: 10,
-  push: 6,
-  flight: 0.45,
+  push: 13,
+  flight: 0.75,
   cooldown: 12,
 } as const;
 
@@ -51,13 +51,15 @@ export function spinPose(t: number) {
 export function spinLane(g: Game, b: Boss, length: number) {
   const p = g.p;
   const outward = Math.atan2(p.x - b.x, p.z - b.z);
+  // Keep the probe spacing at most a quarter meter, even for long throws.
+  const steps = Math.max(24, Math.ceil(length / 0.25));
   let best = { x: 0, z: 0, length: 0 };
   for (let i = 0; i <= 12; i++) {
     const a = outward + (Math.ceil(i / 2) * (i % 2 ? 1 : -1) * Math.PI) / 12;
     const x = Math.sin(a),
       z = Math.cos(a);
-    for (let j = 1; j <= 24; j++) {
-      const d = (length * j) / 24;
+    for (let j = 1; j <= steps; j++) {
+      const d = (length * j) / steps;
       const q = { x: p.x + x * d, z: p.z + z * d };
       if (
         Math.abs(q.x) > width - 0.38 ||
@@ -70,7 +72,7 @@ export function spinLane(g: Game, b: Boss, length: number) {
         break;
       if (d > best.length && distance(b, q) > spin.radius + 0.1) {
         best = { x, z, length: d };
-        if (j === 24) return best;
+        if (j === steps) return best;
       }
     }
   }
@@ -78,9 +80,12 @@ export function spinLane(g: Game, b: Boss, length: number) {
 }
 
 export function closeSpinner(g: Game, live: Boss[], dt: number) {
-  // Don't steal another attack's windup or trap a player in a lingering jet.
+  // Neighbors can notice the player while a spinner is recovering. They
+  // still wait for it to finish. A roll pulling the player in never counts.
+  const recovering = live.some(
+    (b) => b.act === "Spin" && b.time >= spin.active,
+  );
   const available =
-    g.t >= g.nextSpin &&
     g.t >= g.next &&
     !g.opening &&
     live.every((b) => b.act === "Idle") &&
@@ -89,8 +94,12 @@ export function closeSpinner(g: Game, live: Boss[], dt: number) {
   for (const b of live) {
     const d = distance(b, g.p);
     b.closeTime =
-      available && d <= spin.reach && !blocked(b, g.p) ? b.closeTime + dt : 0;
+      (available || recovering) && d <= spin.reach && !blocked(b, g.p)
+        ? b.closeTime + dt
+        : 0;
     if (
+      available &&
+      g.t >= b.nextSpin &&
       b.closeTime >= spin.dwell - 1e-8 &&
       (!nearest || d < distance(nearest, g.p))
     )

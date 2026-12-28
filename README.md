@@ -37,7 +37,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 | Stas | Put the barn between you and his eye lasers. |
 | Dilyara | Move out of the acid landing zones. The arcs can clear the roof. |
 
-**Watch the hooves.** In Classic, linger near any pig and it can crouch, jump and spin twice. Back out of the gold ring before the hooves hit. You can keep aiming and reloading even if the spin knocks you back.
+**Watch the hooves.** In Classic, linger near any pig and it can crouch, jump and spin twice. Back out of the gold ring before the hooves hit. The kick can throw you beyond revolver range. You can still aim and reload. Each pig has its own cooldown, so watch the next one when you switch targets.
 
 All three can [roll and pull you closer](previews/roll.mp4). Back away when a pig crouches and folds its legs. The barn blocks direct [sprays](docs/liquid-spray.md).
 
