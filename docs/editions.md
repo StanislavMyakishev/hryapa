@@ -21,7 +21,7 @@ Classic starts in sunshine. While the pigs wake and the barn doors close, the sk
 **Keep the full day/night cycle for future Classic cutscenes. Do not remove it.**
 Pass the cutscene's progress as the fifth argument to `draw` in `src/view.ts`. It runs from morning (0) through sunset and blue hour to moonlight (1). Omit the argument to restore the current gameplay weather. Keep this timeline independent of pig health.
 
-The bottom-centre inventory slot shows the cigarette, with **C** on desktop and a tap target on touch screens.
+The cigarette sits beside the health bar. Press **C** on desktop or tap the cigarette on touch screens.
 
 Press **F** or use **FPS** in the main menu or pause menu to toggle the frame counter. It measures browser animation frames in both editions. The graph adds one bar roughly every quarter second, with the newest on the right. **MIN** is the lowest sample in the last five seconds. Green means at least 50 FPS, amber means 30–49 and red means below 30. Pausing or hiding the tab resets the sample window.
 

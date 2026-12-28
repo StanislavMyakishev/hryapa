@@ -1,3 +1,4 @@
+import { warmClassicTextures } from "./classic-textures";
 import { teamRunoff } from "./team-runoff";
 import type { Edition } from "./edition";
 import { makeHogCabinet } from "./cabinet";
@@ -72,7 +73,7 @@ const maxSamples = compact ? 0 : Math.min(4, render.capabilities.maxSamples);
 const nativeSamples =
   maxSamples > 1 ? context.getParameter(context.SAMPLES) : 0;
 export const graphics = new Graphics();
-const wardrobe = loadWinterOutfits();
+const menuMaps = warmClassicTextures();
 const {
   rotor,
   cover,
@@ -245,9 +246,28 @@ export function classicCustomers() {
 }
 const updateSleepMarks = sleepMarks(actors);
 const { draw: dress, sideHeads, root: winterProps } = holiday(scene, actors);
-const outfits = actors.map((actor, i) =>
-  winterOutfit(actor, wardrobe[i], sideHeads[i]),
-);
+export const ready = Promise.all([
+  menuMaps,
+  ...actors.map((actor) => actor.rig.ready),
+]);
+let outfits: ReturnType<typeof winterOutfit>[] = [];
+let wardrobe: Promise<void> | undefined;
+
+// The shared rigs are enough to play either edition. Attach the complete
+// wardrobe together, respecting any edition change during the download.
+export function prepareWinter() {
+  return (wardrobe ??= Promise.all([ready, loadWinterOutfits()])
+    .then(([, parts]) => {
+      outfits = actors.map((actor, i) =>
+        winterOutfit(actor, parts[i], sideHeads[i]),
+      );
+      for (const outfit of outfits) outfit.setWinter(snowy);
+    })
+    .catch((error) => {
+      wardrobe = undefined;
+      console.warn("Winter costumes unavailable", error);
+    }));
+}
 let reactionView: ReturnType<typeof reactionShot> | undefined;
 let msaa: ReturnType<typeof worldTarget> | undefined;
 let snowy = true;
@@ -255,6 +275,7 @@ export function setEdition(edition: Edition) {
   document.body.dataset.edition = edition;
   const winter = edition === "winter";
   snowy = winter;
+  if (winter) void prepareWinter();
   setWinter(winter);
   matchLight();
   for (const outfit of outfits) outfit.setWinter(winter);
@@ -264,7 +285,6 @@ export function setEdition(edition: Edition) {
   }
 }
 // Keep wounds on the skin through changes in pose, even when upside down.
-export const ready = Promise.all(outfits.map((outfit) => outfit.ready));
 const original = actors.map((a) =>
   a.mesh.geometry.getAttribute("color").array.slice(),
 );
@@ -895,7 +915,7 @@ export function draw(
       t,
       motion,
     );
-    if (snowy) outfits[i].pose(bend, motion.brace, motion.impact);
+    if (snowy) outfits[i]?.pose(bend, motion.brace, motion.impact);
     head.position.y = -0.38 * bend + 0.045 * Math.sin(t * 3 + i);
     const blasting = act === "Rear blast",
       active = act.includes("spray") || act === "Spray" || act === "Acid rain";

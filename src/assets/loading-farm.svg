@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="192" viewBox="0 0 384 192" shape-rendering="crispEdges">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#442637"/>
+      <stop offset=".46" stop-color="#bd4c39"/>
+      <stop offset=".83" stop-color="#fe9951"/>
+      <stop offset="1" stop-color="#ffd867"/>
+    </linearGradient>
+    <radialGradient id="glow"><stop stop-color="#ffeb74"/><stop offset="1" stop-color="#ffbe47" stop-opacity="0"/></radialGradient>
+    <pattern id="grain" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path fill="#641f21" opacity=".14" d="M0 0h1v1H0zm2 2h1v1H2z"/>
+    </pattern>
+    <path id="cloud" d="M0 9h6V7h11V5h4V2h7V0h13v2h5v4h9v2h5v1h10v2H0zm7 4h26v1H7zm36 0h12v1H43z"/>
+    <g id="tree">
+      <path fill="#402029" d="M-1 0v-10h-6v-2h-4v-8h2v-5h6v-3h7v3h4v4h3v7H8v3H2V0z"/>
+      <path fill="#7b3029" d="M-11-18v-2h2v-5h6v-3h7v3h4v4h3v2H6v-2H2v3h-5v-2h-4v2zm13 4h5v-2H2z"/>
+      <path fill="#c8542b" d="M-7-25h5v-3h6v2h-5v2h-6zm12 2h3v2H5z"/>
+    </g>
+    <path id="blade" d="M0 0v-18h5v10H2v8z"/>
+    <pattern id="rail" width="37" height="23" patternUnits="userSpaceOnUse">
+      <path fill="#321a20" d="M0 6h37v4H0zm0 9h37v4H0zM5 1h2V0h4v1h1v22H5z"/>
+      <path fill="#a04d2c" d="M0 6h5v1H0zm12 0h25v1H12zM0 15h5v1H0zm12 0h25v1H12zM5 1h2V0h4v1h1v1H5z"/>
+      <path fill="#623026" d="M10 3h1v18h-1zM7 8h1v1H7zm0 9h1v1H7z"/>
+    </pattern>
+    <pattern id="soil" width="53" height="19" patternUnits="userSpaceOnUse">
+      <path fill="#a94722" d="M0 0h53v2H0zM7 3h5v1H7zm9 1h8v1h-8zm19-1h12v1H35z"/>
+      <path fill="#d87931" d="M2 0h10v1H2zm20 0h15v1H22zm24 1h4v1h-4z"/>
+      <path fill="#562921" d="M0 8h7v1H0zm31-2h7v1h-7zm12 4h4v1h-4zm-28 2h3v1h-3z"/>
+    </pattern>
+    <path id="grass" d="M0 0v-5h2v2h3v-6h2v4h2v3h2v-4h3v-5h1v8h3v-2h2v-3h2v4h-1v4z"/>
+  </defs>
+  <g transform="translate(384 0) scale(-1 1)">
+  <path fill="url(#sky)" d="M0 0h384v105H0z"/>
+  <path fill="url(#grain)" d="M0 0h384v97H0z"/>
+  <circle fill="url(#glow)" cx="237" cy="90" r="63"/>
+  <g fill="#e4774a">
+    <use href="#cloud" x="-14" y="46"/>
+    <use href="#cloud" x="283" y="57"/>
+    <use href="#cloud" x="359" y="51"/>
+  </g>
+  <g fill="#ffb562">
+    <use href="#cloud" x="107" y="67"/>
+    <use href="#cloud" x="8" y="78"/>
+    <use href="#cloud" x="260" y="80"/>
+    <path d="M42 66h47v2H42zm136 10h17v1h-17zm140-3h55v2h-55z"/>
+  </g>
+  <path fill="#fff5a4" d="M216 79h2v-4h3v-3h3v-2h4v-2h5v-1h9v1h5v2h4v2h3v3h2v4h2v5h1v15h-44V84h1z"/>
+  <path fill="#ffbe55" d="M204 83h27v1h-27zm42 4h21v2h-21zm-39 4h33v2h-33z"/>
+  <path fill="#67292a" d="M172 60h4v2h2v-2h4v1h-3v2h-4v-2h-3zm12-5h3v1h2v-1h3v1h-2v1h-4v-1h-2zm7 10h3v1h2v-1h3v1h-2v1h-4v-1h-2z"/>
+  <!-- Distant hills and harvested fields. -->
+  <path fill="#d15c34" d="M0 89h30v4h95v-3h20v-3h15v3h12v2h9v3h17v4h35v-3h17v-2h19v-3h9v-3h12v-2h18v2h9v4h67v28H0z"/>
+  <path fill="#973633" d="M0 86h29v2h12v5h63v4h11v4h11v-2h16v-3h12v3h13v2h19v3h49v-3h26v-2h13v-3h16v-2h10v-3h43v-7h41v36H0z"/>
+  <path fill="#ffa53e" d="M0 112h384v26H0z"/>
+  <path fill="#cc5421" d="M0 111h384v3H0zm181 3-76 21H69zm13 0-33 21h-22zm15 0 61 21h-35zm9 0 109 21h-34zm-55 0L42 135H0zm75 0 146 12v8z"/>
+  <path fill="#ffcd52" d="M102 116h155l11 1H98zm90 5h11l7 9h-29zm42 0h8l21 6h-6z"/>
+  <!-- Barn, roof vents and silo. -->
+  <use href="#tree" x="44" y="111"/>
+  <use href="#tree" x="130" y="111"/>
+  <g transform="translate(52 65)">
+    <path fill="#40202b" d="M0 49V8h2V5h3V2h3V0h9v2h3v3h3v3h2v41z"/>
+    <path fill="#ab4b34" d="M3 11h20v38H3z"/>
+    <path fill="#ed904b" d="M18 11h5v37h-5z"/>
+    <path fill="#6e312e" d="M3 16h20v1H3zm0 6h20v1H3zm0 6h20v1H3z"/>
+    <path fill="#3c2024" d="M13 50V26h-3v-3h3v-6h3v-6h5V8h4V6h5V4h15V0h6v4h12v2h5v3h5v3h5v5h3v6h3v3h-3v24z"/>
+    <path fill="#93332a" d="M16 26h31v22H16z"/>
+    <path fill="#c94422" d="M49 49V23h3v-6h3v-5h5V9h5v3h5v3h5v5h2v5h2v24z"/>
+    <path fill="#ffae49" d="M46 23h3v-6h3v-6h5V8h5V6h4v2h-3v2h-5v3h-4v5h-3v6h-3v23h-2zM51 27h26v2H51z"/>
+    <path fill="#482128" d="M54 49V31h20v18zm6-24v-8h7v8zM21 39v-7h8v7zm14 0v-7h8v7z"/>
+    <path fill="#ffcb58" d="M62 23v-4h3v4zm-40 14v-4h6v4zm14 0v-4h6v4z"/>
+    <path stroke="#e17d38" stroke-width="2" d="m55 32 18 16m0-16L55 48m9-16v16"/>
+  </g>
+  <!-- Wind pump beyond the fence. -->
+  <g fill="#522226" transform="translate(302 72)">
+    <path stroke="#522226" stroke-width="2" fill="none" d="M-8 43 0 0l8 43M-5 25l12 13m-2-13L-7 38m4-22 8 9H-5l8-9z"/>
+    <g transform="rotate(12)">
+      <use href="#blade"/><use href="#blade" transform="rotate(45)"/>
+      <use href="#blade" transform="rotate(90)"/><use href="#blade" transform="rotate(135)"/>
+      <use href="#blade" transform="rotate(180)"/><use href="#blade" transform="rotate(225)"/>
+      <use href="#blade" transform="rotate(270)"/><use href="#blade" transform="rotate(315)"/>
+    </g>
+    <path fill="#dc7846" d="M-2-2h5v5h-5z"/>
+  </g>
+  <use href="#tree" x="329" y="112"/>
+  <use href="#tree" transform="translate(353 115) scale(1.7)"/>
+  <use href="#tree" transform="translate(16 116) scale(1.8)"/>
+  <path fill="#6b2823" d="M0 107h45v4h58v3H0zm320-3h64v12h-64z"/>
+  <path fill="url(#rail)" d="M0 115h384v23H0z"/>
+  <path fill="#52231d" d="M0 134h384v15H0z"/>
+  <path fill="#251518" d="M0 144h384v48H0z"/>
+  <path fill="url(#soil)" d="M0 133h384v18H0z"/>
+  <g fill="#251518">
+    <use href="#grass" x="36" y="139"/><use href="#grass" x="77" y="138"/>
+    <use href="#grass" x="132" y="137"/><use href="#grass" x="232" y="138"/>
+    <use href="#grass" x="282" y="139"/><use href="#grass" x="354" y="138"/>
+  </g>
+  <path fill="#331b1b" d="M0 150h82v2H0zm301 1h83v2h-83zm-201 5h9v1h-9zm162-4h22v1h-22zm-131-4h15v1h-15z"/>
+  </g>
+</svg>

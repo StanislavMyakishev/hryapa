@@ -4,6 +4,7 @@ Vite resolves these assets at build time. The hosted build emits hashed filename
 
 | File | Purpose and origin |
 | --- | --- |
+| [loading-farm.svg](loading-farm.svg) | Original pixel landscape drawn in SVG for the loading screen. The pig sprite in index.html and the scene are embedded so the loader needs no additional requests. |
 | [models/road-rider.glb](models/road-rider.glb) | Original, vertex-painted free-ride rider. Editable [Blender source](../../art/ride/rider.blend). Export as glTF Binary with vertex colours, object names and pivot origins preserved. |
 | [models/hog.glb](models/hog.glb) | Shared body and skeleton, derived from [Grab3D Pig](https://grab3d.com/models/animals/pig/) under CC0. The game adds the separate human face, hair and accessories. |
 | [winter-angel.bin](models/winter-angel.bin), [winter-santa.bin](models/winter-santa.bin), [winter-reindeer.bin](models/winter-reindeer.bin) | Original Blender costume meshes fitted to the shared pig rig. Each file stores the head accessories and cape with baked vertex colours, occlusion and material properties. The game binds the cape to the existing skeleton at load time. |
@@ -38,7 +39,7 @@ The original Triple Trouble recordings and music use OpenAI Sound. [Web Audio](.
 
 ## Classic autumn fair
 
-The [Classic folder](textures/classic/) owns the six yard images and the motorcycle dashboard. [Source IDs](textures/classic/index.ts) resolve to the original files. The [sampler profiles](../classic-textures.ts) own wrapping, filtering and colour interpretation. Keep one image per source, even when two consumers need different samplers. The yard requests six images when entering Classic. The dashboard stays lazy. Shared faces, the body and the family photograph stay in their shared locations.
+The [Classic folder](textures/classic/) owns the six yard images and the motorcycle dashboard. [Source IDs](textures/classic/index.ts) resolve to the original files. The [sampler profiles](../classic-textures.ts) own wrapping, filtering and colour interpretation. Keep one image per source, even when two consumers need different samplers. The Classic menu decodes five yard images alongside the shared pig model. The field uses geometry in place of the old corn billboard. The dashboard stays lazy. Shared faces, the body and the family photograph stay in their shared locations.
 
 | File | Dimensions | Contract |
 | --- | --- | --- |
@@ -58,7 +59,7 @@ For an art revision, export once from the highest-quality available source. Keep
 
 ## Winter farm
 
-[Winter images](textures/winter/) have a single [source list](textures/winter/index.ts). The ground and barn sample their original sRGB JPEGs for colour and bump detail at 28 × 28 and 3 × 1 repeats. The sleigh uses the same strip layout as the motorcycle. Run `node scripts/ride-sprites.mjs` to regenerate both strips from the game models. Keep their two paths separate. The Blender farm links the two JPEGs directly and the [art library](../../art/README.md) contains the editable models.
+[Winter images](textures/winter/) have a single [source list](textures/winter/index.ts). The three costume files start downloading after the first menu frame and attach together when ready. The ground and barn sample their original sRGB JPEGs for colour and bump detail at 28 × 28 and 3 × 1 repeats. The sleigh uses the same strip layout as the motorcycle. Run `node scripts/ride-sprites.mjs` to regenerate both strips from the game models. Keep their two paths separate. The Blender farm links the two JPEGs directly and the [art library](../../art/README.md) contains the editable models.
 
 ## Family photo
 

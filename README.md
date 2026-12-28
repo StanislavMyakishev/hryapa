@@ -2,6 +2,21 @@
 
 [**Play on Cloudflare Pages**](https://triple-trouble-piglets.pages.dev/) · [Game concept](docs/concept.md) · [Blender library](art/README.md) · [Assets and credits](src/assets/README.md) · [Testing](docs/testing.md)
 
+The game opens on the Classic farm. The loading screen stays up while the game prepares the menu font, the pigs and the farm textures. Winter costumes load in the background. The version appears in the lower right.
+
+Choose **Our Team** to meet Nastya, Stas and Dilyara. Drag a pig to turn it, then tap its head or rear to see how it reacts.
+
+## Level 5 · Multiverse
+
+Choose **Level 5** to play the bonus tape. Answer **Yes** to the first question to reach the rhythm game choice. Use **Back** to change your answer without restarting the tape. **Back to Menu** ejects it.
+
+- **Pie Shift** — Choose **Yes** to the Guitar Hero question. The first move or pour starts the track. Use the arrow keys, A/D or 1–4 to select a lane, then press Space on the beat. On touchscreens, tap a lane to move and pour. Hold through the end of long pies.
+- **Cream Pie Counter** — Choose **No** to the Guitar Hero question. Watch the full intro. The 45-second clock starts with your first pour. Hold Space or touch the screen, then release just before the gold line. Cream rises faster in narrow sections, and a few drops still fall after you let go.
+
+Both games show the controls until your first action. **Best** tracks filled pies and tips separately in this browser. Finish a round with a higher score to see **New Record!** If browser storage is blocked, scores last only until you reload.
+
+## The farm and Hog Cup
+
 **Feeding time in Classic** — A friend drops you off at the farm. Press **Space** or tap **Skip** to skip the drive. The three pigs are asleep on straw by the barn. Follow the arrow inside, take the basket in your right hand and bring the apples to a pig. Your left hand is free to light a cigarette. When the pig turns around, sidestep the jet while you draw your revolver. Pause and choose **Skip Intro** to go straight to the ambush. Retrying after a defeat also starts there. Winter Edition goes straight into its usual fight.
 
 **After the fight** — The barn doors slide open after the third pig in Classic or after Santa in Winter Edition. When the camera returns, follow the gold arrow inside. Walk around the vehicle to find a family photo on the workbench. Take it along to see it again on the results screen. Board the motorcycle in Classic or the sleigh in Winter Edition to ride through the farm gates and finish level 1. The results show fight time, shots fired and coins collected. Each character prints with a short grunt.
@@ -10,17 +25,17 @@
 
 **Revolver and left hand** — In both editions each shot leaves an empty chamber in the cylinder. Watch it swing out and refill on reload. Press C or tap the cigarette to light it. The player takes an initial draw, exhales and returns the cigarette to the left hand. Hold the same control to take each of three more draws. Release to exhale. The player flicks the butt away after the last one. In Winter a quick second tap throws it early, and either throw can ignite fuel.
 
-**Silent Night, Violent Night · v4.0** — Choose Winter Edition for five extra weapons, destructible presents, frozen ponds and a fourth boss outside the barn. [Winter weapons and survival guide](docs/violent-night.md)
+**Silent Night, Violent Night** — Choose Winter Edition for five extra weapons, destructible presents, frozen ponds and a fourth boss outside the barn. [Winter weapons and survival guide](docs/violent-night.md)
 
-**Wounds and retro splashes · v3.9** — Bullet holes follow moving skin and stay until death. Bleeding tapers off over 8–12 seconds. Both editions use stepped droplets and pixelated stains. Press C or tap the cigarette below Pause to light up. A direct vomit or rear jet hit puts it out, even during damage immunity. You can relight after the hiss. Starting with v4.0, pressing the button again in Winter flicks a lit cigarette into the yard.
+**Wounds and retro splashes** — Bullet holes follow moving skin and stay until death. Bleeding tapers off over 8–12 seconds. Both editions use stepped droplets and pixelated stains. Press C or tap the cigarette beside the health bar to light up. A direct vomit or rear jet hit puts it out, even during damage immunity. You can relight after the hiss. Press the button again in Winter to flick a lit cigarette into the yard.
 
-**Classic and Winter Edition · v3.8** — Start on the original farm with three adaptive Jungle DnB tracks, or play in the snow with Pig Bells. Both editions share HOG SPIN and a revolver hand that changes as health falls. [Compare editions and learn how to play HOG SPIN](docs/editions.md)
+**Classic and Winter Edition** — Start on the original farm with three adaptive Jungle DnB tracks, or play in the snow with Pig Bells. Both editions share HOG SPIN and a revolver hand that changes as health falls. [Compare editions and learn how to play HOG SPIN](docs/editions.md)
 
-**Roll & Pull · v3.7** — Watch for the crouch. The pig shifts its weight, folds its legs, rolls shoulder to shoulder and rocks back onto its hooves. Aim at the moving mouth during the pull. [Watch the roll](previews/roll.mp4)
+**Roll & Pull** — Watch for the crouch. The pig shifts its weight, folds its legs, rolls shoulder to shoulder and rocks back onto its hooves. Aim at the moving mouth during the pull. [Watch the roll](previews/roll.mp4)
 
-**Liquid attacks · v3.6** — Dodge the three arcing bursts. The rear jet starts at full pressure, then sputters and falls short. [Mechanics and screenshots](docs/liquid-spray.md)
+**Liquid attacks** — Dodge the three arcing bursts. The rear jet starts at full pressure, then sputters and falls short. [Mechanics and screenshots](docs/liquid-spray.md)
 
-**Christmas update · v3.5** — Santa hats, falling snow, a frosted barn and a metal version of Jingle Bells led by pig honks. [Winter rendering](src/winter.ts) slows down snowfall when reduced motion is enabled.
+**Christmas update** — Santa hats, falling snow, a frosted barn and a metal version of Jingle Bells led by pig honks. [Winter rendering](src/winter.ts) slows down snowfall when reduced motion is enabled.
 
 Once the fight starts, close the distance to break the gold targets, then decide which special attack you want to face in the last round. Each kill makes the survivors angrier. The final pig needs a precise shot at the pulsing red target.
 
@@ -28,7 +43,7 @@ A single-player WebGL 2 shooter for desktop and landscape phones. Contains graph
 
 ![The Christmas farm](previews/christmas.png)
 
-## Controls
+## Farm controls
 
 | Action | Desktop | Phone |
 | --- | --- | --- |
@@ -87,6 +102,8 @@ The runner builds both versions, checks combat, physics, the slot machine, weapo
 | [barn.ts](src/barn.ts) and [photo.ts](src/photo.ts) | Door reveal, vehicle lighting and the family photo |
 | [departure.ts](src/departure.ts), [road.ts](src/road.ts) and [cockpit.ts](src/cockpit.ts) | Farm exit, route and pixel-art riding view |
 | [main.ts](src/main.ts), [hud.ts](src/hud.ts) and [style.css](src/style.css) | Edition selection, input, HUD, pause and replay |
+| [loading.css](src/loading.css), [classic-textures.ts](src/classic-textures.ts) and [winter-outfit.ts](src/winter-outfit.ts) | Loading screen, menu textures and seasonal costumes |
+| [television.ts](src/television.ts), [factory.ts](src/factory.ts) and [cream-counter.ts](src/cream-counter.ts) | Level 5 tape, Pie Shift and Cream Pie Counter |
 | [slots.ts](src/slots.ts), [cabinet.ts](src/cabinet.ts) and [slot-art.ts](src/slot-art.ts) | Coins, payouts, 3D cabinet, reel textures and symbols |
 | [weapon.ts](src/weapon.ts), [grip.ts](src/grip.ts) and [rewards.ts](src/rewards.ts) | Revolver, changing hands, healing and electricity |
 | [art.ts](src/art.ts), [retro.ts](src/retro.ts) and [rig.ts](src/rig.ts) | Farm, face meshes, rendering and skeletal poses |

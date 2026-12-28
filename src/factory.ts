@@ -1,5 +1,5 @@
 import { finishRun } from "./level5-records";
-import { cueTrack, setupTelevision } from "./television";
+import { setupTelevision } from "./television";
 import { setupCounter, type Customers } from "./cream-counter";
 import { pourAudio } from "./pour-audio";
 import * as T from "three";
@@ -357,6 +357,7 @@ export function setupFactory(
     hits = 0,
     record: ReturnType<typeof finishRun>,
     streak = 0,
+    waiting = true,
     paused = false,
     done = false;
   const filled = new Set<number>();
@@ -416,6 +417,8 @@ export function setupFactory(
   }
   function pour() {
     if (paused || done || active >= 0) return;
+    const first = waiting;
+    beginTrack();
     const t = music.currentTime;
     expire(t);
     held = true;
@@ -448,7 +451,7 @@ export function setupFactory(
       paintedUntil = t + 0.16;
     } else {
       streak = 0;
-      feedback = t;
+      feedback = first ? -1 : t;
       paintedUntil = t;
       paintLane = -1;
     }
@@ -547,14 +550,9 @@ export function setupFactory(
       const left = 134 + i * 134;
       c.fillStyle = "#" + colors[i].toString(16);
       c.fillRect(left, 416, 128, 31);
-      if (lane === i) {
-        c.strokeStyle = "white";
-        c.lineWidth = 4;
-        c.strokeRect(left, 416, 128, 31);
-      }
       label(String(i + 1), left + 64, 441, 27);
     }
-    if (t < 2 || paused) {
+    if (waiting || paused) {
       label(
         paused ? "PAUSED" : "← → MOVE   /   TAP OR SPACE   /   HOLD LONG PIES",
         400,
@@ -562,6 +560,11 @@ export function setupFactory(
         28,
       );
     }
+  }
+  function beginTrack() {
+    if (!waiting) return;
+    waiting = false;
+    playTrack();
   }
   function playTrack() {
     void music.play().catch((error) => {
@@ -589,11 +592,11 @@ export function setupFactory(
     hits = next = streak = 0;
     lane = 1;
     world.carriage.position.x = laneX(lane);
+    waiting = true;
     paused = done = false;
     pause.textContent = "PAUSE";
     canvas.focus();
     draw();
-    playTrack();
   }
   function toggle() {
     if (done) return start();
@@ -602,13 +605,13 @@ export function setupFactory(
     held = held && active >= 0;
     if (!paused && held && !music.muted) effect.play();
     if (paused) music.pause();
-    else playTrack();
+    else if (!waiting) playTrack();
     pause.textContent = paused ? "RESUME" : "PAUSE";
     canvas.focus();
     draw();
   }
   music.onended = () => {
-    if (!dialog.open || done) return;
+    if (!dialog.open || done || waiting) return;
     // A long pie may finish between the last animation frame and ended.
     finishHold(music.currentTime, true);
     record = finishRun("pie-shift", hits);
@@ -631,7 +634,8 @@ export function setupFactory(
     if (!rhythm) return counter.prepare();
     music.muted = muted();
     music.playbackRate = 1.16;
-    cueTrack(music);
+    // The first lane change or pour is the playback gesture.
+    music.preload = "auto";
     if (!music.muted) effect.prepare();
     return {
       warm() {
@@ -691,7 +695,7 @@ export function setupFactory(
       rotate();
       return;
     }
-    if (e.code === "Space") {
+    if (e.code === "Space" && e.target === canvas) {
       e.preventDefault();
       if (!e.repeat) pour();
       return;
@@ -705,9 +709,11 @@ export function setupFactory(
     if (done || paused || e.repeat) return;
     if (e.code === "ArrowLeft" || e.code === "KeyA")
       lane = Math.max(0, lane - 1);
-    if (e.code === "ArrowRight" || e.code === "KeyD")
+    else if (e.code === "ArrowRight" || e.code === "KeyD")
       lane = Math.min(3, lane + 1);
-    if (/^[1-4]$/.test(e.key)) lane = Number(e.key) - 1;
+    else if (/^[1-4]$/.test(e.key)) lane = Number(e.key) - 1;
+    else return;
+    beginTrack();
     if (active >= 0 && lane !== chart[active])
       finishHold(music.currentTime, true);
   };
@@ -717,7 +723,7 @@ export function setupFactory(
   return (dt: number) => {
     if (television(dt)) return true;
     if (!dialog.open) return counter.frame(dt);
-    if (!paused && !done) draw(dt);
+    if (!waiting && !paused && !done) draw(dt);
     return true;
   };
 }

@@ -31,12 +31,13 @@ try {
   );
   const report = await page.evaluate(async () => {
     const { Game, zone } = await import("/src/sim.ts");
-    const { render, draw, ready, mark, setEdition } = await import(
+    const { render, draw, ready, prepareWinter, mark, setEdition } = await import(
       "/src/view.ts"
     );
     const { hud } = await import("/src/hud.ts");
     const { drawSmoke } = await import("/src/smoke.ts");
     await ready;
+    await prepareWinter();
     await document.fonts.ready;
     document.body.dataset.state = "play";
     document.querySelector("#panel").hidden = true;

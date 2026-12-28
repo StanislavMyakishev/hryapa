@@ -8,6 +8,7 @@ import { group, box, cyl, ring, orb, bake } from "./shapes";
 import { pourAudio } from "./pour-audio";
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
+const introDuration = 3.15;
 const cues = { lift: 0.43, gulp: 0.86, steps: 1.12, slide: 1.7 };
 const ease = (t: number) => T.MathUtils.smoothstep(t, 0, 1);
 
@@ -260,6 +261,7 @@ export function setupCounter(
     game: CreamShift,
     record: ReturnType<typeof finishRun>,
     intro = 0,
+    waiting = true,
     paused = false,
     acc = 0;
   const white = "#fff4dd",
@@ -415,7 +417,7 @@ export function setupCounter(
     render.render(scene, camera);
     c.imageSmoothingEnabled = false;
     c.drawImage(render.domElement, 0, 0, 800, 450);
-    if (intro < 3.15) {
+    if (intro < introDuration) {
       text("LEVEL 5", 113, 50, 37, gold);
       if (intro > 0.72 && slide < 0.65) {
         c.fillStyle = white;
@@ -429,7 +431,6 @@ export function setupCounter(
         c.fill();
         text("!", 204, 370, 69, "#ff6e38");
       }
-      text("SPACE / TAP TO SKIP", 400, 433, 24);
     } else if (!game.time) {
       c.fillStyle = "#1d0c20ba";
       c.fillRect(0, 0, 800, 450);
@@ -480,12 +481,7 @@ export function setupCounter(
           27,
           gold,
         );
-        text(
-          game.pressing ? "RELEASE TO SERVE" : "HOLD SPACE OR TOUCH TO POUR",
-          400,
-          432,
-          26,
-        );
+        if (waiting) text("HOLD SPACE OR TOUCH TO POUR", 400, 432, 26);
       }
     }
     if (paused) {
@@ -500,6 +496,7 @@ export function setupCounter(
     music.currentTime = 0;
     playMusic();
     intro = acc = 0;
+    waiting = true;
     paused = false;
     pause.textContent = "PAUSE";
     canvas.focus();
@@ -520,11 +517,8 @@ export function setupCounter(
   }
   function press() {
     if (paused || !game.time || game.reaction || game.pressing) return;
-    if (intro < 3.15) {
-      intro = 3.15;
-      draw();
-      return;
-    }
+    if (intro < introDuration) return;
+    waiting = false;
     // A quick tap can start and finish between two simulation ticks.
     game.flow = Math.max(game.flow, 0.32);
     game.idle = 0;
@@ -584,18 +578,19 @@ export function setupCounter(
     },
     frame(dt: number) {
       if (!dialog.open) return false;
-      if (!paused && game.time) {
+      if (!paused && game.time && (intro < introDuration || !waiting)) {
         acc += dt;
         while (acc >= 1 / 60) {
           acc -= 1 / 60;
-          if (intro < 3.15) intro = Math.min(3.15, intro + 1 / 60);
-          else {
+          if (intro < introDuration) {
+            intro = Math.min(introDuration, intro + 1 / 60);
+            if (intro >= 2.7 && intro < 2.7 + 1 / 60 && !muted())
+              fx.play("slide", 0.48, 0.42);
+          } else if (!waiting) {
             const previous = game.reaction;
             game.step();
             audioStep(previous);
           }
-          if (intro >= 2.7 && intro < 2.7 + 1 / 60 && !muted())
-            fx.play("slide", 0.48, 0.42);
         }
         if (game.reaction || !game.time) sound.stop();
         if (!game.time) {

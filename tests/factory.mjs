@@ -65,11 +65,45 @@ try {
     /ELTON JOHN/,
   );
   assert.equal(await page.evaluate(() => window.tapeEarly), false);
+  const osd = await page.locator("#tape-osd").evaluate((canvas) => {
+    const box = canvas.getBoundingClientRect();
+    return {
+      height: box.height,
+      natural: (box.width * canvas.height) / canvas.width,
+    };
+  });
+  assert(Math.abs(osd.height - osd.natural) < 1, "stretched tape display");
+  const exitBox = () => page.locator("#tv-exit").boundingBox();
+  const exit = await exitBox();
+  assert(Math.abs(exit.x + exit.width / 2 - page.viewportSize().width / 2) < 1);
+  assert(await page.locator("#tv-back").isHidden());
   await page.tap("#choose-counter");
   assert.match(
     await page.locator("#factory-question").innerText(),
     /NOTHING TO OFFER/,
   );
+  assert.deepEqual(await exitBox(), exit);
+  await page.tap("#tv-back");
+  assert.match(
+    await page.locator("#factory-question").innerText(),
+    /ELTON JOHN/,
+  );
+  assert(await page.locator("#tv-back").isHidden());
+  await page.tap("#choose-rhythm");
+  assert.match(
+    await page.locator("#factory-question").innerText(),
+    /GUITAR HERO/,
+  );
+  assert.deepEqual(await exitBox(), exit);
+  await page.tap("#tv-back");
+  assert.match(
+    await page.locator("#factory-question").innerText(),
+    /ELTON JOHN/,
+  );
+  assert(await page.locator("#cassette").isHidden());
+  assert.deepEqual(await exitBox(), exit);
+  assert.equal(await page.evaluate(() => !!window.tapeStopped), false);
+  await page.tap("#choose-counter");
   await page.tap("#tv-exit");
   await page.waitForSelector("body.tv-zoom #cassette:not([hidden])", {
     state: "attached",
@@ -95,7 +129,25 @@ try {
   assert.equal(cardTime, 3050);
   await scene.waitFor({ state: "visible" });
   await page.waitForTimeout(500);
+  assert(
+    await page.evaluate(() =>
+      [...window.prizeText].some((t) => t.includes("HOLD LONG PIES")),
+    ),
+  );
+  assert.equal(await page.evaluate(() => !!window.track), false);
+  await page.keyboard.press("p");
+  await page.keyboard.press("p");
+  assert.equal(await page.evaluate(() => !!window.track), false);
+  await page.evaluate(() => window.prizeText.clear());
   await page.keyboard.press("Space");
+  await page.waitForFunction(() => window.track?.currentTime > 0);
+  assert(
+    await page.evaluate(
+      () =>
+        !window.prizeText.has("MISS") &&
+        ![...window.prizeText].some((t) => t.includes("HOLD LONG PIES")),
+    ),
+  );
   await page.waitForFunction(() => window.pours[0]?.ended, null, {
     timeout: 5000,
   });
@@ -120,6 +172,8 @@ try {
   await page.click("#choose-rhythm");
   await page.click("#choose-rhythm");
   await scene.waitFor({ state: "visible" });
+  await page.keyboard.press("2");
+  await page.waitForFunction(() => window.track.currentTime > 0);
   await page.evaluate(() => window.track.pause());
   async function seek(time) {
     await page.evaluate(async (t) => {
@@ -176,6 +230,9 @@ try {
   assert(await page.evaluate(() => window.prizeText.has("NEW RECORD!")));
   assert.equal(await page.evaluate((k) => localStorage.getItem(k), key), "4");
   await page.locator("#factory button").first().click();
+  assert(await page.evaluate(() => window.track.paused));
+  await scene.tap();
+  await page.waitForFunction(() => !window.track.paused);
   await page.evaluate(() => {
     window.prizeText.clear();
     window.track.dispatchEvent(new Event("ended"));
@@ -205,12 +262,29 @@ try {
   await page.waitForFunction(() => window.counterText.has("!"));
   await page.waitForFunction(() => window.counterMusic?.currentTime > 0);
   await page.tap("#cream-counter canvas");
+  await page.keyboard.press("Space");
+  assert(await page.evaluate(() => !window.counterText.has("62%")));
   await page.waitForFunction(() => window.counterText.has("62%"));
-  assert(await page.evaluate(() => window.counterText.has("45 SEC")));
+  await page.waitForTimeout(1300);
+  assert(
+    await page.evaluate(
+      () =>
+        window.counterText.has("45 SEC") &&
+        !window.counterText.has("44 SEC") &&
+        window.counterText.has("HOLD SPACE OR TOUCH TO POUR") &&
+        !window.counterText.has("SPACE / TAP TO SKIP"),
+    ),
+  );
+  await page.evaluate(() => window.counterText.clear());
   await page.keyboard.down("Space");
   await page.waitForFunction(() => window.counterText.has("SPILLED!"));
   await page.keyboard.up("Space");
   await page.waitForFunction(() => window.counterText.has("35%"));
+  assert(
+    await page.evaluate(
+      () => !window.counterText.has("HOLD SPACE OR TOUCH TO POUR"),
+    ),
+  );
   // Miss, pickup, gulp, departing hooves, then a new glass.
   assert.deepEqual(
     await page.evaluate(() => window.counterCues.slice(-5)),

@@ -23,6 +23,30 @@
   <body data-state="menu" style="visibility: hidden">
     <div id="shade"></div>
     <div id="menu">
+      <div id="farm-loading" role="status">
+        <svg viewBox="0 0 52 32" shape-rendering="crispEdges" aria-hidden="true">
+          <path fill="#210e0c" d="M12 28h28v2H12z"/>
+          <path class="hoof-dust" fill="#ffbf54" d="M8 24h3v2H8zm-5-3h2v2H3zm9 6h2v1h-2z"/>
+          <g class="hooves far" fill="#3c1820">
+            <path d="M19 21h5v7h-5zm13 0h5v7h-5z"/>
+            <path fill="#ad4241" d="M20 22h3v4h-3zm13 0h3v4h-3z"/>
+          </g>
+          <g class="hooves" fill="#33131a">
+            <path d="M15 21h6v8h-6zm14 0h6v8h-6z"/>
+            <path fill="#f88568" d="M16 22h4v4h-4zm14 0h4v4h-4z"/>
+          </g>
+          <g class="trot">
+            <path fill="#2c1117" d="M9 10h4v3h2v-3h4V8h9V5h4v2h3V5h4v6h2v4h4v8h-5v2H16v-2h-3v-6h-3v-2H8v-4h1z"/>
+            <path fill="#fe9977" d="M15 14h2v-3h3V10h9V7h2v2h5V7h2v5h1v5h4v4h-5v2H17v-2h-2zm-6-2h2v2h3v2h-3v-1H9z"/>
+            <path fill="#dc5451" d="M15 18h2v2h11v-2h3v2h6v3H17v-2h-2zm14-9h2v2h2v2h-4z"/>
+            <path fill="#ffda9d" d="M17 13h3v-2h7v1h-6v2h-4zm17-3h3v2h-3z"/>
+            <path fill="#421621" d="M34 14h2v3h-2zm3 2h7v6h-7z"/>
+            <path fill="#ffbb91" d="M38 17h5v4h-5z"/>
+            <path fill="#913139" d="M39 18h1v2h-1zm2 0h1v2h-1zM31 17h2v1h-2z"/>
+          </g>
+        </svg>
+        <span>LOADING</span>
+      </div>
       <div class="brand">
         <div class="eyebrow">
           <span class="classic-subtitle">Three Piglets</span>
@@ -72,7 +96,7 @@
     </div>
     <dialog id="factory-choice" aria-label="Level 5 Multiverse">
       <canvas width="640" height="360" aria-hidden="true"></canvas>
-      <div id="tape-osd"><span>▶ PLAY</span><span id="tape-time"></span></div>
+      <canvas id="tape-osd" width="384" height="12" aria-hidden="true"></canvas>
       <div id="broadcast">
         <div id="tv-title">LEVEL 5<span>MULTIVERSE</span></div>
         <div id="tv-caption" aria-live="polite"></div>
@@ -85,12 +109,12 @@
         <div class="mode-best"></div>
       </div>
       <form method="dialog" hidden>
-        <div class="tv-label">LEVEL 5 &nbsp; ✦ &nbsp; MULTIVERSE</div>
         <p id="factory-question" aria-live="polite"></p>
         <div id="tv-answers">
           <button type="button" class="primary" id="choose-rhythm">YES</button>
           <button type="button" class="primary" id="choose-counter">NO</button>
         </div>
+        <button type="button" id="tv-back" hidden>← BACK</button>
         <button id="tv-exit">BACK TO MENU</button>
       </form>
     </dialog>
