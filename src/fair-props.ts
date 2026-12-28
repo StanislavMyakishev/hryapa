@@ -34,6 +34,53 @@ function beam(
   stick.quaternion.setFromUnitVectors(up, direction.normalize());
 }
 
+// The houses sit beyond the last windbreak. Keep the silhouettes legible
+// from the fence and let the existing prop batch handle fog and culling.
+function hamlet(
+  root: T.Group,
+  x: number,
+  z: number,
+  yaw: number,
+  count: number,
+) {
+  const lane = group(root, x, 0, z);
+  lane.rotation.y = yaw;
+  const cottages = [
+    [-10, -3, 4.4, 0xe5bb83, 0x54362d],
+    [0, 0, 4.6, 0xf5ddb6, 0xa0391e],
+    [12, -5, 3.8, 0xbd6541, 0x393436],
+  ];
+  for (const [offset, setback, height, paint, roof] of cottages.slice(
+    0,
+    count,
+  )) {
+    const house = group(lane, offset, 0, setback);
+    house.rotation.y = offset * 0.028;
+    house.scale.setScalar(count === 3 ? 0.85 : 0.74);
+    const gable = new T.CylinderGeometry(1, 1, 7, 3);
+    gable.rotateY(-Math.PI / 2);
+    gable.rotateZ(Math.PI / 2);
+    shape(house, gable, paint, 0, height + 0.54, 0, 1, 1.08, 3.35);
+    box(house, 0x603a2b, -1.08, 1.21, 2.53, 1, 2.42, 0.12);
+    box(house, paint, 0, height / 2, 0, 7, height, 5);
+    for (const side of [-1, 1]) {
+      box(
+        house,
+        roof,
+        0,
+        height + 0.73,
+        side * 1.48,
+        7.8,
+        0.26,
+        3.46,
+      ).rotation.x = side * 0.53;
+      for (const wx of [-2.2, 0, 2.2])
+        box(house, 0x3c3028, wx, height - 1.25, side * 2.52, 0.83, 1.22, 0.1);
+    }
+    box(house, 0x654138, 2, height + 1.35, -0.65, 0.78, 2.7, 0.76);
+  }
+}
+
 // A dark silhouette at the headland, baked into the existing prop batch.
 function scarecrow(root: T.Group) {
   const post = group(root, -5, 0, -35);
@@ -415,6 +462,9 @@ export function fairProps(parent: T.Group, weights: T.Vector3) {
   const mill = windmill(root, parent);
   lights(parent, root, weights);
   scarecrow(root);
+  hamlet(root, 12, -68, -0.25, 3);
+  hamlet(root, 68, 20, -1.72, 1);
+  hamlet(root, 29, 82, 2.78, 2);
   const props = bakeSections(root);
   const leaves = litter(parent, rand);
   const hay = group(parent);

@@ -9,7 +9,7 @@ import {
 import { grove } from "./classic-grove";
 import { meadow, meadowFloor } from "./meadow";
 import { barnFinishes, classicFinish } from "./classic-barn";
-import { cornField, fairYard } from "./classic-yard";
+import { grainField, fairYard } from "./classic-yard";
 import { fairLights } from "./fair-light";
 import { fairProps } from "./fair-props";
 import { frost } from "./winter";
@@ -546,7 +546,7 @@ export function farm(scene: T.Scene, mobile = false) {
     warmClassicTextures();
     meadowFloor(terrain);
     const stand = group(scene);
-    const crops = cornField(stand, weights, twilight);
+    const crops = grainField(stand, weights, twilight);
     const trees = grove(stand, weights, twilight);
     const props = fairProps(stand, weights);
     const grass = meadow(stand, weights, mobile, twilight);

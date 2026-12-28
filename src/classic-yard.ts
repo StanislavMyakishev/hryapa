@@ -111,7 +111,10 @@ export function fairYard(
       // adjacent pixels then select the same mip level instead of a bright seam.
       uv.x=1.-abs(1.-abs(uv.x));
       uv.y+=.078*(1.-smoothstep(-.07,.095,n.y));
+      // Below the skyline, fade to the distant crop colour before the
+      // sampler reaches the last texel. Clamping there creates vertical streaks.
       vec3 a=texture2D(vista,uv).rgb;
+      a=mix(vec3(.94,.74,.43),a,smoothstep(.002,.031,uv.y));
       a=mix(a,vec3(.11,.47,.59),smoothstep(.88,1.3,uv.y));
       vec3 sky=vec3(0.);
       if(beats.y>0.) sky+=beats.y*clouds(n,a);
@@ -223,6 +226,14 @@ export function fairYard(
         // A short contact falloff under the rails, including the gate opening.
         vec2 outside=abs(soil)-fence.xy;
         float edge=length(max(outside,0.))+min(0.,max(outside.x,outside.y));
+        // Cultivated land starts beyond the verge. Use the existing noise
+        // samples and filter the furrows as they recede below a pixel.
+        float field=smoothstep(4.,7.,edge)*smoothstep(3.8,6.8,x+step(road.y,0.)*12.);
+        float row=outside.x>outside.y?soil.x:soil.y;
+        float furrow=abs(fract(row/1.6)-.5);
+        float ridges=(1.-smoothstep(.05,.21,furrow))*(1.-smoothstep(.18,1.,fwidth(row)));
+        vec3 straw=vec3(.78,.535,.19)*(.84+.29*drift.b+.22*(grit.a-.5)-.23*ridges);
+        clay=mix(clay,straw,field);
         float gate=soil.y>0.?max(0.,fence.w-abs(soil.x-fence.z)):0.;
         float shade=1.-.33*(1.-smoothstep(.05,.92,length(vec2(edge,gate))));
         shade*=1.-verge.y*(.69+.22*grit.b);
@@ -244,25 +255,76 @@ export function fairYard(
   return { earth, sky };
 }
 
-// Field strips are outside the playable fence. Leave a corridor along
-// the entire curved exit route, including the drive after the final gate.
-const plots = [
-  // Centre, yaw and number of overlapping strips in the longer row.
-  [-19, -42, -0.08, 6],
-  [10, -41, 0.06, 5],
-  [32, -43, 0.21, 3],
-  [-47, 9, 1.48, 6],
-  [-48, -21, 1.63, 4],
-  [26, 43, -0.15, 4],
-  [-23, 45, 0.14, 4],
-] as const;
+// A six-metre strip, repeated at a fixed scale. Draw stalks across the
+// seam so the same texture also works on the short rows along the track.
+function ryeTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 192;
+  const ctx = canvas.getContext("2d")!;
+  let seed = 919;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const straw = ["#996022", "#ca892e", "#d9a13e", "#efbd55", "#ffd77e"];
+  for (let layer = 0; layer < 3; layer++) {
+    for (let x = 0; x < 512; x += 2) {
+      const y =
+        16 + 17 * layer + 22 * rand() + 5 * Math.sin((x * Math.PI) / 64);
+      const lean = 9 + 12 * rand();
+      const tone = Math.floor(rand() * 3);
+      for (const start of [x, x - 512]) {
+        ctx.strokeStyle = straw[tone];
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(start, 192);
+        ctx.lineTo(start + lean, y + 9);
+        ctx.stroke();
+        // Short diagonal leaves break up the vertical stems at eye level.
+        for (const sign of [-1, 1]) {
+          const base = y + 60 + 19 * sign;
+          const sx = start + (lean * (192 - base)) / (192 - y);
+          ctx.fillStyle = straw[tone + (sign > 0 ? 1 : 0)];
+          ctx.beginPath();
+          ctx.moveTo(sx, base);
+          ctx.lineTo(sx + sign * 12, base - 21);
+          ctx.lineTo(sx + sign * 4, base - 4);
+          ctx.fill();
+        }
+        ctx.strokeStyle = straw[tone + 2];
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(start + lean, y + 13);
+        ctx.lineTo(start + lean + 4, y);
+        ctx.stroke();
+        ctx.fillStyle = straw[tone + 1];
+        ctx.fillRect(start + lean + 4, y - 6, 1, 7);
+      }
+    }
+  }
+  const texture = new T.CanvasTexture(canvas);
+  texture.wrapS = T.RepeatWrapping;
+  return texture;
+}
 
-export function cornField(
+// Parallel rows, with access lanes between plots. The south road curves
+// across the parcels, so skip any strip touched by its verge.
+const plots = [
+  // Start x, start z, direction along the row, number of six-metre tiles.
+  [-68, -38, 0, 10],
+  [-5, -38, 0, 7],
+  [40, -38, 0, 5],
+  [49, 37, Math.PI / 2, 12],
+  [-45, -35, -Math.PI / 2, 12],
+  [-69, 40, 0, 10],
+  [10, 40, 0, 10],
+] as const;
+const rows = [0, 1.6, 4.8, 11.2, 22.4, 33.6];
+
+export function grainField(
   parent: T.Group,
   weights: T.Vector3,
   twilight: T.Vector2,
 ) {
-  const corn = classicTexture("corn");
+  const rye = ryeTexture();
   const wind = { value: 0 };
   const field = new T.InstancedMesh(
     new T.PlaneGeometry(),
@@ -270,7 +332,7 @@ export function cornField(
       side: T.DoubleSide,
       alphaToCoverage: true,
       uniforms: {
-        corn: { value: corn },
+        rye: { value: rye },
         wind,
         beats: { value: weights },
         twilight: { value: twilight },
@@ -285,6 +347,7 @@ export function cornField(
      void main(){
        v=uv;
        vec4 p=instanceMatrix*vec4(position,1.);
+       v.x+=.173*dot(p.xz,instanceMatrix[2].xz);
        p.x+=.1*v.y*sin(wind*1.25+p.x*.72+p.z*.42);
        vec4 eye=modelViewMatrix*p;
        gl_Position=projectionMatrix*eye;
@@ -294,39 +357,37 @@ export function cornField(
         +twilight.x*vec3(.97,.72,.68)+twilight.y*vec3(.49,.43,.61);
       vec3 fog=beats.x*vec3(.97,.76,.53)+beats.y*bankColor+beats.z*vec3(.12,.22,.33)
         +twilight.x*vec3(.98,.56,.27)+twilight.y*vec3(.5,.32,.55);
-      light=tint*vec3(1.34,1.22,.92)*(.53+.74*v.y)*(1.-mist);
+      light=tint*vec3(1.08,1.04,1.)*(.46+.64*v.y)*(1.-mist);
       haze=fog*mist;
      }`,
       fragmentShader: `
-     uniform sampler2D corn;
+     uniform sampler2D rye;
      varying vec2 v;
      varying vec3 light, haze;
      void main(){
-      vec3 c=texture2D(corn,v).rgb;
-      float coverage=clamp(.5+(c.r-.29)/max(fwidth(c.r),.001),0.,1.);
-      if(c.r<.29)discard;
-      gl_FragColor=vec4(c*light+haze,coverage);
+      vec4 c=texture2D(rye,v);
+      float coverage=clamp(.5+(c.a-.4)/max(fwidth(c.a),.001),0.,1.);
+      if(c.a<.4)discard;
+      gl_FragColor=vec4(c.rgb*light+haze,coverage);
      }`,
     }),
-    plots.reduce((sum, plot) => sum + 2 * plot[3] - 1, 0),
+    plots.reduce((sum, plot) => sum + rows.length * plot[3], 0),
   );
   const o = new T.Object3D();
-  let i = 0,
-    seed = 919;
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let i = 0;
   for (const [cx, cz, angle, strips] of plots) {
-    for (let row = 0; row <= 1; row++) {
-      const n = strips - row;
-      for (let j = 0; j < n; j++) {
-        const along = (j - (n - 1) * 0.5) * 5.1 + rand() - 0.5;
-        const across = (row - 0.5) * 3.2 + 0.75 * (rand() - 0.5);
-        const x = cx + Math.cos(angle) * along + Math.sin(angle) * across;
-        const z = cz - Math.sin(angle) * along + Math.cos(angle) * across;
-        if (roadSide({ x, z }) < 8) continue;
-        const h = 3.18 + rand() * 1.1 - 0.032 * Math.abs(along);
-        o.scale.set(6.7 + rand() * 0.65, h, 1);
-        o.position.set(x, h * 0.5 - 0.045, z);
-        o.rotation.y = angle + 0.42 * (rand() - 0.5) + (i % 2) * Math.PI;
+    const ux = Math.cos(angle),
+      uz = -Math.sin(angle);
+    for (const offset of rows) {
+      for (let j = 0; j < strips; j++) {
+        const along = (j + 0.5) * 6;
+        const x = cx + ux * along + Math.sign(cx) * Math.abs(uz) * offset;
+        const z = cz + uz * along + Math.sign(cz) * Math.abs(ux) * offset;
+        if (Math.abs(x) > 74 || roadSide({ x, z }) < 9) continue;
+        const h = 2.08 + 0.08 * Math.cos(offset * 1.5);
+        o.scale.set(6.01, h, 1);
+        o.position.set(x, h * 0.5 - 0.04, z);
+        o.rotation.y = angle;
         o.updateMatrix();
         field.setMatrixAt(i++, o.matrix);
       }

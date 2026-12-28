@@ -37,7 +37,8 @@ function image(id: ClassicSource) {
 
 // Request all yard images before assembling the meshes. No work on Winter.
 export function warmClassicTextures() {
-  for (const id of Object.keys(sources) as ClassicSource[]) void image(id);
+  for (const id of Object.keys(sources) as ClassicSource[])
+    if (id !== "corn") void image(id);
 }
 
 // Borrowed for the lifetime of the yard. Do not mutate or dispose at call sites.
