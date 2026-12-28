@@ -241,12 +241,8 @@ export function setupCounter(
       c.fillRect(0, 0, 800, 450);
       text("SHIFT OVER", 400, 148, 72, gold);
       text("$" + game.tips + " IN TIPS", 400, 235, 60);
-      text(
-        game.orders + Number(game.reaction > 0) + " CREAM PIES",
-        400,
-        298,
-        34,
-      );
+      const count = game.orders + Number(game.reaction > 0);
+      text(count + (count === 1 ? " CREAM PIE" : " CREAM PIES"), 400, 298, 34);
     } else {
       text("TIPS   $" + game.tips, 98, 42, 36, gold);
       text(Math.ceil(game.time) + " SEC", 707, 42, 36);
