@@ -612,7 +612,8 @@ small {
 #captions {
   position: absolute;
   left: 50%;
-  bottom: max(11%, calc(env(safe-area-inset-bottom) + 8vh + 5px));
+  /* Clear the health strip, including its 44px touch target. */
+  bottom: calc(max(3.2vh, env(safe-area-inset-bottom)) + max(44px, 7vh) + 9px);
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
