@@ -1,3 +1,4 @@
+import { plantVisibility } from "./yard-visibility";
 import { classicTexture } from "./classic-textures";
 import { fogShader } from "./fair-light";
 import * as T from "three";
@@ -245,8 +246,24 @@ export function fairYard(
 
 // Field strips are outside the playable fence. Leave a corridor along
 // the entire curved exit route, including the drive after the final gate.
-export function cornField(weights: T.Vector3, twilight: T.Vector2) {
+const plots = [
+  // Centre, yaw and number of overlapping strips in the longer row.
+  [-19, -42, -0.08, 6],
+  [10, -41, 0.06, 5],
+  [32, -43, 0.21, 3],
+  [-47, 9, 1.48, 6],
+  [-48, -21, 1.63, 4],
+  [26, 43, -0.15, 4],
+  [-23, 45, 0.14, 4],
+] as const;
+
+export function cornField(
+  parent: T.Group,
+  weights: T.Vector3,
+  twilight: T.Vector2,
+) {
   const corn = classicTexture("corn");
+  const wind = { value: 0 };
   const field = new T.InstancedMesh(
     new T.PlaneGeometry(),
     new T.ShaderMaterial({
@@ -254,59 +271,59 @@ export function cornField(weights: T.Vector3, twilight: T.Vector2) {
       alphaToCoverage: true,
       uniforms: {
         corn: { value: corn },
+        wind,
         beats: { value: weights },
         twilight: { value: twilight },
       },
       vertexShader: `
-     varying vec2 v;
-     varying float d;
-     void main(){
-       v=uv;
-       vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);
-       d=length(p.xyz);
-       gl_Position=projectionMatrix*p;
-     }`,
-      fragmentShader: `
-     uniform sampler2D corn;
-     ${fogShader}
+     uniform float wind;
      uniform vec3 beats;
      uniform vec2 twilight;
+     ${fogShader}
      varying vec2 v;
-     varying float d;
+     varying vec3 light, haze;
      void main(){
-      vec3 c=texture2D(corn,v).rgb;
-      float coverage=clamp(.5+(c.r-.29)/max(fwidth(c.r),.001),0.,1.);
-      if(c.r<.29)discard;
+       v=uv;
+       vec4 p=instanceMatrix*vec4(position,1.);
+       p.x+=.1*v.y*sin(wind*1.25+p.x*.72+p.z*.42);
+       vec4 eye=modelViewMatrix*p;
+       gl_Position=projectionMatrix*eye;
+       float d=fogDistance(length(eye.xyz),gl_Position.w,beats.y);
+       float mist=fogOpacity(d,.000114,beats.y);
       vec3 tint=beats.x*vec3(1.,1.,.95)+beats.y*vec3(.76,.80,.85)+beats.z*vec3(.2,.32,.56)
         +twilight.x*vec3(.97,.72,.68)+twilight.y*vec3(.49,.43,.61);
       vec3 fog=beats.x*vec3(.97,.76,.53)+beats.y*bankColor+beats.z*vec3(.12,.22,.33)
         +twilight.x*vec3(.98,.56,.27)+twilight.y*vec3(.5,.32,.55);
-      c*=tint*(.48+.65*v.y);
-      float depth=fogDistance(d,1./gl_FragCoord.w,beats.y);
-      gl_FragColor=vec4(mix(c,fog,fogOpacity(depth,.000114,beats.y)),coverage);
+      light=tint*vec3(1.34,1.22,.92)*(.53+.74*v.y)*(1.-mist);
+      haze=fog*mist;
+     }`,
+      fragmentShader: `
+     uniform sampler2D corn;
+     varying vec2 v;
+     varying vec3 light, haze;
+     void main(){
+      vec3 c=texture2D(corn,v).rgb;
+      float coverage=clamp(.5+(c.r-.29)/max(fwidth(c.r),.001),0.,1.);
+      if(c.r<.29)discard;
+      gl_FragColor=vec4(c*light+haze,coverage);
      }`,
     }),
-    32,
+    plots.reduce((sum, plot) => sum + 2 * plot[3] - 1, 0),
   );
   const o = new T.Object3D();
   let i = 0,
     seed = 919;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  // Three small plots. Stagger the outer rows and taper both ends.
-  for (const [cx, cz, angle, strips] of [
-    [14, -41, 0.13, 4],
-    [-47, 9, 1.42, 3],
-    [24, 42, -0.15, 3],
-  ]) {
-    for (let row = -1; row <= 1; row++) {
-      const n = strips - Math.abs(row);
+  for (const [cx, cz, angle, strips] of plots) {
+    for (let row = 0; row <= 1; row++) {
+      const n = strips - row;
       for (let j = 0; j < n; j++) {
         const along = (j - (n - 1) * 0.5) * 5.1 + rand() - 0.5;
-        const across = row * 2.85 + 0.75 * (rand() - 0.5);
+        const across = (row - 0.5) * 3.2 + 0.75 * (rand() - 0.5);
         const x = cx + Math.cos(angle) * along + Math.sin(angle) * across;
         const z = cz - Math.sin(angle) * along + Math.cos(angle) * across;
         if (roadSide({ x, z }) < 8) continue;
-        const h = 2.65 + rand() * 1.28 - 0.085 * Math.abs(along);
+        const h = 3.18 + rand() * 1.1 - 0.032 * Math.abs(along);
         o.scale.set(6.7 + rand() * 0.65, h, 1);
         o.position.set(x, h * 0.5 - 0.045, z);
         o.rotation.y = angle + 0.42 * (rand() - 0.5) + (i % 2) * Math.PI;
@@ -316,5 +333,11 @@ export function cornField(weights: T.Vector3, twilight: T.Vector2) {
     }
   }
   field.count = i;
-  return field;
+  parent.add(field);
+  return {
+    cull: plantVisibility(field, 0.1),
+    sway(time: number) {
+      wind.value = time;
+    },
+  };
 }

@@ -109,6 +109,24 @@ export const thickets: Plant[] = [
   [59, 20, 3.5, 4],
   [35, 53, 4.2, 3],
   [24, 56, 2.7, 1],
+  // Stagger the hedge around the silo, leaving breaks at the ladder and lane.
+  [43, -32, 2.3, 3],
+  [45, -23, 3.4, 3],
+  [42, -19, 1.8, 0],
+  [47, -13, 3.6, 2],
+  [45, -6, 2.8, 3],
+  [41, -4.7, 1.45, 4],
+  [48, 7, 3.4, 3],
+  [42, 14, 2.5, 2],
+  [46, 18, 3.1, 3],
+  [43, 31, 2.3, 0],
+  [36, 36, 2.6, 3],
+  [19, 37, 2.25, 2],
+  [-13, 36, 1.75, 4],
+  [-36, 35, 2.45, 3],
+  [-42, 22, 1.65, 2],
+  [-43, -9, 2.25, 3],
+  [-41, -34, 2.2, 4],
 ];
 
 function alongZ(x: number, z: number) {
@@ -150,41 +168,41 @@ export function grove(
       time,
     },
     vertexShader: `
-      uniform float time;
-      varying vec2 tex;
-      varying vec3 tint;
-      varying float rangeToEye;
-      void main(){
-        tex=uv;
-        if(gl_InstanceID%2==1) tex.x=1.-tex.x;
-        tint=instanceColor;
-        vec4 p=instanceMatrix*vec4(position,1.);
-        p.x+=.048*sin(1.25*time+p.x*.72+p.z*.42)*uv.y;
-        vec4 eye=modelViewMatrix*p;
-        rangeToEye=length(eye.xyz);
-        gl_Position=projectionMatrix*eye;
-      }`,
-    fragmentShader: `
-      uniform sampler2D foliage;
       uniform vec3 beats;
       uniform vec2 twilight;
       ${fogShader}
+      uniform float time;
       varying vec2 tex;
       varying vec3 tint;
-      varying float rangeToEye;
+      varying vec3 haze;
+      void main(){
+        tex=uv;
+        if(gl_InstanceID%2==1) tex.x=1.-tex.x;
+        vec4 p=instanceMatrix*vec4(position,1.);
+        p.x+=.048*sin(1.25*time+p.x*.72+p.z*.42)*uv.y;
+        vec4 eye=modelViewMatrix*p;
+        gl_Position=projectionMatrix*eye;
+        vec3 sun=vec3(1.,.98,.97)*beats.x+vec3(.76,.80,.85)*beats.y
+          +vec3(.19,.34,.59)*beats.z+vec3(.94,.69,.65)*twilight.x+vec3(.58,.50,.75)*twilight.y;
+        vec3 mist=vec3(.99,.78,.56)*beats.x+bankColor*beats.y+vec3(.12,.22,.33)*beats.z
+          +vec3(.96,.50,.28)*twilight.x+vec3(.5,.32,.56)*twilight.y;
+        float d=fogDistance(length(eye.xyz),gl_Position.w,beats.y);
+        float f=fogOpacity(d,.000105,beats.y);
+        tint=instanceColor*sun*(.68+.54*tex.y)*(1.-f);
+        haze=mist*f;
+      }`,
+    fragmentShader: `
+      uniform sampler2D foliage;
+      varying vec2 tex;
+      varying vec3 tint;
+      varying vec3 haze;
       void main(){
         vec4 leaf=texture2D(foliage,tex);
         float coverage=clamp(.5+(leaf.a-.43)/max(fwidth(leaf.a),.001),0.,1.);
         if(leaf.a<.43) discard;
         float value=dot(leaf.rgb,vec3(.62,.34,.04));
         vec3 c=tint*mix(vec3(value),leaf.rgb*vec3(.92,1.42,2.8),.29);
-        vec3 sun=vec3(1.,.98,.97)*beats.x+vec3(.76,.80,.85)*beats.y
-          +vec3(.19,.34,.59)*beats.z+vec3(.94,.69,.65)*twilight.x+vec3(.58,.50,.75)*twilight.y;
-        vec3 mist=vec3(.99,.78,.56)*beats.x+bankColor*beats.y+vec3(.12,.22,.33)*beats.z
-          +vec3(.96,.50,.28)*twilight.x+vec3(.5,.32,.56)*twilight.y;
-        c*=sun*(.68+.54*tex.y);
-        float d=fogDistance(rangeToEye,1./gl_FragCoord.w,beats.y);
-        gl_FragColor=vec4(mix(c,mist,fogOpacity(d,.000105,beats.y)),coverage);
+        gl_FragColor=vec4(c+haze,coverage);
       }`,
   });
   const foliage = new T.InstancedMesh(

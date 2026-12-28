@@ -34,6 +34,51 @@ function beam(
   stick.quaternion.setFromUnitVectors(up, direction.normalize());
 }
 
+// A dark silhouette at the headland, baked into the existing prop batch.
+function scarecrow(root: T.Group) {
+  const post = group(root, -5, 0, -35);
+  post.rotation.y = 0.12;
+  post.rotation.z = -0.09;
+  box(post, oak, 0, 1.72, 0, 0.16, 3.44, 0.16);
+  box(post, oak, 0, 3.07, 0, 3.65, 0.11, 0.14);
+  const shirt = 0xa53520;
+  for (const side of [-1, 1]) {
+    const sleeve = group(post, side * 0.9, 3.01);
+    sleeve.rotation.z = -side * 0.11;
+    box(sleeve, shirt, 0, 0, 0, 1.03, 0.39, 0.45);
+    box(sleeve, 0x692513, side * 0.44, 0, 0, 0.15, 0.45, 0.5);
+    for (let j = 0; j < 3; j++)
+      box(
+        sleeve,
+        0xe7ac44,
+        side * 0.67,
+        -0.14 + j * 0.12,
+        0.05,
+        0.45,
+        0.065,
+        0.09,
+      ).rotation.z = side * (j - 1) * 0.32;
+  }
+  box(post, shirt, 0, 2.63, 0, 1.02, 1.18, 0.65);
+  box(post, 0x33404a, 0, 2.42, 0.34, 0.69, 0.76, 0.08);
+  for (const side of [-1, 1]) {
+    box(post, 0x33404a, side * 0.29, 2.99, 0.34, 0.13, 0.45, 0.08);
+    box(post, 0x33404a, side * 0.32, 1.97, 0, 0.48, 0.67, 0.71).rotation.z =
+      side * 0.19;
+  }
+  const head = group(post, 0, 3.69);
+  head.rotation.z = 0.2;
+  box(head, 0xe5ae63, 0, 0, 0, 0.81, 0.83, 0.76);
+  for (const side of [-1, 1])
+    box(head, 0x281713, side * 0.21, 0.03, 0.4, 0.12, 0.14, 0.06);
+  box(head, 0x46201c, 0, -0.18, 0.39, 0.47, 0.047, 0.04);
+  for (const x of [-0.15, 0, 0.15])
+    box(head, 0x46201c, x, -0.18, 0.39, 0.04, 0.14, 0.04).rotation.z = 0.26;
+  cyl(head, 0xd19235, 0, 0.34, 0, 0.87, 0.12);
+  cyl(head, 0xe5a945, 0, 0.58, 0, 0.48, 0.44);
+  cyl(head, 0x5e2e1b, 0, 0.46, 0, 0.5, 0.13);
+}
+
 // The structure is batched with the fence dressing. Only the vanes turn.
 function windmill(root: T.Group, parent: T.Group) {
   const mast = group(root, -40, 0, -23.9);
@@ -369,6 +414,7 @@ export function fairProps(parent: T.Group, weights: T.Vector3) {
     box(silo, iron, -3.14, 0.24 + 0.46 * i, 0, 0.088, 0.084, 1.04);
   const mill = windmill(root, parent);
   lights(parent, root, weights);
+  scarecrow(root);
   const props = bakeSections(root);
   const leaves = litter(parent, rand);
   const hay = group(parent);
