@@ -1,14 +1,14 @@
 // Paint the room only when the screen size changes. Leave the live picture
 // to the game's canvas so pointer coordinates and WebGL resolution stay intact.
-export function paintRoom(room: HTMLElement, screen: HTMLElement) {
+export function paintRoom(room: HTMLElement) {
   const canvas = room.querySelector("canvas")!;
   const c = canvas.getContext("2d")!;
   const scale = 420 / room.clientHeight;
   const w = (canvas.width = Math.round(room.clientWidth * scale)),
     h = (canvas.height = 420);
-  const bounds = screen.getBoundingClientRect();
-  const sw = Math.round(bounds.width * scale),
-    sh = Math.round(bounds.height * scale);
+  const bounds = room.querySelector<HTMLElement>("#tv-aperture")!;
+  const sw = Math.round(bounds.offsetWidth * scale),
+    sh = Math.round(bounds.offsetHeight * scale);
   const x = (w - sw) / 2,
     y = (h - sh) / 2;
   const rim = Math.max(6, Math.min(23, y * 0.49, x * 0.58));
@@ -221,7 +221,7 @@ export function paintRoom(room: HTMLElement, screen: HTMLElement) {
   glow(w / 2 + 60, cy, 9, "#ff45279c");
   for (let i = 0; i < 4; i++) rect(w / 2 + 68 + i * 8, cy - 3, 6, 6, "#555264");
   for (let i = 0; i < 4; i++) rect(w / 2 + 68 + i * 8, cy - 3, 6, 1, "#aaaabb");
-  if (screen.id === "factory-choice") {
+  {
     const deck = b + 3;
     panel(w / 2 - 149, deck, 298, 35, 3, "#060711");
     panel(

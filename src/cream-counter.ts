@@ -1,65 +1,43 @@
+import { finishRun } from "./level5-records";
+import { CreamShift, serviceTime } from "./cream-shift";
+import { glassForOrder, section } from "./cream-glass";
+import { cueTrack } from "./television";
 import { counterAudio } from "./counter-audio";
 import * as T from "three";
 import { group, box, cyl, ring, orb, bake } from "./shapes";
 import { pourAudio } from "./pour-audio";
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
-const shiftLength = 60;
-const serviceTime = 2.15;
 const cues = { lift: 0.43, gulp: 0.86, steps: 1.12, slide: 1.7 };
 const ease = (t: number) => T.MathUtils.smoothstep(t, 0, 1);
 
-const targets = [0.62, 0.35, 0.81, 0.48, 0.72, 0.26, 0.56, 0.88, 0.42, 0.67];
-
-export class CreamShift {
-  time = shiftLength;
-  orders = 0;
-  tips = 0;
-  amount = 0;
-  flow = 0;
-  pressing = false;
-  idle = 0;
-  reaction = 0;
-  earned = 0;
-  get target() {
-    return targets[this.orders % targets.length];
-  }
-  get verdict() {
-    if (this.amount >= 1) return "SPILLED!";
-    if (this.earned === 10) return "PERFECT!";
-    if (this.earned === 5) return "NICE!";
-    return this.amount < this.target ? "TOO LITTLE!" : "TOO MUCH!";
-  }
-  step(dt: number) {
-    if (!this.time) return;
-    this.time = Math.max(0, this.time - dt);
-    if (this.reaction > 0) {
-      this.reaction = Math.max(0, this.reaction - dt);
-      if (!this.reaction) {
-        this.orders++;
-        this.amount = this.idle = 0;
+// Update the same vertex buffer as the level rises. Each horizontal ring
+// samples the glass at its actual height, so the filled part never stretches.
+function vessel(geometry: T.CylinderGeometry) {
+  const position = geometry.getAttribute("position") as T.BufferAttribute;
+  const unit = position.clone();
+  position.setUsage(T.DynamicDrawUsage);
+  geometry.boundingSphere = new T.Sphere(new T.Vector3(0, 0.92, 0), 1.25);
+  return (profile: number, level: number, inset: number) => {
+    let row = -1,
+      radius = 0,
+      center = 0;
+    for (let i = 0; i < position.count; i++) {
+      const h = (unit.getY(i) + 0.5) * level;
+      if (row !== h) {
+        row = h;
+        ({ radius, center } = section(profile, h));
+        radius -= inset;
       }
-      return;
+      position.setXYZ(
+        i,
+        center + unit.getX(i) * radius,
+        0.21 + h * 1.42,
+        unit.getZ(i) * radius,
+      );
     }
-    // Pressure builds while held and a small amount keeps falling after release.
-    this.flow = clamp(this.flow + (this.pressing ? 2.7 : -5.5) * dt);
-    this.amount = Math.min(
-      1,
-      this.amount + this.flow * dt * (0.5 + 0.035 * (this.orders % 4)),
-    );
-    this.idle = this.pressing ? 0 : this.idle + dt;
-    if (
-      this.amount >= 1 ||
-      (this.amount > 0 && (this.idle >= 0.55 || !this.time))
-    ) {
-      const error = Math.abs(this.target - this.amount);
-      this.earned = error <= 0.035 ? 10 : error <= 0.08 ? 5 : 0;
-      this.tips += this.earned;
-      this.flow = 0;
-      this.reaction = serviceTime;
-      this.pressing = false;
-    }
-  }
+    position.needsUpdate = true;
+  };
 }
 
 export type Customers = ReturnType<typeof import("./view").classicCustomers>;
@@ -118,25 +96,89 @@ function counter(hall: T.Group, seat: T.Group, customers: Customers) {
       0.059,
       0.07,
     );
-  ring(shell, 0xa0e0ec, 0, 1.65, 0, 0.59, 0.032).rotation.x = Math.PI / 2;
-  for (const s of [-1, 1])
-    box(shell, 0x92d9ed, s * 0.58, 0.93, 0, 0.036, 1.46, 0.032);
+  const lip = group(cup, 0, 1.65);
+  ring(lip, 0xffffff, 0, 0, 0, 0.59, 0.028).rotation.x = Math.PI / 2;
+  ring(lip, 0xa9b8cb, 0, -0.045, 0, 0.59, 0.012).rotation.x = Math.PI / 2;
+  const lipPaint = new T.MeshBasicMaterial({ vertexColors: true });
+  bake(lip, lipPaint);
   bake(shell);
   const glass = new T.Mesh(
-    new T.CylinderGeometry(0.59, 0.59, 1.45, 24, 1, true),
+    new T.CylinderGeometry(1, 1, 1, 24, 40, true),
     new T.MeshBasicMaterial({
       transparent: true,
-      opacity: 0.2,
+      opacity: 0.18,
       color: 0x9beaff,
       depthWrite: false,
       side: T.DoubleSide,
     }),
   );
-  glass.position.y = 0.93;
-  cup.add(glass);
-  const cream = group(cup, 0, 0.21);
-  cyl(cream, 0xfff9df, 0, 0.5, 0, 0.565, 1);
-  bake(cream);
+  const cream = new T.Mesh(
+    new T.CylinderGeometry(1, 1, 1, 24, 40),
+    new T.MeshStandardMaterial({
+      color: 0xfff9df,
+      flatShading: true,
+      roughness: 0.65,
+    }),
+  );
+  cup.add(glass, cream);
+  const shapeGlass = vessel(glass.geometry);
+  const shapeCream = vessel(cream.geometry);
+  // Thin highlights follow the curve, including bends behind the cream.
+  const sides = [
+    { angle: -1.35, width: 0.033, low: 0, high: 1 },
+    { angle: 1.55, width: 0.029, low: 0, high: 1 },
+    { angle: -0.81, width: 0.034, low: 0.69, high: 0.94 },
+    { angle: -0.81, width: 0.022, low: 0.6, high: 0.65 },
+    { angle: 0.9, width: 0.021, low: 0.13, high: 0.45 },
+  ].map((spec) => {
+    const edge = new T.Mesh(
+      new T.PlaneGeometry(1, 1, 1, 40),
+      new T.MeshBasicMaterial({ side: T.DoubleSide }),
+    );
+    cup.add(edge);
+    return { ...spec, edge };
+  });
+  const tints = [0x93dfff, 0x68f9db, 0xffa5dd, 0xb7a6ff, 0xffb98a, 0x76ceff];
+  let lastGlass = -1,
+    lastLevel = -1;
+  function fill(profile: number, level: number) {
+    if (profile === lastGlass && level === lastLevel) return;
+    if (profile !== lastGlass) {
+      shapeGlass(profile, 1, 0);
+      const tint = tints[profile % tints.length];
+      glass.material.color.setHex(tint);
+      lipPaint.color.setHex(tint);
+      for (const { angle, width, low, high, edge } of sides) {
+        edge.material.color
+          .setHex(tint)
+          .lerp(new T.Color(0xffffff), low ? 0.73 : 0.33);
+        const position = edge.geometry.attributes.position;
+        for (let i = 0; i < position.count; i++) {
+          const t = 1 - Math.floor(i / 2) / 40;
+          const h = low + (high - low) * t;
+          const { radius, center } = section(profile, h);
+          position.setXYZ(
+            i,
+            center +
+              Math.sin(angle) * radius +
+              ((i % 2) - 0.5) * width * (low ? Math.sin(Math.PI * t) : 1),
+            0.21 + 1.42 * h,
+            Math.cos(angle) * radius + 0.012,
+          );
+        }
+        position.needsUpdate = true;
+      }
+    }
+    cream.visible = foam.visible = level > 0;
+    if (level > 0) {
+      shapeCream(profile, level, 0.025);
+      const { center, radius } = section(profile, level);
+      foam.position.set(center, 0.21 + 1.42 * level, 0);
+      foam.scale.x = foam.scale.z = (radius - 0.02) / 0.57;
+    }
+    lastGlass = profile;
+    lastLevel = level;
+  }
   const foam = group(cup);
   for (let i = 0; i < 24; i++)
     orb(
@@ -160,8 +202,7 @@ function counter(hall: T.Group, seat: T.Group, customers: Customers) {
     actor,
     customers,
     cup,
-    cream,
-    foam,
+    fill,
     jet,
     guest,
     hands,
@@ -217,6 +258,7 @@ export function setupCounter(
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let set: ReturnType<typeof counter>,
     game: CreamShift,
+    record: ReturnType<typeof finishRun>,
     intro = 0,
     paused = false,
     acc = 0;
@@ -284,7 +326,7 @@ export function setupCounter(
     c.restore();
   }
   function draw() {
-    const { scene, camera, actor, customers, cup, foam, cream, jet } = set;
+    const { scene, camera, actor, customers, cup, fill, jet } = set;
     const p = clamp((intro - 1.6) / 1.55);
     const slide = reduced.matches ? +(p >= 0.5) : p * p * (3 - 2 * p);
     camera.position.set(
@@ -365,13 +407,11 @@ export function setupCounter(
         game.earned ? 0.15 * reaction : -0.23 * reaction,
       );
     });
-    const level = arriving ? 0 : 1.42 * game.amount * (1 - 0.53 * sip);
-    cream.visible = foam.visible = level > 0;
-    cream.scale.y = Math.max(0.001, level);
-    foam.position.y = 0.21 + level;
+    const level = arriving ? 0 : game.amount * (1 - 0.53 * sip);
+    fill(glassForOrder(game.orders + Number(arriving)), level);
     jet.visible = game.flow > 0;
     const width = 0.028 + 0.069 * game.flow;
-    jet.scale.set(width, 2.6 - (cup.position.y + 0.21 + level), width);
+    jet.scale.set(width, 2.6 - (cup.position.y + 0.21 + 1.42 * level), width);
     render.render(scene, camera);
     c.imageSmoothingEnabled = false;
     c.drawImage(render.domElement, 0, 0, 800, 450);
@@ -393,10 +433,12 @@ export function setupCounter(
     } else if (!game.time) {
       c.fillStyle = "#1d0c20ba";
       c.fillRect(0, 0, 800, 450);
-      text("SHIFT OVER", 400, 148, 72, gold);
-      text("$" + game.tips + " IN TIPS", 400, 235, 60);
+      text("SHIFT OVER", 400, 108, 68, gold);
+      text("$" + game.tips + " IN TIPS", 400, 192, 65);
       const count = game.orders + Number(game.reaction > 0);
-      text(count + (count === 1 ? " CREAM PIE" : " CREAM PIES"), 400, 298, 34);
+      text(count + (count === 1 ? " CREAM PIE" : " CREAM PIES"), 400, 237, 34);
+      text("BEST   $" + record.best, 400, 313, 44, gold);
+      if (record.improved) text("NEW RECORD!", 400, 365, 46, "#91ffce");
     } else {
       text("TIPS   $" + game.tips, 98, 42, 36, gold);
       text(Math.ceil(game.time) + " SEC", 707, 42, 36);
@@ -410,10 +452,11 @@ export function setupCounter(
       } else {
         text("CREAM PIE, PLEASE!", 220, 80, 32, gold);
         // Project the requested height onto the visible face of the glass.
+        const { center, radius } = section(game.glass, game.target);
         const point = new T.Vector3(
-          cup.position.x,
+          cup.position.x + center,
           0.52 + 1.42 * game.target,
-          0.56,
+          radius - 0.025,
         ).project(camera);
         const y = 225 * (1 - point.y),
           x = 400 * (1 + point.x);
@@ -421,15 +464,22 @@ export function setupCounter(
         c.lineWidth = 7;
         c.strokeStyle = "#251326";
         c.beginPath();
-        c.moveTo(x - 91, y);
-        c.lineTo(x + 91, y);
+        const half = radius * 129 + 13;
+        c.moveTo(x - half, y);
+        c.lineTo(x + half, y);
         c.stroke();
         c.strokeStyle = gold;
         c.lineWidth = 4;
         c.setLineDash([12, 5]);
         c.stroke();
         c.restore();
-        text(Math.round(game.target * 100) + "%", x + 123, y + 9, 27, gold);
+        text(
+          Math.round(game.target * 100) + "%",
+          Math.min(756, x + half + 32),
+          y + 9,
+          27,
+          gold,
+        );
         text(
           game.pressing ? "RELEASE TO SERVE" : "HOLD SPACE OR TOUCH TO POUR",
           400,
@@ -514,11 +564,23 @@ export function setupCounter(
     if (dialog.open && !paused && game.time) toggle();
   });
   return {
-    open() {
-      set ??= counter(...make());
-      if (!muted()) fx.prepare(sound.prepare());
-      dialog.showModal();
-      start();
+    prepare() {
+      if (!muted()) {
+        fx.prepare(sound.prepare());
+        cueTrack(music);
+      }
+      return {
+        warm() {
+          if (set) return;
+          set = counter(...make());
+          void render.compileAsync(set.scene, set.camera);
+        },
+        open() {
+          set ??= counter(...make());
+          dialog.showModal();
+          start();
+        },
+      };
     },
     frame(dt: number) {
       if (!dialog.open) return false;
@@ -529,7 +591,7 @@ export function setupCounter(
           if (intro < 3.15) intro = Math.min(3.15, intro + 1 / 60);
           else {
             const previous = game.reaction;
-            game.step(1 / 60);
+            game.step();
             audioStep(previous);
           }
           if (intro >= 2.7 && intro < 2.7 + 1 / 60 && !muted())
@@ -537,6 +599,7 @@ export function setupCounter(
         }
         if (game.reaction || !game.time) sound.stop();
         if (!game.time) {
+          record = finishRun("cream-counter", game.tips);
           fx.stop();
           music.pause();
           pause.textContent = "REPLAY";

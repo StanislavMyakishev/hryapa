@@ -1,4 +1,5 @@
-import { setupTelevision } from "./television";
+import { finishRun } from "./level5-records";
+import { cueTrack, setupTelevision } from "./television";
 import { setupCounter, type Customers } from "./cream-counter";
 import { pourAudio } from "./pour-audio";
 import * as T from "three";
@@ -318,11 +319,14 @@ export function setupFactory(
   ).href;
   canvas.after(prize);
   const frame = prize.querySelector<HTMLElement>(".prize-frame")!;
+  const back = frame.querySelector<HTMLElement>(".prize-back")!;
   let yaw = 0,
     pitch = 0,
     px = 0,
     py = 0;
   function rotate() {
+    // WebKit can paint both faces through the clipped TV screen.
+    back.hidden = Math.cos((yaw * Math.PI) / 180) >= 0;
     frame.style.transform = `rotateX(${pitch}deg) rotateY(${yaw}deg)`;
   }
   prize.onpointerdown = (e) => {
@@ -351,6 +355,7 @@ export function setupFactory(
     lane = 1,
     next = 0,
     hits = 0,
+    record: ReturnType<typeof finishRun>,
     streak = 0,
     paused = false,
     done = false;
@@ -526,7 +531,16 @@ export function setupFactory(
         streak ? "#ffde64" : "#ff7167",
       );
     if (done) {
-      label("PIE SHIFT   /   " + hits + " OF " + chart.length, 400, 432, 27);
+      c.fillStyle = "#1a0e20ee";
+      c.fillRect(0, 396, 800, 54);
+      label(
+        hits + " / " + chart.length + " PIES    •    BEST  " + record.best,
+        record.improved ? 306 : 400,
+        433,
+        30,
+        "#ffdf78",
+      );
+      if (record.improved) label("NEW RECORD!", 555, 433, 30, "#91ffce");
       return;
     }
     for (let i = 0; i < 4; i++) {
@@ -594,6 +608,10 @@ export function setupFactory(
     draw();
   }
   music.onended = () => {
+    if (!dialog.open || done) return;
+    // A long pie may finish between the last animation frame and ended.
+    finishHold(music.currentTime, true);
+    record = finishRun("pie-shift", hits);
     effect.stop();
     held = false;
     done = true;
@@ -610,10 +628,23 @@ export function setupFactory(
     return [world.hall, world.carriage, customers()];
   });
   const television = setupTelevision(muted, (rhythm) => {
-    if (!rhythm) return counter.open();
-    world ??= build();
-    dialog.showModal();
-    start();
+    if (!rhythm) return counter.prepare();
+    music.muted = muted();
+    music.playbackRate = 1.16;
+    cueTrack(music);
+    if (!music.muted) effect.prepare();
+    return {
+      warm() {
+        if (world) return;
+        world = build();
+        void render.compileAsync(world.scene, world.camera);
+      },
+      open() {
+        world ??= build();
+        dialog.showModal();
+        start();
+      },
+    };
   });
   pause.onclick = toggle;
   dialog.onclose = () => {

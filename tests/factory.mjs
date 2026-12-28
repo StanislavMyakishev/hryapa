@@ -13,6 +13,7 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
     window.counterText = new Set();
+    window.prizeText = new Set();
     window.tvAudio = new Set();
     window.pours = [];
     window.counterCues = [];
@@ -27,6 +28,7 @@ try {
     const text = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function (value, ...args) {
       if (this.canvas.closest("#cream-counter")) window.counterText.add(value);
+      if (this.canvas.closest("#factory")) window.prizeText.add(value);
       if (this.canvas.closest("#factory") && /^\d+ \/ /.test(value))
         window.score = value;
       return text.call(this, value, ...args);
@@ -85,7 +87,13 @@ try {
   await page.tap("#choose-rhythm");
   await page.tap("#choose-rhythm");
   const scene = page.locator("#factory canvas");
-  assert(await scene.isVisible());
+  await page.waitForSelector("#mode-card");
+  assert.match(await page.locator("#mode-card").innerText(), /PIE SHIFT/);
+  const cardTime = await page
+    .locator("#mode-card")
+    .evaluate((el) => el.getAnimations()[0].effect.getTiming().duration);
+  assert.equal(cardTime, 3050);
+  await scene.waitFor({ state: "visible" });
   await page.waitForTimeout(500);
   await page.keyboard.press("Space");
   await page.waitForFunction(() => window.pours[0]?.ended, null, {
@@ -111,6 +119,7 @@ try {
   await page.click("#tv-skip");
   await page.click("#choose-rhythm");
   await page.click("#choose-rhythm");
+  await scene.waitFor({ state: "visible" });
   await page.evaluate(() => window.track.pause());
   async function seek(time) {
     await page.evaluate(async (t) => {
@@ -161,6 +170,25 @@ try {
   await page.keyboard.up("Space");
   await seek(17.42);
   assert.match(await page.evaluate(() => window.score), /^4 .*x0$/);
+  const key = "hryapa.level5.pie-shift.best";
+  assert.equal(await page.evaluate((k) => localStorage.getItem(k), key), null);
+  await page.evaluate(() => window.track.dispatchEvent(new Event("ended")));
+  assert(await page.evaluate(() => window.prizeText.has("NEW RECORD!")));
+  assert.equal(await page.evaluate((k) => localStorage.getItem(k), key), "4");
+  await page.locator("#factory button").first().click();
+  await page.evaluate(() => {
+    window.prizeText.clear();
+    window.track.dispatchEvent(new Event("ended"));
+  });
+  assert.equal(
+    await page.evaluate(() => window.prizeText.has("NEW RECORD!")),
+    false,
+  );
+  assert(
+    await page.evaluate(() =>
+      [...window.prizeText].some((t) => t.includes("BEST  4")),
+    ),
+  );
   await page.locator("#factory button").last().click();
   await page.waitForSelector("#tv-room", { state: "hidden" });
   assert(await page.locator("#classic").isVisible());
@@ -168,10 +196,17 @@ try {
   await page.tap("#tv-skip");
   await page.tap("#choose-rhythm");
   await page.tap("#choose-counter");
+  await page.waitForSelector("#mode-card");
+  assert.match(
+    await page.locator("#mode-card").innerText(),
+    /CREAM PIE COUNTER/,
+  );
+  assert.equal(await page.locator("#mode-card .mode-best").textContent(), "");
   await page.waitForFunction(() => window.counterText.has("!"));
   await page.waitForFunction(() => window.counterMusic?.currentTime > 0);
   await page.tap("#cream-counter canvas");
   await page.waitForFunction(() => window.counterText.has("62%"));
+  assert(await page.evaluate(() => window.counterText.has("45 SEC")));
   await page.keyboard.down("Space");
   await page.waitForFunction(() => window.counterText.has("SPILLED!"));
   await page.keyboard.up("Space");
