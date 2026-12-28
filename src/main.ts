@@ -1,6 +1,7 @@
 import { version } from "../package.json";
 import { setupFactory } from "./factory";
 import "./style.css";
+import { outlet } from "./spray";
 import { Reaction } from "./reaction";
 import { guns } from "./night";
 import { splodge } from "./pixels";
@@ -33,7 +34,8 @@ import {
   render,
   mark,
   menuPose,
-  rearFacingCamera,
+  teamHit,
+  runoff,
   setEdition,
   graphics,
 } from "./view";
@@ -448,6 +450,7 @@ $("team-open").onclick = () => {
   summer = new Game("classic");
   turns.fill(0);
   teamPose.shakeStarted = -Infinity;
+  runoff.clear();
   team.showModal();
   setEdition("classic");
 };
@@ -456,14 +459,34 @@ team.onclose = () => {
   setEdition(edition);
 };
 
+// Nudge a near miss toward the nearest cheek without steering a forward shot.
+function teamAim(b: (typeof summer.bs)[number]) {
+  const origin = outlet(b);
+  let angle = b.angle,
+    nearest = Infinity;
+  for (const other of summer.bs) {
+    if (other === b) continue;
+    const dx = other.x + 2.25 * Math.sin(other.face) - origin.x;
+    const dz = other.z + 2.25 * Math.cos(other.face) - origin.z;
+    const delta = Math.atan2(dx, dz) - b.angle;
+    const offset = Math.atan2(Math.sin(delta), Math.cos(delta));
+    const distance = Math.hypot(dx, dz);
+    if (Math.abs(offset) < 0.85 && distance < nearest) {
+      nearest = distance;
+      angle = b.angle + clamp(offset, -0.38, 0.38);
+    }
+  }
+  return angle;
+}
+
 function updateTeam(dt: number) {
   summer.t = g.t;
   for (const b of summer.bs) {
     Object.assign(b, menuPose(b.i, summer.t, turns[b.i]));
     b.angle = b.face + (b.act === "Rear blast" ? Math.PI : 0);
-    b.aim.x = b.x + Math.sin(b.angle) * 10;
-    b.aim.z = b.z + Math.cos(b.angle) * 10;
   }
+  if (summer.bs.some((b) => b.act !== "Idle") || summer.spray.packets.length)
+    runoff.prepare(summer.bs);
   // Keep the Classic spray cadence even when rendering below 30 fps.
   const steps = Math.ceil(dt * 60);
   for (let j = 0; j < steps; j++) {
@@ -473,7 +496,7 @@ function updateTeam(dt: number) {
       const previous = b.time;
       b.time += dt / steps;
       if (b.time > 1.05) b.act = "Idle";
-      else summer.spray.emit(b, previous, now);
+      else summer.spray.emit(b, previous, now, teamAim(b));
     }
     summer.spray.advance(
       dt / steps,
@@ -481,6 +504,7 @@ function updateTeam(dt: number) {
       summer.p,
       () => {},
       () => {},
+      runoff.catchDrop,
     );
   }
 }
@@ -517,16 +541,27 @@ names.forEach((name, i) => {
   };
   member.onclick = (e) => {
     if (e.detail && dragged) return;
-    if (name === "Dilyara") {
+    const selected = summer.bs[i];
+    let target = i;
+    let rear = Math.cos(selected.face) < 0;
+    if (
+      e.detail &&
+      e.clientY <
+        member.getBoundingClientRect().bottom - member.clientHeight * 0.2
+    ) {
+      runoff.prepare(summer.bs);
+      ({ i: target, rear } = teamHit(e.clientX, e.clientY, i));
+    }
+    if (names[target] === "Dilyara") {
       teamPose.shakeStarted = summer.t;
       return;
     }
-    const b = summer.bs[i];
-    b.act = rearFacingCamera(b.x, b.z, b.face) ? "Rear blast" : "Spray";
+    const b = summer.bs[target];
+    b.act = rear ? "Rear blast" : "Spray";
     b.time = -0.001;
     if (!mute) {
       resumeEffects();
-      sound("release " + b.act, summer, b.x, i, b.z);
+      sound("release " + b.act, summer, b.x, target, b.z);
     }
   };
 });

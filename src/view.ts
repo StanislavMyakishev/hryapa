@@ -1,3 +1,4 @@
+import { teamRunoff } from "./team-runoff";
 import type { Edition } from "./edition";
 import { makeHogCabinet } from "./cabinet";
 import { contacts, rollPose } from "./roll";
@@ -238,6 +239,7 @@ function line(a: T.Vector3, b: T.Vector3, c: number, r: number, opacity = 1) {
   );
 }
 const actors = [0, 1, 2].map((i) => pig(scene, i));
+export const runoff = teamRunoff(actors);
 export function classicCustomers() {
   return counterPortraits(actors);
 }
@@ -654,14 +656,25 @@ function chargedTrace(
     );
   }
 }
-// Keep the optional Classic day/night timeline for future cutscenes.
-// Pass 0..1 for morning through moonrise. Omit to use gameplay weather.
-export function rearFacingCamera(x: number, z: number, face: number) {
-  return (
-    (cam.position.x - x) * Math.sin(face) +
-      (cam.position.z - z) * Math.cos(face) <
-    0
-  );
+export function teamHit(clientX: number, clientY: number, fallback: number) {
+  const box = canvas.getBoundingClientRect();
+  const x = (clientX - box.left) / box.width;
+  const y = (clientY - box.top) / box.height;
+  const ray = new T.Raycaster();
+  ray.setFromCamera(new T.Vector2(x * 2 - 1, 1 - y * 2), cam);
+  const hit = runoff.pick(ray.ray);
+  if (hit) return hit;
+
+  // Hair, ears and the gap between the legs are outside the collision mesh.
+  const { root, head } = actors[fallback];
+  const front = head.getWorldPosition(new T.Vector3()).project(cam);
+  const back = root.localToWorld(new T.Vector3(0, 3.12, -2.65)).project(cam);
+  const distance = (v: T.Vector3) =>
+    Math.hypot(
+      (x - (v.x + 1) / 2) * box.width,
+      (y - (1 - v.y) / 2) * box.height,
+    );
+  return { i: fallback, rear: distance(back) < distance(front) };
 }
 
 export function menuPose(i: number, t: number, turn = 0) {
@@ -672,6 +685,8 @@ export function menuPose(i: number, t: number, turn = 0) {
   };
 }
 
+// Keep the optional Classic day/night timeline for future cutscenes.
+// Pass 0..1 for morning through moonrise. Omit to use gameplay weather.
 export function draw(
   g: Game,
   menu: boolean,
@@ -1148,7 +1163,12 @@ export function draw(
     bleed(g, dt);
     uploadInstances(holes);
   }
-  drawLiquid(g, scale < 0.9 || render.domElement.height < 340, !menu);
+  drawLiquid(
+    g,
+    scale < 0.9 || render.domElement.height < 340,
+    !menu,
+    team ? runoff.draw : undefined,
+  );
   meat.draw(dt);
   if (g.afterFight) debris.length = 0;
   drops.count = 0;
