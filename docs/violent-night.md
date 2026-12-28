@@ -4,7 +4,7 @@ Choose **Winter Edition**. Classic keeps its three bosses and revolver. The barn
 
 ## Choose a weapon
 
-Press Q, use a number key, or tap the weapon name below the cigarette. Fire and aim with the normal controls. Switch between shots or wait for the current reload.
+Press Q, use a number key, or tap the weapon name below the pause button. Fire and aim with the normal controls. Switch between shots or wait for the current reload.
 
 | Key | Weapon | How to use it |
 | --- | --- | --- |
