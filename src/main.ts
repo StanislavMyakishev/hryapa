@@ -1,3 +1,4 @@
+import { version } from "../package.json";
 import { setupFactory } from "./factory";
 import "./style.css";
 import { Reaction } from "./reaction";
@@ -435,10 +436,12 @@ function look(dx: number, dy: number, k: number) {
   g.p.yaw += dx * k;
   g.p.pitch = clamp(g.p.pitch - dy * k, -1.34, 1.34);
 }
+$("game-version").textContent = "v" + version;
 const team = $("team") as HTMLDialogElement;
 const summer = new Game("classic");
 const turns = names.map(() => 0);
 $("team-open").onclick = () => {
+  turns.fill(0);
   team.showModal();
   setEdition("classic");
 };
@@ -447,6 +450,7 @@ names.forEach((name, i) => {
   const member = document.createElement("button");
   const role = document.createElement("span");
   role.textContent = i === 2 ? "CPO" : "нейрослопяра";
+  if (i !== 2) role.lang = "ru";
   member.append(name, role);
   $("members").append(member);
   let start = 0,

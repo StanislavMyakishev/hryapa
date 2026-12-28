@@ -106,6 +106,7 @@ body:not([data-state="menu"], [data-state="pause"]) #screen-note,
   box-shadow: 2px 2px var(--ink);
 }
 h1,
+#team-title,
 h2 {
   font:
     400 min(19vh, 14vw) / 0.84 "Jersey 10",
@@ -118,7 +119,8 @@ h2 {
     0 0.044em #110c07,
     0 0.063em #650b06;
 }
-h1 em {
+h1 em,
+#team-title em {
   font-style: normal;
   color: #e9321f;
 }
@@ -200,6 +202,8 @@ button:focus-visible {
   color: #effbff;
 }
 #how,
+#team form button,
+#team-hint,
 #back,
 #info,
 #team-open,
@@ -208,7 +212,8 @@ small {
   text-shadow: var(--cast);
   letter-spacing: 0.04em;
 }
-#how {
+#how,
+#team-open {
   padding: 0.1em 0.6em;
 }
 #options,
@@ -320,14 +325,20 @@ small {
     sans-serif;
   pointer-events: none;
 }
-#team-open,
 small {
   position: absolute;
   bottom: 3.5vh;
   opacity: 0.72;
 }
 #team-open {
+  position: absolute;
+  bottom: max(3.6%, env(safe-area-inset-bottom));
   left: 2.5vw;
+}
+#team-open:focus-visible {
+  outline: none;
+  color: var(--gold);
+  text-decoration: underline;
 }
 small {
   right: 2.5vw;
@@ -785,9 +796,6 @@ h2 {
     border-radius: 10%;
     background: #fff8;
   }
-  small {
-    display: none;
-  }
 }
 
 @media (max-height: 540px), (max-width: 760px) {
@@ -850,9 +858,6 @@ h2 {
 @media (max-aspect-ratio: 5/4) {
   .brand {
     top: max(9%, 54px);
-  }
-  small {
-    display: none;
   }
 }
 @media (orientation: portrait) and (pointer: coarse) {
@@ -1108,17 +1113,6 @@ body:not([data-edition="winter"]) .violent {
 #factory-choice #choose-counter {--fill:#145679;--rim:#5fbadd;--shadow:#082233}
 #factory-choice form>button {margin-top:3vh;font-size:.57em}
 
-#team-open {
-  opacity: 1;
-  padding: 0.3em 0.55em;
-  color: var(--gold);
-  background: #180e09bb;
-  border: 2px solid currentColor;
-}
-#team-open:hover,
-#team-open:focus-visible {
-  color: white;
-}
 body:has(#team[open]) :is(#menu, #options, #fps) {
   visibility: hidden;
 }
@@ -1133,7 +1127,7 @@ body:has(#team[open]) :is(#menu, #options, #fps) {
   height: 100dvh;
   max-width: none;
   max-height: none;
-  background: linear-gradient(transparent 62%, #1d0d06c9 90%);
+  background: transparent;
   text-align: center;
   color: var(--cream);
   text-shadow: var(--cast);
@@ -1143,23 +1137,12 @@ body:has(#team[open]) :is(#menu, #options, #fps) {
   top: 5%;
   left: 3%;
 }
-#team form button,
-#team-hint {
-  font-size: clamp(16px, 4vh, 36px);
-  text-shadow: var(--cast);
-}
-#team-title {
-  margin-top: 3vh;
-  font-size: 12vh;
-  color: var(--gold);
-  line-height: 1;
-}
 #members {
   display: flex;
   position: absolute;
   inset: 16% 0 12%;
   margin: auto;
-  width: min(93vw, 163vh);
+  width: min(90vw, 118vh);
 }
 #members button {
   width: 33.333%;
@@ -1182,7 +1165,9 @@ body:has(#team[open]) :is(#menu, #options, #fps) {
   cursor: grabbing;
 }
 #members span {
-  font: bold min(3vh, 3vw) / 1.5 monospace;
+  font-size: min(3.45vh, 3vw);
+  letter-spacing: 0.04em;
+  line-height: 1.25;
   color: var(--cream);
 }
 #team-hint {
@@ -1190,4 +1175,12 @@ body:has(#team[open]) :is(#menu, #options, #fps) {
   bottom: 2%;
   width: 100%;
   letter-spacing: 0.06em;
+}
+
+#members span:lang(ru) {
+  width: 7.1em;
+  color: transparent;
+  text-shadow: none;
+  background: url("./neuroslop.svg") center / contain no-repeat;
+  filter: drop-shadow(1px 2px 0 var(--ink));
 }
