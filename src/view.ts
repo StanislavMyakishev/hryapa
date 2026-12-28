@@ -5,6 +5,8 @@ import type { Edition } from "./edition";
 import { makeHogCabinet } from "./cabinet";
 import { spin, spinPose } from "./spin";
 import { corrida, pawStroke } from "./corrida";
+import { appleKick, finale, spinEnd } from "./finale";
+import { finaleView } from "./finale-view";
 import { contacts, rollPose } from "./roll";
 import { splodge } from "./pixels";
 import { liquid } from "./liquid";
@@ -223,6 +225,7 @@ function obj(
   return m;
 }
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const drawFinale = finaleView(scene, cam);
 const up = new V(0, 1, 0);
 const lineDirection = new V();
 const streakStart = new V(),
@@ -1081,7 +1084,9 @@ export function draw(
     );
     if (snowy) outfits[i]?.pose(bend, motion.brace, motion.impact);
     head.position.y = -0.38 * bend + 0.045 * Math.sin(t * 3 + i);
-    const blasting = act === "Rear blast",
+    const jets = act === "Finale" && h < spinEnd;
+    const launch = act === "Finale" ? appleKick(h) : 0;
+    const blasting = act === "Rear blast" || jets,
       active = act.includes("spray") || act === "Spray" || act === "Acid rain";
     rear.scale.z = blasting
       ? clamp((h + 1.1) * 1.6, 0.15, 1.25) + 0.12 * Math.sin(26 * t)
@@ -1107,6 +1112,11 @@ export function draw(
       morph[1] = act === "Dazed" ? 0.27 : h >= 0 ? 0.92 : 0.12;
       morph[2] = motion.brace;
     }
+    if (act === "Finale") {
+      morph[0] = jets ? 0.45 : 0.06 + 0.9 * launch;
+      morph[1] = jets ? clamp(h / finale.windup, 0, 1) : 0.28 + 0.72 * launch;
+      morph[2] = jets ? 1 - morph[1] : 0.5 * (1 - launch);
+    }
     if (act === "Roll") {
       morph[0] = Math.max(morph[0], motion.impact, 0.54 * motion.brace);
       morph[1] = Math.max(0, morph[1] - 0.59 * motion.tuck);
@@ -1119,6 +1129,7 @@ export function draw(
       : act === "Idle"
         ? 0.022 * Math.cos(b.stride * 2.7)
         : 0;
+    head.rotation.x -= 0.33 * launch;
     head.rotation.y = 0;
     if (team && i === 2) {
       const phase = (g.t - team.shakeStarted) / 0.9;
@@ -1178,7 +1189,8 @@ export function draw(
       finish ? 0.93 : 0.45,
     );
     halo.lookAt(cam.position);
-    if (finish || act === "Idle" || act === "Watch") continue;
+    if (finish || act === "Idle" || act === "Watch" || act === "Finale")
+      continue;
     if (act === "Charge" || act === "Brake" || act === "Dazed") {
       chargeEffects(b);
       continue;
@@ -1355,6 +1367,7 @@ export function draw(
     obj(circle, 0x85e015, q.x, 0.035, q.z, 2.05, clamp(q.life, 0, 0.91));
     obj(ring, 0xeaff45, q.x, 0.052, q.z, 2.05);
   }
+  drawFinale(menu ? undefined : g.finale, reduced.matches);
   updateSleepMarks(feeding, cam.position, reduced.matches);
   dress(g, snowy, t, reduced.matches);
   if (g.night && !menu && g.canMove) effectsNight(g);

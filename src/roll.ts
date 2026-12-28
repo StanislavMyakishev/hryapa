@@ -1,5 +1,6 @@
 import { spinPose } from "./spin";
 import { corrida, pawStroke } from "./corrida";
+import { appleKick, finale, firstApple, spinEnd } from "./finale";
 import type { Boss } from "./sim";
 
 export const rollTime = 1.85;
@@ -28,6 +29,20 @@ const neutral = {
 // One clock for bones, weak point, contact plumes, and the ray test.
 // Positive Z rotation drops the left shoulder first in the boss frame.
 export function rollPose(b: Boss) {
+  if (b.act === "Finale") {
+    const t = b.time;
+    const turn = ease(0, finale.windup, t) * (1 - ease(spinEnd, firstApple, t));
+    const wind = pulse(t, 0.73, 0.45);
+    const launch = appleKick(t);
+    return {
+      ...neutral,
+      brace: turn * 0.56 + wind * 0.35,
+      drop:
+        turn * (0.33 + 0.06 * Math.sin(t * 18)) + 0.22 * wind - 0.24 * launch,
+      lag: turn * 0.12 * Math.sin(t * 6),
+      twist: turn * 0.09 * Math.cos(t * 6),
+    };
+  }
   if (b.act === "Charge") {
     const t = b.time;
     const paw = pawStroke(t);

@@ -22,7 +22,13 @@ const fruit = new T.LatheGeometry(
 const leaf = new T.SphereGeometry(1, 4, 2);
 const reds = [0xbf1820, 0xf1421a, 0xe82014, 0xb00f20, 0xff5d1e];
 
-function apple(root: T.Group, i: number, x: number, y: number, z: number) {
+export function apple(
+  root: T.Group,
+  i: number,
+  x: number,
+  y: number,
+  z: number,
+) {
   const a = group(root, x, y, z);
   a.rotation.set(
     0.13 * Math.sin(i),
@@ -42,6 +48,7 @@ function apple(root: T.Group, i: number, x: number, y: number, z: number) {
     0.08,
     "YXZ",
   );
+  return a;
 }
 
 function basket() {

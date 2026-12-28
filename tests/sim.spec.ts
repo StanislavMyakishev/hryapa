@@ -1,4 +1,5 @@
 import { rollPose, rollTime, contacts } from "../src/roll";
+import { finale, spinEnd } from "../src/finale";
 import { deflect } from "../src/remains";
 import { Vector3 } from "three";
 import {
@@ -562,8 +563,14 @@ test("combat can be won with ordinary aimed fire", () => {
     g.input.x = g.pools.some((o) => Math.hypot(p.x - o.x, p.z - o.z) < 2.4)
       ? 1
       : 0;
+    // Jump on each audible sweep as well as the existing shockwaves.
     g.input.jump = g.bs.some(
-      (o) => o.act === "Shockwave" && o.time > 0 && o.time % 1.1 < 0.15,
+      (o) =>
+        (o.act === "Shockwave" && o.time > 0 && o.time % 1.1 < 0.15) ||
+        (o.act === "Finale" &&
+          o.time >= finale.windup &&
+          o.time < spinEnd &&
+          (o.time - finale.windup) % finale.beat < 0.15),
     );
     g.step(1 / 60);
   }
@@ -1683,4 +1690,153 @@ test("The charge stops at a fence, with the player still able to sidestep", () =
   expect(first.act).toBe("Brake");
   expect(first.z).toBeCloseTo(first.landing.z);
   expect(g.p.hp).toBe(100);
+});
+
+function lastPig(id = 1, edition: Edition = "classic") {
+  const g = new Game(edition);
+  g.opening = false;
+  const b = g.bs[id];
+  const events: string[] = [];
+  g.event = (name) => events.push(name);
+  Object.assign(g.p, { z: 17, ammo: 0 });
+  Object.assign(b, { x: 0, z: 5, face: 0 });
+  for (const other of g.bs) if (other !== b) g.damage(other, 160);
+  g.nextRoll = g.nextJump = 0;
+  function step(n: number) {
+    for (let i = 0; i < n; i++) g.step(1 / 60);
+  }
+  function jumpFour() {
+    step(69);
+    for (let i = 0; i < 4; i++) {
+      g.input.jump = true;
+      step(66);
+    }
+  }
+  function shootApple() {
+    const a = g.finale!.apples.find((a) => a.state === "flying")!;
+    const p = g.p;
+    p.yaw = Math.atan2(a.x - p.x, p.z - a.z);
+    p.pitch = Math.atan2(a.y - 1.85 - p.y, dist(a, p));
+    expect(g.shot(true)).toBe(false);
+    expect(a.state).toBe("flying");
+    g.input.fire = true;
+    step(1);
+    g.input.fire = false;
+    expect(a.state).toBe("returning");
+  }
+  return { g, b, step, jumpFour, shootApple, events };
+}
+
+test("Any last Classic pig sweeps four times while the player jumps and reloads, then accepts three returns", () => {
+  for (const id of [0, 1, 2]) {
+    const { g, b, step, jumpFour, shootApple, events } = lastPig(id);
+    step(35);
+    expect(g.finale).toBeUndefined();
+    step(1);
+    expect(g.finale?.boss).toBe(b);
+    jumpFour();
+    expect(g.p.hp).toBe(100);
+    expect(g.p.ammo).toBe(6);
+    expect(g.p.reload).toBe(0);
+    expect(events.filter((n) => n === "jet sweep")).toHaveLength(4);
+    expect(events).not.toContain("Roll");
+    step(348 - 333 + 46);
+    g.slots.power = 8;
+    for (let i = 0; i < 3; i++) {
+      shootApple();
+      expect(b.hp).toBe(160 - i * 20);
+      step(53);
+      expect(b.hp).toBe(140 - i * 20);
+    }
+    expect(b.armor).toBe(3);
+    expect(g.p.hp).toBe(100);
+    expect(g.p.ammo).toBe(3);
+    expect(events).not.toContain("apple burst");
+    step(70);
+    expect(g.finale).toBeUndefined();
+    expect(events.filter((n) => n === "wind up jets")).toHaveLength(1);
+  }
+});
+
+test("A pig backed against a fence leaves all three apples clear of its snout", () => {
+  const { g, b, step, shootApple, events } = lastPig();
+  b.z = -27.4;
+  g.p.z = b.z + 4.9;
+  step(36 + 348 + 45);
+  for (let i = 0; i < 3; i++) {
+    shootApple();
+    step(53);
+  }
+  expect(events.filter((n) => n === "apple smack")).toHaveLength(3);
+  expect(events).not.toContain("crit");
+  expect(b.hp).toBe(100);
+});
+
+test("Missing every jump and apple damages the player once per pass and blast", () => {
+  const { g, b, step, events } = lastPig();
+  step(36 + 324);
+  expect(events.filter((n) => n === "drenched" || n === "soiled")).toEqual([
+    "drenched",
+    "soiled",
+    "drenched",
+    "soiled",
+  ]);
+  expect(g.p.hp).toBe(76);
+  step(126);
+  expect(g.p.hp).toBe(68);
+  step(108);
+  expect(events.filter((n) => n === "apple burst")).toHaveLength(3);
+  expect(g.p.hp).toBe(52);
+  expect(b.hp).toBe(160);
+});
+
+test("Apple blast circles stay put and can all be left on foot", () => {
+  const { g, b, step, jumpFour, events } = lastPig();
+  step(36);
+  jumpFour();
+  step(15);
+  const target = g.finale!.apples[0].target;
+  expect(dist(target, g.p)).toBeCloseTo(0);
+  g.input.x = 1;
+  step(108);
+  expect(target.x).toBeCloseTo(0);
+  g.input.x = 0;
+  g.input.z = 1;
+  step(48);
+  g.input.z = 0;
+  step(55);
+  expect(events.filter((n) => n === "apple burst")).toHaveLength(3);
+  expect(g.p.hp).toBe(100);
+  expect(b.hp).toBe(160);
+});
+
+test("A returned apple can expose the finishing target without leaving live bombs", () => {
+  const { g, b, step, shootApple, events } = lastPig();
+  step(36 + 348 + 46);
+  g.damage(b, 145);
+  shootApple();
+  step(26);
+  expect(g.finale).toBeUndefined();
+  expect(b.act).toBe("Finish");
+  expect(g.p.hp).toBe(76);
+  step(160);
+  expect(events).not.toContain("apple burst");
+  expect(b.act).toBe("Finish");
+  g.damage(b, 10, true);
+  expect(g.phase).toBe("won");
+});
+
+test("The solo attack waits for line of sight and is absent in Winter", () => {
+  const { g, b, step } = lastPig();
+  Object.assign(g.p, world(0, -12));
+  Object.assign(b, world(0, 15));
+  step(50);
+  expect(g.finale).toBeUndefined();
+  Object.assign(g.p, { x: 0, z: 17 });
+  Object.assign(b, { x: 0, z: 5 });
+  step(1);
+  expect(g.finale?.boss).toBe(b);
+  const winter = lastPig(1, "winter");
+  winter.step(96);
+  expect(winter.g.finale).toBeUndefined();
 });

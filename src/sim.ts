@@ -1,5 +1,6 @@
 import { CylinderReload } from "./reload";
 import { Corrida, corrida } from "./corrida";
+import { Finale, finale, type Apple } from "./finale";
 import { closeSpinner, spin, spinLane, spinPose } from "./spin";
 import { Night } from "./night";
 import { Cigarette } from "./cigarette";
@@ -77,6 +78,7 @@ export const controls = () => ({
   reload: false,
 });
 export type Action =
+  | "Finale"
   | "Charge"
   | "Watch"
   | "Brake"
@@ -259,6 +261,8 @@ export class Game {
   nextRoll = 7.25;
   corrida?: Corrida;
   nextCorrida = Infinity;
+  finale?: Finale;
+  nextFinale = Infinity;
   private shove?: { x: number; z: number; age: number };
   next = 0;
   pools: { x: number; z: number; life: number; max: number; owner: number }[] =
@@ -391,6 +395,8 @@ export class Game {
     const rest = this.bs.filter((v) => !v.dead && v !== b);
     if (!rest.length) {
       this.shove = undefined;
+      this.finale = undefined;
+      this.nextFinale = Infinity;
       b.act = "Finish";
       b.time = -0.55;
       b.lift = 0;
@@ -404,6 +410,8 @@ export class Game {
     // The reaction cut freezes combat after the ten impact frames.
     this.nextCorrida =
       !this.night && rest.length === 2 ? this.t + corrida.afterKill : Infinity;
+    this.nextFinale =
+      !this.night && rest.length === 1 ? this.t + finale.afterKill : Infinity;
     this.event("gib", b.x, 3 + b.lift, b.z, b.i);
     this.night?.drops.push({ x: b.x, z: b.z });
     b.act = "Idle";
@@ -435,17 +443,17 @@ export class Game {
     let near = Math.min(wall(p, dx, dz), dy < 0 ? -(1.85 + p.y) / dy : 80),
       victim: Boss | undefined,
       weak = false;
+    const test = (q: Pt & { y: number }, r: number) => {
+      const x = q.x - p.x,
+        y = q.y - 1.85 - p.y,
+        z = q.z - p.z,
+        h = x * dx + y * dy + z * dz,
+        k = 1 + dy * dy,
+        D = h * h - k * (x * x + y * y + z * z - r * r);
+      return D < 0 ? Infinity : (h - Math.sqrt(D)) / k;
+    };
     for (const b of this.bs) {
       if (b.dead) continue;
-      const test = (q: Pt & { y: number }, r: number) => {
-        const x = q.x - p.x,
-          y = q.y - 1.85 - p.y,
-          z = q.z - p.z,
-          h = x * dx + y * dy + z * dz,
-          k = 1 + dy * dy,
-          D = h * h - k * (x * x + y * y + z * z - r * r);
-        return D < 0 ? Infinity : (h - Math.sqrt(D)) / k;
-      };
       // Intersect a rotated ellipsoid in the boss frame so high shots miss
       // above the new low back and side shots can reach the haunches.
       const bodyHit = () => {
@@ -507,6 +515,28 @@ export class Game {
         weak = spot <= body + 0.05 && isFinite(spot);
       }
     }
+    if (this.finale) {
+      let apple: Apple | undefined;
+      for (const a of this.finale.apples) {
+        if (a.state !== "flying") continue;
+        const hit = test(a, finale.radius);
+        if (hit > 0 && hit < near) {
+          near = hit;
+          apple = a;
+        }
+      }
+      if (apple) {
+        const far = dist(p, apple) > range;
+        if (preview) return far;
+        this.powerShot =
+          this.slots.power > 0
+            ? { x: apple.x, y: apple.y, z: apple.z, hit: !far }
+            : null;
+        if (!far) this.finale.reflect(this, apple);
+        else this.event("far", apple.x, apple.y, apple.z);
+        return;
+      }
+    }
     const prop = this.night?.target(this, near);
     if (prop) {
       if (!preview) this.night!.break(this, prop);
@@ -537,6 +567,7 @@ export class Game {
     this.event(source);
     if (!p.hp) {
       this.phase = "lost";
+      this.finale = undefined;
       this.spray.clear();
       this.event("lose");
     }
@@ -822,21 +853,33 @@ export class Game {
       this.start(this.bs[1], "Slam");
     }
     const due = live.length === 2 && this.t >= this.nextCorrida - 1e-8;
-    if (this.corrida) {
-      if (this.corrida.step(this, dt)) this.corrida = undefined;
+    const clear =
+      !this.shove && !this.pools.length && !this.spray.packets.length;
+    if (this.finale) {
+      if (this.finale.step(this, dt)) this.finale = undefined;
     } else if (
-      due &&
-      !this.shove &&
-      !this.pools.length &&
-      !this.spray.packets.length &&
-      live.every((b) => b.act === "Idle")
+      live.length === 1 &&
+      this.t >= this.nextFinale - 1e-8 &&
+      clear &&
+      live[0].act === "Idle" &&
+      dist(live[0], p) <= finale.reach &&
+      !blocked(live[0], p)
     ) {
+      this.finale = new Finale(this, live[0]);
+      this.nextFinale = Infinity;
+    } else if (this.corrida) {
+      if (this.corrida.step(this, dt)) this.corrida = undefined;
+    } else if (due && clear && live.every((b) => b.act === "Idle")) {
       this.corrida = Corrida.begin(this, live);
       if (this.corrida) this.nextCorrida = this.t + corrida.cooldown;
     }
     // Preserve the first opening after a kill and let idle pigs reposition
     // when the player is behind cover. Resume normal attacks if still boxed in.
     const reserved =
+      !!this.finale ||
+      (live.length === 1 &&
+        Number.isFinite(this.nextFinale) &&
+        this.t < this.nextFinale + 2) ||
       !!this.corrida ||
       (live.length === 2 &&
         this.t >= this.nextCorrida - corrida.afterKill - 1e-8 &&
@@ -932,7 +975,7 @@ export class Game {
           0.38,
           0,
         );
-      if (this.corrida) continue;
+      if (this.corrida || this.finale) continue;
       const hidden = blocked(b, p),
         goal = waypoint(b, p);
       const idle = b.act === "Idle" || b.act === "Finish",

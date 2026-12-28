@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Triple Trouble · Last pig rehearsal</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <script type="module">
+      // Use the real Classic controls and death reaction, with one full-health
+      // opponent and an empty cylinder. This page is excluded from production.
+      import { Game } from "/src/sim.ts";
+      const html = await (await fetch("/")).text();
+      const page = new DOMParser().parseFromString(html, "text/html");
+      page.body.querySelectorAll("script").forEach((s) => s.remove());
+      document.body.replaceWith(page.body);
+      const id = Number(new URLSearchParams(location.search).get("pig") ?? 1);
+      const step = Game.prototype.step;
+      Game.prototype.beginFeeding = Game.prototype.startAmbush = function () {
+        this.opening = false;
+        const last = this.bs[id] ?? this.bs[1];
+        const [first, second] = this.bs.filter((b) => b !== last);
+        Object.assign(last, { x: 0, z: 5, face: 0 });
+        Object.assign(this.p, { x: 0, z: 17, yaw: 0, pitch: 0.045, ammo: 0 });
+        Object.assign(second, { x: -12, z: 0 });
+        this.damage(first, 160);
+        this.step = function (dt) {
+          this.step = step;
+          this.damage(second, 160);
+          step.call(this, dt);
+        };
+      };
+      await import("/src/main.ts");
+    </script>
+  </body>
+</html>
