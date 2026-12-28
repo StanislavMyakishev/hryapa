@@ -1,3 +1,4 @@
+import { setupTelevision } from "./television";
 import { setupCounter, type Customers } from "./cream-counter";
 import { pourAudio } from "./pour-audio";
 import * as T from "three";
@@ -604,22 +605,16 @@ export function setupFactory(
     pause.textContent = "REPLAY";
     draw();
   };
-  const choice = document.querySelector<HTMLDialogElement>("#factory-choice")!;
   const counter = setupCounter(render, muted, () => {
     world ??= build();
     return [world.hall, world.carriage, customers()];
   });
-  document.getElementById("level5")!.onclick = () => choice.showModal();
-  choice.querySelector<HTMLButtonElement>("#choose-counter")!.onclick = () => {
-    choice.close();
-    counter.open();
-  };
-  choice.querySelector<HTMLButtonElement>("#choose-rhythm")!.onclick = () => {
-    choice.close();
+  const television = setupTelevision(muted, (rhythm) => {
+    if (!rhythm) return counter.open();
     world ??= build();
     dialog.showModal();
     start();
-  };
+  });
   pause.onclick = toggle;
   dialog.querySelectorAll("button")[1].onclick = () => dialog.close();
   dialog.onclose = () => {
@@ -690,6 +685,7 @@ export function setupFactory(
     if (dialog.open && !paused && !done) toggle();
   });
   return (dt: number) => {
+    if (television(dt)) return true;
     if (!dialog.open) return counter.frame(dt);
     if (!paused && !done) draw(dt);
     return true;

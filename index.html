@@ -65,15 +65,27 @@
       <div class="brand"><div id="team-title">OUR <em>TEAM</em></div></div>
       <div id="members"></div>
     </dialog>
-    <dialog id="factory-choice" aria-labelledby="factory-question">
-      <form method="dialog">
-        <div>LEVEL 5</div>
-        <p id="factory-question">DO YOU LIKE GUITAR HERO?</p>
-        <div class="editions">
+    <div id="tv-room" hidden aria-hidden="true"><canvas></canvas><div id="moths"></div></div>
+    <div id="cassette" aria-hidden="true" hidden>
+      <div class="tape-shell"><i></i><i></i><div class="spine">VHS &nbsp; • &nbsp; LEVEL 5</div></div>
+      <div class="tape-label">LEVEL 5</div>
+    </div>
+    <dialog id="factory-choice" aria-label="Level 5 Multiverse">
+      <canvas width="640" height="360" aria-hidden="true"></canvas>
+      <div id="tape-osd"><span>▶ PLAY</span><span id="tape-time"></span></div>
+      <div id="broadcast">
+        <div id="tv-title">LEVEL 5<span>MULTIVERSE</span></div>
+        <div id="tv-caption" aria-live="polite"></div>
+        <button id="tv-skip">SKIP ▶▶</button>
+      </div>
+      <form method="dialog" hidden>
+        <div class="tv-label">LEVEL 5 &nbsp; ✦ &nbsp; MULTIVERSE</div>
+        <p id="factory-question" aria-live="polite"></p>
+        <div id="tv-answers">
           <button type="button" class="primary" id="choose-rhythm">YES</button>
           <button type="button" class="primary" id="choose-counter">NO</button>
         </div>
-        <button>MAIN MENU</button>
+        <button id="tv-exit">BACK TO MENU</button>
       </form>
     </dialog>
     <dialog id="cream-counter" aria-label="Cream pie counter">

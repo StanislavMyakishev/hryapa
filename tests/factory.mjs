@@ -13,10 +13,12 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
     window.counterText = new Set();
+    window.tvAudio = new Set();
     window.pours = [];
     window.counterCues = [];
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function (...args) {
+      if (this.dataset.tape) window.tvAudio.add(this);
       if (this.loop && this.volume === 0.31) window.counterMusic = this;
       if (this.closest("body") === null && this.playbackRate === 1.16)
         window.track = this;
@@ -45,6 +47,25 @@ try {
   });
   await page.goto(process.env.GAME_URL);
   await page.tap("#level5");
+  await page.waitForSelector("#choose-counter", { timeout: 22000 });
+  assert.match(
+    await page.locator("#factory-question").innerText(),
+    /ELTON JOHN/,
+  );
+  await page.tap("#choose-counter");
+  assert.match(
+    await page.locator("#factory-question").innerText(),
+    /NOTHING TO OFFER/,
+  );
+  await page.tap("#tv-exit");
+  await page.waitForSelector("#tv-room", { state: "hidden" });
+  await page.waitForFunction(
+    () =>
+      window.tvAudio.size === 2 && [...window.tvAudio].every((a) => a.paused),
+  );
+  await page.tap("#level5");
+  await page.tap("#tv-skip");
+  await page.tap("#choose-rhythm");
   await page.tap("#choose-rhythm");
   const scene = page.locator("#factory canvas");
   assert(await scene.isVisible());
@@ -70,6 +91,8 @@ try {
   await page.keyboard.press("Escape");
   await page.waitForSelector("#factory", { state: "hidden" });
   await page.click("#level5");
+  await page.click("#tv-skip");
+  await page.click("#choose-rhythm");
   await page.click("#choose-rhythm");
   await page.evaluate(() => window.track.pause());
   async function seek(time) {
@@ -124,6 +147,8 @@ try {
   await page.locator("#factory button").last().click();
   assert(await page.locator("#classic").isVisible());
   await page.tap("#level5");
+  await page.tap("#tv-skip");
+  await page.tap("#choose-rhythm");
   await page.tap("#choose-counter");
   await page.waitForFunction(() => window.counterText.has("!"));
   await page.waitForFunction(() => window.counterMusic?.currentTime > 0);
