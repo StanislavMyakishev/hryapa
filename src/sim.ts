@@ -1,4 +1,5 @@
 import { CylinderReload } from "./reload";
+import { Corrida, corrida } from "./corrida";
 import { closeSpinner, spin, spinLane, spinPose } from "./spin";
 import { Night } from "./night";
 import { Cigarette } from "./cigarette";
@@ -76,6 +77,10 @@ export const controls = () => ({
   reload: false,
 });
 export type Action =
+  | "Charge"
+  | "Watch"
+  | "Brake"
+  | "Dazed"
   | "Spin"
   | "Roll"
   | "Rear blast"
@@ -252,6 +257,8 @@ export class Game {
   scheduledJumps = 0;
   nextJump = 8;
   nextRoll = 7.25;
+  corrida?: Corrida;
+  nextCorrida = Infinity;
   private shove?: { x: number; z: number; age: number };
   next = 0;
   pools: { x: number; z: number; life: number; max: number; owner: number }[] =
@@ -393,12 +400,17 @@ export class Game {
       return;
     }
     b.dead = 0.001;
+    this.corrida = undefined;
+    // The reaction cut freezes combat after the ten impact frames.
+    this.nextCorrida =
+      !this.night && rest.length === 2 ? this.t + corrida.afterKill : Infinity;
     this.event("gib", b.x, 3 + b.lift, b.z, b.i);
     this.night?.drops.push({ x: b.x, z: b.z });
     b.act = "Idle";
     for (const v of rest) {
       v.level = 3 - rest.length;
       v.act = "Idle";
+      v.closeTime = 0;
       v.lift = 0;
       v.wait = 1 + v.i * 0.3;
       v.turn = 1;
@@ -809,9 +821,30 @@ export class Game {
       this.opening = false;
       this.start(this.bs[1], "Slam");
     }
+    const due = live.length === 2 && this.t >= this.nextCorrida - 1e-8;
+    if (this.corrida) {
+      if (this.corrida.step(this, dt)) this.corrida = undefined;
+    } else if (
+      due &&
+      !this.shove &&
+      !this.pools.length &&
+      !this.spray.packets.length &&
+      live.every((b) => b.act === "Idle")
+    ) {
+      this.corrida = Corrida.begin(this, live);
+      if (this.corrida) this.nextCorrida = this.t + corrida.cooldown;
+    }
+    // Preserve the first opening after a kill and let idle pigs reposition
+    // when the player is behind cover. Resume normal attacks if still boxed in.
+    const reserved =
+      !!this.corrida ||
+      (live.length === 2 &&
+        this.t >= this.nextCorrida - corrida.afterKill - 1e-8 &&
+        this.t < this.nextCorrida + 2);
     // Reserve the next safe opening. Recheck distance and the escape lane
     // every tick so leaving the pig immediately releases its turn.
-    const pendingSpin = !this.night && closeSpinner(this, live, dt);
+    const pendingSpin =
+      !this.night && !reserved && closeSpinner(this, live, dt);
     const spinner =
       pendingSpin &&
       !this.spray.packets.length &&
@@ -832,7 +865,10 @@ export class Game {
     }
     // Give suction a guaranteed turn when a clear, escapable lane opens.
     const roller =
-      !pendingSpin && this.t >= this.nextRoll && this.pools.length === 0
+      !reserved &&
+      !pendingSpin &&
+      this.t >= this.nextRoll &&
+      this.pools.length === 0
         ? live
             .filter(
               (o) =>
@@ -848,6 +884,7 @@ export class Game {
       this.start(roller, "Roll");
     // Reserve a clear takeoff and landing for the least recent jumper.
     const jumper =
+      !reserved &&
       !pendingSpin &&
       this.t >= this.nextJump &&
       (this.trio > 0 || live.length !== 3) &&
@@ -895,6 +932,7 @@ export class Game {
           0.38,
           0,
         );
+      if (this.corrida) continue;
       const hidden = blocked(b, p),
         goal = waypoint(b, p);
       const idle = b.act === "Idle" || b.act === "Finish",
@@ -965,6 +1003,7 @@ export class Game {
             move(b, Math.sin(u) * dt * 1.4, Math.cos(u) * dt * 1.4, 4.6);
           }
         if (
+          !reserved &&
           !pendingSpin &&
           !spinning &&
           !roller &&

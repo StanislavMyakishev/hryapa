@@ -12,7 +12,7 @@ export const suites = {
   weapons: {
     group: "combat",
     preview: ["shooting.mjs", "check.mjs", "christmas.mjs"],
-    dev: ["wounds.mjs", "roll.mjs", "spin.mjs"],
+    dev: ["wounds.mjs", "roll.mjs", "spin.mjs", "corrida.mjs"],
   },
   poses: { group: "combat", preview: ["poses.mjs"] },
   story: { group: "campaign", dev: ["liquid.mjs", "death.mjs"] },

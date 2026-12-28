@@ -38,6 +38,7 @@ export function mount(pivot: T.Group, id: number) {
     t: number,
     roll: RollPose,
     spread: number,
+    paw: number,
   ) => {};
   const ready = source.then(({ scene, animations }) => {
     const model = clone(scene);
@@ -63,7 +64,7 @@ export function mount(pivot: T.Group, id: number) {
     ]);
     const joints = limbs.flat();
     const gait = joints.map((j) => j.quaternion.clone());
-    pose = (stride, air, bend, t, roll, spread) => {
+    pose = (stride, air, bend, t, roll, spread, paw) => {
       joints.forEach((j, k) => j.quaternion.copy(gait[k]));
       mixer.setTime((stride / 2.42) % 1);
       joints.forEach((j, k) => gait[k].copy(j.quaternion));
@@ -93,6 +94,10 @@ export function mount(pivot: T.Group, id: number) {
         knee.rotation.x -= s * (0.58 * roll.brace + 1.53 * curl + 0.32 * kick);
         top.rotation.z += side * (0.14 * roll.brace - 0.24 * curl + 0.1 * kick);
         knee.rotation.z += side * 0.21 * curl;
+        if (j === 0) {
+          top.rotation.x -= paw * 0.73;
+          knee.rotation.x += paw * 1.12;
+        }
         // Front hooves reach ahead, hind hooves trail. Open both pairs
         // sideways from the shoulders and hips as the spin picks up.
         if (spread > 0) {
@@ -114,6 +119,7 @@ export function mount(pivot: T.Group, id: number) {
       t: number,
       roll: RollPose,
       spread = 0,
+      paw = 0,
     ) => {
       const air = clamp(lift / 4, 0, 1);
       const bend = jump
@@ -130,7 +136,7 @@ export function mount(pivot: T.Group, id: number) {
             ? Math.sin(Math.PI * Math.sqrt(clamp(h / 0.47, 0, 1)))
             : 0
         : 0;
-      pose(stride, air, bend, t, roll, spread);
+      pose(stride, air, bend, t, roll, spread, paw);
       return bend;
     },
   };

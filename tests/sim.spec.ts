@@ -16,7 +16,7 @@ import {
 import { farmExit, roadSide } from "../src/departure";
 import type { Edition } from "../src/edition";
 import { test, expect } from "@playwright/test";
-import { keepDuration, landingKick, Game, zone, wall } from "../src/sim";
+import { keepDuration, landingKick, Game, zone, wall, dist } from "../src/sim";
 for (const order of ["012", "021", "102", "120", "201", "210"])
   test("boss order " + order, () => {
     const g = new Game();
@@ -1528,4 +1528,154 @@ test("Classic ambush lets the player retreat from a spin before the triple spray
   }
   expect(g.p.hp).toBe(hp);
   expect(g.bs.every((o) => o.lift === 0)).toBe(true);
+});
+
+function corridaFixture(lost = 1, edition: Edition = "classic") {
+  const g = new Game(edition);
+  g.opening = false;
+  const [first, second] = g.bs.filter((b) => b.i !== lost);
+  Object.assign(first, { x: 0, z: 6, face: 0 });
+  Object.assign(second, { x: 9, z: 6.5, face: -0.71 });
+  Object.assign(g.p, { z: 17, pitch: 0 });
+  g.damage(g.bs[lost], 160);
+  const step = (frames: number, x = 0, z = 0) => {
+    Object.assign(g.input, { x, z });
+    for (let i = 0; i < frames; i++) g.step(1 / 60);
+  };
+  return { g, first, second, step };
+}
+
+test("Any Classic pair takes the first safe turn and locks two straight charges", () => {
+  for (const id of [0, 1, 2]) {
+    const { g, first, second, step } = corridaFixture(id);
+    g.nextRoll = g.nextJump = 0;
+    step(11);
+    expect(g.corrida).toBeUndefined();
+    step(1);
+    expect(g.corrida?.first).toBe(first);
+    expect(g.nextCorrida - g.t).toBeCloseTo(14);
+    expect(second.act).toBe("Watch");
+    step(90);
+    expect(first.time).toBeCloseTo(-0.9);
+    const yaw = first.face;
+    step(18);
+    step(36, 1);
+    expect(first.face).toBe(yaw);
+    expect(first.time).toBe(0);
+    expect(second.time).toBeCloseTo(-2.4);
+    step(90);
+    expect(first.act).toBe("Brake");
+    expect(first.z).toBeCloseTo(23);
+    expect(second.time).toBeCloseTo(-0.9);
+    const secondYaw = second.face;
+    step(18);
+    step(36, 1);
+    expect(second.face).toBe(secondYaw);
+    expect(second.time).toBe(0);
+    step(40);
+    expect([first.act, second.act]).toEqual(["Dazed", "Dazed"]);
+    expect(g.p.hp).toBe(100);
+    g.p.ammo = 0;
+    step(218);
+    expect(g.p.ammo).toBe(6);
+    expect(g.p.reload).toBe(0);
+    expect(first.act).toBe("Dazed");
+    const left = Math.round((4 - first.time) * 60);
+    step(left - 1);
+    expect(first.act).toBe("Dazed");
+    step(1);
+    expect(g.corrida).toBeUndefined();
+  }
+});
+
+test("Standing still costs 14 HP once, slides off the shoulder and gives only a short rest", () => {
+  const { g, first, second, step } = corridaFixture();
+  let hits = 0;
+  g.event = (name) => {
+    if (name === "ouch") hits++;
+  };
+  step(215);
+  expect(g.p.hp).toBe(86);
+  expect(g.p.x).toBeLessThan(-4);
+  expect(g.p.z).toBeLessThan(first.z);
+  for (let i = 0; i < 200 && second.act !== "Brake"; i++) step(1);
+  expect(second.act).toBe("Brake");
+  expect(g.p.hp).toBe(86);
+  expect(hits).toBe(1);
+  step(95);
+  expect(g.corrida).toBeDefined();
+  step(1);
+  expect(g.corrida).toBeUndefined();
+});
+
+test("A shove into the collision line cannot count as a dodge on either run", () => {
+  for (const [firstMove, secondMove] of [
+    [6, 36], // A late first sidestep gets pushed into the second pig's line.
+    [36, 0], // Dodge the first, then take the second hit head on.
+  ]) {
+    const { g, first, second, step } = corridaFixture();
+    const events: string[] = [];
+    g.event = (name) => events.push(name);
+    step(156 - firstMove);
+    step(firstMove, 1);
+    step(144 - secondMove);
+    step(secondMove, 1);
+    for (let i = 0; i < 100 && second.act !== "Brake"; i++) step(1);
+    expect(events.filter((e) => e === "release Charge")).toHaveLength(2);
+    expect(g.p.hp).toBe(86);
+    expect(events).not.toContain("clash");
+    expect([first.act, second.act]).toEqual(["Brake", "Brake"]);
+    expect(dist(first, second)).toBeGreaterThanOrEqual(9);
+    step(96);
+    expect(g.corrida).toBeUndefined();
+  }
+});
+
+test("A second kill during either windup or charge cancels both pigs' roles", () => {
+  for (const ticks of [75, 165, 240, 310]) {
+    for (const victim of [0, 2]) {
+      const { g, step } = corridaFixture();
+      step(ticks);
+      expect(g.corrida).toBeDefined();
+      g.damage(g.bs[victim], 160);
+      expect(g.corrida).toBeUndefined();
+      expect(g.nextCorrida).toBe(Infinity);
+      expect(g.bs.find((b) => !b.dead)?.act).toBe("Idle");
+      step(60);
+      expect(g.corrida).toBeUndefined();
+    }
+  }
+  const winter = corridaFixture(1, "winter");
+  winter.step(180);
+  expect(winter.g.corrida).toBeUndefined();
+  expect(winter.g.nextCorrida).toBe(Infinity);
+});
+
+test("No charge through the barn or down a lane without a sidestep", () => {
+  const { g, first, second, step } = corridaFixture();
+  Object.assign(g.p, world(0, -12));
+  Object.assign(first, world(0, 15));
+  Object.assign(second, world(10, 18));
+  step(18);
+  expect(g.corrida).toBeUndefined();
+  Object.assign(first, { x: 23, z: 24 });
+  Object.assign(second, { x: 30, z: 18 });
+  Object.assign(g.p, { x: 37.5, z: 31.5 });
+  step(10);
+  expect(g.corrida).toBeUndefined();
+});
+
+test("The charge stops at a fence, with the player still able to sidestep", () => {
+  const { g, first, second, step } = corridaFixture();
+  Object.assign(first, { x: 0, z: 14 });
+  Object.assign(second, { x: 12, z: 13 });
+  g.p.z = 26;
+  step(102);
+  expect(first.landing.z).toBeLessThanOrEqual(27.4);
+  expect(first.landing.z).toBeGreaterThan(27);
+  step(48, -1);
+  step(60);
+  expect(first.act).toBe("Brake");
+  expect(first.z).toBeCloseTo(first.landing.z);
+  expect(g.p.hp).toBe(100);
 });
