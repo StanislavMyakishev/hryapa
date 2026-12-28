@@ -96,3 +96,8 @@ the test guide. Report browser emulation and physical-device results separately.
 
 Before sharing, inspect the diff, run `git diff --check` and confirm the PR
 targets `main`. Include how to test the feature and any remaining limitations.
+
+As the final step before opening a pull request, compare the root
+`README.md` with the game and project as they stand on the branch. Correct
+any outdated information and include those changes in the PR. Leave the
+file unchanged if it is already accurate.

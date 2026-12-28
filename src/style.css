@@ -1,5 +1,6 @@
 @import "./television.css";
 @import "./meters.css";
+@import "./loading.css";
 
 /* Ship the small menu face with the first stylesheet to avoid a fallback frame. */
 @font-face {
@@ -26,7 +27,7 @@
 body {
   margin: 0;
   overflow: hidden;
-  background: #32121b;
+  background: #251518;
   color: var(--cream);
   font:
     400 18px "Jersey 10",

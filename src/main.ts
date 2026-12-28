@@ -28,6 +28,7 @@ import { slotRules } from "./slots";
 import { Game, names, clamp, controls, range } from "./sim";
 import {
   classicCustomers,
+  prepareWinter,
   ready,
   draw,
   burst,
@@ -732,7 +733,20 @@ prepareAudio();
 Promise.all([ready, document.fonts.load('18px "Jersey 10"').catch(() => {})])
   .then(() => {
     document.body.style.visibility = "";
-    requestAnimationFrame(frame);
+    requestAnimationFrame((now) => {
+      frame(now);
+      const loading = $("farm-loading");
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches)
+        loading.remove();
+      else {
+        const fade = loading.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: 200,
+          fill: "forwards",
+        });
+        fade.onfinish = () => loading.remove();
+      }
+      requestAnimationFrame(() => void prepareWinter());
+    });
   })
   .catch((e) => {
     document.body.style.visibility = "";

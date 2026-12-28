@@ -1,5 +1,4 @@
 import { winterMaps } from "./assets/textures/winter";
-import { warmClassicTextures } from "./classic-textures";
 import {
   bakeSections,
   packSections,
@@ -543,7 +542,6 @@ export function farm(scene: T.Scene, mobile = false) {
   const orbit = new T.Vector4();
   const light = fairLights(sun, fill, rim, fog, weights, orbit, twilight);
   function classicYard() {
-    warmClassicTextures();
     meadowFloor(terrain);
     const stand = group(scene);
     const crops = grainField(stand, weights, twilight);

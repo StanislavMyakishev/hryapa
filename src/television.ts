@@ -1,3 +1,4 @@
+import { tapeDisplay } from "./tape-osd";
 import { bestScore } from "./level5-records";
 import { shiftLength } from "./cream-shift";
 import { paintRoom, waxAnimator } from "./tv-room";
@@ -159,9 +160,11 @@ export function setupTelevision(
   const answers = document.getElementById("tv-answers")!;
   const yes = document.getElementById("choose-rhythm")!;
   const no = document.getElementById("choose-counter")!;
-  const exit = document.getElementById("tv-exit")!;
+  const back = document.getElementById("tv-back")!;
   const caption = document.getElementById("tv-caption")!;
-  const clock = document.getElementById("tape-time")!;
+  const clock = tapeDisplay(
+    dialog.querySelector<HTMLCanvasElement>("#tape-osd")!,
+  );
   const voice = new Audio();
   voice.dataset.tape = "voice";
   let context: AudioContext | undefined;
@@ -487,12 +490,13 @@ export function setupTelevision(
           ? "DO YOU LIKE GUITAR HERO?"
           : "WE HAVE NOTHING TO OFFER YOU.";
     answers.hidden = next === "end";
-    (next === "end" ? exit : yes).focus();
+    back.hidden = next === "elton";
+    (next === "end" ? back : yes).focus();
   }
   voice.onended = () => {
     if (dialog.open && step === "intro") show("elton");
   };
-  skip.onclick = () => show("elton");
+  back.onclick = skip.onclick = () => show("elton");
   function answer(value: boolean) {
     if (step === "elton") return show(value ? "hero" : "end");
     if (step !== "hero") return;
@@ -621,12 +625,7 @@ export function setupTelevision(
     if (ready && gain && context)
       gain.gain.setTargetAtTime(volume, context.currentTime, 0.23);
     const seconds = Math.max(0, Math.floor(elapsed - 5.2));
-    const counter =
-      "SP  00:" +
-      String(Math.floor(seconds / 60) % 60).padStart(2, "0") +
-      ":" +
-      String(seconds % 60).padStart(2, "0");
-    if (clock.textContent !== counter) clock.textContent = counter;
+    clock(seconds);
     if (step === "intro") {
       const line =
         time < 1.8

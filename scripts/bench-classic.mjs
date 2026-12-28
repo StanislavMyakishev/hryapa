@@ -48,6 +48,7 @@ try {
                 code +
                 "\nimport {Departure} from './departure';" +
                 "\nwindow.bench={Game,render,draw,ready,setEdition,hud,drawSmoke," +
+                (code.includes("prepareWinter") ? "prepareWinter," : "") +
                 (winter
                   ? `winterScene:(name)=>(${winterScene})(name,Game,Departure)`
                   : "") +
@@ -117,6 +118,7 @@ try {
       const loading = await page.evaluate(async (winterOnly) => {
         const { Game, render, draw, ready, setEdition } = window.bench;
         await ready;
+        await window.bench.prepareWinter?.();
         await document.fonts.ready;
         const gl = render.getContext();
         const pixel = new Uint8Array(4);
@@ -125,11 +127,13 @@ try {
         const textures = () =>
           Promise.all(window.images.filter((i) => i.src).map((i) => i.loaded));
         await textures();
+        const classicMenu = document.body.dataset.edition === "classic";
+        setEdition("winter");
         const winter = new Game("winter");
         draw(winter, true, 1 / 60);
         window.fence();
         const menu = performance.now();
-        if (window.images.some((i) => i.src.includes("fair-")))
+        if (!classicMenu && window.images.some((i) => i.src.includes("fair-")))
           throw Error("Winter requested a Classic texture");
         document.body.dataset.state = "play";
         document.querySelector("#panel").hidden = true;
@@ -155,8 +159,12 @@ try {
         const classic = performance.now() - start;
         render.info.autoReset = false;
         const fair = window.images.filter((i) => i.src.includes("fair-"));
-        if (new Set(fair.map((img) => img.src)).size !== 6)
-          throw Error("Missing Classic images");
+        // The procedural field no longer uses the old corn billboard.
+        // Check the five actual maps, including when comparing older builds.
+        for (const map of ["vista", "soil", "grass", "foliage", "barnskin"]) {
+          if (!fair.some((img) => img.src.includes("fair-" + map)))
+            throw Error("Missing Classic image " + map);
+        }
         return {
           menu,
           setup,

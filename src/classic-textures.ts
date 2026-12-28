@@ -35,10 +35,16 @@ function image(id: ClassicSource) {
   return pending;
 }
 
-// Request all yard images before assembling the meshes. No work on Winter.
+// Start the five visible farm maps alongside the shared pig model. The same
+// promises feed the material samplers. A missing map must not block play.
 export function warmClassicTextures() {
-  for (const id of Object.keys(sources) as ClassicSource[])
-    if (id !== "corn") void image(id);
+  const menu = ["vista", "barn", "grass", "soil", "foliage"] as const;
+  return Promise.allSettled(
+    menu.map(async (id) => {
+      const img = await image(id);
+      await img.decode();
+    }),
+  );
 }
 
 // Borrowed for the lifetime of the yard. Do not mutate or dispose at call sites.

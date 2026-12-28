@@ -79,7 +79,7 @@ Run `npm run build` first for the offline and production tests. For checks marke
 | `npm test` | [Simulation](../tests/sim.spec.ts), [display](../tests/display.spec.ts), [slots](../tests/slots.spec.ts), [weapon](../tests/weapon.spec.ts) and [music](../tests/music.spec.ts) | Resolution recovery, distant head detail, feeding route, first attack and dodge, coin routes, payouts, hand stages, sight clearance, music transitions and cleanup. All six kill orders, armor, range, reload, ordinary play, defeat, reset, jumping, turning, suction, acid, cover and debris collisions |
 | `npm run test:e2e` | [Offline desktop and touch preview](../tests/browser.spec.ts) | Title, fullscreen by icon, mobile manifest and icons, start, move, fire, zoom, pause, resume and return to menu |
 | `node tests/sky.mjs` | Offline | Count black pixels in the sky near the fence. Inspect `sky.png` on failure. |
-| `node tests/webkit.mjs` | Preview | Rapid taps, firing, viewport scale, canvas resizing without a window resize and pause in mobile WebKit |
+| `node tests/webkit.mjs` | Preview | Loading with delayed pig models and Winter outfits, rapid taps, firing, viewport scale, canvas resizing and pause in mobile WebKit |
 | `node tests/shooting.mjs` | Preview | One click spends one round and plays the revolver sample. Review `shot.webm`, `shot.png`, `impact33.png` and `drip.png`. |
 | `node tests/poses.mjs` | Preview | Jump, landing, roll and shockwave cues. Inspect `jump.png`, `impact.png`, `roll.png`, `wave.png` and their mobile counterparts. |
 | `node tests/check.mjs` | Preview | Capture `title.png` and `fight.png` for visual review. This is a capture tool. |
@@ -104,6 +104,10 @@ For a deployed site, use the [production checks](../README.md#deploy). Setting `
 
 Emulated browser tests do not establish physical-device performance. The source of the gameplay goals and the separate reference checklist are in [the concept brief](concept.md).
 
-The controls group runs `tests/factory.mjs` to check Level 5 entry, pause, touch, Escape and return to the menu in Chromium. Use arrows or tap lanes 1 to 4. Press Space on the beat to fill a pie. Touch selects the lane and pours in one tap. For a long pie, keep holding on its lane until the trailing ring arrives. Releasing early or switching lanes breaks the streak. Hold between beats to leave a moving cream stripe.
+## Level 5
 
-Choose **Yes** on the Level 5 question for Pie Shift. Choose **No** for the 60-second cream counter. Watch the close-up and camera descent or skip with Space or a tap. Hold to pour, then release slightly before the line. Check that the last drops settle, that orders change, and that replay resets the timer and tips.
+The controls group runs `tests/factory.mjs` in Chromium. Check that the timecode sits on one line. Answer **No** to the first question, then use **Back** to return without ejecting the tape. Try the same from the second question. **Back to Menu** stays centred.
+
+- Choose **Yes** twice to open Pie Shift. Wait before moving. The track should stay silent and the hint should remain until the first move or pour. Try arrows and Space, then tap a lane to move and pour. Hold a long pie until the trailing ring arrives. Releasing early or switching lanes breaks the streak. Verify pause, replay, Escape and return to menu.
+- Choose **Yes**, then **No** to open Cream Pie Counter. Space and taps during the intro should have no effect. The controls disappear and the 45-second timer starts on the first pour. Release slightly before the line. Check that the last drops settle, that glass shapes change, and that replay resets the timer and tips.
+- Finish a round, reload and check the best score on the next title card. A tie or lower score should preserve the record without another announcement.

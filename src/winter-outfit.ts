@@ -59,7 +59,7 @@ function cloth() {
 // Attributes are four-byte aligned. Positions are stored in 1/3000 units.
 type Part = { g: string; nv: number; nt: number };
 async function loadParts(url: URL) {
-  const res = await fetch(url);
+  const res = await fetch(url, { priority: "low" });
   if (!res.ok) throw Error("Could not load winter costume");
   const file = await res.arrayBuffer(),
     header = new DataView(file),
@@ -68,7 +68,18 @@ async function loadParts(url: URL) {
   const info: { pieces: Part[] } = JSON.parse(
     new TextDecoder().decode(new Uint8Array(file, 12, headerLength)),
   );
-  const bytes = gunzipSync(new Uint8Array(file, 12 + headerLength));
+  // Let the browser decompress the mesh while the menu keeps drawing.
+  const compressed = new Uint8Array(file, 12 + headerLength);
+  const bytes =
+    typeof DecompressionStream === "undefined"
+      ? gunzipSync(compressed)
+      : new Uint8Array(
+          await new Response(
+            new Blob([compressed])
+              .stream()
+              .pipeThrough(new DecompressionStream("gzip")),
+          ).arrayBuffer(),
+        );
   let offset = 0;
   function take<T>(
     Type: {
@@ -148,14 +159,13 @@ function mantleMesh(
   return obj;
 }
 
-// Begin all three transfers before building the yard on the main thread.
 export function loadWinterOutfits() {
-  return files.map(loadParts);
+  return Promise.all(files.map(loadParts));
 }
 
 export function winterOutfit(
   p: ReturnType<typeof pig>,
-  parts: ReturnType<typeof loadParts>,
+  pieces: Awaited<ReturnType<typeof loadParts>>,
   sideHead?: T.Group,
 ) {
   const onHead = new T.Group(),
@@ -169,32 +179,30 @@ export function winterOutfit(
   p.head.add(onHead);
   p.pivot.add(onBody);
   const mantle: T.SkinnedMesh[] = [];
-  const ready = Promise.all([p.rig.ready, parts]).then(([, pieces]) => {
-    const hog = p.pivot.getObjectByName("hog") as T.SkinnedMesh;
-    const material = cloth();
-    for (const { name, geo } of pieces) {
-      if (name.startsWith("head")) {
-        const obj = new T.Mesh(geo, material);
-        obj.name = "Winter headwear";
-        obj.userData.winterOutfit = true;
-        obj.position.set(0, -3.37, -2.25);
-        onHead.add(obj);
-      } else {
-        const obj = mantleMesh(geo, material, hog);
-        obj.name = "Winter cape";
-        obj.userData.winterOutfit = true;
-        onBody.add(obj);
-        mantle.push(obj);
-      }
+  const hog = p.pivot.getObjectByName("hog") as T.SkinnedMesh;
+  const material = cloth();
+  for (const { name, geo } of pieces) {
+    if (name.startsWith("head")) {
+      const obj = new T.Mesh(geo, material);
+      obj.name = "Winter headwear";
+      obj.userData.winterOutfit = true;
+      obj.position.set(0, -3.37, -2.25);
+      onHead.add(obj);
+    } else {
+      const obj = mantleMesh(geo, material, hog);
+      obj.name = "Winter cape";
+      obj.userData.winterOutfit = true;
+      onBody.add(obj);
+      mantle.push(obj);
     }
-    // Santa's side heads share the accessory geometry and materials.
-    // Their parent already follows the final boss's visibility.
-    if (sideHead) {
-      const copy = onHead.clone();
-      copy.visible = true;
-      sideHead.add(copy);
-    }
-  });
+  }
+  // Santa's side heads share the accessory geometry and materials.
+  // Their parent already follows the final boss's visibility.
+  if (sideHead) {
+    const copy = onHead.clone();
+    copy.visible = true;
+    sideHead.add(copy);
+  }
   function setWinter(enabled: boolean) {
     onHead.visible = onBody.visible = enabled;
   }
@@ -202,5 +210,5 @@ export function winterOutfit(
     const amount = bend + 0.6 * brace + 0.32 * impact;
     for (const mesh of mantle) mesh.morphTargetInfluences![0] = amount;
   }
-  return { ready, setWinter, pose };
+  return { setWinter, pose };
 }

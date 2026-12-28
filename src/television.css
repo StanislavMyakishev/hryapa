@@ -110,13 +110,10 @@
   inset: 0;
   text-shadow: 0 0.22em 0.4em #010120;
 }
-#tape-osd {
-  inset: 5% 5% auto;
-  display: flex;
-  justify-content: space-between;
-  font: bold 2.4cqw monospace;
-  letter-spacing: 0.07em;
-  color: #e3fff8;
+#factory-choice #tape-osd {
+  inset: 5% 0 auto;
+  height: auto;
+  pointer-events: none;
 }
 #broadcast,
 #factory-choice form {
@@ -191,17 +188,20 @@
   --rim: #5fbadd;
   --shadow: #082233;
 }
+#tv-back,
 #tv-exit {
   position: absolute;
   bottom: 5%;
   font-size: 3.1cqw;
   text-shadow: var(--cast);
 }
-#tv-answers[hidden] + #tv-exit {
-  position: static;
-  background: #163b67;
-  border: 0.33cqw solid #80d5f3;
-  font-size: 3.9cqw;
+#tv-back {
+  left: 5%;
+}
+#tv-exit {
+  left: 50%;
+  translate: -50% 0;
+  white-space: nowrap;
 }
 #factory-choice.tracking #broadcast {
   visibility: hidden;
@@ -220,6 +220,7 @@
     width: min(86vw, 145dvh);
   }
   #tv-skip,
+  #tv-back,
   #tv-exit {
     font-size: 3.6cqw;
   }
