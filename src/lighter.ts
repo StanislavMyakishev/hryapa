@@ -1,3 +1,4 @@
+import { classicHand } from "./classic-hands";
 import * as T from "three";
 import { smoking } from "./cigarette";
 import { makeGrip, type HandPose } from "./grip";
@@ -57,6 +58,9 @@ export function makeLighter(parent: T.Group) {
   const hand = group(prop, 0.014, 0, -0.032);
   hand.scale.x = -1;
   const thumb = makeGrip(hand, strike);
+  const painted = classicHand(prop, "LighterGrip");
+  painted.scale.x = -1;
+  painted.position.set(0.014, 0.048, -0.054);
   const metal = baseMaterial.clone();
   metal.metalness = 0.34;
   metal.roughness = 0.48;
@@ -163,7 +167,13 @@ export function makeLighter(parent: T.Group) {
   }
   bake(sparks, hot);
 
-  return (age: number, hp: number, end: T.Vector3, reduced: boolean) => {
+  return (
+    age: number,
+    hp: number,
+    end: T.Vector3,
+    reduced: boolean,
+    classic: boolean,
+  ) => {
     prop.visible = age >= 0 && age < 1.81;
     if (!prop.visible) return;
     const rise = ease(age, 0, 0.44);
@@ -173,7 +183,10 @@ export function makeLighter(parent: T.Group) {
     const open =
       ease(age, smoking.open - 0.05, smoking.open + 0.12) -
       ease(age, smoking.close - 0.08, smoking.close + 0.05);
-    thumb(hp, click);
+    painted.visible = classic;
+    hand.visible = !classic;
+    if (classic) painted.pose(hp, click);
+    else thumb(hp, click);
     lid.rotation.z = 2.49 * open;
     wheel.rotation.z = -2.2 * click;
     prop.position.set(

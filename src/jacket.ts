@@ -194,7 +194,7 @@ function collar(g: T.Group) {
   box(pull, 0xd4a569, 0, -7.85, 0, 3.53, 1.37, 0.78);
 }
 
-function trousers(g: T.Group) {
+export function trousers(g: T.Group) {
   const denim = 0x373a38,
     hide = 0x462e23;
   cloth(

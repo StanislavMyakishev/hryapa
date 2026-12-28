@@ -4,7 +4,7 @@
 
 Bring apples to three sleeping pigs, dodge the ambush and steal away on a motorcycle. Beat them on the farm and they’ll challenge you to a race. For a shorter game, put on the **Level 5** tape straight from the menu.
 
-Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.8](package.json)
+Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.9](package.json)
 
 Contains graphic gore, crude humor, loud gunfire and animal screams.
 
@@ -136,6 +136,7 @@ The local runner builds the hosted and offline versions, runs the unit tests and
 | [spin.ts](src/spin.ts) | Classic spin timing, hoof movement and safe knockback paths |
 | [corrida.ts](src/corrida.ts) | Shared Classic charge, escape routes and recovery after a collision |
 | [barn.ts](src/barn.ts) and [photo.ts](src/photo.ts) | Door reveal, vehicle lighting and the family photo |
+| [apples.ts](src/apples.ts), [keepsake.ts](src/keepsake.ts) and [photo-pose.ts](src/photo-pose.ts) | Basket handling and the first-person family photo scene |
 | [departure.ts](src/departure.ts), [road.ts](src/road.ts) and [cockpit.ts](src/cockpit.ts) | Farm exit, route and pixel-art riding view |
 | [main.ts](src/main.ts), [hud.ts](src/hud.ts) and [style.css](src/style.css) | Edition selection, input, HUD, pause and replay |
 | [loading.css](src/loading.css), [classic-textures.ts](src/classic-textures.ts) and [winter-outfit.ts](src/winter-outfit.ts) | Loading screen, menu textures and seasonal costumes |

@@ -153,7 +153,7 @@ export function smokingHand(camera: T.Camera) {
     hand = group(wrist, -0.032, 0.084, 0.057);
   hand.scale.x = -1;
   const fingers = makeGrip(hand, pinch);
-  const painted = classicHand(root, "left");
+  const painted = classicHand(root, "WristL");
   const relaxed = new T.Euler();
   const lighter = makeLighter(root);
   const { roll, end, burn } = makeCigarette(root);
@@ -208,7 +208,7 @@ export function smokingHand(camera: T.Camera) {
     const sway = reduced ? 0 : 0.005 * Math.sin(t * 3);
 
     // Scale the filter and fingers together so the pinch stays closed throughout the draw.
-    const classic = !g.night && g.p.hp >= 80 && painted.children.length > 0;
+    const classic = !g.night && painted.children.length > 0;
     const gripScale = mix(1, 0.7, raised);
     roll.scale.setScalar(classic ? gripScale * 0.9 : 1);
     // From below the camera to the corner of the mouth. The hand goes away
@@ -252,6 +252,12 @@ export function smokingHand(camera: T.Camera) {
       painted.position.copy(wrist.position);
       painted.quaternion.copy(roll.quaternion);
       painted.scale.setScalar(gripScale);
+      const spread = start
+        ? 1 - ease(reach, 0.68, 1)
+        : toss
+          ? ease(age, cue.release - 0.045, cue.release + 0.07)
+          : 0;
+      painted.pose(g.p.hp, spread);
     } else fingers(g.p.hp, Math.max(1 - reach, flick));
     roll.visible = true;
     if (c.released) {
@@ -281,7 +287,7 @@ export function smokingHand(camera: T.Camera) {
       ? Number(age >= cue.lift + cue.minimum) - ease(intake, 0, cue.maximum)
       : (1 - ease(c.duration, 0, cue.maximum)) * (1 - ease(c.exhale, 0, 0.34));
     burn(c.spent - c.drawSize * pending, lit, heat);
-    lighter(start && !damp ? age : -1, g.p.hp, end, reduced);
+    lighter(start && !damp ? age : -1, g.p.hp, end, reduced, classic);
     light.position.copy(end);
     light.position.y -= 0.018;
     light.intensity =

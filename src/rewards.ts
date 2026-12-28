@@ -1,3 +1,4 @@
+import { classicHand } from "./classic-hands";
 import * as T from "three";
 import { bottlePose, makeGrip } from "./grip";
 import { chambers, showRounds } from "./revolver";
@@ -15,6 +16,10 @@ export function healingBottle(camera: T.Camera) {
   left.scale.x = -1;
   drink.name = "Drink";
   const restore = makeGrip(left, bottlePose);
+  const painted = classicHand(drink, "BottleGrip");
+  painted.scale.x = -1;
+  painted.rotation.y = -0.44;
+  painted.position.set(0, -0.054, -0.054).applyQuaternion(painted.quaternion);
   const jar = group(drink);
   const ring = (y: number, r: number, h: number, c: number) =>
     cyl(jar, c, 0, y, 0, r, h);
@@ -69,12 +74,19 @@ export function healingBottle(camera: T.Camera) {
     flecks.push(cross);
   }
 
-  return (win: HogSlots["result"], hp: number, reduced: boolean) => {
+  return (
+    win: HogSlots["result"],
+    hp: number,
+    reduced: boolean,
+    classic: boolean,
+  ) => {
     const age = win?.type === "heal" ? slotRules.hold - win.left : -1;
     drink.visible = age >= 0 && age < 1.65;
     sparks.visible = drink.visible && age > 0.68 && age < 1.47;
     if (!drink.visible) return;
-    restore(hp);
+    painted.visible = classic && painted.children.length > 0;
+    left.visible = !painted.visible;
+    if (left.visible) restore(hp);
     const up = smooth(age / 0.31) * (1 - smooth((age - 1.28) / 0.37));
     const tip = smooth((age - 0.37) / 0.38) * (1 - smooth((age - 1.13) / 0.37));
     const gulp =
@@ -83,6 +95,7 @@ export function healingBottle(camera: T.Camera) {
       smooth((age - 0.99) / 0.115) -
       smooth((age - 1.11) / 0.11);
     const bounce = reduced ? 0 : gulp;
+    if (painted.visible) painted.pose(hp, bounce);
     drink.position.set(
       mix(-0.27, -0.026, tip),
       mix(-0.56, -0.014, up) - 0.151 * tip + 0.006 * bounce,
