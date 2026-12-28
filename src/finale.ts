@@ -1,31 +1,49 @@
 import type { Boss, Game } from "./sim";
-import { blocked, distance, wall, width, depth, type Pt } from "./yard";
+import { blocked, depth, distance, inside, wall, width, type Pt } from "./yard";
 
 export const finale = {
   afterKill: 0.6,
   windup: 1,
-  beat: 1.1,
+  beat: 0.95,
   passes: 4,
   reach: 14,
-  halfWidth: 0.65,
-  clearance: 0.8,
-  turn: 0.4,
-  interval: 0.9,
+  turn: 0.6,
+  interval: 0.75,
   count: 3,
-  flight: 1.7,
+  flight: 1.1,
+  peak: 22,
   returnTime: 0.42,
   radius: 0.82,
   blast: 3,
 } as const;
 export const spinEnd = finale.windup + finale.passes * finale.beat;
 export const firstApple = spinEnd + finale.turn;
-const lastImpact =
-  firstApple + (finale.count - 1) * finale.interval + finale.flight;
+const lastApple = firstApple + (finale.count - 1) * finale.interval;
+const lastImpact = lastApple + finale.flight;
 const eps = 1e-8;
 const angle = (b: Pt, p: Pt) => Math.atan2(p.x - b.x, p.z - b.z);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (u: number) => u * u * (3 - 2 * u);
+const ramp = (u: number) => ease(Math.max(0, Math.min(1, u)));
+
+// Rotate the back legs down as the spine turns up. The hip joint is
+// 2.91 m behind the pivot and 0.17 m above it in the bind pose.
+export function cannonPose(t: number) {
+  const up = ramp((t - spinEnd - 0.08) / 0.43);
+  const down = ramp((t - lastApple - 0.45) / 0.58);
+  const pitch = (Math.PI / 2) * up * (1 - down);
+  const shot = Math.min(
+    finale.count - 1,
+    Math.floor((t - firstApple + eps) / finale.interval),
+  );
+  const age = t - firstApple - shot * finale.interval;
+  const recoil =
+    shot < 0 ? 0 : ramp(age / 0.09) * (1 - ramp((age - 0.09) / 0.32));
+  const drop =
+    0.5 * recoil - 2.91 * Math.sin(pitch) - 0.17 * (1 - Math.cos(pitch));
+  return { pitch, recoil, drop };
+}
 
 export function appleKick(t: number) {
   const i = Math.round((t - firstApple) / finale.interval);
@@ -36,60 +54,83 @@ export function appleKick(t: number) {
 }
 
 type Point = Pt & { y: number };
+// The feeding apple's base is 0.86 model units below its center.
+export const contactHeight = 0.86 * finale.radius;
+const fallRoot = Math.sqrt(finale.peak - contactHeight);
 export type Apple = Point & {
   state: "flying" | "returning" | "burst" | "splat";
   age: number;
   origin: Point;
   target: Pt;
-  side: number;
-  height: number;
 };
 
-function mouth(b: Boss): Point {
+export function cannonMouth(b: Boss): Point {
+  const { pitch, drop } = cannonPose(b.time);
+  const height = b.i === 1 ? 0.76 : 0.59;
+  const forward = 4.12 * Math.cos(pitch) + height * Math.sin(pitch);
   return {
-    x: b.x + 4.1 * Math.sin(b.face),
-    y: b.i === 1 ? 2.75 : 2.92,
-    z: b.z + 4.1 * Math.cos(b.face),
+    x: b.x + forward * Math.sin(b.face),
+    y: 3.37 - drop + 4.12 * Math.sin(pitch) - height * Math.cos(pitch),
+    z: b.z + forward * Math.cos(b.face),
   };
 }
 
-// Both the spray meshes and the contact test end at the same obstacle.
-export function streamLength(b: Boss, sign: number) {
-  const x = Math.sin(b.face) * sign,
-    z = Math.cos(b.face) * sign;
-  return Math.min(
-    wall(b, x, z, finale.reach),
-    (width - Math.sign(x) * b.x) / Math.abs(x),
-    (depth - Math.sign(z) * b.z) / Math.abs(z),
-  );
-}
-
-function launch(b: Boss, p: Pt, index: number): Apple {
-  const origin = mouth(b);
+// Pick the entire volley before the first toss. Keep one blast near the
+// old position and spread the others into different parts of the yard.
+export function bombTargets(b: Pt, p: Pt, random = Math.random) {
   const a = angle(b, p),
     dx = Math.sin(a),
     dz = Math.cos(a);
-  // Snapshot the landing spot at launch. A player who ducks behind cover
-  // can leave the blast on the near side of the barn.
-  const length = wall(b, dx, dz, distance(b, p), 0.18);
-  const target = { x: b.x + dx * length, z: b.z + dz * length };
-  const span = distance(origin, target);
-  // Against a fence the pig can't step back. Bend even the last shot
-  // sideways so the snout won't absorb a bullet aimed up at the apple.
-  const side = [-1.6, 1.6, span < 2 ? -1.6 : 0][index];
-  const apex = {
-    x: mix(origin.x, target.x, 0.25) + side * dz,
-    z: mix(origin.z, target.z, 0.25) - side * dx,
-  };
-  const clear = !blocked(origin, apex, 0.18) && !blocked(apex, target, 0.18);
+  const length = wall(b, dx, dz, distance(b, p), 0.5);
+  const center = { x: b.x + dx * length, z: b.z + dz * length };
+  const targets: Pt[] = [];
+  const start = random() * Math.PI * 2;
+  const radii = [1.9 + random() * 0.9, 2.4 + random() * 1.8, 4.3 + random()];
+  for (let i = 0; i < finale.count; i++) {
+    const radius = radii[i];
+    const bearing = start + (i * 2 * Math.PI) / finale.count + random() * 0.6;
+    // At a fence or behind cover, try nearby headings on the same ring.
+    let best: Pt | undefined,
+      gap = -Infinity;
+    for (let j = 0; j < 32; j++) {
+      const t = bearing + ((j % 2 ? j + 1 : -j) * Math.PI) / 32;
+      const q = {
+        x: center.x + radius * Math.sin(t),
+        z: center.z + radius * Math.cos(t),
+      };
+      if (
+        Math.abs(q.x) > width - 0.4 ||
+        Math.abs(q.z) > depth - 0.4 ||
+        inside(q, 0.4) ||
+        blocked(b, q, 0.4)
+      )
+        continue;
+      // Avoid piling bombs on the pig or on top of each other.
+      const separation = Math.min(
+        distance(b, q) - 2,
+        ...targets.map((other) => distance(q, other)),
+      );
+      if (separation > gap) {
+        best = q;
+        gap = separation;
+        if (gap >= finale.blast) break;
+      }
+    }
+    if (best) targets.push(best);
+  }
+  // Vary which throw lands closest without changing the pattern midair.
+  const offset = Math.floor(random() * targets.length);
+  return targets.slice(offset).concat(targets.slice(0, offset));
+}
+
+function launch(b: Boss, target: Pt): Apple {
+  const origin = cannonMouth(b);
   return {
     ...origin,
     age: 0,
     state: "flying",
     origin,
     target,
-    side: clear ? side : 0,
-    height: Math.min(3.2, 0.24 + 0.21 * span),
   };
 }
 
@@ -97,7 +138,7 @@ function launch(b: Boss, p: Pt, index: number): Apple {
 // again once the last apple has either burst or reached the pig.
 export class Finale {
   readonly apples: Apple[] = [];
-  private passing = false;
+  private targets: Pt[] = [];
 
   constructor(
     g: Game,
@@ -122,21 +163,27 @@ export class Finale {
     const b = this.boss;
     const { origin: o, target: q } = a;
     if (a.state === "flying") {
-      const u = Math.min(1, a.age / finale.flight),
-        arc = 4 * u * (1 - u);
-      // A slow rise above the snout, then a faster dive into the marked spot.
-      const bearing = angle(o, q);
-      a.x = mix(o.x, q.x, u * u) + a.side * Math.cos(bearing) * arc;
-      a.z = mix(o.z, q.z, u * u) - a.side * Math.sin(bearing) * arc;
-      // Detonate above eye level instead of passing through the camera.
-      a.y = mix(o.y, 3.05, u) + arc * a.height;
+      const u = Math.min(1, a.age / finale.flight);
+      // Interpolating the signed square root gives a parabola through the
+      // muzzle, the exact peak and the ground at the prescribed flight time.
+      const riseRoot = Math.sqrt(finale.peak - o.y);
+      const height = mix(riseRoot, -fallRoot, u);
+      a.y = finale.peak - height * height;
+      // The initial column is vertical. Fan out near the apex, then dive.
+      const fall = Math.max(0, -height / fallRoot);
+      const travel = fall * fall * (2 - fall);
+      a.x = mix(o.x, q.x, travel);
+      a.z = mix(o.z, q.z, travel);
       if (a.age + eps < finale.flight) return;
       a.state = "burst";
       a.age = 0;
-      g.event("apple burst", a.x, b.i, a.z);
+      a.x = q.x;
+      a.y = 0;
+      a.z = q.z;
+      g.event("apple burst", a.x, a.y, a.z, b.i);
       if (distance(g.p, q) <= finale.blast && !blocked(g.p, q)) g.hurt(8);
     } else if (a.state === "returning") {
-      const dest = mouth(b),
+      const dest = cannonMouth(b),
         u = Math.min(1, a.age / finale.returnTime);
       a.x = mix(o.x, dest.x, u);
       a.z = mix(o.z, dest.z, u);
@@ -167,40 +214,25 @@ export class Finale {
       if (distance(b, p) < 10.5) {
         g.travel(b, -Math.sin(aim) * 2 * dt, -Math.cos(aim) * 2 * dt, 4.6, 0);
       }
-      const dx = p.x - b.x,
-        dz = p.z - b.z,
-        s = Math.sin(b.face),
-        c = Math.cos(b.face);
-      const along = dx * s + dz * c,
-        sign = along >= 0 ? 1 : -1;
-      const inside =
-        Math.abs(dx * c - dz * s) < finale.halfWidth &&
-        Math.abs(along) <= streamLength(b, sign) &&
-        !blocked(b, p);
-      if (inside && !this.passing && p.y < finale.clearance) {
-        this.passing = true;
-        g.hurt(6, sign > 0 ? "drenched" : "soiled");
-      }
-      if (!inside) this.passing = false;
+      g.spray.sweep(b, g.t);
       const beat = Math.floor((elapsed + eps) / finale.beat);
       if (prev < finale.windup + beat * finale.beat - eps)
         g.event("jet sweep", b.x, b.i, b.z);
     } else {
-      if (prev < spinEnd - eps) b.from = b.face;
-      if (t < firstApple - eps) {
-        b.face =
-          b.from +
-          wrap(aim - b.from) * ease(Math.max(0, (t - spinEnd) / finale.turn));
-      } else {
-        b.face += wrap(aim - b.face);
+      if (prev < spinEnd - eps) {
+        this.targets = bombTargets(b, p);
+        b.from = b.face;
+        b.angle = aim;
       }
+      b.face = b.from + wrap(b.angle - b.from) * ramp((t - spinEnd) / 0.32);
       for (const a of this.apples) {
         this.advanceApple(g, a, dt);
         if (!g.finale || g.phase !== "fight") return false;
       }
       const i = this.apples.length;
-      if (i < finale.count && t + eps >= firstApple + i * finale.interval) {
-        this.apples.push(launch(b, p, i));
+      const target = this.targets[i];
+      if (target && t + eps >= firstApple + i * finale.interval) {
+        this.apples.push(launch(b, target));
         g.event("launch apple", b.x, b.i, b.z);
       }
       if (t + eps >= lastImpact + 1) {

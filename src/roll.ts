@@ -1,6 +1,6 @@
 import { spinPose } from "./spin";
 import { corrida, pawStroke } from "./corrida";
-import { appleKick, finale, firstApple, spinEnd } from "./finale";
+import { cannonPose, finale, spinEnd } from "./finale";
 import type { Boss } from "./sim";
 
 export const rollTime = 1.85;
@@ -14,6 +14,8 @@ function pulse(t: number, center: number, width: number) {
   return 1 - ease(0, width, Math.abs(t - center));
 }
 const neutral = {
+  pitch: 0,
+  recoil: 0,
   angle: 0,
   turn: 0,
   side: 0,
@@ -31,14 +33,14 @@ const neutral = {
 export function rollPose(b: Boss) {
   if (b.act === "Finale") {
     const t = b.time;
-    const turn = ease(0, finale.windup, t) * (1 - ease(spinEnd, firstApple, t));
+    if (t >= spinEnd - 1e-8) return { ...neutral, ...cannonPose(t) };
+    const turn =
+      ease(0, finale.windup, t) * (1 - ease(spinEnd - 0.16, spinEnd, t));
     const wind = pulse(t, 0.73, 0.45);
-    const launch = appleKick(t);
     return {
       ...neutral,
       brace: turn * 0.56 + wind * 0.35,
-      drop:
-        turn * (0.33 + 0.06 * Math.sin(t * 18)) + 0.22 * wind - 0.24 * launch,
+      drop: turn * (0.33 + 0.06 * Math.sin(t * 18)) + 0.22 * wind,
       lag: turn * 0.12 * Math.sin(t * 6),
       twist: turn * 0.09 * Math.cos(t * 6),
     };
@@ -114,6 +116,8 @@ export function rollPose(b: Boss) {
     0.55 * pulse(t, 0.535, 0.19) -
     0.62 * pulse(t, 1.34, 0.245);
   return {
+    pitch: 0,
+    recoil: 0,
     angle,
     turn,
     side,

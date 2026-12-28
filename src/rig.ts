@@ -79,6 +79,23 @@ export function mount(pivot: T.Group, id: number) {
       for (let j = 0; j < 4; j++) {
         const [top, knee] = limbs[j],
           s = j % 2 ? 1 : -1;
+        top.scale.y = 1;
+        if (roll.pitch > 0) {
+          // Counter the pivot rotation to keep both hind hooves planted.
+          // Both shoulders open to a straight T as the body rises.
+          const upright = roll.pitch / (Math.PI / 2);
+          const side = j < 2 ? -1 : 1;
+          const front = j % 2 === 1;
+          top.rotation.set(
+            top.rotation.x * (1 - upright) + roll.pitch,
+            0,
+            // The hooves have slightly different heights in the bind pose.
+            front ? side * roll.pitch - 0.05 * upright : 0,
+          );
+          knee.rotation.set(knee.rotation.x * (1 - upright), 0, 0);
+          if (!front) top.scale.y = 1 - (roll.recoil * 0.5) / 3.54;
+          continue;
+        }
         top.rotation.x += s * (air * 0.31 - bend * 0.17);
         knee.rotation.x += s * (air * 0.57 + bend * 0.42);
         // Forelegs fold back, hind legs forward. Stagger the pairs so the

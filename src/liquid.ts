@@ -2,7 +2,7 @@ import type { teamRunoff } from "./team-runoff";
 import { pixelDrop } from "./pixels";
 import { uploadInstances } from "./shapes";
 import * as T from "three";
-import { outlet, spraying } from "./spray";
+import { outlet, spraying, sprayTime, sweeping } from "./spray";
 import type { Game } from "./sim";
 
 const olive = 0x999418,
@@ -55,11 +55,14 @@ export function liquid(
   ) => {
     mesh.count = 0;
     for (const b of g.bs) {
-      if (b.dead || !spraying(b)) continue;
-      const m = outlet(b),
-        olive = b.act === "Rear blast" ? 0x784018 : 0x999418;
-      if (b.time < 0 && b.time > -1.05) {
-        const u = Math.min(1, -b.time),
+      const both = sweeping(b);
+      if (b.dead || !(both || spraying(b))) continue;
+      const t = sprayTime(b);
+      if (t >= 0 || t <= -1.05) continue;
+      for (const rear of both ? [false, true] : [b.act === "Rear blast"]) {
+        const m = outlet(b, rear);
+        const olive = rear ? 0x784018 : 0x999418;
+        const u = Math.min(1, -t),
           drip = (g.t * 2 + b.i * 0.28) % 1;
         drop(m.x, m.y, m.z, 0.14 + 0.23 * (1 - u), olive);
         drop(m.x, m.y - drip * 0.35, m.z, 0.046, foam, 0.35 * drip);
@@ -74,8 +77,9 @@ export function liquid(
       const age = g.t - q.born,
         k = q.seed,
         r = q.r * (1 - 0.23 * age);
-      const prev = last[q.owner];
-      last[q.owner] = q;
+      const nozzle = 2 * q.owner + Number(q.rear);
+      const prev = last[nozzle];
+      last[nozzle] = q;
       // Short necks between neighbors stretch and break. Never bridge two heaves.
       if (prev && q.born - prev.born < (q.rear ? 0.026 : 0.058)) {
         const dx = q.x - prev.x,
@@ -132,8 +136,8 @@ export function liquid(
     for (const q of last) {
       if (!q || g.t - q.born > (q.rear ? 0.019 : 0.042)) continue;
       const b = g.bs[q.owner];
-      if (!spraying(b) || b.dead) continue;
-      const m = outlet(b),
+      if (!(spraying(b) || sweeping(b)) || b.dead) continue;
+      const m = outlet(b, q.rear),
         dx = q.x - m.x,
         dy = q.y - m.y,
         dz = q.z - m.z;

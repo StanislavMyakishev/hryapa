@@ -47,6 +47,16 @@ try {
       scene
         .getObjectsByProperty("name", "Airborne apple")
         .filter((a) => a.visible && a.parent.visible);
+    window.look = (yaw, pitch) => {
+      const p = fight.p;
+      document.dispatchEvent(
+        new MouseEvent("mousemove", {
+          buttons: 2,
+          movementX: Math.round((yaw - p.yaw) / 0.0024),
+          movementY: Math.round((p.pitch - pitch) / 0.0024),
+        }),
+      );
+    };
     window.aim = () => {
       const q = apples()[0].position,
         p = fight.p;
@@ -55,30 +65,60 @@ try {
       const yaw = Math.atan2(x, z);
       const pitch = Math.atan2(q.y - 1.85 - p.y, Math.hypot(x, z));
       const projected = q.clone().project(cam);
-      document.dispatchEvent(
-        new MouseEvent("mousemove", {
-          buttons: 2,
-          movementX: Math.round((yaw - p.yaw) / 0.0024),
-          movementY: Math.round((p.pitch - pitch) / 0.0024),
-        }),
-      );
+      look(yaw, pitch);
       return Math.max(Math.abs(projected.x), Math.abs(projected.y));
     };
+    window.liquidVisible = () => scene.getObjectByName("Vomit").count > 0;
+    // Measure the posed hoof vertices in world space during the volley.
+    const hog = scene.children.flatMap(
+      (n) => n.getObjectByName("hog") || [],
+    )[1];
+    window.hooves = () => {
+      const position = hog.geometry.getAttribute("position");
+      const tip = hog.position.clone();
+      const feet = [Infinity, Infinity];
+      const arms = [0, 0];
+      for (let i = 0; i < position.count; i++) {
+        if (position.getY(i) > 0.12) continue;
+        const side = position.getX(i) < 0 ? 0 : 1;
+        hog.getVertexPosition(i, tip).applyMatrix4(hog.matrixWorld);
+        if (position.getZ(i) < 0) feet[side] = Math.min(feet[side], tip.y);
+        else if (tip.y > 7)
+          arms[side] = Math.max(arms[side], Math.abs(tip.x - fight.bs[1].x));
+      }
+      return { feet, arms };
+    };
+    window.shadowSize = () =>
+      Math.max(
+        0,
+        ...apples()[0]
+          .parent.children.filter(
+            (m) => m.visible && m.geometry?.type === "CircleGeometry",
+          )
+          .map((m) => m.scale.x),
+      );
     advance(2);
     document.getElementById("sound").click();
     document.getElementById("classic").click();
     for (let i = 0; i < 30 && !window.fight?.finale; i++) advance(1);
-    advance(11);
+    advance(12);
   });
   const step = (n) => page.evaluate((n) => window.advance(n), n);
   for (let i = 0; i < 4; i++) {
     await page.keyboard.press("Space");
-    await step(11);
+    await step(i % 2 ? 9 : 10);
+    if (i < 3) assert(await page.evaluate(() => liquidVisible()));
   }
   assert.equal(await page.locator("#hp").textContent(), "100");
   assert.equal(await page.evaluate(() => fight.p.ammo), 6);
   assert(await page.locator("#warning").isHidden());
-  await step(10);
+  // The steep lob rises above a level camera. Look up before firing.
+  await page.evaluate(() => look(0, 0.93));
+  await step(6);
+  const shadow = await page.evaluate(() => shadowSize());
+  assert(shadow > 0);
+  await step(3);
+  assert((await page.evaluate(() => shadowSize())) > shadow);
   assert.equal(await page.evaluate(() => apples().length), 1);
   const paused = await page.evaluate(() => {
     document.getElementById("pause").click();
@@ -89,9 +129,14 @@ try {
   });
   assert(paused);
   for (let i = 0; i < 3; i++) {
+    const { feet, arms } = await page.evaluate(() => hooves());
+    assert(feet.every((y) => Math.abs(y) < 0.05));
+    assert(arms.every((x) => x > 4.5));
     assert((await page.evaluate(() => aim())) < 1);
     await page.mouse.click(480, 270);
-    await step(9);
+    await step(1);
+    assert.equal(await page.evaluate(() => shadowSize()), 0);
+    await step(i % 2 ? 6 : 7);
     assert.equal(await page.evaluate(() => fight.bs[1].hp), 140 - i * 20);
   }
   await step(13);
@@ -99,7 +144,7 @@ try {
   assert.equal(await page.locator("#hp").textContent(), "100");
   assert.deepEqual(errors, []);
   console.log(
-    "Classic solo jumps, reload, pause, apple visibility and three mouse returns passed",
+    "Classic solo jumps, liquid, reload, pause, apple shadows and three mouse returns passed",
   );
 } finally {
   await browser.close();

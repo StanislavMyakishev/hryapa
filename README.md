@@ -41,7 +41,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 **Set up a collision.** After the first Classic kill, the two survivors charge in turn. Sidestep when the gold arrows appear. Line the second pig up with the first and step aside again. If they collide, both stagger for four seconds. Start reloading right away to fit the full 3.8-second reload into that opening.
 
-**Jump and return fire.** The last Classic pig sweeps two low jets around the yard. Jump four times while reloading. Then look up and shoot the three apples to send them back, or move clear of the red circles before they explode.
+**Jump and return fire.** The last Classic pig sweeps two low jets around the yard. Jump four times while reloading. When the spin ends, three apples fly high and fall around your last position. Look up and shoot them back or steer clear of the growing shadows and dust.
 
 All three can [roll and pull you closer](previews/roll.mp4). Back away when a pig crouches and folds its legs. The barn blocks direct [sprays](docs/liquid-spray.md).
 
@@ -137,7 +137,7 @@ The local runner builds the hosted and offline versions, runs the unit tests and
 | [sim.ts](src/sim.ts) and [yard.ts](src/yard.ts) | Fixed-step combat, damage, pathfinding and barn cover |
 | [spin.ts](src/spin.ts) | Classic spin timing, hoof movement and safe knockback paths |
 | [corrida.ts](src/corrida.ts) | Shared Classic charge, escape routes and recovery after a collision |
-| [finale.ts](src/finale.ts) and [finale-view.ts](src/finale-view.ts) | The last Classic pig's rotating jets, airborne apples and blast circles |
+| [finale.ts](src/finale.ts) and [finale-view.ts](src/finale-view.ts) | The last Classic pig's rotating jets, airborne apples and landing shadows |
 | [barn.ts](src/barn.ts) and [photo.ts](src/photo.ts) | Door reveal, vehicle lighting and the family photo |
 | [departure.ts](src/departure.ts), [road.ts](src/road.ts) and [cockpit.ts](src/cockpit.ts) | Farm exit, route and pixel-art riding view |
 | [main.ts](src/main.ts), [hud.ts](src/hud.ts) and [style.css](src/style.css) | Edition selection, input, HUD, pause and replay |

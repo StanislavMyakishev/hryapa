@@ -1,6 +1,6 @@
 import { CylinderReload } from "./reload";
 import { Corrida, corrida } from "./corrida";
-import { Finale, finale, type Apple } from "./finale";
+import { cannonMouth, Finale, finale, spinEnd, type Apple } from "./finale";
 import { closeSpinner, spin, spinLane, spinPose } from "./spin";
 import { Night } from "./night";
 import { Cigarette } from "./cigarette";
@@ -129,6 +129,7 @@ export function boss(i: number) {
 }
 export type Boss = ReturnType<typeof boss>;
 export const zone = (b: Boss) => {
+  if (b.act === "Finale" && b.time >= spinEnd - 1e-8) return cannonMouth(b);
   const finish = b.act === "Finish",
     back = b.act === "Rear blast",
     pose = rollPose(b),
@@ -395,6 +396,7 @@ export class Game {
     const rest = this.bs.filter((v) => !v.dead && v !== b);
     if (!rest.length) {
       this.shove = undefined;
+      if (this.finale) this.spray.clear();
       this.finale = undefined;
       this.nextFinale = Infinity;
       b.act = "Finish";
@@ -441,6 +443,7 @@ export class Game {
       dz = -Math.cos(p.yaw),
       dy = Math.tan(p.pitch);
     let near = Math.min(wall(p, dx, dz), dy < 0 ? -(1.85 + p.y) / dy : 80),
+      solid = near,
       victim: Boss | undefined,
       weak = false;
     const test = (q: Pt & { y: number }, r: number) => {
@@ -461,19 +464,23 @@ export class Game {
           c = Math.cos(b.face),
           pose = rollPose(b),
           cr = Math.cos(pose.angle),
-          sr = Math.sin(pose.angle);
+          sr = Math.sin(pose.angle),
+          cp = Math.cos(pose.pitch),
+          sp = Math.sin(pose.pitch);
         const local = (x: number, y: number, z: number) => {
           const u = x * c - z * s;
+          const forward = x * s + z * c;
+          const vertical = y * cp - forward * sp;
           return [
-            (u * cr + y * sr) / 2.24,
-            (y * cr - u * sr) / 2.17,
-            (x * s + z * c) / 4.31,
+            (u * cr + vertical * sr) / 2.24,
+            (vertical * cr - u * sr) / 2.17,
+            (forward * cp + y * sp) / 4.31,
           ];
         };
         const o = local(
-            p.x - b.x + s * 0.12 - pose.side * c,
-            1.85 + p.y - (3.37 + b.lift - pose.drop),
-            p.z - b.z + c * 0.12 + pose.side * s,
+            p.x - b.x + s * 0.12 * cp - pose.side * c,
+            1.85 + p.y - (3.37 + b.lift - pose.drop) + 0.12 * sp,
+            p.z - b.z + c * 0.12 * cp + pose.side * s,
           ),
           v = local(dx, dy, dz);
         const dot = (a: number[], b: number[]) =>
@@ -508,6 +515,9 @@ export class Game {
             ? Math.min(bodyHit(), cheek(-1), cheek(1))
             : bodyHit(),
         spot = test(zone(b), b.act === "Finish" ? 0.95 : 0.76);
+      // The weak-point marker can overlap a steep shot from right below
+      // the snout. Only the physical body and cover can hide a flying apple.
+      if (body > 0) solid = Math.min(solid, body);
       const hit = Math.min(body, spot);
       if (hit > 0 && hit < near) {
         near = hit;
@@ -520,8 +530,8 @@ export class Game {
       for (const a of this.finale.apples) {
         if (a.state !== "flying") continue;
         const hit = test(a, finale.radius);
-        if (hit > 0 && hit < near) {
-          near = hit;
+        if (hit > 0 && hit < solid) {
+          solid = hit;
           apple = a;
         }
       }
@@ -1203,14 +1213,16 @@ export class Game {
         dt,
         this.t,
         p,
-        (rear) => {
+        (rear, sweep) => {
+          if (sweep && this.finale && dist(p, this.finale.boss) > finale.reach)
+            return;
           // Contact matters even while the player's damage cooldown is active.
           if (Number.isFinite(this.litAt)) {
             this.litAt = -Infinity;
             this.wetAt = this.t;
             this.event("hiss");
           }
-          this.hurt(rear ? 15 : 10, rear ? "soiled" : "drenched");
+          this.hurt(sweep ? 6 : rear ? 15 : 10, rear ? "soiled" : "drenched");
         },
         (x, z) => this.event("splash", x, 0, z),
       );
