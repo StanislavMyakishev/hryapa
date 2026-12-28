@@ -2,8 +2,8 @@ import { plantVisibility } from "./yard-visibility";
 import { classicTexture } from "./classic-textures";
 import { fogShader } from "./fair-light";
 import * as T from "three";
-import { barn, width, depth } from "./yard";
-import { farmExit, roadSide } from "./departure";
+import { barn, width, depth, world, type Pt } from "./yard";
+import { farmExit, gateDistance, roadOffset } from "./departure";
 
 // A single wrapping tile holds three different patch sizes and a fine grain.
 // Its seed is independent of the farm layout and the character generators.
@@ -228,7 +228,7 @@ export function fairYard(
         float edge=length(max(outside,0.))+min(0.,max(outside.x,outside.y));
         // Cultivated land starts beyond the verge. Use the existing noise
         // samples and filter the furrows as they recede below a pixel.
-        float field=smoothstep(4.,7.,edge)*smoothstep(3.8,6.8,x+step(road.y,0.)*12.);
+        float field=smoothstep(4.,7.,edge)*smoothstep(9.,12.,x+step(road.y,0.)*12.);
         float row=outside.x>outside.y?soil.x:soil.y;
         float furrow=abs(fract(row/1.6)-.5);
         float ridges=(1.-smoothstep(.05,.21,furrow))*(1.-smoothstep(.18,1.,fwidth(row)));
@@ -305,8 +305,7 @@ function ryeTexture() {
   return texture;
 }
 
-// Parallel rows, with access lanes between plots. The south road curves
-// across the parcels, so skip any strip touched by its verge.
+// Parallel rows with access lanes between plots.
 const plots = [
   // Start x, start z, direction along the row, number of six-metre tiles.
   [-68, -38, 0, 10],
@@ -314,10 +313,33 @@ const plots = [
   [40, -38, 0, 5],
   [49, 37, Math.PI / 2, 12],
   [-45, -35, -Math.PI / 2, 12],
-  [-69, 40, 0, 10],
-  [10, 40, 0, 10],
 ] as const;
 const rows = [0, 1.6, 4.8, 11.2, 22.4, 33.6];
+
+// Follow the bend instead of chopping straight rows off at the road.
+// Each outside edge joins its neighbour at both ends of the parcel.
+function roadsideGrain(strip: (a: Pt, b: Pt, h: number) => void) {
+  for (const sign of [-1, 1]) {
+    const offsets = [12, 13.2, 15, 18, 22, 28, 36, 44];
+    function point(d: number, offset: number) {
+      const along = gateDistance + d;
+      return world(roadOffset(along) + sign * offset, along);
+    }
+    for (let j = 0; j < offsets.length; j++) {
+      const offset = offsets[j];
+      const h = 1.08 + Math.min(j, 4) * 0.17 + 0.06 * Math.sin(j * 3.7);
+      for (let d = 7; d < 79; d += 6) {
+        const a = point(d, offset),
+          b = point(d + 6, offset);
+        if (Math.abs(a.x) < 78 && Math.abs(b.x) < 78) strip(a, b, h);
+      }
+      if (j > 0) {
+        for (const d of [7, 79])
+          strip(point(d, offsets[j - 1]), point(d, offset), h);
+      }
+    }
+  }
+}
 
 export function grainField(
   parent: T.Group,
@@ -326,6 +348,8 @@ export function grainField(
 ) {
   const rye = ryeTexture();
   const wind = { value: 0 };
+  const segments: { a: Pt; b: Pt; h: number }[] = [];
+  roadsideGrain((a, b, h) => segments.push({ a, b, h }));
   const field = new T.InstancedMesh(
     new T.PlaneGeometry(),
     new T.ShaderMaterial({
@@ -346,6 +370,7 @@ export function grainField(
      varying vec3 light, haze;
      void main(){
        v=uv;
+       v.x*=length(instanceMatrix[0].xyz)/6.;
        vec4 p=instanceMatrix*vec4(position,1.);
        v.x+=.173*dot(p.xz,instanceMatrix[2].xz);
        p.x+=.1*v.y*sin(wind*1.25+p.x*.72+p.z*.42);
@@ -371,7 +396,7 @@ export function grainField(
       gl_FragColor=vec4(c.rgb*light+haze,coverage);
      }`,
     }),
-    plots.reduce((sum, plot) => sum + rows.length * plot[3], 0),
+    plots.reduce((sum, plot) => sum + rows.length * plot[3], segments.length),
   );
   const o = new T.Object3D();
   let i = 0;
@@ -383,7 +408,7 @@ export function grainField(
         const along = (j + 0.5) * 6;
         const x = cx + ux * along + Math.sign(cx) * Math.abs(uz) * offset;
         const z = cz + uz * along + Math.sign(cz) * Math.abs(ux) * offset;
-        if (Math.abs(x) > 74 || roadSide({ x, z }) < 9) continue;
+        if (Math.abs(x) > 74) continue;
         const h = 2.08 + 0.08 * Math.cos(offset * 1.5);
         o.scale.set(6.01, h, 1);
         o.position.set(x, h * 0.5 - 0.04, z);
@@ -392,6 +417,15 @@ export function grainField(
         field.setMatrixAt(i++, o.matrix);
       }
     }
+  }
+  for (const { a, b, h } of segments) {
+    const dx = b.x - a.x,
+      dz = b.z - a.z;
+    o.scale.set(Math.hypot(dx, dz) + 0.06, h, 1);
+    o.position.set((a.x + b.x) / 2, h * 0.5 - 0.04, (a.z + b.z) / 2);
+    o.rotation.y = Math.atan2(-dz, dx);
+    o.updateMatrix();
+    field.setMatrixAt(i++, o.matrix);
   }
   field.count = i;
   parent.add(field);

@@ -57,23 +57,34 @@ function hamlet(
     const house = group(lane, offset, 0, setback);
     house.rotation.y = offset * 0.028;
     house.scale.setScalar(count === 3 ? 0.85 : 0.74);
-    const gable = new T.CylinderGeometry(1, 1, 7, 3);
-    gable.rotateY(-Math.PI / 2);
-    gable.rotateZ(Math.PI / 2);
-    shape(house, gable, paint, 0, height + 0.54, 0, 1, 1.08, 3.35);
+    const halfDepth = 2.5,
+      rise = 1.5,
+      overhang = 0.4;
+    const pitch = Math.atan2(rise, halfDepth);
+    const run = halfDepth + overhang;
+    const outline = new T.Shape();
+    outline.moveTo(-halfDepth, 0);
+    outline.lineTo(halfDepth, 0);
+    outline.lineTo(0, rise);
+    outline.closePath();
+    const gable = new T.ShapeGeometry(outline);
+    box(house, roof, 0, height + rise, 0, 7.8, 0.22, 0.28);
     box(house, 0x603a2b, -1.08, 1.21, 2.53, 1, 2.42, 0.12);
     box(house, paint, 0, height / 2, 0, 7, height, 5);
     for (const side of [-1, 1]) {
+      shape(house, gable, paint, side * 3.5, height, 0, 1, 1, 1).rotation.y =
+        (side * Math.PI) / 2;
       box(
         house,
         roof,
         0,
-        height + 0.73,
-        side * 1.48,
+        height + rise - run * 0.5 * Math.tan(pitch),
+        side * run * 0.5,
         7.8,
-        0.26,
-        3.46,
-      ).rotation.x = side * 0.53;
+        0.22,
+        run / Math.cos(pitch),
+      ).rotation.x = side * pitch;
+      box(house, 0x51331f, side * 3.51, height + 0.42, 0, 0.06, 0.47, 0.54);
       for (const wx of [-2.2, 0, 2.2])
         box(house, 0x3c3028, wx, height - 1.25, side * 2.52, 0.83, 1.22, 0.1);
     }
