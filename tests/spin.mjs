@@ -43,6 +43,14 @@ try {
           .getEntriesByType("resource")
           .find((r) => new URL(r.name).pathname === path).name;
       const { scene } = await import(loaded("/src/view.ts"));
+      window.spinRing = () =>
+        scene.children.some(
+          (m) =>
+            m.visible &&
+            m.geometry?.type === "RingGeometry" &&
+            m.scale.x === 7 &&
+            m.material.color.getHex() === 0xffc13e,
+        );
       const hog = scene.children.flatMap(
         (n) => n.getObjectByName("hog") || [],
       )[1];
@@ -87,11 +95,9 @@ try {
     await move(0);
     await page.evaluate(() => advance(5));
     const warning = page.locator("#warning");
-    assert.match(await warning.textContent(), /Stas · Spin · Back away/);
-    const box = await warning.boundingBox();
-    assert(
-      box.y + box.height < (await page.locator("#meters").boundingBox()).y,
-    );
+    assert(await page.evaluate(() => spinRing()));
+    assert(await warning.isHidden());
+    assert(await page.locator("#notice").isHidden());
     const hp = async () => Number(await page.locator("#hp").textContent());
     const before = await hp();
     await page.evaluate(() => {
@@ -101,17 +107,21 @@ try {
       advance(1);
     });
     assert.equal(await hp(), before);
-    assert.match(await warning.textContent(), /Spin/);
+    assert(await page.evaluate(() => spinRing()));
+    assert(await warning.isHidden());
     if (mobile) await move(-1);
     await page.evaluate(() => advance(8));
     if (mobile) await move(0);
     const limbs = await page.evaluate(() => shoulders());
+    assert(!(await page.evaluate(() => spinRing())));
+    assert(await warning.isHidden());
     assert(
       limbs.every((z, i) => (i < 2 ? z < -1 : z > 1)),
       "All four hooves should swing out",
     );
     await page.evaluate(() => advance(10));
     assert.equal(await hp(), before - (mobile ? 0 : 10));
+    if (!mobile) assert(await page.locator("#distance").isVisible());
     assert.equal(await warning.textContent(), "");
     assert(
       (await page.evaluate(() => shoulders())).every((z) => Math.abs(z) < 0.3),

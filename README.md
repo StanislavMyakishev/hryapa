@@ -4,7 +4,7 @@
 
 Bring apples to three sleeping pigs, dodge the ambush and steal away on a motorcycle. Beat them on the farm and they’ll challenge you to a race. For a shorter game, put on the **Level 5** tape straight from the menu.
 
-Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.6](package.json)
+Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.7](package.json)
 
 Contains graphic gore, crude humor, loud gunfire and animal screams.
 
@@ -63,7 +63,7 @@ All three can [roll and pull you closer](previews/roll.mp4). Back away when a pi
 | Pause | P or Esc | Pause button |
 | Show or hide FPS | F | **FPS** in the menu or on pause |
 
-Check the revolver cylinder for remaining rounds. It swings out to reload. Other Winter weapons keep their ammo display.
+Check the revolver cylinder for remaining rounds. In Classic, press **R** or tap **Reload** to top up one round at a time. An empty cylinder reloads automatically. A fresh press of **Fire** closes the cylinder after the current round. Keep that press held to fire when it locks. Holding fire continuously from before the reload fills all six chambers. Other Winter weapons keep their ammo display.
 
 A cigarette gives up to three draws. It burns down on its own and burns faster as you move. Your character flicks it away when it runs out.
 
@@ -131,6 +131,7 @@ The local runner builds the hosted and offline versions, runs the unit tests and
 | Location | Responsibility |
 | --- | --- |
 | [sim.ts](src/sim.ts) and [yard.ts](src/yard.ts) | Fixed-step combat, damage, pathfinding and barn cover |
+| [spin.ts](src/spin.ts) | Classic spin timing, hoof movement and safe knockback paths |
 | [barn.ts](src/barn.ts) and [photo.ts](src/photo.ts) | Door reveal, vehicle lighting and the family photo |
 | [departure.ts](src/departure.ts), [road.ts](src/road.ts) and [cockpit.ts](src/cockpit.ts) | Farm exit, route and pixel-art riding view |
 | [main.ts](src/main.ts), [hud.ts](src/hud.ts) and [style.css](src/style.css) | Edition selection, input, HUD, pause and replay |
@@ -140,6 +141,7 @@ The local runner builds the hosted and offline versions, runs the unit tests and
 | [level5-records.ts](src/level5-records.ts) and [cream-shift.ts](src/cream-shift.ts) | Personal bests and timed cream orders |
 | [slots.ts](src/slots.ts), [cabinet.ts](src/cabinet.ts) and [slot-art.ts](src/slot-art.ts) | Coins, payouts, 3D cabinet, reel textures and symbols |
 | [weapon.ts](src/weapon.ts), [classic-hands.ts](src/classic-hands.ts), [smoking.ts](src/smoking.ts) and [grip.ts](src/grip.ts) | Revolver, Classic hand models, cigarette poses and visible wounds |
+| [reload.ts](src/reload.ts) and [reload-view.ts](src/reload-view.ts) | Classic cylinder timing, early closing, spent cases and cartridge placement |
 | [rewards.ts](src/rewards.ts) | Healing bottle and charged barrel effects |
 | [art.ts](src/art.ts), [retro.ts](src/retro.ts) and [rig.ts](src/rig.ts) | Farm, face meshes, rendering and skeletal poses |
 | [view.ts](src/view.ts) and [remains.ts](src/remains.ts) | Camera, ground waves, wounds, debris and collisions |

@@ -80,25 +80,20 @@ export function spinLane(g: Game, b: Boss, length: number) {
 }
 
 export function closeSpinner(g: Game, live: Boss[], dt: number) {
-  // Neighbors can notice the player while a spinner is recovering. They
-  // still wait for it to finish. A roll pulling the player in never counts.
-  const recovering = live.some(
-    (b) => b.act === "Spin" && b.time >= spin.active,
-  );
-  const available =
-    g.t >= g.next &&
+  // Count time at the snout even while other attacks are finishing.
+  // A roll can pull the player in, and a spin can throw them at a neighbor.
+  const tracking =
     !g.opening &&
-    live.every((b) => b.act === "Idle") &&
-    !g.spray.packets.length;
+    !live.some(
+      (b) => b.act === "Roll" || (b.act === "Spin" && b.time < spin.active),
+    );
   let nearest: Boss | undefined;
   for (const b of live) {
     const d = distance(b, g.p);
     b.closeTime =
-      (available || recovering) && d <= spin.reach && !blocked(b, g.p)
-        ? b.closeTime + dt
-        : 0;
+      tracking && d <= spin.reach && !blocked(b, g.p) ? b.closeTime + dt : 0;
     if (
-      available &&
+      g.t >= g.next &&
       g.t >= b.nextSpin &&
       b.closeTime >= spin.dwell - 1e-8 &&
       (!nearest || d < distance(nearest, g.p))

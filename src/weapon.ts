@@ -1,3 +1,4 @@
+import { makeLoader } from "./reload-view";
 import { classicHand, pullTrigger } from "./classic-hands";
 import { makeRevolver, showRounds } from "./revolver";
 import { armory } from "./holiday";
@@ -16,6 +17,7 @@ export function revolver(cam: T.Camera) {
   const painted = classicHand(arm, "right");
   const charge = chargedBarrel(pistol, cylinder);
   const drink = healingBottle(cam);
+  let loader: ReturnType<typeof makeLoader> | undefined;
   let lowered = 0;
   function pose(
     g: Game,
@@ -42,11 +44,12 @@ export function revolver(cam: T.Camera) {
     trigger.rotation.x = -0.49 * pull;
     if (grip.visible) updateGrip(p.hp, pull);
     else pullTrigger(pull);
-    const reload = 1 - p.reload / reloadTime;
+    const reload = g.night ? 1 - p.reload / reloadTime : 1;
     if (pistol.visible) {
-      // Seat the missing rounds while the drum is swung out. The firing
-      // cooldown and actual ammo count remain on the simulation clock.
-      const fill = p.reload ? clamp((reload - 0.38) / 0.31, 0, 1) : 0;
+      // Winter keeps its short reload animation. In Classic every visible
+      // primer is a real round, including after an early close.
+      const fill =
+        g.night && p.reload ? clamp((reload - 0.38) / 0.31, 0, 1) : 0;
       const rounds = p.ammo + Math.round((6 - p.ammo) * fill);
       showRounds(cartridges, rounds);
       charge(slots.power, rounds, t, reduced);
@@ -57,7 +60,11 @@ export function revolver(cam: T.Camera) {
     lowered = reduced
       ? goal
       : lowered + (goal - lowered) * (1 - Math.exp(-dt * (goal ? 12 : 19)));
-    const load = Math.sin(reload * Math.PI);
+    const loading = g.loading;
+    const load = loading
+      ? T.MathUtils.smoothstep(loading.elapsed, 0, 0.32) *
+        T.MathUtils.smoothstep(loading.remaining, 0, 0.25)
+      : Math.sin(reload * Math.PI);
     arm.position.set(
       0.275 - load * 0.045 + lowered * 0.052,
       -0.174 -
@@ -71,6 +78,16 @@ export function revolver(cam: T.Camera) {
       0.222 + load * (gun ? 0.28 : -0.21),
       -0.035 + load * (gun ? 0.86 : 0.54) - kick * 0.077,
     );
+    if (loading) {
+      const flick = reduced
+        ? 0
+        : Math.sin(Math.PI * clamp((loading.elapsed - 0.19) / 0.28, 0, 1));
+      arm.position.y += (0.025 + 0.018 * flick) * load;
+      arm.position.z += 0.041 * load;
+      arm.rotation.x -= (0.16 + 0.215 * flick) * load;
+      arm.rotation.y -= 0.087 * load;
+      arm.rotation.z -= (0.41 - 0.12 * flick) * load;
+    }
     if (arm.visible && g.drawTime < feedingTiming.draw && !reduced) {
       const down =
         1 - T.MathUtils.smoothstep(g.drawTime, 0, feedingTiming.draw);
@@ -86,8 +103,11 @@ export function revolver(cam: T.Camera) {
         Math.sin(Math.PI * clamp(p.cd / (gun === 4 ? 1.23 : 0.86), 0, 1)) *
         0.68;
     cylinder.rotation.z =
-      ((6 - p.ammo - clamp(p.cd / 0.15, 0, 1)) * Math.PI) / 3 + load * 2;
+      ((6 - p.ammo - clamp(p.cd / 0.15, 0, 1)) * Math.PI) / 3 +
+      (g.night ? load * 2 : 0);
     cylinder.position.x = -0.136 * clamp(load * 2 - 0.48, 0, 1);
+    if (loading) loader ??= makeLoader(pistol);
+    loader?.(g, cylinder, reduced);
     yoke.visible = cylinder.position.x < 0;
     yoke.scale.x = -cylinder.position.x;
   }

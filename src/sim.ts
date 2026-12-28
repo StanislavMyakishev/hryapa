@@ -1,3 +1,4 @@
+import { CylinderReload } from "./reload";
 import { closeSpinner, spin, spinLane, spinPose } from "./spin";
 import { Night } from "./night";
 import { Cigarette } from "./cigarette";
@@ -69,6 +70,7 @@ export const controls = () => ({
   x: 0,
   z: 0,
   fire: false,
+  firePressed: false,
   smoke: false,
   jump: false,
   reload: false,
@@ -195,6 +197,8 @@ export class Game {
   bs = [0, 1, 2].map(boss);
   input = controls();
   shotsFired = 0;
+  loading?: CylinderReload;
+  private firing = false;
   t = 0;
   outro = 0;
   phase:
@@ -402,7 +406,8 @@ export class Game {
     this.event("rage");
   }
   shot(preview = false) {
-    if (this.drawTime < feedingTiming.draw) return false;
+    if (this.drawTime < feedingTiming.draw || (!preview && this.loading))
+      return false;
     const p = this.p;
     if (this.night?.gun) return preview ? false : this.night.fire(this);
     if (!preview) {
@@ -641,11 +646,23 @@ export class Game {
     }
     return false;
   }
-  private advanceTimers(dt: number) {
+  private advanceTimers(dt: number, interrupt = false) {
     const p = this.p;
     p.ifr -= dt;
     p.cd -= dt;
-    if (p.reload > 0) {
+    if (this.loading) {
+      const load = this.loading;
+      load.advance(dt, interrupt);
+      p.reload = load.remaining;
+      if (p.ammo !== load.seated) {
+        p.ammo = load.seated;
+        this.event("seat round");
+      }
+      if (!p.reload) {
+        this.loading = undefined;
+        this.event("lock cylinder");
+      }
+    } else if (p.reload > 0) {
       p.reload = Math.max(0, p.reload - dt);
       if (!p.reload) {
         p.ammo = 6;
@@ -701,6 +718,7 @@ export class Game {
     return (
       this.phase === "won" &&
       this.outro >= 2.8 - 1e-8 &&
+      !this.loading &&
       !this.slots.spin &&
       this.slots.result?.type !== "heal"
     );
@@ -759,7 +777,10 @@ export class Game {
     const p = this.p,
       c = this.input;
     const reloading = p.reload > 0;
-    this.advanceTimers(dt);
+    const pressed = c.firePressed || (c.fire && !this.firing);
+    this.firing = c.fire;
+    c.firePressed = false;
+    this.advanceTimers(dt, pressed);
     this.advanceCigarette(dt, distance);
     if (!reloading) {
       if (
@@ -770,7 +791,8 @@ export class Game {
             (c.reload || (!p.ammo && p.cd <= 0)) &&
             p.ammo < 6
       ) {
-        p.reload = reloadTime;
+        if (!this.night) this.loading = new CylinderReload(p.ammo);
+        p.reload = this.loading?.duration ?? reloadTime;
         this.event("load");
       } else if (c.fire && p.cd <= 0 && (p.ammo || this.night?.gun))
         this.shot();
@@ -787,11 +809,20 @@ export class Game {
       this.opening = false;
       this.start(this.bs[1], "Slam");
     }
-    const spinner = !this.night && closeSpinner(this, live, dt);
+    // Reserve the next safe opening. Recheck distance and the escape lane
+    // every tick so leaving the pig immediately releases its turn.
+    const pendingSpin = !this.night && closeSpinner(this, live, dt);
+    const spinner =
+      pendingSpin &&
+      !this.spray.packets.length &&
+      live.every((b) => b.act === "Idle")
+        ? pendingSpin
+        : undefined;
     if (spinner) this.start(spinner, "Spin");
     const spinning = live.find((o) => o.act === "Spin");
     this.trio -= dt;
     if (
+      !pendingSpin &&
       live.length === 3 &&
       this.trio <= 0 &&
       live.every((b) => b.act === "Idle")
@@ -801,7 +832,7 @@ export class Game {
     }
     // Give suction a guaranteed turn when a clear, escapable lane opens.
     const roller =
-      this.t >= this.nextRoll && this.pools.length === 0
+      !pendingSpin && this.t >= this.nextRoll && this.pools.length === 0
         ? live
             .filter(
               (o) =>
@@ -817,6 +848,7 @@ export class Game {
       this.start(roller, "Roll");
     // Reserve a clear takeoff and landing for the least recent jumper.
     const jumper =
+      !pendingSpin &&
       this.t >= this.nextJump &&
       (this.trio > 0 || live.length !== 3) &&
       live.every((o) => o.act === "Idle")
@@ -933,6 +965,7 @@ export class Game {
             move(b, Math.sin(u) * dt * 1.4, Math.cos(u) * dt * 1.4, 4.6);
           }
         if (
+          !pendingSpin &&
           !spinning &&
           !roller &&
           b.wait <= 0 &&

@@ -332,6 +332,9 @@ for (const touch of [false, true])
       } else await page.keyboard.down("KeyA");
       await advance(12);
       await expectFight("classic");
+      await expect(page.locator("#warning")).toBeHidden();
+      await expect(page.locator("#notice")).toBeHidden();
+      await expect(page.locator("#control-tip")).toBeHidden();
       await expect(page.locator("#objective")).toBeHidden();
       await expect(smoke).toBeVisible({ timeout: 15_000 });
       if (touch) await send("touchEnd", []);
@@ -339,9 +342,40 @@ for (const touch of [false, true])
       await expect(page.locator("#smoke + #wallet")).toBeVisible();
       await expect(page.locator("#coins")).toHaveText("0");
       await checkCigarette("classic", advance);
+      // Spend three rounds, then interrupt the first insertion with a tap.
+      // The short press closes the drum without firing another shot.
+      const ammo = page.locator("#ammo");
+      if (touch) {
+        const { x, y, width, height } = (await page
+          .locator("#fire")
+          .boundingBox())!;
+        await send("touchStart", [
+          { id: 1, x: x + width / 2, y: y + height / 2 },
+        ]);
+      } else {
+        await page.mouse.move(400, 200);
+        await page.mouse.down();
+      }
+      await advance(8);
+      if (touch) await send("touchEnd", []);
+      else await page.mouse.up();
+      await expect(ammo).toHaveText("3 / 6");
+      if (touch) await page.locator("#reload").tap();
+      else await page.keyboard.press("KeyR");
+      await advance(7);
+      await expect(ammo).toHaveText("RELOADING");
+      await expect(page.locator("#warning")).toBeHidden();
+      if (touch) await page.locator("#fire").tap();
+      else await page.mouse.click(400, 200);
+      await advance(5);
+      await expect(ammo).toHaveText("RELOADING");
+      await advance(3);
+      await expect(ammo).toHaveText("4 / 6");
+      await expect(ammo).toBeHidden();
       await page.keyboard.press("KeyP");
       await expect(page.locator("h2")).toHaveText("PAUSED");
       await expect(page.locator("#info")).not.toContainText("VIOLENT NIGHT");
+      await expect(page.locator("#info")).not.toContainText("Back away");
       await page.locator("#back").click();
       await expect(classic).toBeVisible();
       await expect(subtitle).toBeHidden();

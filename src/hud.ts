@@ -1,4 +1,3 @@
-import { spin } from "./spin";
 import { guns } from "./night";
 import {
   type Game,
@@ -55,7 +54,7 @@ function meters(game: Game) {
           : "∞";
   }
   label("rounds", rounds);
-  if (p.reload)
+  if (p.reload && !revolver)
     ammo.style.setProperty("--ready", (1 - p.reload / reloadTime) * 100 + "%");
 }
 
@@ -229,10 +228,7 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
         ? "Left pad to walk · Drag right to look"
         : "WASD to walk · Mouse to look"
       : ""
-    : phase === "fight" &&
-        g.t < 6 &&
-        !g.shotsFired &&
-        !g.bs.some((b) => b.act === "Spin")
+    : g.night && phase === "fight" && g.t < 6 && !g.shotsFired
       ? touch
         ? "Left pad to move · Drag FIRE to aim and shoot"
         : "WASD to move · Mouse to aim · Hold left click to fire"
@@ -270,12 +266,9 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
       (b.dead ? " ×" : b.level ? " ⚡" : "");
     if (item.firstElementChild!.textContent !== title)
       item.firstElementChild!.textContent = title;
-    if (!b.dead && b.act === "Spin" && b.time < spin.active) {
-      danger = names[b.i] + " · Spin · Back away";
-    }
+    // Classic signals attacks through the pigs, sound and ground markers.
+    if (!n || b.dead) continue;
     if (
-      !b.dead &&
-      b.act !== "Spin" &&
       b.act !== "Idle" &&
       (b.time < 0 || b.act === "Roll" || b.act === "Shockwave")
     ) {
@@ -306,7 +299,7 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
                 : "Ground wave"
               : b.act);
     }
-    if (!b.dead && b.act === "Finish") danger = "Hit the red target";
+    if (b.act === "Finish") danger = "Hit the red target";
   }
   label(
     "warning",

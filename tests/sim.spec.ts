@@ -526,7 +526,10 @@ test("weak spot and reload", () => {
   expect(b.hp).toBe(110);
   g.p.ammo = 0;
   for (let j = 0; j < 108; j++) g.step(1 / 60);
+  expect(g.p.ammo).toBe(2);
+  for (let j = 0; j < 127; j++) g.step(1 / 60);
   expect(g.p.ammo).toBe(6);
+  expect(g.p.reload).toBe(0);
 });
 test("taking damage, defeat and reset", () => {
   const g = new Game();
@@ -550,7 +553,9 @@ test("combat can be won with ordinary aimed fire", () => {
         )[0],
       q = zone(b),
       p = g.p;
-    g.input.z = Math.hypot(p.x - b.x, p.z - b.z) > 7 ? 1 : 0;
+    // Back away while filling the cylinder, then close to shoot.
+    const distance = Math.hypot(p.x - b.x, p.z - b.z);
+    g.input.z = g.loading ? (distance < 13 ? -1 : 0) : distance > 7 ? 1 : 0;
     p.yaw = Math.atan2(q.x - p.x, p.z - q.z);
     p.pitch = Math.atan2(q.y - 1.85 - p.y, Math.hypot(q.x - p.x, q.z - p.z));
     g.input.x = g.pools.some((o) => Math.hypot(p.x - o.x, p.z - o.z) < 2.4)
@@ -657,6 +662,8 @@ test("rear blast locks direction and jump clears body height", () => {
 });
 test("all three jump and each gets a special without overlapping jumps", () => {
   const g = new Game();
+  // Strafe toward the fence to leave room for a forward leap.
+  g.input.x = 1;
   let leaps = 0;
   const moves = new Set<string>();
   g.event = (name, x, i = -1) => {
@@ -1366,8 +1373,50 @@ test("Classic spin can be dodged, hits late entries once and leaves reload runni
   expect(g.p.hp).toBe(90);
   expect(g.p.reload).toBeGreaterThan(0);
   step(45);
-  expect(g.p.ammo).toBe(6);
+  expect(g.p.ammo).toBe(4);
   expect(g.p.z).toBeCloseTo(-19);
+  expect(b.act).toBe("Spin");
+  step(67);
+  expect(g.p.ammo).toBe(6);
+  expect(g.p.reload).toBe(0);
+});
+
+test("A late approach to Stas during triple spray gets the next safe spin", () => {
+  const g = new Game("classic");
+  g.startAmbush();
+  const stas = g.bs[1];
+  for (let i = 0; i < 180; i++) g.step(1 / 60);
+  g.input.z = 1;
+  for (let i = 0; i < 210; i++) g.step(1 / 60);
+  expect(stas.act).toBe("Triple spray");
+  expect(Math.hypot(g.p.x - stas.x, g.p.z - stas.z)).toBeCloseTo(4.8, 1);
+  for (let i = 0; i < 60 && g.spray.packets.length; i++) {
+    g.step(1 / 60);
+    expect(stas.nextSpin).toBe(0);
+  }
+  expect(g.spray.packets).toHaveLength(0);
+  g.step(1 / 60);
+  expect(stas.act).toBe("Spin");
+  expect(stas.time).toBeCloseTo(-0.7);
+  expect(g.bs.every((b) => b === stas || b.act === "Idle")).toBe(true);
+});
+
+test("Leaving during another pig's attack cancels the spin, and a roll never primes it", () => {
+  const { g, b, step } = spinFixture();
+  g.start(g.bs[0], "Laser eyes");
+  step(40);
+  expect(b.act).toBe("Idle");
+  g.p.z = 12;
+  step(150);
+  expect(b.nextSpin).toBe(0);
+  g.bs[0].wait = 100;
+  g.p.z = b.z + 5;
+  g.start(b, "Roll");
+  for (let i = 0; i < 200 && b.act === "Roll"; i++) step(1);
+  expect(b.act).toBe("Idle");
+  step(29);
+  expect(b.nextSpin).toBe(0);
+  step(1);
   expect(b.act).toBe("Spin");
 });
 

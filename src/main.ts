@@ -137,6 +137,9 @@ function event(name: string, x = 0, y = 0, z = 0, id = -1) {
       burst(b.x, 3, b.z, "gib", g.p);
     }
     if (name === "equip") message(guns[g.night.gun]);
+    if (name === "break") message("Weak spot exposed!");
+    if (name === "rage") message("Enraged!");
+    if (name === "finish") message("Shoot the glowing target!");
     if (
       [
         "Timber!",
@@ -177,9 +180,6 @@ function event(name: string, x = 0, y = 0, z = 0, id = -1) {
     notice = 0;
     $("notice").textContent = "";
   }
-  if (name === "break") message("Weak spot exposed!");
-  if (name === "rage") message("Enraged!");
-  if (name === "finish") message("Shoot the glowing target!");
   if (name === "gib") {
     reaction.queue(g);
     splat("#750600a8");
@@ -237,12 +237,16 @@ function mode(s: Screen) {
   }[s];
   const guide = touch
     ? "Left pad to move · Drag right to aim · Hold FIRE and drag to shoot"
-    : "WASD to move · Mouse or arrows to aim · Hold left click to fire<br>Space to jump · R to reload · Esc to pause · F for FPS";
+    : "WASD to move · Mouse, right drag or arrows to aim · Hold left click to fire<br>Space to jump · R to reload · Esc to pause · F for FPS";
   const cigarette = touch ? "the cigarette button" : "C";
   const help = `<p>${guide} · ${touch ? "Tap" : "Press"} ${cigarette} to light up. Hold to inhale. Release to exhale. Moving burns it faster.</p>
-    ${edition === "winter" ? "<p><strong>VIOLENT NIGHT</strong> · Q / 1–6 or tap the weapon to switch. Collect meat after kills. Shoot presents, tanks and the tree trunk. Tap C or the cigarette again to flick it into fuel early. Watch the barn after the third kill.</p>" : ""}
+    ${
+      g.night
+        ? `<p><strong>VIOLENT NIGHT</strong> · Q / 1–6 or tap the weapon to switch. Collect meat after kills. Shoot presents, tanks and the tree trunk. Tap C or the cigarette again to flick it into fuel early. Watch the barn after the third kill.</p>
     <p><strong>Break the gold spots</strong> within ${range} m for extra damage. Hit the final red target to win.</p>
-    <p>Back away from ${g.night ? "rolls" : "rolls and spins"}, jump waves and dodge rear blasts. The barn blocks lasers and spray. Acid can clear its roof.</p>
+    <p>Back away from rolls, jump waves and dodge rear blasts. The barn blocks lasers and spray. Acid can clear its roof.</p>`
+        : `<p><strong>Reload one round at a time.</strong> ${touch ? "Tap RELOAD" : "Press R"} to top up. ${touch ? "Tap FIRE" : "Click"} again to close after the current round. Hold to shoot when ready.</p>`
+    }
     <p><strong>HOG SPIN</strong> · Collect ${slotRules.cost} coins. Jump for raised coins. Follow the arrow to the machine left of the barn doors.
     Face it and ${touch ? "tap SPIN" : "press E"} for a chance at +${slotRules.heal} HP or 2× damage for ${slotRules.boost}s.</p>`;
   const kills =
@@ -291,14 +295,15 @@ function play(fresh = state !== "pause") {
       if (!mute) slotSound(kind, index);
     };
     acc = notice = hit = 0;
-    if (!g.feeding) message("Break the gold spots");
+    if (g.night) message("Break the gold spots");
+    else $("notice").textContent = "";
   }
 
   mode("play");
   if (!mute) playAudio(edition, g, fresh);
   if (touch) return;
   const hint = () => {
-    if (state === "play" && !g.feeding)
+    if (state === "play" && g.night)
       message("Right drag to look · Left click to fire");
   };
   try {
@@ -601,7 +606,7 @@ document.onkeydown = (e) => {
   keys.add(e.code);
   if (!g.canMove) return;
   if (!e.repeat && e.code === "Space") g.input.jump = true;
-  if (e.code === "KeyR") g.input.reload = true;
+  if (!e.repeat && e.code === "KeyR") g.input.reload = true;
   if (!e.repeat && e.code === "KeyQ") g.night?.cycle(g);
   if (!e.repeat && /^Digit[1-6]$/.test(e.code))
     g.night?.cycle(g, Number(e.code.at(-1)) - 1);
@@ -694,6 +699,7 @@ function frame(now: number) {
       g.input.z = +keys.has("KeyW") - +keys.has("KeyS");
     }
     g.input.fire = tap || mouse;
+    g.input.firePressed = tap;
     g.input.smoke = keys.has("KeyC");
     for (const pointer of pointers.values()) {
       if (pointer.id === "fire") g.input.fire = true;
