@@ -4,7 +4,7 @@
 
 Bring apples to three sleeping pigs, dodge the ambush and steal away on a motorcycle. Beat them on the farm and they’ll challenge you to a race. For a shorter game, put on the **Level 5** tape straight from the menu.
 
-Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.11](package.json)
+Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.12](package.json)
 
 Contains graphic gore, crude humor, loud gunfire and animal screams.
 
@@ -67,7 +67,7 @@ All three can [roll and pull you closer](previews/roll.mp4). Back away when a pi
 | Pause | P or Esc | Pause button |
 | Show or hide FPS | F | **FPS** in the menu or on pause |
 
-Check the revolver cylinder for remaining rounds. In Classic, press **R** or tap **Reload** to top up one round at a time. An empty cylinder reloads automatically. A fresh press of **Fire** closes the cylinder after the current round. Keep that press held to fire when it locks. Holding fire continuously from before the reload fills all six chambers. Other Winter weapons keep their ammo display.
+Check the revolver cylinder for remaining rounds. In Classic, press **R** or tap **Reload** to top up one round at a time. An empty cylinder reloads automatically. Clicks during extraction leave the reload running. Once the first cartridge comes up, press **Fire** to close after the current round. Hold to shoot when the cylinder locks. Press **Reload** again before it starts closing to keep filling it. Other Winter weapons keep their ammo display.
 
 A cigarette gives up to three draws. It burns down on its own and burns faster as you move. Your character flicks it away when it runs out.
 

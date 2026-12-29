@@ -1,4 +1,4 @@
-import { CylinderReload } from "./reload";
+import { CylinderReload, type ReloadRequest } from "./reload";
 import { Corrida, corrida } from "./corrida";
 import { cannonMouth, Finale, finale, spinEnd, type Apple } from "./finale";
 import { closeSpinner, spin, spinLane, spinPose } from "./spin";
@@ -699,13 +699,13 @@ export class Game {
     }
     return false;
   }
-  private advanceTimers(dt: number, interrupt = false) {
+  private advanceTimers(dt: number, request?: ReloadRequest) {
     const p = this.p;
     p.ifr -= dt;
     p.cd -= dt;
     if (this.loading) {
       const load = this.loading;
-      load.advance(dt, interrupt);
+      load.advance(dt, request);
       p.reload = load.remaining;
       if (p.ammo !== load.seated) {
         p.ammo = load.seated;
@@ -833,7 +833,7 @@ export class Game {
     const pressed = c.firePressed || (c.fire && !this.firing);
     this.firing = c.fire;
     c.firePressed = false;
-    this.advanceTimers(dt, pressed);
+    this.advanceTimers(dt, c.reload ? "reload" : pressed ? "fire" : undefined);
     this.advanceCigarette(dt, distance);
     if (!reloading) {
       if (
