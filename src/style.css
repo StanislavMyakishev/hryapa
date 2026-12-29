@@ -653,6 +653,7 @@ small {
   color: var(--gold);
   letter-spacing: 0.035em;
 }
+#objective-step:empty,
 #warning:empty,
 #notice:empty,
 #warning:not(:empty) ~ #notice,

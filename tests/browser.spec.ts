@@ -336,12 +336,8 @@ for (const touch of [false, true])
       await expect(smoke).toBeVisible();
       await expect(page.locator("#ammo")).toBeHidden();
       await expect(page.locator("#wallet")).toBeHidden();
-      await expect(page.locator("#objective-title")).toHaveText(
-        "Feed the pigs",
-      );
-      await expect(page.locator("#objective-step")).toHaveText(
-        "Get the apples from the barn",
-      );
+      await expect(page.locator("#objective")).toHaveText("Feed the pigs");
+      await expect(page.locator("#objective-step")).toBeHidden();
       await expect(page.locator("#notice")).toBeHidden();
       const tip = page.locator("#control-tip");
       await expect(tip).toContainText(touch ? "Left pad" : "WASD");
@@ -363,7 +359,8 @@ for (const touch of [false, true])
         await pause.tap();
       } else await page.keyboard.press("KeyP");
       await openHelp();
-      await expect(help).toContainText("basket just inside the barn doors");
+      await expect(help).toContainText("Check the barn.");
+      await expect(help).not.toContainText(/apples|basket/i);
       await expect(help).not.toContainText("VIOLENT NIGHT");
       await closeHelp();
       const skip = page.getByRole("button", { name: "SKIP INTRO" });

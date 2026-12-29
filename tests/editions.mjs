@@ -368,11 +368,9 @@ try {
     assert.equal(await page.evaluate(() => mornings.length), 1);
     assert(await page.evaluate(() => snores.length > 0));
     assert.notDeepEqual(await page.evaluate(() => sleepFrames()), sleeping);
-    assert(await page.locator("#objective").isVisible());
-    assert.match(
-      await page.locator("#objective-step").textContent(),
-      /apples from the barn/,
-    );
+    const objective = page.locator("#objective");
+    assert(await objective.isVisible());
+    assert.equal((await objective.textContent()).trim(), "Feed the pigs");
     assert.equal(await page.evaluate(() => songs.length), 0);
     const controls = page.locator("#control-tip");
     assert(await controls.isVisible());
@@ -418,11 +416,15 @@ try {
     ]);
     assert.equal(await page.locator("#smoke").getAttribute("data-left"), "3");
     assert(await apples.isHidden());
-    assert.match(
-      await page.locator("#objective-step").textContent(),
-      /Bring them the apples/,
-    );
+    assert.equal((await objective.textContent()).trim(), "Feed the pigs");
     await capture("carry");
+    await page.keyboard.press("p");
+    await page.evaluate(() => document.getElementById("how-to-play").click());
+    const help = await page.locator("#help-text").innerText();
+    assert.match(help, /Follow the snores\./);
+    assert.doesNotMatch(help, /apples|basket|barn/i);
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => document.getElementById("ok").click());
     // Neither the drive nor picking up the basket resets the ten-second hint.
     await page.evaluate(() =>
       advance(Math.round((9.3 - game.feeding.farmTime) * 10)),
@@ -430,7 +432,7 @@ try {
     assert(await controls.isVisible());
     await page.evaluate(() => advance(8));
     assert(await controls.isHidden());
-    assert(await page.locator("#objective").isVisible());
+    assert(await objective.isVisible());
     // Keep a thumb on the stick across the wake-up, then dodge without a retap.
     const cdp = mobile ? await page.context().newCDPSession(page) : null;
     const stick = await page.locator("#stick").boundingBox();
@@ -454,7 +456,7 @@ try {
     });
     assert.equal(await page.evaluate(() => game.feeding.stage), "wake");
     assert.deepEqual(await page.evaluate(() => sleepFrames()), []);
-    assert(await page.locator("#objective").isHidden());
+    assert(await objective.isHidden());
     await wait(() => window.morningEnded);
     if (mobile) await moveStick("touchMove", -42);
     else await page.keyboard.down("a");

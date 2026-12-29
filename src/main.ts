@@ -206,8 +206,10 @@ function pauseHelp() {
     ? "Left pad to walk · Drag right to look"
     : "WASD to walk · Mouse or arrows to look";
   if (g.feeding) {
-    const pickup = touch ? "Tap TAKE APPLES" : "Press E";
-    return `<p>${walk}</p><p><strong>FEED THE PIGS</strong> · Find the basket just inside the barn doors. ${pickup} to pick it up, then carry it to the sleeping pigs.</p>`;
+    const hint =
+      g.feeding.stage === "fetch" ? "Check the barn." : "Follow the snores.";
+    return `<p>${walk}${touch ? "" : " · E to interact"}</p>
+      <p><strong>FEED THE PIGS</strong> · ${hint}</p>`;
   }
   if (g.afterFight) {
     if (g.ride)

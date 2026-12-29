@@ -128,12 +128,7 @@ function objective(g: Game) {
   if (panel.hidden) return;
   if (g.feeding) {
     label("objective-title", "Feed the pigs");
-    label(
-      "objective-step",
-      g.feeding.stage === "fetch"
-        ? "Get the apples from the barn"
-        : "Bring them the apples",
-    );
+    label("objective-step", "");
   } else {
     label("objective-title", "Leave the farm");
     label(
