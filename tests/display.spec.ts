@@ -78,13 +78,16 @@ test("Drying flood follows the combat clock and never carries over to another ga
   draw(g, false);
   expect(flood.visible).toBe(true);
 
-  // An early finishing target removes the hazard during the attack.
+  // An early kill stops damage while the flood dries during victory.
   g.bs[0].dead = g.bs[2].dead = 1;
   g.damage(g.bs[1], 160);
   expect(g.finale).toBeUndefined();
-  g.t += 0.8;
+  for (let i = 0; i < 48; i++) g.step(1 / 60);
   for (let i = 0; i < 120; i++) draw(g, true);
   expect(flood.visible).toBe(true);
+  for (let i = 0; i < 49; i++) g.step(1 / 60);
+  draw(g, false);
+  expect(flood.visible).toBe(false);
   draw(new Game("winter"), true);
   expect(flood.visible).toBe(false);
 });
@@ -431,10 +434,7 @@ test("The final hit bursts immediately and starts the moonlit epilogue without a
   g.damage(g.bs[1], 160);
   expect(fairPhase(g)).toBe(1);
   expect(cut.active).toBe(false);
-  expect(g.bs[1].act).toBe("Finish");
-  g.bs[1].time = 0;
-  g.damage(g.bs[1], 1, true);
-  expect(cut.active).toBe(false);
+  expect(g.phase).toBe("won");
   expect(cut.cue).toBe(false);
   expect(cut.cast).toEqual([]);
   const time = g.t,
@@ -451,6 +451,24 @@ test("The final hit bursts immediately and starts the moonlit epilogue without a
   expect(g.phase).toBe("reveal");
   expect(g.t).toBe(time);
   expect(cut.active).toBe(false);
+});
+test("Victory keeps the current disco moonlight when the prize clears", () => {
+  for (const left of [7.68, 4, 0.32]) {
+    const g = new Game();
+    g.damage(g.bs[0], 160);
+    g.damage(g.bs[1], 160);
+    g.slots.prize = "disco";
+    g.slots.remaining = left;
+    const start = fairPhase(g);
+    expect(start).toBeCloseTo(left === 4 ? 2 : 1.5);
+    g.damage(g.bs[2], 160);
+    expect(fairPhase(g)).toBeCloseTo(start);
+    g.step(1 / 60);
+    expect(g.slots.prize).toBeUndefined();
+    expect(fairPhase(g)).toBeCloseTo(start);
+    for (let i = 1; i < 78; i++) g.step(1 / 60);
+    expect(fairPhase(g)).toBeCloseTo((start + 2) / 2);
+  }
 });
 test("A single cut covers simultaneous losses and a new attempt starts fresh", () => {
   const { g, cut, advance } = encounter();

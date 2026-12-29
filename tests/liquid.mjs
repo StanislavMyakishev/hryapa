@@ -30,8 +30,10 @@ try {
   async function start(path, button) {
     await p.goto(new URL(path, base).href);
     await p.waitForFunction(
-      () => document.body.style.visibility !== "hidden",
-      null,
+      (selector) =>
+        !!document.querySelector(selector) &&
+        document.body.style.visibility !== "hidden",
+      button,
       { polling: 100, timeout: 90000 },
     );
     await p.evaluate(async (button) => {

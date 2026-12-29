@@ -148,16 +148,22 @@ export function classicHand(parent: T.Object3D, name: keyof typeof poses) {
   return anchor;
 }
 
-// The minigun's handles are symmetrical. Mirror the existing trigger grip
-// without moving the wrist used by smoking and reloading.
-export function supportHand(parent: T.Group) {
+// The duel and minigun need their own pose without reparenting the
+// first-person wrist. Share the Blender meshes and their vertex colors.
+export function copyTriggerHand(parent: T.Group) {
   const model = poses.WristR.children[0];
   if (!model) return;
-  const left = new Hand();
-  left.install(model.clone());
+  const hand = new Hand();
+  hand.install(model.clone());
+  parent.add(hand);
+  return hand;
+}
+
+export function supportHand(parent: T.Group) {
+  const left = copyTriggerHand(parent);
+  if (!left) return;
   left.scale.x = -1;
   left.position.set(-0.2, 0.035, 0.062);
-  parent.add(left);
   return left;
 }
 

@@ -188,8 +188,6 @@ test("final hit freezes score and pickups while paid spin, drink and reload fini
   g.t = 32;
   g.trySpin();
   for (const boss of g.bs) g.damage(boss, 160);
-  g.bs[2].time = 0;
-  g.damage(g.bs[2], 10, true);
   expect(g.phase).toBe("won");
   q.coins[0] = { x, z, high: false, cool: 0 };
   g.input.z = 1;
@@ -465,7 +463,7 @@ test("a full jackpot leaves a fresh pig alive even with uninterrupted sight", ()
   expect(g.bs[1].hp).toBe(10);
 });
 
-test("jackpot retargets living pigs, respects the barn and leaves the final shot to the player", () => {
+test("jackpot retargets living pigs and respects the barn", () => {
   const g = freeSpin(0.96),
     q = g.slots;
   advance(q, g.p, 305);
@@ -480,7 +478,7 @@ test("jackpot retargets living pigs, respects the barn and leaves the final shot
   expect(g.bs[0].hp).toBe(158);
   Object.assign(drop, world(0, 12));
   Object.assign(g.bs[0], world(0, -12));
-  g.bs[2].act = "Finish";
+  Object.assign(g.bs[2], world(2, -12));
   turret.tick(g, drop, 0.1);
   expect(turret.target).toBeUndefined();
   expect(g.bs[0].hp).toBe(158);
@@ -488,4 +486,19 @@ test("jackpot retargets living pigs, respects the barn and leaves the final shot
   advance(q, g.p, 480);
   expect(q.turret).toBeUndefined();
   expect(q.prize).toBeUndefined();
+});
+
+test("A lethal jackpot shot ends Classic before another held shot can fire", () => {
+  const g = freeSpin(0.96);
+  advance(g.slots, g.p, 335);
+  g.damage(g.bs[0], 160);
+  g.damage(g.bs[2], 160);
+  Object.assign(g.bs[1], { x: 0, z: 13, hp: 2 });
+  g.input.fire = true;
+  g.step(dt);
+  expect(g.bs[1].hp).toBe(0);
+  expect(g.phase).toBe("won");
+  expect(g.shotsFired).toBe(0);
+  g.step(dt);
+  expect(g.slots.turret).toBeUndefined();
 });

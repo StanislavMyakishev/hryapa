@@ -118,10 +118,11 @@ export function fairYard(
       if(beats.y>0.) sky+=beats.y*clouds(n,a);
       // The discs and stars stay completely behind the cloud deck in combat.
       if(beats.y<1.){
-        // Normalize the clear part before blending in the cloud deck.
+        // Clouds cover either day or night. Dividing the clear weight by
+        // itself can round below one on the GPU and flash the sun at night.
+        // Cutscenes use the full twilight mix without clouds.
         vec4 cycle=vec4(beats.x,twilight,beats.z);
-        float visibility=beats.y>0. ? cycle.x+cycle.w : 1.;
-        cycle/=visibility;
+        if(beats.y>0.) cycle=beats.x>0. ? vec4(1.,0.,0.,0.) : vec4(0.,0.,0.,1.);
         vec3 clear=a;
         // Retain sunset and blue hour for future cutscenes.
         if(cycle.x<1.){
@@ -168,7 +169,7 @@ export function fairYard(
             clear+=smoothstep(.059,.064,moon)*step(.987,star)*(1.-smoothstep(.08,.31,length(fract(cell)-.5)))*smoothstep(.15,.44,n.y)*(.63*cycle.w+.18*cycle.z);
           }
         }
-        sky+=clear*visibility;
+        sky+=clear*(1.-beats.y);
       }
       gl_FragColor=vec4(floor(sky*83.+.5)/83.,1.);
     }`,

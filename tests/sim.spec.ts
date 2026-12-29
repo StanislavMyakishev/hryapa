@@ -44,28 +44,150 @@ for (const order of ["012", "021", "102", "120", "201", "210"])
           .filter((o) => !o.dead)
           .every((o) => o.level === Math.min(n + 1, 2)),
       ).toBe(true);
-      expect(g.phase).toBe("fight");
-      if (n === 2) {
-        expect(b.act).toBe("Finish");
-        g.damage(b, 20, true);
-        expect(g.phase).toBe("fight");
-        for (let j = 0; j < 60; j++) g.step(1 / 60);
-        g.damage(b, 100);
-        expect(g.phase).toBe("fight");
-        g.p.x = b.x;
-        g.p.z = b.z + 6;
-        b.face = 0;
-        const q = zone(b),
-          x = q.x - g.p.x,
-          z = q.z - g.p.z;
-        g.p.yaw = Math.atan2(x, -z);
-        g.p.pitch = Math.atan2(q.y - 1.85, Math.hypot(x, z));
-        g.shot();
-        expect(g.phase).toBe("won");
-        expect(deaths.join("")).toBe(order);
-      }
+      expect(g.phase).toBe(n === 2 ? "won" : "fight");
+      expect(deaths.join("")).toBe(order.slice(0, n + 1));
     }
   });
+test("The last point of Classic health ends the fight even on a body shot from behind", () => {
+  const g = new Game(),
+    b = g.bs[1];
+  g.damage(g.bs[0], 160);
+  g.damage(g.bs[2], 160);
+  Object.assign(b, { hp: 1, face: Math.PI });
+  Object.assign(g.p, { z: 10, yaw: 0, pitch: 0.1 });
+  const events: string[] = [];
+  g.event = (name) => events.push(name);
+  g.input.fire = true;
+  for (let frame = 0; frame < 60; frame++) g.step(1 / 60);
+  expect(b.hp).toBe(0);
+  expect(g.shotsFired).toBe(1);
+  expect(g.phase).toBe("won");
+  expect(g.t).toBeCloseTo(1 / 60);
+  expect(events).toEqual(["shot", "hit", "gib", "win"]);
+});
+test("A jump at the snout can hit the last HP from inside the weak spot", () => {
+  const g = new Game(),
+    b = g.bs[1];
+  g.damage(g.bs[0], 160);
+  g.damage(g.bs[2], 160);
+  b.hp = 1;
+  Object.assign(g.p, { z: 4.8, yaw: 0, y: 0.5, pitch: 0.365 });
+  g.shot();
+  expect(b.hp).toBe(0);
+  expect(g.phase).toBe("won");
+});
+const drawFrames = Math.round((5.4 + 16.4) * 60);
+function showdown(hp = 36) {
+  const g = new Game(),
+    b = g.bs[1];
+  g.damage(g.bs[0], 160);
+  g.damage(g.bs[2], 160);
+  g.nextFinale = Infinity;
+  g.p.z = 10;
+  g.damage(b, 160 - hp);
+  const step = (frames: number) => {
+    for (let i = 0; i < frames; i++) g.step(1 / 60);
+  };
+  step(1);
+  return { g, b, step };
+}
+test("The last pig draws once, dodges a slow round and can be hit on recovery", () => {
+  const { g, b, step } = showdown();
+  expect(g.duel!.time).toBeCloseTo(-5.4 + 1 / 60);
+  const start = [b.x, b.z];
+  const scoreTime = g.t;
+  g.input.fire = true;
+  g.input.z = 1;
+  step(5 * 60);
+  expect([b.x, b.z]).toEqual(start);
+  expect(g.duel!.time).toBeLessThan(0);
+  expect(g.t).toBe(scoreTime);
+  step(drawFrames - 32 - 5 * 60);
+  expect(g.t).toBe(scoreTime);
+  expect(g.shotsFired).toBe(0);
+  expect(g.p.z).toBe(10);
+  step(50);
+  expect(g.shotsFired).toBe(1);
+  expect(g.t).toBeGreaterThan(scoreTime);
+  expect(g.duel!.rounds.some((r) => r.enemy)).toBe(true);
+  expect(b.hp).toBe(36);
+  step(50);
+  expect(b.hp).toBe(36);
+  g.input.fire = false;
+  step(55);
+  expect(g.duel!.pigLean).toBeGreaterThan(0.6);
+  expect(g.p.hp).toBe(100);
+  expect(g.duel!.teaching).toBe(true);
+  step(84);
+  expect(b.hp).toBe(27);
+  expect(g.p.hp).toBe(88);
+  g.input.z = 0;
+  step(60 * 12);
+  expect(g.duel).toBeUndefined();
+  expect(g.phase).toBe("fight");
+  expect(g.p.hp).toBe(28);
+});
+test("Space bends under the bullet and a lethal return stops the duel", () => {
+  const { g, b, step } = showdown(9);
+  step(drawFrames + 1);
+  g.input.fire = true;
+  step(53);
+  expect(g.duel!.teaching).toBe(true);
+  g.input.jump = true;
+  step(18);
+  expect(g.duel!.teaching).toBe(false);
+  expect(g.duel!.lean).toBeGreaterThan(0.8);
+  step(55);
+  expect(g.p.hp).toBe(100);
+  expect(b.hp).toBe(0);
+  expect(g.phase).toBe("won");
+  expect(g.duel).toBeUndefined();
+  expect(g.victoryDuel?.boss).toBe(b);
+  const scoreTime = g.t;
+  step(3 * 60);
+  expect(g.phase).toBe("won");
+  expect(g.victoryDuel?.boss).toBe(b);
+  step(160);
+  expect(g.phase).toBe("won");
+  step(95);
+  expect(g.phase).toBe("reveal");
+  expect(g.fallenRevolver).toEqual({ x: b.x, z: b.z });
+  expect(g.victoryDuel).toBeUndefined();
+  expect(g.t).toBe(scoreTime);
+});
+test("Reloading during a duel still allows a backbend and an early loss clears the scene", () => {
+  const { g, step } = showdown();
+  g.p.hp = 12;
+  step(drawFrames + 4);
+  g.p.ammo = 0;
+  step(50);
+  expect(g.loading).toBeDefined();
+  g.input.jump = true;
+  step(36);
+  expect(g.p.hp).toBe(12);
+  expect(g.loading).toBeDefined();
+  step(150);
+  expect(g.phase).toBe("lost");
+  expect(g.duel).toBeUndefined();
+  expect(g.victoryDuel).toBeUndefined();
+  expect(g.fallenRevolver).toBeUndefined();
+});
+test("The showdown waits for the barrage and prizes and skips lethal damage", () => {
+  expect(showdown(37).g.duel).toBeUndefined();
+  expect(showdown(0).g.phase).toBe("won");
+  const { g, b, step } = lastPig();
+  step(36);
+  g.damage(b, 130);
+  step(60);
+  expect(g.duel).toBeUndefined();
+  expect(g.finale?.boss).toBe(b);
+  g.slots.prize = "disco";
+  g.slots.remaining = 5;
+  g.finale = undefined;
+  b.act = "Idle";
+  step(1);
+  expect(g.duel).toBeUndefined();
+});
 test("open yard and solid barn", () => {
   const g = new Game(),
     b = g.bs[1];
@@ -103,8 +225,10 @@ function winAtBarn(edition: Edition = "winter") {
     g.damage(last, last.hp);
   }
   g.t = 42;
-  last.time = 0;
-  g.damage(last, 1, true);
+  if (edition === "winter") {
+    last.time = 0;
+    g.damage(last, 1, true);
+  }
   return g;
 }
 
@@ -633,7 +757,7 @@ test("jump clears a traveling wave", () => {
     expect(g.p.hp).toBe(y ? 100 : 87);
   }
 });
-test("14 m range applies to aim feedback, damage, armor and the finisher", () => {
+test("14 m range applies to aim feedback, damage, armor and the last Classic shot", () => {
   for (const z of [13.99, 14, 14.01]) {
     const g = new Game(),
       b = g.bs[1];
@@ -645,9 +769,9 @@ test("14 m range applies to aim feedback, damage, armor and the finisher", () =>
     expect(b.hp).toBe(z <= 14 ? 151 : 160);
     expect(b.armor).toBe(z <= 14 ? 2 : 3);
     expect(g.p.ammo).toBe(5);
-    b.act = "Finish";
-    b.time = 1;
-    g.p.pitch = Math.atan2(1.4, z - 3.92);
+    g.damage(g.bs[0], 160);
+    g.damage(g.bs[2], 160);
+    b.hp = 9;
     g.shot();
     expect(g.phase).toBe(z <= 14 ? "won" : "fight");
   }
@@ -1289,6 +1413,8 @@ function winterFixture() {
 test("Winter requires a fourth kill outside the barn", () => {
   const { g, n, step } = winterFixture();
   for (const b of g.bs) g.damage(b, 500);
+  g.damage(g.bs[2], 1, true);
+  expect(n.stage).toBe("trio");
   step(36);
   g.damage(g.bs[2], 1, true);
   expect(n.stage).toBe("quiet");
@@ -2070,7 +2196,7 @@ test("Only rear ground impacts linger through the first apple volley", () => {
   expect(g.spray.contacts).toHaveLength(0);
 });
 
-test("Both outlets emit real liquid, which clears on the finishing target", () => {
+test("A lethal hit stops both liquid jets immediately", () => {
   const { g, b, step, until } = lastPig();
   step(36);
   until(finale.windup + 0.2);
@@ -2084,7 +2210,7 @@ test("Both outlets emit real liquid, which clears on the finishing target", () =
   g.damage(b, 160);
   expect(g.spray.packets).toHaveLength(0);
   expect(g.finale).toBeUndefined();
-  expect(b.act).toBe("Finish");
+  expect(g.phase).toBe("won");
 });
 
 test("The last pig waits for revolver range and catches a retreat to the fence", () => {
@@ -2355,7 +2481,7 @@ test("The vest waits for a late return even after the last scheduled explosion",
   expect(g.bulletproof(b)).toBe(false);
 });
 
-test("A returned apple can expose the finishing target without leaving live bombs", () => {
+test("A returned apple can win through the vest without leaving live bombs", () => {
   const { g, b, step, until, shootApple, events } = lastPig();
   step(36);
   g.damage(b, 145);
@@ -2363,12 +2489,11 @@ test("A returned apple can expose the finishing target without leaving live bomb
   shootApple();
   step(26);
   expect(g.finale).toBeUndefined();
-  expect(b.act).toBe("Finish");
+  expect(g.phase).toBe("won");
   expect(g.p.hp).toBe(76);
   step(160);
   expect(events).not.toContain("apple burst");
-  expect(b.act).toBe("Finish");
-  g.damage(b, 10, true);
+  expect(events.filter((name) => name === "win")).toHaveLength(1);
   expect(g.phase).toBe("won");
 });
 

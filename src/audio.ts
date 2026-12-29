@@ -1,4 +1,16 @@
 import { reactionSeconds } from "./reaction";
+import {
+  barStart,
+  craneStart,
+  gunBounce,
+  gunLanding,
+  hogInsert,
+  impactTime,
+  noon,
+  pickup,
+  splitTime,
+  tumbleStart,
+} from "./duel";
 import type { Edition } from "./edition";
 import { BattleMusic } from "./music";
 import type { SlotSound } from "./slots";
@@ -25,33 +37,47 @@ let snort: { clip?: AudioBuffer } | undefined;
 let ride: ReturnType<typeof rideAudio> | undefined;
 let feeding: ReturnType<typeof feedingAudio> | undefined;
 let disco: { clip?: AudioBuffer } | undefined;
-let discoSource: AudioBufferSourceNode | undefined;
+let showdown: { clip?: AudioBuffer } | undefined;
+let specialSource: AudioBufferSourceNode | undefined;
+let duelVolume: GainNode | undefined;
 let battleGain: GainNode;
 
-// Keep the battle stems in time while the prize takes over the mix. A death
+// Keep the battle stems in time during the duel or the disco. A death
 // close-up freezes the game clock, so resume at the corresponding sample.
-export function updateDisco(game?: Game) {
+export function updateSpecialMusic(game?: Game) {
   if (!ctx) return;
-  const clip = disco?.clip;
-  const playing = game?.phase === "fight" && game.slots.prize === "disco";
-  if (!playing || !clip) {
-    if (discoSource) {
-      discoSource.stop();
-      discoSource.disconnect();
-      discoSource = undefined;
-      battleGain.gain.setTargetAtTime(1, ctx.currentTime, 0.095);
-    }
-    return;
+  const duel = game?.duel ?? game?.victoryDuel;
+  const clip = duel ? showdown?.clip : disco?.clip;
+  const offset = duel
+    ? duel.time + (game?.outro ?? 0)
+    : game?.phase === "fight" && game.slots.prize === "disco"
+      ? skyRules.disco - game.slots.remaining
+      : undefined;
+  if (
+    specialSource &&
+    (offset === undefined || specialSource.buffer !== clip)
+  ) {
+    specialSource.stop();
+    specialSource.disconnect();
+    specialSource = undefined;
+    duelVolume = undefined;
+    battleGain.gain.setTargetAtTime(1, ctx.currentTime, 0.095);
   }
-  if (discoSource) return;
+  if (duelVolume && game?.victoryDuel) {
+    duelVolume.gain.setTargetAtTime(0, ctx.currentTime + splitTime, 0.6);
+    duelVolume = undefined;
+  }
+  if (specialSource || offset === undefined || !clip || offset >= clip.duration)
+    return;
   const source = ctx.createBufferSource();
   source.buffer = clip;
   const volume = ctx.createGain();
-  volume.gain.value = 0.59;
+  volume.gain.value = duel ? 0.87 : 0.59;
   source.connect(volume).connect(bus);
   battleGain.gain.setTargetAtTime(0.025, ctx.currentTime, 0.035);
-  source.start(0, skyRules.disco - game.slots.remaining);
-  discoSource = source;
+  if (duel) duelVolume = volume;
+  source.start(ctx.currentTime + Math.max(0, -offset), Math.max(0, offset));
+  specialSource = source;
 }
 
 export function updateFeedingAudio(game: Game) {
@@ -120,7 +146,7 @@ export function pauseAudio() {
   void ctx?.suspend();
 }
 export function stopEffects() {
-  updateDisco();
+  updateSpecialMusic();
   stopFeeding();
   ride?.stop();
   ride = undefined;
@@ -135,7 +161,7 @@ export function stopEffects() {
   level.gain.setValueAtTime(0.29, now);
 }
 export function endAudio(menu: boolean) {
-  updateDisco();
+  updateSpecialMusic();
   music?.stop(menu);
   if (menu || ride) stopEffects();
   if (menu) snort = festive = undefined;
@@ -228,6 +254,10 @@ export function playAudio(edition: Edition, game: Game, fresh: boolean) {
   if (!ctx) return;
   if (fresh) stopEffects();
   if (edition === "classic") {
+    showdown ??= loadVoice(
+      ctx,
+      new URL("./assets/audio/last-draw.mp3", import.meta.url),
+    );
     disco ??= loadVoice(
       ctx,
       new URL("./assets/audio/hog-disco.mp3", import.meta.url),
@@ -265,6 +295,7 @@ export function sound(
   height = 0,
 ) {
   if (!ctx || type === "rage" || type === "win") return;
+  if (g.victoryDuel && type !== "gib") return;
   const c = ctx,
     now = c.currentTime,
     release = type.startsWith("release "),
@@ -571,6 +602,23 @@ export function sound(
       }
     }
   } else if (type === "gib") {
+    if (g.victoryDuel) {
+      music?.setStage(3);
+      pan.pan.value = 0;
+      cue(noise, 0, 1.4, 0.26, 3700, 480, 0, 0.67, 0.59);
+      cue(null, 0, 1.3, 0.14, 640, 89, 0, 1, 0.42);
+      cue(noise, impactTime, 1.07, 0.17, 4400, 330, 0, 0.71, 0.19);
+      // A single onset when the slug stops. Let the low end decay unbroken.
+      cue(null, splitTime, 2.64, 0.61, 106, 23);
+      cue(noise, splitTime, 2.68, 0.45, 7200, 94, 0, 0.72);
+      cue(noise, splitTime, 2.76, 0.54, 650, 61, 0, 0.38, 0.061);
+      cue(noise, gunLanding, 0.24, 0.32, 4900, 420);
+      cue(null, gunLanding, 0.54, 0.104, 1190, 1130);
+      cue(null, gunLanding, 0.25, 0.063, 2740, 2540);
+      cue(noise, gunLanding + gunBounce, 0.14, 0.12, 3400, 590);
+      cue(null, gunLanding + gunBounce, 0.29, 0.038, 1190, 1130);
+      return;
+    }
     if (g.night) {
       cue(null, 0.11, 0.85, 0.85, 89, 25);
       playWinter(g);
@@ -602,7 +650,95 @@ export function sound(
     cue(noise, 0, 0.26, force, 980, 110);
     cue(null, 0, 0.21, force, 108, 38);
     if (type === "launch") squeal(1.47, 0.76, 1.18, 0.69);
-  } else if (type === "shot") {
+  } else if (type === "run for gun") {
+    squeal(1.47, 1.32, 0.77, 0.8);
+    for (let i = 0; i < 17; i++) {
+      const at = 0.69 + i * 0.181 + (i % 2) * 0.043;
+      cue(noise, at, 0.19, 0.18, 1760, 250);
+      cue(null, at, 0.16, 0.17, 136, 45);
+    }
+    cue(noise, 3.55, 0.55, 0.23, 2200, 270, 0, 0.7, 0.08);
+    cue(noise, pickup, 0.21, 0.29, 4300, 470);
+    cue(null, pickup, 0.38, 0.087, 1540, 1480);
+    cue(noise, pickup + 0.14, 0.42, 0.15, 2650, 420);
+  } else if (type === "draw revolver") {
+    for (const at of [
+      0,
+      1.09,
+      2.25,
+      hogInsert,
+      craneStart,
+      craneStart + 0.98,
+    ]) {
+      cue(null, at, 0.54, 0.29, 86, 44);
+      cue(null, at + 0.21, 0.44, 0.17, 72, 39);
+      cue(noise, at, 1.57, 0.1, 760, 210, 0, 0.52, 0.61);
+    }
+    cue(
+      noise,
+      tumbleStart,
+      barStart - tumbleStart,
+      0.24,
+      380,
+      1850,
+      0,
+      0.66,
+      1.07,
+    );
+    for (let i = 0; i < 4; i++) {
+      const bounce = tumbleStart + (i * (barStart - tumbleStart)) / 4;
+      cue(noise, bounce, 0.47, 0.12, 3200, 560);
+      cue(noise, bounce + 0.065, 0.19, 0.09, 5200, 1100);
+    }
+    for (let i = 0; i < 5; i++) {
+      cue(
+        noise,
+        barStart + 0.12 + 0.31 * i,
+        0.32,
+        0.052,
+        1900,
+        3100,
+        0,
+        0.7,
+        0.095,
+      );
+    }
+    cue(null, barStart + 1.48, 0.61, 0.066, 2530, 2500);
+    cue(null, barStart + 1.48, 0.24, 0.033, 4450, 4380);
+    for (const at of [noon - 2, noon - 1, noon]) {
+      cue(noise, at, 0.086, 0.36, 5200, 1100);
+      cue(null, at, 0.094, 0.1, 1060, 640);
+    }
+    cue(null, noon, 2.4, 0.22, 493, 487);
+    cue(null, noon, 1.5, 0.098, 1270, 1255);
+    for (const at of [craneStart, craneStart + 0.06]) {
+      cue(noise, at, 0.37, 0.21, 2100, 420);
+      cue(null, at + 0.38, 0.13, 0.12, 1360, 460);
+      cue(noise, at + 0.4, 0.11, 0.36, 5600, 1350);
+    }
+  } else if (type === "angry snort") {
+    squeal(1.47, 0.72, 0.62, 0.89);
+    cue(noise, 0.07, 0.33, 0.21, 850, 150);
+  } else if (type === "lean" || type === "whistle past") {
+    const pass = type === "whistle past";
+    cue(
+      noise,
+      0,
+      0.43,
+      pass ? 0.24 : 0.16,
+      pass ? 3900 : 810,
+      190,
+      0,
+      0.8,
+      0.1,
+    );
+    if (pass) cue(null, 0, 0.23, 0.064, 1580, 260);
+  } else if (type === "duel hit") {
+    cue(noise, 0, 0.31, 0.43, 2100, 200);
+    cue(null, 0, 0.25, 0.42, 112, 31);
+    squeal(1.54, 0.75, 0.47, 0.45);
+  } else if (type === "shot" || type === "duel shot") {
+    if (g.duel) pan.pan.value = type === "duel shot" ? 0.6 : -0.6;
     if (g.slots.prize === "minigun") {
       cue(noise, 0, 0.102, 0.55, 5700, 230);
       cue(null, 0, 0.095, 0.54, 155, 43);
@@ -617,7 +753,11 @@ export function sound(
       const shot = c.createBufferSource(),
         gain = c.createGain();
       shot.buffer = report;
-      shot.playbackRate.value = 0.965 + Math.random() * 0.07;
+      shot.playbackRate.value = g.duel
+        ? type === "duel shot"
+          ? 0.48
+          : 0.62
+        : 0.965 + Math.random() * 0.07;
       gain.gain.value = 0.91;
       shot.connect(gain).connect(pan);
       active.add(shot);

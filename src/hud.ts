@@ -1,3 +1,4 @@
+import { glareTime } from "./duel";
 import { guns } from "./night";
 import {
   type Game,
@@ -41,7 +42,7 @@ function meters(game: Game) {
   ammo.classList.toggle("loading", p.reload > 0);
   const night = game.night;
   // The revolver shows each cartridge and the reload on its cylinder.
-  const revolver = !night?.gun;
+  const revolver = !night?.gun && !game.duel;
   if (ammo.hidden !== revolver) ammo.hidden = revolver;
   let rounds = p.ammo + " / 6";
   if (p.reload) rounds = "RELOADING";
@@ -55,7 +56,10 @@ function meters(game: Game) {
   }
   label("rounds", rounds);
   if (p.reload && !revolver)
-    ammo.style.setProperty("--ready", (1 - p.reload / reloadTime) * 100 + "%");
+    ammo.style.setProperty(
+      "--ready",
+      (1 - p.reload / (game.loading?.duration ?? reloadTime)) * 100 + "%",
+    );
 }
 
 const action = $("spin-btn") as HTMLButtonElement;
@@ -221,6 +225,25 @@ function barnHud(g: Game, touch: boolean) {
 }
 export function hud(g: Game, touch: boolean, hit: number, notice: number) {
   const panel = $("hud");
+  panel.toggleAttribute("data-duel", !!g.duel || !!g.victoryDuel);
+  panel.toggleAttribute(
+    "data-draw",
+    !!g.victoryDuel || (!!g.duel && !g.duel.aiming),
+  );
+  panel.toggleAttribute(
+    "data-eyes",
+    !!g.duel && g.duel.time >= 0 && g.duel.time < glareTime && !reduced.matches,
+  );
+  panel.toggleAttribute("data-lean-ready", !!g.duel?.canDodge);
+  label("jump", g.duel ? "DODGE" : "JUMP");
+  const teaching = !!g.duel?.teaching;
+  panel.toggleAttribute("data-teaching", teaching);
+  $("duel-key").hidden = !teaching;
+  if (teaching) {
+    label("duel-action", touch ? "TAP" : "PRESS");
+    label("duel-control", touch ? "DODGE" : "SPACE");
+    $("duel-hint").hidden = touch;
+  }
   const trip = g.feeding?.arrival;
   const phase = trip ? "arrival" : g.phase;
   if (panel.dataset.phase !== phase) panel.dataset.phase = phase;
@@ -257,7 +280,7 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
   let danger = "";
   for (const b of g.bs) {
     const item = $("bosses").children[b.i] as HTMLElement;
-    item.hidden = !!santa && b.i !== 1;
+    item.hidden = (!!santa && b.i !== 1) || (!!g.duel && !!b.dead);
     const bar = item.querySelector("i")!;
     item.style.opacity = b.dead ? ".38" : "1";
     bar.style.width = b.hp / (santa ? 3.2 : 1.6) + "%";

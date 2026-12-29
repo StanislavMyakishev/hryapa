@@ -39,6 +39,7 @@ export function mount(pivot: T.Group, id: number) {
     roll: RollPose,
     spread: number,
     paw: number,
+    drawArm: number,
   ) => {};
   const ready = source.then(({ scene, animations }) => {
     const model = clone(scene);
@@ -64,7 +65,7 @@ export function mount(pivot: T.Group, id: number) {
     ]);
     const joints = limbs.flat();
     const gait = joints.map((j) => j.quaternion.clone());
-    pose = (stride, air, bend, t, roll, spread, paw) => {
+    pose = (stride, air, bend, t, roll, spread, paw, drawArm) => {
       joints.forEach((j, k) => j.quaternion.copy(gait[k]));
       mixer.setTime((stride / 2.42) % 1);
       joints.forEach((j, k) => gait[k].copy(j.quaternion));
@@ -80,6 +81,17 @@ export function mount(pivot: T.Group, id: number) {
         const [top, knee] = limbs[j],
           s = j % 2 ? 1 : -1;
         top.scale.y = 1;
+        if (drawArm && j % 2 === 1) {
+          // Keep the gun arm level in world space even during the backbend.
+          const free = j === 1;
+          top.rotation.set(
+            roll.pitch - (free ? 0.48 : drawArm),
+            0,
+            free ? -0.5 : 0.23,
+          );
+          knee.rotation.set(free ? -0.63 : 0, 0, 0);
+          continue;
+        }
         if (roll.pitch > 0) {
           // Counter the pivot rotation to keep both hind hooves planted.
           // Both shoulders open to a straight T as the body rises.
@@ -137,6 +149,7 @@ export function mount(pivot: T.Group, id: number) {
       roll: RollPose,
       spread = 0,
       paw = 0,
+      drawArm = 0,
     ) => {
       const air = clamp(lift / 4, 0, 1);
       const bend = jump
@@ -153,7 +166,7 @@ export function mount(pivot: T.Group, id: number) {
             ? Math.sin(Math.PI * Math.sqrt(clamp(h / 0.47, 0, 1)))
             : 0
         : 0;
-      pose(stride, air, bend, t, roll, spread, paw);
+      pose(stride, air, bend, t, roll, spread, paw, drawArm);
       return bend;
     },
   };

@@ -126,10 +126,10 @@ function toxicFlood(scene: T.Scene) {
     } else if (
       g &&
       g === owner &&
-      g.phase === "fight" &&
-      g.t - lastWet < dryTime
+      (g.phase === "fight" || g.phase === "won") &&
+      g.t + g.outro - lastWet < dryTime
     ) {
-      wave.z = (g.t - lastWet) / dryTime;
+      wave.z = (g.t + g.outro - lastWet) / dryTime;
     } else {
       owner = undefined;
       surface.visible = false;

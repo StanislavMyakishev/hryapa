@@ -598,8 +598,6 @@ try {
     );
     await page.evaluate(() => {
       game.damage(game.bs[1], 160);
-      game.bs[1].time = 0;
-      game.damage(game.bs[1], 1, true);
       advance(2);
     });
     assert.equal(await page.evaluate(() => snorts.length), 1);

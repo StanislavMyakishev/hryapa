@@ -16,7 +16,7 @@ import {
   slotSound,
   stopEffects,
   sound,
-  updateDisco,
+  updateSpecialMusic,
   updateFeedingAudio,
   updateRideAudio,
 } from "./audio";
@@ -190,7 +190,8 @@ function event(name: string, x = 0, y = 0, z = 0, id = -1) {
   }
   if (name === "gib") {
     reaction.queue(g);
-    splat("#750600a8");
+    if (g.victoryDuel) smear.getAnimations().forEach((a) => a.cancel());
+    else splat("#750600a8");
     notice = 0;
     $("notice").textContent = "";
   }
@@ -473,7 +474,7 @@ addEventListener("resize", () => {
   if (touch && innerHeight > innerWidth) pause();
 });
 function look(dx: number, dy: number, k: number) {
-  if (!g.canMove || reaction.active) return;
+  if (!g.canMove || g.duel || reaction.active) return;
   g.p.yaw += dx * k;
   g.p.pitch = clamp(g.p.pitch - dy * k, -1.34, 1.34);
 }
@@ -756,7 +757,7 @@ function frame(now: number) {
       if (!mute) playSnort(reaction.stage);
       reaction.cue = false;
     }
-    if (!mute) updateDisco(reaction.active ? undefined : g);
+    if (!mute) updateSpecialMusic(reaction.active ? undefined : g);
     if (g.feeding) updateFeedingAudio(g);
     if (g.phase === "ride") updateRideAudio(g, mute);
     hud(g, touch, hit, notice);

@@ -162,7 +162,7 @@ export class Jackpot {
     let closest = Infinity,
       victim;
     for (const pig of game.bs) {
-      if (pig.dead || pig.act === "Finish" || game.bulletproof(pig)) continue;
+      if (pig.dead || game.bulletproof(pig)) continue;
       const d = distance(pig, drop);
       if (d >= closest || blocked(pig, drop)) continue;
       closest = d;

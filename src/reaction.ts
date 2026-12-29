@@ -15,7 +15,6 @@ export class Reaction {
     return this.frame >= 0 && this.frame < reactionFrames;
   }
 
-  // The actual lethal event is distinct from reaching zero HP on Finish.
   // Two simultaneous kills update the same pending shot and play one snort.
   queue(g: Game) {
     if (g.edition !== "classic") return;
