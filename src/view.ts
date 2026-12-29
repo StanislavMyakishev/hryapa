@@ -1059,7 +1059,12 @@ export function draw(
   }
   cam.updateProjectionMatrix();
   drawAir(
-    menu || snowy ? undefined : g.bs.find((b) => b.act === "Roll" && !b.dead),
+    menu || snowy
+      ? undefined
+      : g.bs.find(
+          (b) =>
+            !b.dead && (b.act === "Roll" || (b.act === "Blast" && b.time < 0)),
+        ),
     reduced.matches,
   );
   if (g.night?.stage === "santa" && !g.bs[1].dead) exploded.delete(1);

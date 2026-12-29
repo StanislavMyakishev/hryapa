@@ -123,7 +123,18 @@ try {
       .getEntriesByType("resource")
       .find((e) => new URL(e.name).pathname === "/src/view.ts");
     const { scene } = await import(view.name);
-    window.suction = scene.getObjectByName("Roll suction");
+    const suction = scene.getObjectByName("Roll suction");
+    window.windColors = () => {
+      if (!suction.visible) return [];
+      const { color } = suction.geometry.attributes;
+      const colors = new Set();
+      for (let i = 0; i < color.count; i++) {
+        if (color.getW(i) < 0.08) continue;
+        if (color.getG(i) < 0.3) colors.add("amber");
+        if (color.getG(i) > 0.78) colors.add("pale");
+      }
+      return [...colors].sort();
+    };
     window.blastRing = () =>
       scene.children.some(
         (m) =>
@@ -144,19 +155,16 @@ try {
       }
       advance(29);
     }, retreat);
-    assert(
-      await p.evaluate(
-        () => suction.visible && suction.geometry.drawRange.count > 0,
-      ),
-    );
+    assert.deepEqual(await p.evaluate(() => windColors()), ["pale"]);
     if (retreat) await p.keyboard.down("s");
     await p.evaluate(() => advance(28));
-    assert(!(await p.evaluate(() => suction.visible)));
+    assert.deepEqual(await p.evaluate(() => windColors()), ["amber", "pale"]);
     assert(await p.evaluate(() => blastRing()));
     assert(await p.locator("#warning").isHidden());
     assert.equal(await p.locator("#hp").textContent(), "100");
     await p.evaluate(() => advance(5));
     if (retreat) await p.keyboard.up("s");
+    assert.deepEqual(await p.evaluate(() => windColors()), []);
     assert(!(await p.evaluate(() => blastRing())));
     assert.equal(await p.locator("#hp").textContent(), retreat ? "100" : "84");
   }

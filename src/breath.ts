@@ -19,17 +19,25 @@ function haze() {
   return map;
 }
 
-// Camera-facing puffs share a single indexed mesh and the farm's pixel grain.
-export function hazeBatch(parent: T.Object3D, size: number, name: string) {
+// One batch for the thin trail off the moving coal, breath and steam.
+// Positions are relative to the camera. The trail is sampled on game time.
+export function makeBreath(parent: T.Group) {
+  const trail = Array.from({ length: 28 }, () => ({
+    at: -Infinity,
+    point: new T.Vector3(),
+  }));
+  let next = 0,
+    last = -Infinity,
+    current: Cigarette | undefined;
   const vertices = new T.Float32BufferAttribute(
-    new Float32Array(size * 4 * 3),
+    new Float32Array(64 * 4 * 3),
     3,
   );
-  const rgba = new T.Float32BufferAttribute(new Float32Array(size * 4 * 4), 4);
+  const rgba = new T.Float32BufferAttribute(new Float32Array(64 * 4 * 4), 4);
   const geo = new T.BufferGeometry(),
     indices: number[] = [],
     uv: number[] = [];
-  for (let i = 0; i < size * 4; i += 4) {
+  for (let i = 0; i < 64 * 4; i += 4) {
     uv.push(0, 0, 1, 0, 1, 1, 0, 1);
     indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
   }
@@ -47,22 +55,8 @@ export function hazeBatch(parent: T.Object3D, size: number, name: string) {
     }),
   );
   smoke.frustumCulled = false;
-  smoke.name = name;
+  smoke.name = "Breath";
   parent.add(smoke);
-  return { smoke, geo, vertices, rgba };
-}
-
-// One batch for the thin trail off the moving coal, breath and steam.
-// Positions are relative to the camera. The trail is sampled on game time.
-export function makeBreath(parent: T.Group) {
-  const trail = Array.from({ length: 28 }, () => ({
-    at: -Infinity,
-    point: new T.Vector3(),
-  }));
-  let next = 0,
-    last = -Infinity,
-    current: Cigarette | undefined;
-  const { smoke, geo, vertices, rgba } = hazeBatch(parent, 64, "Breath");
   let count = 0;
   function cloud(x: number, y: number, z: number, r: number, a: number) {
     if (a <= 0) return;

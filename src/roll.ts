@@ -17,6 +17,10 @@ export const blast = {
 } as const;
 export const contacts = [0.38, 0.76, 1.14, 1.51];
 const tau = Math.PI * 2;
+export function rollDirection(b: Boss) {
+  return (b.i + b.rolls) % 2 === 0 ? 1 : -1;
+}
+
 function ease(a: number, b: number, t: number) {
   const u = Math.min(1, Math.max(0, (t - a) / (b - a)));
   return u * u * (3 - 2 * u);
@@ -127,7 +131,7 @@ export function rollPose(b: Boss) {
   }
   if (b.act !== "Roll") return neutral;
   const t = b.time,
-    direction = (b.i + b.rolls) % 2 === 0 ? 1 : -1;
+    direction = rollDirection(b);
   const brace = ease(-0.97, -0.27, t) * (1 - ease(-0.19, 0.24, t));
   const lean = -0.14 * pulse(t, -0.37, 0.42);
   if (b.rollTurns > 1) {
