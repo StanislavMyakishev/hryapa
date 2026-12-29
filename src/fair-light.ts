@@ -12,14 +12,12 @@ export function fairPhase(g: Game) {
       ? T.MathUtils.smootherstep(g.feeding.age, 0, feedingTiming.wake)
       : 0;
   if (g.afterFight) return 2;
-  if (g.phase === "won") return 1 + T.MathUtils.smootherstep(g.outro, 0, 2.6);
-  if (g.slots.prize === "disco") {
-    const left = g.slots.remaining;
-    return (
-      1 + T.MathUtils.smoothstep(Math.min(left, skyRules.disco - left), 0, 0.64)
-    );
-  }
-  return 1;
+  const left = g.slots.prize === "disco" ? g.slots.remaining : 0;
+  const stage =
+    1 + T.MathUtils.smoothstep(Math.min(left, skyRules.disco - left), 0, 0.64);
+  return g.phase === "won"
+    ? T.MathUtils.lerp(stage, 2, T.MathUtils.smootherstep(g.outro, 0, 2.6))
+    : stage;
 }
 
 // Three's lit objects and the painted terrain both fade with view depth.

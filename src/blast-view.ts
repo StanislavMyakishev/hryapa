@@ -5,7 +5,7 @@ import type { Boss } from "./sim";
 
 // Derive every trajectory from the attack clock so
 // pause, low frame rates and killing the pig never leave a stray explosion.
-export function blastView(scene: T.Scene) {
+export function blastView(scene: T.Object3D, ground = true) {
   const facets = new T.IcosahedronGeometry(1, 0);
   const { normal } = facets.attributes;
   const colors = [];
@@ -54,9 +54,9 @@ export function blastView(scene: T.Scene) {
     batch.setColorAt(batch.count++, color);
   }
 
-  return (b: Boss | undefined, reduced: boolean) => {
+  return (b: Pick<Boss, "x" | "z" | "time"> | undefined, reduced: boolean) => {
     debris.visible = !!b;
-    dust.visible = !!b && b.time >= 0;
+    dust.visible = ground && !!b && b.time >= 0;
     if (!b) return;
     debris.position.set(b.x, 0, b.z);
     debris.count = 0;
@@ -108,25 +108,27 @@ export function blastView(scene: T.Scene) {
         );
       }
       // A low skirt of dust follows the pressure front.
-      const front = 1 - Math.max(0, 1 - t / 0.52) ** 3;
-      dust.position.copy(debris.position);
-      dust.count = 0;
-      dust.material.opacity = 0.48 * (1 - t / blast.settle);
-      for (let i = 0; i < 44; i++) {
-        const size = 1.65 + 0.45 * Math.sin(i * 9);
-        color.setHex(i % 2 ? 0xc98d5d : 0xa46e43);
-        particle(
-          i * 2.4,
-          2.7 + (blast.radius - 2.7) * front + 0.64 * Math.cos(i * 17),
-          0.06 + t * 0.36,
-          size,
-          size * (0.33 + 0.45 * t),
-          0.11,
-          0.16 * Math.sin(i),
-          dust,
-        );
+      if (ground) {
+        const front = 1 - Math.max(0, 1 - t / 0.52) ** 3;
+        dust.position.copy(debris.position);
+        dust.count = 0;
+        dust.material.opacity = 0.48 * (1 - t / blast.settle);
+        for (let i = 0; i < 44; i++) {
+          const size = 1.65 + 0.45 * Math.sin(i * 9);
+          color.setHex(i % 2 ? 0xc98d5d : 0xa46e43);
+          particle(
+            i * 2.4,
+            2.7 + (blast.radius - 2.7) * front + 0.64 * Math.cos(i * 17),
+            0.06 + t * 0.36,
+            size,
+            size * (0.33 + 0.45 * t),
+            0.11,
+            0.16 * Math.sin(i),
+            dust,
+          );
+        }
+        uploadInstances(dust);
       }
-      uploadInstances(dust);
       for (let i = 0; i < (reduced ? 54 : 124); i++) {
         const spark = i % 3 !== 0;
         const life = (spark ? 0.51 : 0.86) + 0.26 * Math.cos(i * 21);

@@ -19,6 +19,7 @@
       page.body.querySelectorAll("script").forEach((s) => s.remove());
       document.body.replaceWith(page.body);
       const id = Number(new URLSearchParams(location.search).get("pig") ?? 1);
+      const showdown = new URLSearchParams(location.search).has("duel");
       const step = Game.prototype.step;
       Game.prototype.beginFeeding = Game.prototype.startAmbush = function () {
         this.opening = false;
@@ -27,6 +28,15 @@
         Object.assign(last, { x: 0, z: 5, face: 0 });
         Object.assign(this.p, { x: 0, z: 17, yaw: 0, pitch: 0.045, ammo: 0 });
         Object.assign(second, { x: -12, z: 0 });
+        if (showdown) {
+          first.dead = second.dead = 4;
+          first.hp = second.hp = 0;
+          last.level = 2;
+          this.nextFinale = Infinity;
+          last.hp = 9;
+          this.p.ammo = 6;
+          return;
+        }
         this.damage(first, 160);
         this.step = function (dt) {
           this.step = step;

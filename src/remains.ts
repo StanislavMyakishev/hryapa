@@ -97,6 +97,7 @@ export function remains(scene: T.Scene, stain: Stain) {
     }),
     capacity,
   );
+  pieces.name = "Yard meat";
   pieces.frustumCulled = shadows.frustumCulled = false;
   pieces.count = shadows.count = 0;
   scene.add(pieces, shadows);
@@ -104,7 +105,13 @@ export function remains(scene: T.Scene, stain: Stain) {
     pose = new T.Object3D(),
     delta = new T.Quaternion();
   let moving = false;
-  function explode(x: number, y: number, z: number, yaw: number) {
+  function explode(
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    close = false,
+  ) {
     moving = true;
     const rand = Math.random;
     for (let j = 0; j < 36; j++) {
@@ -118,6 +125,10 @@ export function remains(scene: T.Scene, stain: Stain) {
       ).applyAxisAngle(new V(0, 1, 0), yaw);
       const v = origin.clone().normalize().multiplyScalar(speed);
       v.y += 3 + rand() * 8;
+      if (close) {
+        origin.multiplyScalar(0.52);
+        v.multiplyScalar(0.34);
+      }
       list.push({
         p: origin.add(new V(x, y, z)),
         v,
@@ -131,7 +142,8 @@ export function remains(scene: T.Scene, stain: Stain) {
       });
     }
   }
-  function draw(dt: number) {
+  function draw(dt: number, visible = true) {
+    pieces.visible = shadows.visible = visible;
     // Keep settled instances on the GPU throughout the barn and exit scenes.
     if (!moving) return;
     moving = false;

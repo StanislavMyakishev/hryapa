@@ -1,5 +1,6 @@
 import { CylinderReload, type ReloadRequest } from "./reload";
 import { Corrida, corrida } from "./corrida";
+import { classicRevolverDamage, Duel, duelOutro } from "./duel";
 import { cannonMouth, Finale, finale, spinEnd, type Apple } from "./finale";
 import { closeSpinner, escapeLane, spin, spinPose } from "./spin";
 import { Night } from "./night";
@@ -255,6 +256,7 @@ export class Game {
   wetAt = -Infinity;
   cigarette?: Cigarette;
   smoke() {
+    if (this.duel) return;
     const available = this.feeding
       ? this.canMove
       : this.phase === "fight" && this.drawTime >= feedingTiming.draw;
@@ -295,6 +297,9 @@ export class Game {
   corrida?: Corrida;
   nextCorrida = Infinity;
   finale?: Finale;
+  duel?: Duel;
+  victoryDuel?: Duel;
+  fallenRevolver?: Pt;
   nextFinale = Infinity;
   private shove?: { x: number; z: number; age: number };
   next = 0;
@@ -347,7 +352,11 @@ export class Game {
     pig.time = -feedingTiming.windup;
   }
   trySpin() {
-    return this.phase === "fight" && this.slots.start(this.p, this.slotSound);
+    return (
+      !this.duel &&
+      this.phase === "fight" &&
+      this.slots.start(this.p, this.slotSound)
+    );
   }
   get canMove() {
     return (
@@ -406,25 +415,52 @@ export class Game {
   bulletproof(b: Boss) {
     return this.finale?.boss === b && this.finale.bulletproof;
   }
+  private beginDuel(b: Boss) {
+    // Even an overkill triggers the draw. Only a landed duel round can
+    // remove the last point, including when a prize or an apple did the hit.
+    b.hp = Math.max(1, b.hp);
+    b.act = "Idle";
+    b.time = b.yawSpeed = b.speed = b.lift = 0;
+    this.shove = this.corrida = this.finale = undefined;
+    this.nextFinale = Infinity;
+    this.spray.clear();
+    this.pools = [];
+    this.p.y =
+      this.p.y >= trough.height && overTrough(this.p, 0.38) ? trough.height : 0;
+    this.p.vy = 0;
+    if (this.slots.classic) {
+      this.slots.clearDrop();
+      this.slots.result = null;
+    }
+    this.duel = new Duel(b);
+    this.event("run for gun");
+  }
+  private defeatLast(b: Boss) {
+    b.hp = 0;
+    if (this.duel) this.fallenRevolver = { x: b.x, z: b.z };
+    this.victoryDuel = this.duel;
+    this.duel = undefined;
+    b.dead = 0.001;
+    const surprise = this.night?.stage === "trio";
+    if (!surprise) {
+      this.phase = "won";
+    }
+    this.spray.clear();
+    this.pools = [];
+    this.event("gib", b.x, 3 + b.lift, b.z, b.i);
+    if (surprise) this.night!.finale(this);
+    else this.event("win");
+  }
   damage(
     b: Boss,
     n: number,
     weak = false,
     source: "direct" | "apple" = "direct",
   ) {
-    if (b.dead || this.phase !== "fight") return;
+    if (b.dead || this.phase !== "fight" || this.duel) return;
     if (source !== "apple" && this.bulletproof(b)) return;
-    if (b.act === "Finish") {
-      if (weak && b.time >= 0) {
-        b.dead = 0.001;
-        const surprise = this.night?.stage === "trio";
-        if (!surprise) this.phase = "won";
-        this.spray.clear();
-        this.pools = [];
-        this.event("gib", b.x, 3 + b.lift, b.z, b.i);
-        if (surprise) this.night!.finale(this);
-        else this.event("win");
-      }
+    if (this.night && b.act === "Finish") {
+      if (weak && b.time >= 0) this.defeatLast(b);
       return;
     }
     if (weak) {
@@ -433,13 +469,15 @@ export class Game {
     }
     b.hp = Math.max(0, b.hp - n);
     b.flash = 0.1;
-    if (b.hp) return;
+    if (b.hp > classicRevolverDamage) return;
     const rest = this.bs.filter((v) => !v.dead && v !== b);
+    if (!rest.length && !this.night) return this.beginDuel(b);
+    if (b.hp) return;
     if (!rest.length) {
       this.shove = undefined;
-      if (this.finale) this.spray.clear();
       this.finale = undefined;
       this.nextFinale = Infinity;
+      // Only Winter has the red target before the blackout and Santa's defeat.
       b.act = "Finish";
       b.time = -0.55;
       b.lift = 0;
@@ -469,6 +507,7 @@ export class Game {
     this.event("rage");
   }
   shot(preview = false) {
+    if (this.duel && (preview || !this.duel.aiming)) return false;
     if (this.drawTime < feedingTiming.draw || (!preview && this.loading))
       return false;
     const p = this.p;
@@ -480,6 +519,11 @@ export class Game {
       this.shotsFired++;
       p.cd = rapid ? skyRules.shot : 0.31;
       this.event("shot");
+      if (this.duel) {
+        p.cd = 0.78;
+        this.duel.shoot();
+        return;
+      }
     }
     const dx = Math.sin(p.yaw),
       dz = -Math.cos(p.yaw),
@@ -500,7 +544,10 @@ export class Game {
         h = x * dx + y * dy + z * dz,
         k = 1 + dy * dy,
         D = h * h - k * (x * x + y * y + z * z - r * r);
-      return D < 0 ? Infinity : (h - Math.sqrt(D)) / k;
+      if (D < 0 || h <= 0) return Infinity;
+      // Jumping at the snout can put the eye inside the target sphere.
+      // A forward shot is already touching it at the start of the ray.
+      return Math.max(Number.EPSILON, (h - Math.sqrt(D)) / k);
     };
     for (const b of this.bs) {
       if (b.dead) continue;
@@ -624,7 +671,7 @@ export class Game {
       victim?.i,
     );
     if (victim && !far) {
-      const revolver = this.night ? 10 : 9;
+      const revolver = this.night ? 10 : classicRevolverDamage;
       this.damage(
         victim,
         rapid ? skyRules.minigunDamage : revolver * (charged ? 2 : 1),
@@ -642,6 +689,7 @@ export class Game {
     this.event(source);
     if (!p.hp) {
       this.phase = "lost";
+      this.duel = undefined;
       this.finale = undefined;
       this.spray.clear();
       this.pools = [];
@@ -739,8 +787,7 @@ export class Game {
       q.rear ||
       q.skim !== undefined ||
       Math.abs(q.x) >= width - 1e-8 ||
-      Math.abs(q.z) >= depth - 1e-8 ||
-      this.bs.some((b) => b.act === "Finish")
+      Math.abs(q.z) >= depth - 1e-8
     )
       return;
     // A stream lands in clusters. Refresh the wet patch under each impact.
@@ -834,7 +881,7 @@ export class Game {
       dt,
       p,
       this.slotSound,
-      this.phase === "fight",
+      this.phase === "fight" && !this.duel,
       (point) =>
         this.bs.some(
           (b) =>
@@ -849,7 +896,8 @@ export class Game {
             dist(pool, point) < pool.radius + 2 ||
             approachDistance(p, point, pool) < pool.radius + 0.38,
         ),
-      !!this.corrida ||
+      !!this.duel ||
+        !!this.corrida ||
         !!this.finale ||
         !!this.shove ||
         this.bs.some((b) => !b.dead && (b.act === "Roll" || b.act === "Blast")),
@@ -909,7 +957,7 @@ export class Game {
   get victoryComplete() {
     return (
       this.phase === "won" &&
-      this.outro >= 2.8 - 1e-8 &&
+      this.outro >= (this.victoryDuel ? duelOutro : 2.8) - 1e-8 &&
       !this.loading &&
       !this.slots.spin &&
       this.slots.result?.type !== "heal"
@@ -928,6 +976,7 @@ export class Game {
     if (this.phase === "won") {
       this.stepVictory(dt);
       if (this.victoryComplete) {
+        this.victoryDuel = undefined;
         this.phase = "reveal";
         this.event("barn");
       }
@@ -962,11 +1011,21 @@ export class Game {
       return;
     }
     if (this.phase !== "fight") return;
-    this.t += dt;
+    // Keep the gun, reload and both sets of bullets on the same slowed clock.
+    if (this.duel?.teaching && !this.input.jump) dt *= 0.2;
+    // The standoff has its own clock. Score only the playable exchange.
+    if (!this.duel || this.duel.aiming) this.t += dt;
     this.pools = this.pools.filter((q) => (q.life -= dt) > 1e-8);
     this.night?.tick(this, dt);
     if (this.phase !== "fight") return;
-    const distance = this.walk(dt);
+    // The second kill may leave a pig already below the threshold.
+    if (!this.duel && !this.night) {
+      const last = this.bs.find(
+        (b) => !b.dead && b.level === 2 && b.hp <= classicRevolverDamage,
+      );
+      if (last) this.beginDuel(last);
+    }
+    const distance = this.duel ? 0 : this.walk(dt);
     const p = this.p,
       c = this.input;
     const reloading = p.reload > 0;
@@ -974,6 +1033,7 @@ export class Game {
     this.firing = c.fire;
     c.firePressed = false;
     this.advanceTimers(dt, c.reload ? "reload" : pressed ? "fire" : undefined);
+    if (this.phase !== "fight") return; // A jackpot shot can end combat.
     this.advanceCigarette(dt, distance);
     if (this.slots.prize === "minigun") {
       if (c.fire && p.cd <= 1e-8) this.shot();
@@ -996,6 +1056,11 @@ export class Game {
     }
     c.reload = false;
     if (this.phase !== "fight") return;
+    if (this.duel) {
+      for (const b of this.bs) if (b.dead) b.dead += dt;
+      if (this.duel.step(this, dt)) this.defeatLast(this.duel.boss);
+      return;
+    }
     const live = this.bs.filter((b) => !b.dead);
     if (
       this.opening &&
@@ -1014,6 +1079,7 @@ export class Game {
       !this.pools.some((q) => q.kind === "acid" || dist(q, p) < q.radius + 0.3);
     if (this.finale) {
       if (this.finale.step(this, dt)) this.finale = undefined;
+      if (this.phase !== "fight" || this.duel) return;
     } else if (
       live.length === 1 &&
       this.t >= this.nextFinale - 1e-8 &&

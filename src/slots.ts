@@ -335,6 +335,12 @@ export class HogSlots {
     emit(type);
   }
 
+  clearDrop() {
+    this.drop = this.prize = this.turret = undefined;
+    this.spin = null;
+    this.remaining = this.burst = 0;
+  }
+
   tick(
     dt: number,
     p: Player,
@@ -345,11 +351,7 @@ export class HogSlots {
   ) {
     if (this.classic) {
       if (collect) this.updateDrop(dt, p, emit, unsafe, defer);
-      else {
-        this.drop = this.prize = this.turret = undefined;
-        this.spin = null;
-        this.remaining = this.burst = 0;
-      }
+      else this.clearDrop();
     }
     this.flash = Math.max(0, this.flash - dt);
     this.power -= dt;

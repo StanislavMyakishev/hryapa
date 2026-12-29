@@ -38,6 +38,41 @@ try {
         .find((r) => new URL(r.name).pathname === path).name;
     const { Game } = await import(loaded("/src/sim.ts"));
     const { scene, cam, render } = await import(loaded("/src/view.ts"));
+    const { fairLights, fairPhase } = await import(
+      loaded("/src/fair-light.ts")
+    );
+    window.sunset = () => {
+      // Sample only the sky, clear of the explosion, trees and camera recoil.
+      const sky = scene.children.find((o) => o.material?.uniforms?.orbit);
+      const { beats, orbit, twilight } = sky.material.uniforms;
+      const [sun, rim] = scene.children.filter((o) => o.isDirectionalLight);
+      const light = fairLights(
+        sun,
+        scene.children.find((o) => o.isHemisphereLight),
+        rim,
+        scene.fog,
+        beats.value,
+        orbit.value,
+        twilight.value,
+      );
+      const camera = cam.clone();
+      camera.position.set(0, 0, 0);
+      camera.lookAt(-0.53, 0.485, -1);
+      render.setViewport(0, 0, 64, 64);
+      const gl = render.getContext();
+      const rgba = new Uint8Array(4);
+      const g = new Game();
+      for (const b of g.bs) g.damage(b, 160);
+      g.input.fire = true;
+      for (let i = 0; i < 60 * 28 && g.duel; i++) g.step(1 / 60);
+      return Array.from({ length: 157 }, () => {
+        light(fairPhase(g));
+        render.render(sky, camera);
+        gl.readPixels(32, 32, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+        g.step(1 / 60);
+        return rgba[0];
+      });
+    };
     const damage = Game.prototype.damage;
     Game.prototype.damage = function (...args) {
       window.fight = this;
@@ -86,6 +121,81 @@ try {
     window.floodVisible = () => scene.getObjectByName("Toxic flood").visible;
     window.vestVisible = () =>
       !!scene.getObjectByName("Bulletproof vest")?.visible;
+    window.showdownVisible = () =>
+      !!scene.getObjectByName("Slow draw")?.visible;
+    window.propPosition = (name) => {
+      const o = scene.getObjectByName(name);
+      for (let node = o; node; node = node.parent)
+        if (!node.visible) return null;
+      return o.getWorldPosition(cam.position.clone()).toArray();
+    };
+    window.duelCameraZ = () => cam.position.z;
+    window.tumbleweed = () => {
+      const prop = scene.getObjectByName("Duel tumbleweed");
+      return prop?.visible ? prop.children[0].position.x : null;
+    };
+    window.farmerGrip = () =>
+      !!scene.getObjectByName("Farmer six-shooter").getObjectByName("WristR");
+    window.clockShot = () => {
+      const watch = scene.getObjectByName("High noon");
+      return {
+        visible: watch?.visible,
+        hands: ["Hour", "Minute", "Second"].map(
+          (name) => watch?.getObjectByName(name).rotation.z,
+        ),
+        barrels: ["Farmer six-shooter", "Hog six-shooter"].map(
+          (name) => scene.getObjectByName(name).rotation.x,
+        ),
+      };
+    };
+    window.polishing = () => {
+      const bar = scene.getObjectByName("Duel saloon");
+      return bar?.visible ? bar.getObjectByName("Tumbler").rotation.y : null;
+    };
+    window.atGate = () => {
+      const bar = scene.getObjectByName("Duel saloon");
+      const gate = scene.getObjectByName("Farm gate");
+      const position = gate.worldToLocal(
+        bar.getWorldPosition(cam.position.clone()),
+      );
+      return (
+        Math.abs(position.x) < 4.5 &&
+        position.z > 0 &&
+        position.z < 2 &&
+        position.y < 0.1
+      );
+    };
+    window.meatInYard = () => {
+      const meat = scene.getObjectByName("Yard meat");
+      if (!meat?.visible) return 0;
+      const m = meat.instanceMatrix.array;
+      let near = 0;
+      for (let i = 72; i < meat.count; i++) {
+        const k = 16 * i + 12;
+        if (m[k + 1] < 1 && Math.hypot(m[k], m[k + 2] - 5) < 6) near++;
+      }
+      return near;
+    };
+    window.impactFrame = (time) => {
+      while (fight.phase === "won" && fight.outro < time - 1e-8)
+        advance(1, 1000 / 30);
+      const slug = scene.getObjectByName("Duel final round");
+      return {
+        z: slug.position.z,
+        bullet: slug.visible,
+        xray: scene.getObjectByName("Duel X-ray").visible,
+        burst: scene.getObjectByName("Duel slow burst").visible,
+        blast: scene.getObjectByName("Duel explosion").visible,
+        source: scene.getObjectByName("Duel explosion").position.z,
+      };
+    };
+    window.barrelHeights = () =>
+      ["Farmer six-shooter", "Hog six-shooter"].map(
+        (name) =>
+          scene
+            .getObjectByName(name)
+            .localToWorld(cam.position.clone().set(0, 0.011, -0.358)).y,
+      );
     window.trailWidth = () => {
       const trail = scene.getObjectByName("Rear runoff");
       const m = trail.instanceMatrix.array;
@@ -207,9 +317,141 @@ try {
   assert(await page.evaluate(() => !fight.finale && floodVisible()));
   await step(14);
   assert.equal(await page.evaluate(() => floodVisible()), false);
+  await page.evaluate(() => {
+    const b = fight.bs[1];
+    Object.assign(b, { hp: 10, x: 0, z: 5, lift: 0 });
+    Object.assign(fight.p, { x: 0, z: 17 });
+    fight.damage(b, 9);
+    advance(5);
+  });
+  assert(await page.evaluate(() => showdownVisible()));
+  assert.equal(await page.locator("#hud[data-eyes]").count(), 0);
+  const start = await page.evaluate(() => propPosition("Duel runner"));
+  assert(Math.hypot(start[0], start[2] - 5) < 0.01);
+  const rack = await page.evaluate(() => propPosition("Hog six-shooter"));
+  await step(25);
+  const sprint = await page.evaluate(() => propPosition("Duel runner"));
+  assert(sprint[0] > start[0] + 4);
+  assert.deepEqual(
+    await page.evaluate(() => propPosition("Hog six-shooter")),
+    rack,
+  );
+  await step(22);
+  const grabbed = await page.evaluate(() => propPosition("Hog six-shooter"));
+  assert(grabbed[1] > rack[1] + 1);
+  assert.deepEqual(
+    await page.evaluate(() => [fight.bs[1].x, fight.bs[1].z]),
+    [0, 5],
+  );
+  await step(7);
+  assert.equal(await page.evaluate(() => propPosition("Duel runner")), null);
+  assert(
+    await page.evaluate(() =>
+      document.getElementById("hud").hasAttribute("data-eyes"),
+    ),
+  );
+  await page.setViewportSize({ width: 800, height: 600 });
+  await step(15);
+  assert(await page.locator("#hud[data-eyes]").count());
+  await step(10);
+  assert(await page.evaluate(() => farmerGrip()));
+  assert.equal(await page.evaluate(() => tumbleweed()), null);
+  await step(12);
+  const left = await page.evaluate(() => tumbleweed());
+  await step(14);
+  const right = await page.evaluate(() => tumbleweed());
+  assert(left < 0 && right > 0);
+  assert.equal(await page.evaluate(() => polishing()), null);
+  await step(10);
+  assert.equal(await page.evaluate(() => tumbleweed()), null);
+  const firstTurn = await page.evaluate(() => polishing());
+  assert(await page.evaluate(() => atGate()));
+  await step(5);
+  const secondTurn = await page.evaluate(() => polishing());
+  assert(firstTurn !== null && secondTurn !== null && firstTurn !== secondTurn);
+  await step(21);
+  assert.notEqual(await page.evaluate(() => polishing()), null);
+  await step(28);
+  const before = await page.evaluate(() => clockShot());
+  assert.equal(await page.evaluate(() => polishing()), null);
+  assert(before.visible && before.hands[2] > 0);
+  assert(before.barrels.every((a) => a < -1));
+  await step(14);
+  const noon = await page.evaluate(() => clockShot());
+  assert(noon.visible && noon.hands.every((a) => Math.abs(a) < 0.001));
+  assert(noon.barrels.every((a) => a < -1));
+  await step(29);
+  const after = await page.evaluate(() => clockShot());
+  assert(after.visible && after.hands.every((a) => Math.abs(a) < 0.001));
+  assert(after.barrels.every((a) => Math.abs(a) < 0.001));
+  assert(
+    await page.evaluate(() => duelCameraZ() < 31),
+    "Duel camera behind the fence",
+  );
+  await page.setViewportSize({ width: 960, height: 540 });
+  const [ours, theirs] = await page.evaluate(() => barrelHeights());
+  assert(Math.abs(ours - theirs) < 0.01);
+  await page.mouse.down();
+  await step(10);
+  assert(await page.locator("#duel-key").isVisible());
+  await page.keyboard.press("Space");
+  await step(1);
+  assert(await page.locator("#duel-key").isHidden());
+  await step(2);
+  assert(
+    await page.evaluate(
+      () => fight.duel.lean > 0.8 && fight.duel.pigLean > 0.8,
+    ),
+  );
+  await step(4);
+  assert.equal(await page.evaluate(() => fight.p.hp), 100);
+  await step(5);
+  await page.mouse.up();
+  assert.equal(await page.evaluate(() => fight.phase), "won");
+  assert(await page.evaluate(() => showdownVisible()));
+  const approach = await page.evaluate(() => impactFrame(0.9));
+  assert(approach.bullet && !approach.xray && !approach.burst);
+  const entry = await page.evaluate(() => impactFrame(1.44));
+  assert(entry.bullet && entry.xray && !entry.burst);
+  const inside = await page.evaluate(() => impactFrame(2.1));
+  assert(inside.bullet && inside.xray && !inside.burst);
+  assert(approach.z > entry.z && entry.z > 0.78 && inside.z < 0.78);
+  const split = await page.evaluate(() => impactFrame(2.5));
+  assert(!split.bullet && !split.xray && split.burst);
+  assert(split.blast && Math.abs(split.source - (split.z - 0.236)) < 0.001);
+  const tail = await page.evaluate(() => impactFrame(3.35));
+  assert(tail.blast && tail.source === split.source);
+  const gunHeight = (at) =>
+    page.evaluate((t) => {
+      impactFrame(t);
+      return propPosition("Dropped revolver")[1];
+    }, at);
+  const falling = await gunHeight(4.5);
+  const hit = await gunHeight(5.6);
+  const bounce = await gunHeight(5.81);
+  const rest = await gunHeight(6.6);
+  assert(
+    falling > 2 && hit < 0.3 && hit > 0 && bounce > hit + 0.12,
+    JSON.stringify({ falling, hit, bounce, rest }),
+  );
+  assert(Math.abs(rest - hit) < 0.065);
+  await step(7);
+  assert.equal(await page.evaluate(() => showdownVisible()), false);
+  assert((await page.evaluate(() => meatInYard())) >= 18);
+  await step(43);
+  assert.equal(await page.evaluate(() => fight.phase), "explore");
+  assert((await page.evaluate(() => meatInYard())) >= 18);
+  assert.equal(await page.evaluate(() => polishing()), null);
+  assert.equal(await page.evaluate(() => tumbleweed()), null);
+  const dropped = await page.evaluate(() => propPosition("Dropped revolver"));
+  assert.deepEqual(dropped, [0, rest, 5]);
+  const sun = await page.evaluate(() => sunset());
+  assert(sun[0] > 100 && sun.at(-1) < 60);
+  for (let i = 1; i < sun.length; i++)
+    assert(sun[i] <= sun[i - 1] + 4, `Sun flashed at frame ${i}`);
   assert.deepEqual(errors, []);
   console.log(
-    "Classic solo jumps, reload, pause, vest, 50 apple barrage, five returns and flood fade passed",
+    "Classic solo attack, vest, apple returns, flood fade, showdown, dodge and moonrise passed",
   );
 } finally {
   await browser.close();

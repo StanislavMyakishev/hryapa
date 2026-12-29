@@ -1,5 +1,6 @@
 import type { teamRunoff } from "./team-runoff";
 import { dropTopTone, pixelDrop } from "./pixels";
+import { runTime } from "./duel";
 import { finale } from "./finale";
 import { depth, width } from "./yard";
 import { uploadInstances } from "./shapes";
@@ -116,6 +117,10 @@ function toxicFlood(scene: T.Scene) {
   let lastWet = 0;
   return (g?: Game) => {
     const attack = g?.finale;
+    // The score clock pauses while the pig runs to the barn.
+    const age = g
+      ? g.t - lastWet + (g.duel ? runTime + g.duel.time : g.outro)
+      : Infinity;
     if (g && attack && attack.floodProgress > 0) {
       if (owner !== g) wave.w = Math.random() * 64;
       owner = g;
@@ -126,10 +131,10 @@ function toxicFlood(scene: T.Scene) {
     } else if (
       g &&
       g === owner &&
-      g.phase === "fight" &&
-      g.t - lastWet < dryTime
+      (g.phase === "fight" || g.phase === "won") &&
+      age < dryTime
     ) {
-      wave.z = (g.t - lastWet) / dryTime;
+      wave.z = age / dryTime;
     } else {
       owner = undefined;
       surface.visible = false;
