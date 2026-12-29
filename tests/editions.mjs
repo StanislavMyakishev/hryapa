@@ -246,8 +246,8 @@ try {
         for (let i = 0; i < steps - 6; i++) game.step(1 / 60);
         advance();
       };
-      window.atApples = (z = 5.35) =>
-        Object.assign(game.p, world(0, z), { yaw: -barn.yaw, pitch: -0.3 });
+      window.atApples = () =>
+        Object.assign(game.p, world(0, 5.35), { yaw: -barn.yaw, pitch: -0.3 });
       window.atMachine = () =>
         Object.assign(game.p, {
           x: rules.x + Math.sin(rules.yaw) * 4.5,
@@ -374,14 +374,6 @@ try {
       /apples from the barn/,
     );
     assert.equal(await page.evaluate(() => songs.length), 0);
-    const guide = page.locator("#guide");
-    const guideBox = await guide.boundingBox();
-    assert(guideBox);
-    const checkGuide = async (target) => {
-      assert.equal(await page.locator("#guide-label").textContent(), target);
-      assert.deepEqual(await guide.boundingBox(), guideBox);
-    };
-    await checkGuide("BARN");
     await capture("asleep");
     if (mobile) await page.locator("#smoke").tap();
     else await page.keyboard.press("c");
@@ -402,23 +394,15 @@ try {
     await page.evaluate(() => advance(22));
     assert.equal(await page.locator("#smoke").getAttribute("data-lit"), "true");
     await page.evaluate(() => {
-      atApples(7);
-      advance();
-    });
-    await checkGuide("APPLES");
-    await page.evaluate(() => {
       atApples();
       advance();
     });
     const apples = page.locator("#interact");
     assert(await apples.isVisible());
-    assert(await guide.isHidden());
     assert.match(await apples.textContent(), /TAKE APPLES/);
     await capture("apples");
     if (mobile) await apples.tap();
     else await page.keyboard.press("e");
-    await page.evaluate(() => advance());
-    await checkGuide("YARD");
     await page.evaluate(() => {
       Object.assign(game.p, { x: game.bs[1].x, z: 15, yaw: 0, pitch: 0 });
       advance(5);
@@ -434,7 +418,6 @@ try {
       await page.locator("#notice").textContent(),
       /Bring them the apples/,
     );
-    await checkGuide("PIGS");
     await capture("carry");
     // Keep a thumb on the stick across the wake-up, then dodge without a retap.
     const cdp = mobile ? await page.context().newCDPSession(page) : null;
@@ -477,7 +460,6 @@ try {
     assert(await page.evaluate(() => game.p.x < game.bs[1].x - 3));
     if (mobile) await moveStick("touchEnd");
     else await page.keyboard.up("a");
-    assert(await guide.isHidden());
     await capture("ambush");
     await page.evaluate(() => advance(11));
     assert.equal(await page.evaluate(() => game.p.hp), 100);
@@ -499,7 +481,7 @@ try {
         advance();
       }
     });
-    assert(await guide.isHidden());
+    assert(await page.locator("#slot-hud").isHidden());
     await page.evaluate(() => {
       game.p.hp = 19;
       game.slots.random = () => 0.1;
@@ -513,7 +495,6 @@ try {
       "SkeletonR",
     ]);
     assert(await page.locator("#spin-btn").isEnabled());
-    assert(await guide.isHidden());
     await capture("cabinet");
     if (mobile) await page.locator("#spin-btn").tap();
     else await page.keyboard.press("e");

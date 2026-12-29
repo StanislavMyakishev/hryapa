@@ -27,7 +27,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 ## Level 1 · The farm
 
-**Bring the apples.** In Classic, press **Space** or tap **Skip** to leave the car. Follow the arrow into the barn, take the basket and approach a sleeping pig. When it turns around, sidestep the jet. Your character draws the revolver automatically. To skip both the drive and the errand, pause and choose **Skip Intro**. A retry after defeat starts at the ambush.
+**Bring the apples.** In Classic, press **Space** or tap **Skip** to leave the car. Take the basket just inside the barn doors and approach a sleeping pig. When it turns around, sidestep the jet. Your character draws the revolver automatically. To skip both the drive and the errand, pause and choose **Skip Intro**. A retry after defeat starts at the ambush.
 
 **Pick your last opponent.** Get within 14 m and shoot the gold spots to break their armor. Each kill makes the survivors angrier. Finish the last pig with a shot to the pulsing red target. In Winter, watch the barn after the third kill. Santa gets a fight of his own.
 
@@ -47,7 +47,7 @@ All three can [roll and pull you closer](previews/roll.mp4). Back away when a pi
 
 **Try HOG SPIN.** Check your coin count beside the cigarette. Collect three coins and face the machine left of the barn doors. Jump for coins marked with blue arrows. Three hearts restore up to 40 HP, three bolts double damage for 10 seconds, and a mixed row pays nothing. Keep moving while the reels turn.
 
-**Leave through the barn.** After the fight, follow the arrow inside. The optional family photo is on the workbench behind the vehicle. Choose **Keep Photo** to see it alongside your fight time, shots fired and coins collected. In Classic, your character turns the photo face down and slips it into his left breast pocket. Ride out on the motorcycle in Classic or the sleigh in Winter.
+**Leave through the barn.** After the fight, head through the open barn doors. The optional family photo is on the workbench behind the vehicle. Choose **Keep Photo** to see it alongside your fight time, shots fired and coins collected. In Classic, your character turns the photo face down and slips it into his left breast pocket. Ride out on the motorcycle in Classic or the sleigh in Winter.
 
 [Compare editions](docs/editions.md) · [Game concept](docs/concept.md)
 

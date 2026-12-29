@@ -8,7 +8,6 @@ import {
   feedingTiming,
 } from "./sim";
 import { slotRules } from "./slots";
-import { appleSpot, barn, distance, local, world, type Pt } from "./yard";
 import { makeCockpit, prepareCockpit } from "./cockpit";
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -113,27 +112,8 @@ $("bosses").innerHTML = names
       '</span><div class="bar"><i></i></div></div>',
   )
   .join("");
-const guide = $("guide");
-function guideTo(p: Game["p"], goal: Pt, title: string) {
-  guide.hidden = false;
-  const angle = Math.atan2(goal.x - p.x, p.z - goal.z) - p.yaw;
-  $("guide-arrow").style.transform = "rotate(" + angle + "rad)";
-  label("guide-label", title);
-}
-
-const gate = world(0, barn.h + 0.6);
-function barnGuide({ p }: Game) {
-  const q = local(p);
-  if (
-    distance(p, gate) < 3 ||
-    (Math.abs(q.x) < barn.w && Math.abs(q.z) < barn.h)
-  )
-    guide.hidden = true;
-  else guideTo(p, gate, "BARN");
-}
 
 function feedingHud(g: Game, touch: boolean) {
-  const { p, bs } = g;
   const { stage } = g.feeding!;
   const fetch = stage === "fetch";
   const take = g.canTakeApples;
@@ -152,23 +132,6 @@ function feedingHud(g: Game, touch: boolean) {
         ? "Get the apples from the barn"
         : "Bring them the apples",
   );
-  const q = local(p);
-  if (hide) guide.hidden = true;
-  else if (fetch) {
-    if (
-      distance(p, gate) < 3 ||
-      (Math.abs(q.x) < barn.w && Math.abs(q.z) < barn.h)
-    )
-      guideTo(p, appleSpot, "APPLES");
-    else guideTo(p, gate, "BARN");
-  } else if (Math.abs(q.x) < barn.w && Math.abs(q.z) < barn.h) {
-    guideTo(p, gate, "YARD");
-  } else {
-    const closest = bs.reduce((a, b) =>
-      distance(a, p) < distance(b, p) ? a : b,
-    );
-    guideTo(p, closest, "PIGS");
-  }
 }
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const canvas = $("cockpit") as HTMLCanvasElement;
@@ -180,7 +143,6 @@ function barnHud(g: Game, touch: boolean) {
   $("interact").hidden = !action;
   if (action) label("interact", key + action);
   if (g.phase === "photo") label("keep", key + "KEEP PHOTO");
-  if (g.phase === "explore") barnGuide(g);
   if (g.ride) {
     const { dashboard, blackout } = g.ride;
     cockpit(g.edition, g.ride, reduced.matches);
@@ -192,10 +154,7 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
   const panel = $("hud");
   const trip = g.feeding?.arrival;
   const phase = trip ? "arrival" : g.phase;
-  if (panel.dataset.phase !== phase) {
-    panel.dataset.phase = phase;
-    guide.hidden = true;
-  }
+  if (panel.dataset.phase !== phase) panel.dataset.phase = phase;
   panel.toggleAttribute(
     "data-drawing",
     !g.feeding && g.drawTime < feedingTiming.draw,

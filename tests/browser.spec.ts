@@ -158,10 +158,9 @@ for (const touch of [false, true])
         touch ? "Left pad" : "WASD",
       );
       const arsenal = page.locator("#arsenal");
-      const guide = page.locator("#guide");
       const pause = page.locator("#pause");
       const expectFight = async (edition: "winter" | "classic") => {
-        await expect(guide).toBeHidden();
+        await expect(page.locator("#slot-hud")).toBeHidden();
         await expect(pause).toBeVisible({ visible: touch });
         await expect(page.locator("body")).toHaveAttribute(
           "data-edition",
@@ -335,23 +334,19 @@ for (const touch of [false, true])
       await expect(page.locator("#notice")).toHaveText(
         "Get the apples from the barn",
       );
-      await expect(guide).toHaveText("BARN");
-      const { width, height } = page.viewportSize()!;
-      const nav = (await guide.boundingBox())!;
-      expect(nav.x + nav.width).toBeGreaterThan(width * 0.9);
-      expect(nav.y).toBeLessThan(height * 0.1);
+      await expect(page.locator("#slot-hud")).toBeHidden();
       await expect(pause).toBeVisible({ visible: touch });
       if (touch) {
         await expect(pause).toHaveAccessibleName("Pause");
         await expect(pause).toHaveText("");
+        const { width, height } = page.viewportSize()!;
         const icon = (await pause.locator("svg").boundingBox())!;
         expect(icon.x).toBeLessThan(width * 0.1);
-        expect(icon.y).toBeCloseTo(nav.y, 1);
-        expect(icon.height).toBeCloseTo(nav.height, 1);
+        expect(icon.y).toBeLessThan(height * 0.1);
         await pause.tap();
       } else await page.keyboard.press("KeyP");
       await openHelp();
-      await expect(help).toContainText("Follow the arrow to the barn");
+      await expect(help).toContainText("basket just inside the barn doors");
       await expect(help).not.toContainText("VIOLENT NIGHT");
       await closeHelp();
       const skip = page.getByRole("button", { name: "SKIP INTRO" });

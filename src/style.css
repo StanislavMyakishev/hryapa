@@ -374,11 +374,10 @@ small {
 #hud[data-phase="arrival"] > :not(#pause, #arrival),
 #hud:not([data-phase="arrival"]) #arrival,
 #hud[data-phase="keep"] > :not(#pause),
-#hud[data-phase="explore"] > :not(#touch, #pause, #navigation, #interact),
+#hud[data-phase="explore"] > :not(#touch, #pause, #interact),
 #hud[data-phase="feeding"]
-  > :not(#touch, #pause, #navigation, #interact, #captions, #meters),
+  > :not(#touch, #pause, #interact, #captions, #meters),
 #hud[data-phase="feeding"] :is(#ammo, #wallet),
-#hud:not([data-phase="fight"]) :is(#slot-feedback, #boost-time),
 #hud[data-phase="photo"] > :not(#pause, #keepsake),
 #hud[data-phase="ride"] > :not(#pause, #cockpit, #ride-fade),
 #hud:is([data-phase="explore"], [data-phase="feeding"])

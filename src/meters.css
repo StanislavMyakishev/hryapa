@@ -1,5 +1,5 @@
-/* Compass, slot results and remaining boost time. */
-#navigation {
+/* Slot results and remaining boost time. */
+#slot-hud {
   position: absolute;
   top: var(--hud-top);
   right: max(2.4vw, env(safe-area-inset-right));
@@ -12,10 +12,9 @@
   text-shadow: var(--cast);
   gap: 4px;
 }
-#navigation canvas {
+#slot-hud canvas {
   image-rendering: pixelated;
 }
-#guide,
 #boost-time,
 #slot-feedback {
   display: flex;
@@ -24,26 +23,6 @@
   padding: 0.1em 0.3em;
   background: #180f0bd9;
   border: 2px solid #6c5540;
-}
-#guide {
-  height: var(--hud-title-size);
-  color: #ffe291;
-  background: #180f0b70;
-  opacity: 0.86;
-  text-shadow: 1px 1px 1px #120e09;
-  font-size: 0.81em;
-  border: none;
-  gap: 0.32em;
-}
-#guide-label {
-  min-width: 2.7em;
-  text-align: center;
-}
-#guide-arrow {
-  width: 0.74em;
-  height: 0.8em;
-  fill: #ffd544;
-  filter: drop-shadow(0 1px 0 #000);
 }
 #slot-feedback {
   padding: 0.14em;
@@ -106,7 +85,7 @@
   background: #dc3019;
 }
 @media (max-height: 540px) {
-  #navigation {
+  #slot-hud {
     gap: 2px;
   }
   #slot-line {
@@ -128,7 +107,7 @@
 }
 
 @media (max-width: 620px), (max-aspect-ratio: 5/4) {
-  #hud[data-phase="fight"] #navigation {
+  #slot-hud {
     top: max(42px, 9vh, env(safe-area-inset-top));
   }
 }
@@ -137,7 +116,7 @@
     font-size: 14px;
     padding-block: 1px;
   }
-  #navigation {
+  #slot-hud {
     font-size: 16px;
   }
   #slot-line {

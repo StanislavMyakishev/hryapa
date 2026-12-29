@@ -2,7 +2,7 @@
 
 A new game in **Classic** starts in the back seat of a friend's car. Watch the trees go by as your friend asks about the pigs. The conversation appears in English subtitles only. When the car door slams, the view fades in on the farm. Press **Space** or tap **Skip** on your phone to go straight to the feeding task.
 
-Three pigs sleep together on a single bed of straw to the left of the barn. Walk around the wooden trough or jump over it. Follow the arrow into the barn, approach the basket and press **E** or tap **TAKE APPLES**. You carry the basket in your right hand. You can use your left hand to light a cigarette with **C** or the cigarette button as soon as the feeding task begins.
+Three pigs sleep together on a single bed of straw to the left of the barn. Walk around the wooden trough or jump over it. Approach the basket just inside the barn doors and press **E** or tap **TAKE APPLES**. You carry the basket in your right hand. You can use your left hand to light a cigarette with **C** or the cigarette button as soon as the feeding task begins.
 
 Bring the apples back to the pigs. Face one as you approach. When it turns around, sidestep the jet. Your character draws the revolver automatically. The clock on the results screen starts when the fight begins.
 
@@ -65,7 +65,7 @@ The last hit stops the clock. Any spin, healing animation or reload in progress 
 
 ## After the fight
 
-Defeat all three pigs in Classic. In Winter Edition, the third kill brings out [Santa](violent-night.md), the fourth boss. Once you win, the camera shows the barn doors opening and then returns to your view. Follow the gold arrow inside. Under the lamp you'll find a motorcycle in Classic or a sleigh in Winter Edition.
+Defeat all three pigs in Classic. In Winter Edition, the third kill brings out [Santa](violent-night.md), the fourth boss. Once you win, the camera shows the barn doors opening and then returns to your view. Enter the barn. Under the lamp you'll find a motorcycle in Classic or a sleigh in Winter Edition.
 
 There's a family photo on the workbench behind the vehicle. Walk up to it and press **E** or tap **TAKE PHOTO**. To keep it, press **E** again, choose **KEEP PHOTO** or tap the photo itself. Your character wipes away a tear, looks down and slips the photo into his breast pocket. In Classic, he turns the print face down and guides it into the left pocket with his fingertips. Control returns automatically. The photo appears on the results screen.
 

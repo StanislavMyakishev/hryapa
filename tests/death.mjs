@@ -201,8 +201,7 @@ try {
   assert.deepEqual(await p.evaluate(() => cam.position.toArray()), playerView);
   assert.equal(await p.evaluate(() => loops), 0);
   assert(await p.locator("#panel").isHidden());
-  assert(await p.locator("#guide").isVisible());
-  assert.equal(await p.locator("#guide-label").textContent(), "BARN");
+  assert(await p.locator("#slot-hud").isHidden());
   await p.evaluate(() => {
     Object.assign(g.p, yard.world(0, 8), { yaw: -yard.barn.yaw, pitch: 0.05 });
   });
@@ -210,7 +209,6 @@ try {
   await p.evaluate(() => advance(8));
   await p.keyboard.up("w");
   assert(await p.evaluate(() => yard.local(g.p).z < yard.barn.h));
-  assert(await p.locator("#guide").isHidden());
   await p.screenshot({ path: "/tmp/barn-interior.png" });
   await p.keyboard.press("p");
   assert(await p.locator("#restart").isVisible());

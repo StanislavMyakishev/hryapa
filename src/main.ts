@@ -207,7 +207,7 @@ function pauseHelp() {
     : "WASD to walk · Mouse or arrows to look";
   if (g.feeding) {
     const pickup = touch ? "Tap TAKE APPLES" : "Press E";
-    return `<p>${walk}</p><p><strong>FEED THE PIGS</strong> · Follow the arrow to the barn. ${pickup} by the crate, then carry the basket to the sleeping pigs.</p>`;
+    return `<p>${walk}</p><p><strong>FEED THE PIGS</strong> · Find the basket just inside the barn doors. ${pickup} to pick it up, then carry it to the sleeping pigs.</p>`;
   }
   if (g.afterFight) {
     if (g.ride)
