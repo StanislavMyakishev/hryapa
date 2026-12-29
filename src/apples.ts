@@ -1,6 +1,6 @@
 import * as T from "three";
 import { feedingTiming } from "./feeding";
-import { bottlePose, makeGrip } from "./grip";
+import { classicHand } from "./classic-hands";
 import { bake, baseMaterial, box, cyl, group, shape } from "./shapes";
 import { appleStand } from "./yard";
 import type { Game } from "./sim";
@@ -51,6 +51,8 @@ export function apple(
   return a;
 }
 
+const handleY = 0.235;
+
 function basket() {
   const g = new T.Group();
   box(g, 0x552c1d, 0, -0.097, 0, 0.476, 0.124, 0.334);
@@ -67,11 +69,20 @@ function basket() {
       for (const y of [-0.133, -0.02])
         box(g, 0xedb35a, edge * 0.207, y, z * 1.04, 0.012, 0.012, 0.006);
     }
-    box(g, 0x98552d, sign * 0.254, 0.046, -0.04, 0.021, 0.326, 0.063);
+    box(
+      g,
+      0x98552d,
+      sign * 0.254,
+      (handleY - 0.087) / 2,
+      -0.04,
+      0.021,
+      handleY + 0.147,
+      0.063,
+    );
     cyl(g, 0x442918, sign * 0.267, -0.05, -0.04, 0.017, 0.011).rotation.z =
       Math.PI / 2;
   }
-  cyl(g, 0xc98a49, 0, 0.179, -0.04, 0.033, 0.559).rotation.z = Math.PI / 2;
+  cyl(g, 0xc98a49, 0, handleY, -0.04, 0.033, 0.559).rotation.z = Math.PI / 2;
   for (let i = 0; i < 6; i++)
     apple(g, i, ((i % 3) - 1) * 0.15, 0.003, i < 3 ? -0.083 : 0.085);
   apple(g, 6, 0.075, 0.091, 0.016);
@@ -116,16 +127,12 @@ export function appleCrate(root: T.Group) {
 export function carryApples(cam: T.Camera) {
   const load = group(cam);
   load.name = "Apple basket";
-  // Mirror the full grip and basket so the left hand stays free.
-  load.scale.set(-0.8, 0.8, 0.8);
+  load.scale.setScalar(0.8);
   load.add((model ??= basket()).clone());
-  // Turn the same left-hand grasp used for the bottle onto the crossbar.
-  const hold = group(load, -0.129, 0.179, -0.04);
-  hold.rotation.x = 0.66;
-  const hand = group(hold, 0.106, 0, -0.014);
-  hand.rotation.z = -Math.PI / 2;
-  hand.scale.x = -1;
-  makeGrip(hand, bottlePose);
+  // BasketGrip is posed around the middle of the horizontal bar (+X).
+  const hold = group(load, 0, handleY, -0.04);
+  hold.rotation.x = 0.26;
+  const hand = classicHand(hold, "BasketGrip");
   load.visible = false;
   return (g: Game, reduced: boolean) => {
     const f = g.feeding;
@@ -137,16 +144,20 @@ export function carryApples(cam: T.Camera) {
     const drop = f.stage === "wake" ? f.age / feedingTiming.rise : 0;
     const lift =
       f.stage === "carry" ? T.MathUtils.smoothstep(f.age, 0, 0.36) : 1;
+    const release = T.MathUtils.smoothstep(drop, 0.04, 0.48);
+    const open = reduced ? 0 : Math.max(1 - lift, release);
+    hand.pose(100, open);
+    hand.position.set(0.03 * open, 0.094 * open, 0.043 * open);
     const sway = reduced ? 0 : Math.sin(f.time * 2.8);
     const bob = reduced
       ? 0
       : Math.sin(f.time * 9) * Math.min(1, Math.hypot(g.input.x, g.input.z));
     const down = reduced ? 0 : 1 - lift + drop * drop;
     load.position.set(
-      0.312 - 0.005 * sway,
-      -0.352 + 0.008 * bob - down * 0.62,
-      -0.7,
+      0.279 - 0.005 * sway,
+      -0.383 + 0.008 * bob - down * 0.62,
+      -0.63,
     );
-    load.rotation.set(0.055 - down * 0.44, -0.27, 0.096 - 0.016 * sway);
+    load.rotation.set(0.055 - down * 0.44, -0.31, 0.09 - 0.016 * sway);
   };
 }

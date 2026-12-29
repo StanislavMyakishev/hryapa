@@ -103,6 +103,41 @@ try {
           .find((e) => new URL(e.name).pathname === path).name;
       const { Game } = await import(loaded("/src/sim.ts"));
       const { scene, cam, render } = await import(loaded("/src/view.ts"));
+      window.visibleHands = () => {
+        const parts = [];
+        const point = cam.position.clone();
+        cam.traverseVisible((o) => {
+          if (o.isMesh && /^(Hand|Skeleton|Skin|Tendons)/.test(o.name))
+            parts.push(o.name);
+          if (!o.isMesh || !o.name.startsWith("Flannel")) return;
+          // The elbow end is the ring farthest from the prop pivot.
+          // An open sleeve must never terminate inside the camera frame.
+          const positions = o.geometry.attributes.position;
+          let farthest = 0;
+          for (let i = 0; i < positions.count; i++)
+            farthest = Math.max(
+              farthest,
+              point.fromBufferAttribute(positions, i).length(),
+            );
+          for (let i = 0; i < positions.count; i++) {
+            if (
+              point.fromBufferAttribute(positions, i).length() <
+              farthest - 0.03
+            )
+              continue;
+            point.applyMatrix4(o.matrixWorld).project(cam);
+            if (
+              Math.max(
+                Math.abs(point.x),
+                Math.abs(point.y),
+                Math.abs(point.z),
+              ) <= 1
+            )
+              throw new Error(o.name + " ends on screen");
+          }
+        });
+        return parts.sort();
+      };
       const draw = render.render.bind(render);
       // Simulate another accessory attached separately from the outfit.
       // It must never be copied into an independent Classic portrait.
@@ -305,7 +340,11 @@ try {
     await capture("asleep");
     if (mobile) await page.locator("#smoke").tap();
     else await page.keyboard.press("c");
-    await page.evaluate(() => advance(32));
+    await page.evaluate(() => advance(7));
+    assert.deepEqual(await page.evaluate(() => visibleHands()), [
+      "HandLighter",
+    ]);
+    await page.evaluate(() => advance(25));
     assert.equal(await page.locator("#smoke").getAttribute("data-lit"), "true");
     await page.evaluate(() => {
       atApples();
@@ -322,6 +361,10 @@ try {
       advance(5);
     });
     assert.equal(await page.evaluate(() => game.feeding.stage), "carry");
+    assert.deepEqual(await page.evaluate(() => visibleHands()), [
+      "HandBasket",
+      "HandL",
+    ]);
     assert.equal(await page.locator("#smoke").getAttribute("data-left"), "3");
     assert(await apples.isHidden());
     assert.match(
@@ -397,6 +440,10 @@ try {
     });
     assert.equal(await page.locator("#coins").textContent(), "3");
     assert(await page.locator("#health.critical").isVisible());
+    assert.deepEqual(await page.evaluate(() => visibleHands()), [
+      "SkeletonL",
+      "SkeletonR",
+    ]);
     assert(await page.locator("#spin-btn").isEnabled());
     await capture("cabinet");
     if (mobile) await page.locator("#spin-btn").tap();
@@ -419,6 +466,14 @@ try {
     });
     assert.equal(await page.locator("#slot-result").textContent(), "+40 HP");
     assert.equal(await page.locator("#hp").textContent(), "59");
+    assert.deepEqual(await page.evaluate(() => visibleHands()), [
+      "HandBottle",
+      "HandR",
+      "SkeletonBottle",
+      "SkeletonR",
+      "TendonsBottle",
+      "TendonsR",
+    ]);
     assert(!(await page.locator("#health.critical").isVisible()));
     await capture("drink");
     await page.evaluate(() => {
@@ -503,6 +558,7 @@ try {
       startEdition("start");
     });
     await wait(() => window.winterClip && songs.some((s) => s.loop));
+    assert.deepEqual(await page.evaluate(() => visibleHands()), ["Skin"]);
     assert.equal(await page.evaluate(() => mornings.length), 1);
     assert.equal(await page.evaluate(() => rides.length), 1);
     assert.deepEqual(await page.evaluate(() => sleepFrames()), []);
