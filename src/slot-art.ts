@@ -36,6 +36,9 @@ const ink = "#1d0e18",
   brass = "#b45914";
 const alphabet: Record<string, string> = {
   H: "101101111101101",
+  C: "111100100100111",
+  J: "111001001101111",
+  M: "1000111011101011000110001",
   O: "111101101101111",
   G: "111100101101111",
   S: "111100111001111",
@@ -166,6 +169,25 @@ const palettes: Record<string, string>[] = [
   { "#": ink, p: "#ff8880", h: "#ffccae", s: "#d74862" },
   { "#": "#052f38", w: "#fffddf", h: "#96fff1", g: "#00b995" },
 ];
+const seven = [
+  "#############",
+  "#hhhhhhhhhhh#",
+  "#hwwwwwwwwrh#",
+  "#hrrrrrrrhrs#",
+  "#rs#####hrs#.",
+  "###...#hrrs#.",
+  ".....#hrrs#..",
+  "....#hwrs#...",
+  "....#hrrs#...",
+  "...#hwrs#....",
+  "...#hrrs#....",
+  "...#rrss#....",
+  "...######....",
+];
+function symbol(c: Context, i: number, x: number, y: number, classic: boolean) {
+  if (i === 3 && classic) stamp(c, seven, x, y, 2, palettes[0]);
+  else stamp(c, symbols[i], x, y, 2, palettes[i]);
+}
 function drawReels(c: Context, q: HogSlots) {
   rect(c, 0, 0, 110, 46, ink);
   for (let i = 0; i < 3; i++) {
@@ -181,7 +203,7 @@ function drawReels(c: Context, q: HogSlots) {
     for (let j = -1; j <= 1; j++) {
       const s = (k + j + 4) % 4,
         y = Math.round(10 + (frac - j) * 36);
-      stamp(c, symbols[s], x + 4, y, 2, palettes[s]);
+      symbol(c, s, x + 4, y, q.classic);
     }
     for (const [dy, h, a] of [
       [0, 3, 0.76],
@@ -195,6 +217,11 @@ function drawReels(c: Context, q: HogSlots) {
     }
     c.restore();
   }
+  if (q.aiming) {
+    c.strokeStyle = "#13eafa";
+    c.lineWidth = 2;
+    c.strokeRect(74, 1, 35, 44);
+  }
   for (let i = 0; i < 4; i++) {
     rect(c, i, 19 + i, 2, 8 - 2 * i, red);
     rect(c, 108 - i, 19 + i, 2, 8 - 2 * i, red);
@@ -206,16 +233,21 @@ export function makeDisplays() {
   // Position changes rotate the solid drum, including the strip on its rim.
   const drumArt = canvas(36, 4 * 44),
     dc = drumArt.getContext("2d")!;
-  for (let i = 0; i < 4; i++) {
-    const row = (3 - i) * 44;
-    rect(dc, 0, row, 36, 44, "#ffefc6");
-    rect(dc, 2, row, 32, 44, "#fff6d8");
-    rect(dc, 0, row, 1, 44, "#bc8957");
-    rect(dc, 35, row, 1, 44, "#bc8957");
-    rect(dc, 2, row, 32, 1, "#e4bf87");
-    stamp(dc, symbols[i], 5, row + 9, 2, palettes[i]);
-  }
   const drumMap = texture(drumArt);
+  let classic: boolean | undefined;
+  function paintDrums(isClassic: boolean) {
+    classic = isClassic;
+    for (let i = 0; i < 4; i++) {
+      const row = (3 - i) * 44;
+      rect(dc, 0, row, 36, 44, "#ffefc6");
+      rect(dc, 2, row, 32, 44, "#fff6d8");
+      rect(dc, 0, row, 1, 44, "#bc8957");
+      rect(dc, 35, row, 1, 44, "#bc8957");
+      rect(dc, 2, row, 32, 1, "#e4bf87");
+      symbol(dc, i, 5, row + 9, isClassic);
+    }
+    drumMap.needsUpdate = true;
+  }
   const title = canvas(114, 24),
     tc = title.getContext("2d")!;
   rect(tc, 0, 0, 114, 24, "#290f1b");
@@ -262,17 +294,33 @@ export function makeDisplays() {
     .drawImage(money, 0, 0);
   const mini = document.querySelector<HTMLCanvasElement>("#slot-line")!,
     mc = mini.getContext("2d")!;
-  const tint = { heal: "#ff696a", power: "#ffe84c", miss: "#d8abb1" };
+  const tint = {
+    heal: "#ff696a",
+    power: "#ffe84c",
+    minigun: "#ffe84c",
+    jackpot: "#ffce55",
+    disco: "#ff86ff",
+    miss: "#d8abb1",
+  };
   function paintPanel(q: HogSlots) {
     rect(pc, 0, 0, 94, 16, "#180f18");
-    let display = q.spin ? "SPIN" : "READY";
+    let display = q.aiming
+      ? "SHOOT"
+      : q.spin
+        ? "SPIN"
+        : q.classic
+          ? "FREE SPIN"
+          : "READY";
     if (q.result)
       display = {
-        heal: q.result.gained ? "HEAL" : "FULL HP",
+        heal: q.shield ? "SHIELD" : q.result.gained ? "HEAL" : "FULL HP",
+        minigun: "MINIGUN",
+        disco: "DISCO",
+        jackpot: "JACKPOT",
         power: "X2 POWER",
         miss: "NO WIN",
       }[q.result.type];
-    if (q.wallet < slotRules.cost && !q.spin && !q.result) {
+    if (!q.classic && !q.ready && !q.spin && !q.result) {
       lettering(pc, "SPIN", 29, 3, 2, shine);
       pc.imageSmoothingEnabled = false;
       pc.drawImage(money, 56, 1, 14, 14);
@@ -292,14 +340,21 @@ export function makeDisplays() {
   // The HUD and the physical drums read the same positions. Always redraw the
   // final arrangement, even if it settled within the last 40 Hz HUD frame.
   let lastReady: boolean | undefined,
+    lastAim = false,
     lastSpin: HogSlots["spin"],
     lastResult: HogSlots["result"],
     lastStep = -1;
   function update(q: HogSlots) {
-    const ready = q.wallet >= slotRules.cost;
+    const ready = q.ready;
     const changed =
-      ready !== lastReady || q.spin !== lastSpin || q.result !== lastResult;
+      classic !== q.classic ||
+      lastAim !== q.aiming ||
+      ready !== lastReady ||
+      q.spin !== lastSpin ||
+      q.result !== lastResult;
     if (changed) {
+      if (classic !== q.classic) paintDrums(q.classic);
+      lastAim = q.aiming;
       paintPanel(q);
       lastReady = ready;
       lastSpin = q.spin;

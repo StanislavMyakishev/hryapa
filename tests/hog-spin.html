@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Triple Trouble · HOG SPIN rehearsal</title>
+    <link rel="stylesheet" href="/src/style.css" />
+    <style>
+      #menu .editions button {
+        font-size: min(4.3vh, 3.2vw);
+        padding-inline: 0.5em;
+      }
+      #menu .editions {
+        gap: 1vw;
+      }
+      #menu .editions button:nth-child(2) {
+        --fill: #145679;
+        --rim: #55eaff;
+      }
+      #menu .editions button:nth-child(3) {
+        --fill: #833478;
+        --rim: #ff97f5;
+      }
+      #menu .editions button:nth-child(4) {
+        --fill: #9d5410;
+        --rim: #ffcf39;
+      }
+    </style>
+  </head>
+  <body>
+    <script type="module">
+      // Only the first drop is staged. All subsequent drops run in ordinary combat.
+      import { Game } from "/src/sim.ts";
+      const html = await (await fetch("/")).text();
+      const page = new DOMParser().parseFromString(html, "text/html");
+      page.body.querySelectorAll("script").forEach((s) => s.remove());
+      document.body.replaceWith(page.body);
+      let prize;
+      Game.prototype.beginFeeding = Game.prototype.startAmbush = function () {
+        this.opening = false;
+        Object.assign(this.p, {
+          x: 0,
+          z: 17,
+          yaw: 0,
+          pitch: 0.11,
+          hp: prize === 0 ? 78 : 100,
+        });
+        if (prize === 1) this.bs[1].z = 4;
+        if (prize === 2) this.p.pitch = 0.26;
+        if (prize === 3) {
+          this.p.pitch = 0.21;
+          this.bs[1].x = -4;
+          this.bs[1].z = 3;
+        }
+        const q = this.slots;
+        if (prize === 4) {
+          q.nextDrop = 0.25;
+          return;
+        }
+        q.drop = { x: 0, z: 12.3, yaw: 0, age: 0 };
+        q.random = () => [0.1, 0.38, 0.68, 0.96][prize];
+        this.trySpin();
+        q.random = Math.random;
+        q.spin.age = q.stopTime - 1.1;
+      };
+      await import("/src/main.ts");
+      const classic = document.querySelector("#classic");
+      const choices = ["HEARTS", "MINIGUN", "DISCO", "777", "FREE SPIN"].map(
+        (label, i) => {
+          const button = document.createElement("button");
+          button.className = "primary";
+          button.textContent = label;
+          button.onclick = () => {
+            prize = i;
+            classic.click();
+          };
+          return button;
+        },
+      );
+      document.querySelector(".editions").replaceChildren(...choices);
+    </script>
+  </body>
+</html>

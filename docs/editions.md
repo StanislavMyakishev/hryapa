@@ -63,13 +63,30 @@ Use the fullscreen icon in the main menu or on the pause screen. The game has no
 
 ## How to use HOG SPIN
 
+### Classic
+
+During combat a whistle announces a drop every 15–20 seconds. The machine looks for a clear landing site and waits if another prize is running. Stand in front of it and press **E** or tap **SPIN** within seven seconds of landing. Each drop has one free spin. The fight continues.
+
+The first two symbols match. Hearts, bolts and pigs each have a 30% chance to appear as the pair. Sevens have a 10% chance. Once the cyan frame lights up, shoot the right reel to stop it on the visible symbol. It makes two full turns in 3.36 seconds. If you leave, the automatic stop has a one-in-four chance of matching. A mixed row pays nothing.
+
+| Match | Prize |
+| --- | --- |
+| Hearts | Living Water restores 40 HP. Any excess becomes a shield that absorbs damage first and holds up to 40 points. |
+| Bolts | The minigun fires 15 rounds per second while you hold fire. After seven seconds it bursts harmlessly and the revolver returns with its loaded rounds. |
+| Pigs | An eight-second disco brings down a mirror ball and colored lights. The pigs keep fighting. |
+| Sevens | A turret rises from the cabinet in a shower of coins. For eight seconds it targets nearby visible pigs. The vest still blocks bullets and the player must land the finishing shot. |
+
+### Winter
+
 1. Collect three of the seven coins. Jump to reach the three marked with blue arrows. Coins return after 22–30 seconds if you move away from the pickup spot.
 2. Find **HOG SPIN** just left of the barn doors. Stand in front of the machine, face the reels and press **E** or tap **SPIN** on your phone. The fight continues while the reels turn. You can run away and check the result in the corner of the screen.
 3. Three hearts restore up to 40 HP (30% chance). Three lightning bolts double your damage for 10 seconds (25% chance). Another lightning win resets the timer. The remaining 45% of spins pay nothing.
 
+### Shared effects
+
 The revolver hand changes as your health drops below 80, 60, 40 and 20 HP. In the final stage, the bones show and the health icon becomes a skull. Healing restores the skin. You can fire, jump and reload the revolver during both sips.
 
-The last hit stops the clock. Any spin, healing animation or reload in progress finishes before the cutscene. You can no longer collect coins after the win. Each fight starts with an empty wallet.
+The last hit stops the clock. Healing animations and reloads finish before the cutscene. Classic clears temporary prizes and free spins at victory. In Winter a paid spin finishes and coin pickups stop. Each new Winter fight starts with an empty wallet.
 
 ## After the fight
 
@@ -79,7 +96,7 @@ There's a family photo on the workbench behind the vehicle. Walk up to it and pr
 
 You can leave without the photo. Walk up to the vehicle and press **E** or tap **RIDE**. Your character climbs aboard, rides out of the barn and heads through the opening gates on the road into the woods.
 
-The **LEVEL 1 STATS** screen types out your fight time, shots fired and total coins collected, including any you spent on HOG SPIN. A short grunt accompanies each character. In Winter Edition, the shot count includes the revolver, shotgun and meat launcher. Choose **Play Again** to replay the level or return to the main menu.
+The **LEVEL 1 STATS** screen types out your fight time, shots fired and the number of free spins used in Classic or total coins collected in Winter. A short grunt accompanies each character. In Winter Edition, the shot count includes the revolver, shotgun and meat launcher. Choose **Play Again** to replay the level or return to the main menu.
 
 In Classic, **Continue to Level 2** opens Hog Cup after the motorcycle departure. Hold W or the throttle to start. Ride two laps against three rivals, brake before the bridge and use the club on your right. A fall costs time. You can retry from the grid with R or return to the menu from pause or the final standings. Returning to the menu ends this run. Winter ends after the sleigh ride.
 

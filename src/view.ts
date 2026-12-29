@@ -1019,7 +1019,9 @@ export function draw(
     );
     const gun = g.night?.gun ?? 0;
     const shotAge =
-      g.night && g.night.lastGun !== gun
+      g.slots.prize === "minigun" ||
+      g.slots.burst ||
+      (g.night && g.night.lastGun !== gun)
         ? 2
         : Math.max(0, [0.31, 0.47, 0.54, 0.42, 1.23, 0.86][gun] - p.cd);
     const kick =
@@ -1027,7 +1029,8 @@ export function draw(
         ? Math.exp(-shotAge * 13) * (1.35 * Math.sin(shotAge * 28) + 0.42)
         : 0;
     cam.rotation.set(
-      p.pitch + (reduced.matches ? 0 : kick * 0.044),
+      p.pitch +
+        (reduced.matches ? 0 : kick * 0.044 + 0.19 * g.slots.burst ** 2),
       -p.yaw,
       0,
       "YXZ",

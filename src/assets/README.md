@@ -18,6 +18,7 @@ Vite resolves these assets at build time. The hosted build emits hashed filename
 | [textures/classic/handlebars.png](textures/classic/handlebars.png) and [textures/winter/sleigh.png](textures/winter/sleigh.png) | Two 720 × 216 views per vehicle, lit inside the barn and outdoors. The [cockpit](../cockpit.ts) blends them during the ride. |
 | [audio/hryap-it.mp3](audio/hryap-it.mp3) | Hog Cup edit of the first song (“Pump It”) in the user-supplied compilation. The mix uses the supplied recording and edited calls from hog.mp3 and outrage.wav. The original recording and composition remain subject to third-party rights. Confirm clearance before distributing the game. |
 | [audio/hog.mp3](audio/hog.mp3) | Pig vocalizations sampled at different offsets and pitches for attacks, hits and the letters on the results screen. |
+| [audio/hog-disco.mp3](audio/hog-disco.mp3) | Original eight-second instrumental disco-funk recording made with OpenAI Sound for the Classic three-pig prize. |
 | [audio/feeding.mp3](audio/feeding.mp3) and [audio/snore.mp3](audio/snore.mp3) | Original OpenAI Sound recordings for the Classic morning scene. The 32-second acoustic loop and the pigs’ snores fade out when the pigs wake up. |
 | [audio/arrival.mp3](audio/arrival.mp3) | Original OpenAI Sound car interior, engine and door recording. The Classic exchange appears in English subtitles only. |
 | [audio/howl.mp3](audio/howl.mp3) | Death cry edited from squeals and additional boar calls. |

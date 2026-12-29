@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { Game, player, reloadTime } from "../src/sim";
 import { HogSlots, slotRules, type SlotEmitter } from "../src/slots";
+import { skyRules } from "../src/sky-spin";
 import {
   barn,
   blocked,
@@ -30,7 +31,7 @@ function advance(
 }
 
 test("cabinet is solid, left of the gates, with a precise reticle and generous lever reach", () => {
-  const g = new Game(),
+  const g = new Game("winter"),
     q = g.slots,
     p = atMachine(4);
   expect(local(slotRules).x).toBeLessThan(-5);
@@ -77,7 +78,7 @@ test("raised coins require jumping and a cleared zone before respawning", () => 
 });
 
 test("spin checks wallet, proximity, orientation and cannot double-charge", () => {
-  const g = new Game(),
+  const g = new Game("winter"),
     q = g.slots;
   g.p = atMachine();
   q.wallet = 2;
@@ -226,4 +227,177 @@ test("live route collects three coins, jumps and wins a spin while the bosses at
   expect(q.result?.type).toBe("power");
   expect(g.p.hp).toBeGreaterThan(0);
   expect(g.p.hp).toBeLessThan(100);
+});
+
+function freeSpin(first: number, last = first) {
+  const game = new Game();
+  const q = game.slots;
+  game.opening = false;
+  game.trio = game.nextJump = game.next = game.nextRoll = 100;
+  q.drop = { x: 0, z: 23, yaw: 0, age: 0 };
+  const rolls = [first, last];
+  q.random = () => rolls.shift() ?? 0.6;
+  expect(game.trySpin()).toBe(true);
+  expect(game.trySpin()).toBe(false);
+  expect(q.spins).toBe(1);
+  expect(q.wallet).toBe(0);
+  return game;
+}
+
+test("Classic drops open for seven seconds, clear their collision and repeat", () => {
+  const game = new Game(),
+    q = game.slots,
+    p = game.p;
+  expect(q.coins).toHaveLength(0);
+  expect(q.nextDrop).toBeGreaterThanOrEqual(15);
+  expect(q.nextDrop).toBeLessThanOrEqual(20);
+  expect(game.trySpin()).toBe(false);
+  q.nextDrop = 0;
+  const events: string[] = [];
+  advance(q, p, 1, (k) => events.push(k));
+  const site = q.drop!;
+  expect(inside(site, 2)).toBe(false);
+  expect(blocked(p, site)).toBe(false);
+  expect(q.blocks(site)).toBe(false);
+  expect(q.ready).toBe(false);
+  advance(q, p, 70, (k) => events.push(k));
+  expect(events).toEqual(["whistle", "land"]);
+  expect(q.ready).toBe(true);
+  expect(q.blocks(site)).toBe(true);
+  advance(q, p, 417);
+  expect(q.ready).toBe(true);
+  advance(q, p, 4);
+  expect(q.ready).toBe(false);
+  expect(q.blocks(site)).toBe(false);
+  advance(q, p, 38);
+  expect(q.drop).toBeUndefined();
+  advance(q, p, Math.ceil(q.nextDrop * 60) + 1);
+  expect(q.drop).toBeDefined();
+});
+
+test("the side and back of a drop stop shots without locking the right reel", () => {
+  const game = freeSpin(0.66),
+    q = game.slots;
+  advance(q, game.p, 130);
+  Object.assign(game.p, { x: 0.595, z: 19, yaw: Math.PI, pitch: 0 });
+  expect(q.hit(game.p)?.d).toBeCloseTo(4 - 1.02);
+  game.shot();
+  Object.assign(game.p, { x: 4, z: 23, yaw: -Math.PI / 2 });
+  expect(q.hit(game.p)?.d).toBeCloseTo(4 - 1.23);
+  game.shot();
+  expect(q.aiming).toBe(true);
+});
+
+test("only a live shot at the highlighted right reel locks the visible symbol", () => {
+  const g = freeSpin(0.68, 0.26),
+    q = g.slots;
+  const aim = Math.atan2(0.595, 5 - 0.83);
+  Object.assign(g.p, { pitch: 0.06, yaw: aim });
+  advance(q, g.p, 60);
+  g.shot();
+  expect(q.spin).toBeTruthy();
+  advance(q, g.p, 68);
+  expect(q.aiming).toBe(true);
+  expect(Math.round(q.reel(2)) % 4).toBe(2);
+  g.p.yaw = 0;
+  g.shot();
+  expect(q.spin).toBeTruthy();
+  g.p.yaw = aim;
+  g.shot(true);
+  expect(q.spin).toBeTruthy();
+  g.shot();
+  expect(g.p.ammo).toBe(3);
+  expect(q.reels).toEqual([2, 2, 2]);
+  expect(q.prize).toBe("disco");
+  expect(q.remaining).toBe(8);
+  expect(g.bs.map((b) => b.hp)).toEqual([160, 160, 160]);
+  advance(q, g.p, 480);
+  expect(q.prize).toBeUndefined();
+  expect(q.drop).toBeUndefined();
+});
+
+test("a missed third reel pays nothing and a player who left can still win", () => {
+  for (const [first, last, type] of [
+    [0.38, 0.01, "miss"],
+    [0.68, 0.67, "disco"],
+    [0.97, 0.76, "jackpot"],
+  ] as const) {
+    const g = freeSpin(first, last),
+      q = g.slots;
+    g.p.x = 20;
+    advance(q, g.p, Math.ceil(q.stopTime * 60));
+    expect(q.result?.type).toBe(type);
+    expect(q.reels[0]).toBe(q.reels[1]);
+    expect(q.reels[2] === q.reels[1]).toBe(type !== "miss");
+  }
+});
+
+test("living water puts unused HP into a capped shield and damage spends it first", () => {
+  for (const hp of [24, 88, 100]) {
+    const g = freeSpin(0.12),
+      q = g.slots;
+    g.p.hp = hp;
+    advance(q, g.p, 305);
+    const total = hp + 40;
+    expect(g.p.hp).toBe(Math.min(100, total));
+    expect(q.shield).toBe(Math.max(0, total - 100));
+    g.hurt(15);
+    expect(g.p.hp + q.shield).toBe(total - 15);
+    expect(q.shield).toBe(Math.max(0, total - 115));
+    g.hurt(40);
+    expect(g.p.hp + q.shield).toBe(total - 15);
+  }
+});
+
+test("the minigun fires at 15 Hz, explodes once, then restores the loaded rounds", () => {
+  const g = freeSpin(0.4),
+    q = g.slots;
+  g.p.ammo = 2;
+  const sounds: string[] = [];
+  g.slotSound = (k) => sounds.push(k);
+  advance(q, g.p, 305);
+  expect(q.prize).toBe("minigun");
+  expect(q.remaining).toBe(skyRules.minigun);
+  g.input.fire = true;
+  g.input.reload = true;
+  g.p.pitch = 0.9;
+  for (let i = 0; i < 60; i++) g.step(dt);
+  expect(g.shotsFired).toBe(15);
+  expect(g.p.ammo).toBe(2);
+  expect(g.loading).toBeUndefined();
+  g.input.fire = false;
+  for (let i = 0; i < 360; i++) g.step(dt);
+  expect(q.prize).toBeUndefined();
+  expect(q.burst).toBeGreaterThan(0);
+  expect(g.p.hp).toBe(100);
+  for (let i = 0; i < 30; i++) g.step(dt);
+  expect(sounds.filter((s) => s === "burst")).toHaveLength(1);
+  g.input.fire = true;
+  g.step(dt);
+  expect(g.p.ammo).toBe(1);
+});
+
+test("jackpot retargets living pigs, respects the barn and leaves the final shot to the player", () => {
+  const g = freeSpin(0.96),
+    q = g.slots;
+  advance(q, g.p, 305);
+  expect(q.prize).toBe("jackpot");
+  const turret = q.turret!,
+    drop = q.drop!;
+  Object.assign(g.bs[1], { x: 0, z: 13, hp: 4 });
+  turret.tick(g, drop, dt);
+  expect(g.bs[1].dead).toBeTruthy();
+  Object.assign(g.bs[0], { x: -8, z: 12 });
+  turret.tick(g, drop, 0.1);
+  expect(g.bs[0].hp).toBe(156);
+  Object.assign(drop, world(0, 12));
+  Object.assign(g.bs[0], world(0, -12));
+  g.bs[2].act = "Finish";
+  turret.tick(g, drop, 0.1);
+  expect(turret.target).toBeUndefined();
+  expect(g.bs[0].hp).toBe(156);
+  expect(g.bs[2].dead).toBe(0);
+  advance(q, g.p, 480);
+  expect(q.turret).toBeUndefined();
+  expect(q.prize).toBeUndefined();
 });

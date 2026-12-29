@@ -148,6 +148,19 @@ export function classicHand(parent: T.Object3D, name: keyof typeof poses) {
   return anchor;
 }
 
+// The minigun's handles are symmetrical. Mirror the existing trigger grip
+// without moving the wrist used by smoking and reloading.
+export function supportHand(parent: T.Group) {
+  const model = poses.WristR.children[0];
+  if (!model) return;
+  const left = new Hand();
+  left.install(model.clone());
+  left.scale.x = -1;
+  left.position.set(-0.2, 0.035, 0.062);
+  parent.add(left);
+  return left;
+}
+
 // Keep the reload independent of the cigarette's current damage and finger spread.
 // The scan is in meters, fingers along +Y.
 export function loadingHand() {

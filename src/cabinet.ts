@@ -3,6 +3,10 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Game } from "./sim";
 import { slotRules } from "./slots";
 import { makeDisplays, makeGlow, jumpArrow } from "./slot-art";
+import { skyRules } from "./sky-spin";
+import { disco } from "./disco";
+import { jackpot } from "./jackpot";
+import { bake, box, group } from "./shapes";
 
 function piece<M extends T.Material>(
   group: T.Group,
@@ -680,6 +684,8 @@ function makeTokens(
   const tokens: ReturnType<typeof addToken>[] = [];
   return (game: Game, t: number) => {
     const q = game.slots;
+    for (let i = q.coins.length; i < tokens.length; i++)
+      tokens[i].anchor.visible = false;
     neon.color.setHex(q.spin && Math.sin(t * 13) > 0 ? 0xfffbc3 : 0xffbd25);
     for (let i = 0; i < q.coins.length; i++) {
       const token = (tokens[i] ??= addToken());
@@ -705,6 +711,40 @@ function makeTokens(
   };
 }
 
+// The barn jamb is solid cover in both editions. In Classic the machine
+// moves out into the field, leaving feed crates on the original footprint.
+function feedCrates(world: T.Group) {
+  const crates = group(world, slotRules.x, 0, slotRules.z);
+  crates.rotation.y = slotRules.yaw;
+  for (let i = 0; i < 3; i++) {
+    const crate = group(crates, 0, 0.66 + i * 1.33, -0.06);
+    box(crate, 0x724123, 0, 0, 0, 2.4, 1.3, 1.76);
+    for (let j = 0; j < 7; j++)
+      box(
+        crate,
+        j % 2 ? 0xb7763b : 0x996037,
+        (j - 3) * 0.328,
+        0,
+        0.887,
+        0.311,
+        1.2,
+        0.067,
+      );
+    for (const s of [-1, 1]) {
+      box(crate, 0xd18d4e, 0, s * 0.56, 0.95, 2.44, 0.14, 0.099);
+      box(crate, 0xbb7d46, s * 1.14, 0, 0.94, 0.15, 1.29, 0.12);
+      box(crate, 0x392c2b, s * 0.896, 0, 0, 0.076, 1.32, 1.88);
+      box(crate, 0x9b6336, s * 1.18, 0, 0, 0.067, 0.18, 2.02).rotation.x =
+        s * 0.53;
+    }
+    box(crate, 0xd39651, 0, 0, 0.99, 2.3, 0.15, 0.071).rotation.z =
+      i % 2 ? 0.41 : -0.41;
+  }
+  box(crates, 0x633920, 0, 0.1, 1.22, 2.57, 0.2, 0.68);
+  bake(crates);
+  return crates;
+}
+
 export function makeHogCabinet(scene: T.Scene) {
   const world = new T.Group(),
     base = new T.Group(),
@@ -724,6 +764,15 @@ export function makeHogCabinet(scene: T.Scene) {
   const plane = new T.PlaneGeometry(),
     haze = makeGlow();
   const updateTokens = makeTokens(world, displays.tokenMap, haze);
+  const crates = feedCrates(world);
+  const dance = disco(world, haze);
+  const payout = jackpot(base, displays.tokenMap);
+  const target = group(cab, 0.595, 2.108, 0.897);
+  const edge = new T.MeshBasicMaterial({ color: 0x50faff });
+  for (const s of [-1, 1]) {
+    piece(target, plane, edge, s * 0.302, 0, 0, 0.035, 0.88);
+    piece(target, plane, edge, 0, s * 0.43, 0, 0.64, 0.035);
+  }
   const floor = piece(
     base,
     plane,
@@ -751,8 +800,7 @@ export function makeHogCabinet(scene: T.Scene) {
   for (const sign of [-1, 1])
     piece(cab, plane, bulbs, sign * 1.02, 2.69, 0.92, 1.12, 2.29);
   const lamp = new T.PointLight(0xff8a30, 1, 5.7, 2);
-  base.add(lamp);
-  lamp.position.set(0, 2.2, 1.74);
+  world.add(lamp);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
   function update(game: Game, inMenu: boolean) {
@@ -762,11 +810,29 @@ export function makeHogCabinet(scene: T.Scene) {
       t = game.t + game.outro + game.barnTime,
       run = q.spin,
       won = q.result && q.result.type !== "miss";
+    crates.visible = q.classic;
+    updateTokens(game, t);
+    dance(q, reduced.matches);
+    payout(q, reduced.matches);
+    const drop = q.drop;
+    base.visible = !q.classic || !!drop;
+    if (!base.visible) {
+      lamp.intensity = 0;
+      return;
+    }
+    const site = drop ?? slotRules;
+    base.position.set(site.x, 0, site.z);
+    base.rotation.y = site.yaw;
+    lamp.position.set(
+      site.x + Math.sin(site.yaw) * 1.74,
+      2.2,
+      site.z + Math.cos(site.yaw) * 1.74,
+    );
+    target.visible = q.aiming;
     // Spread the narrow sun reflections across the curved trim.
     metal.roughness = game.night ? 0.35 : 0.53;
     enamel.roughness = game.night ? 0.43 : 0.52;
     displays.update(q);
-    updateTokens(game, t);
     for (let i = 0; i < 3; i++) drums[i].rotation.x = (q.reel(i) * Math.PI) / 2;
     const phase = Math.floor(t * (run ? 16 : won ? 12 : 5));
     for (let i = 0; i < 4; i++) {
@@ -777,27 +843,44 @@ export function makeHogCabinet(scene: T.Scene) {
     }
     const pull = run ? Math.sin(Math.PI * Math.min(1, run.age / 0.45)) : 0;
     button.position.y = 1.445 - pull * 0.055;
-    glass.color.setHex(run || q.wallet >= slotRules.cost ? 0xff4226 : 0xcb1b12);
+    glass.color.setHex(run || q.ready ? 0xff4226 : 0xcb1b12);
     const amp =
       run && !reduced.matches
-        ? Math.min(1, run.age * 8, (slotRules.stop[2] - run.age) * 6)
+        ? Math.min(1, run.age * 8, (q.stopTime - run.age) * 6)
         : 0;
     cab.position.x = amp * 0.031 * Math.sin(63 * t);
     cab.rotation.z = amp * 0.009 * Math.cos(45 * t);
     cab.position.y = amp * 0.012 * Math.sin(54 * t);
+    const age = drop?.age ?? 1;
+    const sink = T.MathUtils.smoothstep(drop?.sink ?? 0, 0, skyRules.sink);
+    if (age < 0) cab.position.y += 18 * (1 - (1 + age / skyRules.fall) ** 2);
+    else if (age < 0.24 && !reduced.matches)
+      cab.position.y += 0.19 * Math.sin((Math.PI * age) / 0.24);
+    cab.position.y -= 4.45 * sink;
+    contact.material.opacity = (1 - sink) * (age < 0 ? 0.58 : 0.94);
+    contact.scale.setScalar(age < 0 ? 4.7 - 2 * age : 4.5);
     lever.rotation.x = 1.12 * pull;
     const pulse = 0.5 + 0.5 * Math.sin(t * (run ? 13 : 4));
     const light = run
       ? 5.5 + 3 * pulse
       : won
         ? 5
-        : q.wallet >= slotRules.cost
+        : q.ready
           ? 2.45 + pulse
           : 0.9;
-    floor.material.opacity = 0.29 + light * 0.075;
-    lamp.intensity = light;
+    floor.material.opacity = (1 - sink) * (0.29 + light * 0.075);
+    lamp.intensity = age < 0 ? 0 : (1 - sink) * light;
+    if (q.prize === "disco") {
+      lamp.position.set(
+        site.x - 3 * Math.sin(site.yaw),
+        4,
+        site.z - 3 * Math.cos(site.yaw),
+      );
+      lamp.intensity = 37;
+    }
 
     lamp.color.setHex(q.result?.type === "heal" ? 0xff4035 : 0xffa32d);
+    if (q.prize === "disco") lamp.color.setHSL((t * 0.42) % 1, 1, 0.58);
     bulbs.opacity = 0.055 + light * 0.027;
   }
   return { world, update };

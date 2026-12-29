@@ -65,6 +65,7 @@ export function escapeLane(g: Game, b: Boss, length: number, radius: number) {
         Math.abs(q.x) > width - 0.38 ||
         Math.abs(q.z) > depth - 0.38 ||
         inside(q, 0.38) ||
+        g.slots.blocks(q) ||
         overTrough(q, 0.38) ||
         g.bs.some((o) => o !== b && !o.dead && distance(o, q) < 4.8) ||
         g.pools.some((o) => distance(o, q) < o.radius + 0.3)

@@ -2,6 +2,7 @@ import { reactionSeconds } from "./reaction";
 import type { Edition } from "./edition";
 import { BattleMusic } from "./music";
 import type { SlotSound } from "./slots";
+import { skyRules } from "./sky-spin";
 import { blast, contacts } from "./roll";
 import { pressure } from "./spray";
 import type { Game } from "./sim";
@@ -23,6 +24,35 @@ let inhale: AudioParam | undefined;
 let snort: { clip?: AudioBuffer } | undefined;
 let ride: ReturnType<typeof rideAudio> | undefined;
 let feeding: ReturnType<typeof feedingAudio> | undefined;
+let disco: { clip?: AudioBuffer } | undefined;
+let discoSource: AudioBufferSourceNode | undefined;
+let battleGain: GainNode;
+
+// Keep the battle stems in time while the prize takes over the mix. A death
+// close-up freezes the game clock, so resume at the corresponding sample.
+export function updateDisco(game?: Game) {
+  if (!ctx) return;
+  const clip = disco?.clip;
+  const playing = game?.phase === "fight" && game.slots.prize === "disco";
+  if (!playing || !clip) {
+    if (discoSource) {
+      discoSource.stop();
+      discoSource.disconnect();
+      discoSource = undefined;
+      battleGain.gain.setTargetAtTime(1, ctx.currentTime, 0.095);
+    }
+    return;
+  }
+  if (discoSource) return;
+  const source = ctx.createBufferSource();
+  source.buffer = clip;
+  const volume = ctx.createGain();
+  volume.gain.value = 0.59;
+  source.connect(volume).connect(bus);
+  battleGain.gain.setTargetAtTime(0.025, ctx.currentTime, 0.035);
+  source.start(0, skyRules.disco - game.slots.remaining);
+  discoSource = source;
+}
 
 export function updateFeedingAudio(game: Game) {
   feeding?.update(game);
@@ -90,6 +120,7 @@ export function pauseAudio() {
   void ctx?.suspend();
 }
 export function stopEffects() {
+  updateDisco();
   stopFeeding();
   ride?.stop();
   ride = undefined;
@@ -104,6 +135,7 @@ export function stopEffects() {
   level.gain.setValueAtTime(0.29, now);
 }
 export function endAudio(menu: boolean) {
+  updateDisco();
   music?.stop(menu);
   if (menu || ride) stopEffects();
   if (menu) snort = festive = undefined;
@@ -174,7 +206,8 @@ export function resumeEffects() {
       .catch(() => console.warn("Howl unavailable"));
     level = c.createGain();
     level.gain.value = 0.29;
-    level.connect(bus);
+    battleGain = c.createGain();
+    level.connect(battleGain).connect(bus);
     music = new BattleMusic(c, level);
     fetch(new URL("./assets/audio/revolver.mp3", import.meta.url))
       .then((r) => r.arrayBuffer())
@@ -195,6 +228,10 @@ export function playAudio(edition: Edition, game: Game, fresh: boolean) {
   if (!ctx) return;
   if (fresh) stopEffects();
   if (edition === "classic") {
+    disco ??= loadVoice(
+      ctx,
+      new URL("./assets/audio/hog-disco.mp3", import.meta.url),
+    );
     festive = undefined;
     snort ??= loadVoice(
       ctx,
@@ -566,6 +603,12 @@ export function sound(
     cue(null, 0, 0.21, force, 108, 38);
     if (type === "launch") squeal(1.47, 0.76, 1.18, 0.69);
   } else if (type === "shot") {
+    if (g.slots.prize === "minigun") {
+      cue(noise, 0, 0.102, 0.55, 5700, 230);
+      cue(null, 0, 0.095, 0.54, 155, 43);
+      cue(noise, 0.035, 0.044, 0.17, 8500, 1800);
+      return;
+    }
     if (g.slots.power > 0) {
       cue(noise, 0, 0.068, 0.18, 6600, 1600);
       cue(null, 0.024, 0.058, 0.092, 1460, 123);
@@ -835,6 +878,20 @@ export function slotSound(kind: SlotSound, index = 0) {
     source.stop(t + life + 0.004);
   }
   switch (kind) {
+    case "whistle":
+      hit("sine", 0, 1850, 270, skyRules.fall, 0.125);
+      hit("noise", 0.24, 4200, 600, 0.9, 0.43);
+      break;
+    case "land":
+    case "burst":
+      hit("triangle", 0, 155, 26, 0.55, 0.79);
+      hit("noise", 0, kind === "burst" ? 6400 : 1600, 90, 0.63, 1.15);
+      hit("noise", 0.13, 4200, 700, 0.36, 0.59);
+      break;
+    case "turret":
+      hit("noise", 0, 4400, 170, 0.17, 0.45);
+      hit("triangle", 0, 166, 55, 0.17, 0.26);
+      break;
     case "coin":
       hit("sine", 0, 1650, 1640, 0.17, 0.092);
       hit("sine", 0.004, 2620, 2600, 0.22, 0.043);
@@ -864,6 +921,8 @@ export function slotSound(kind: SlotSound, index = 0) {
       hit("noise", 0.018, 900, 520, 0.15, 0.23);
       break;
     case "heal":
+    case "minigun":
+    case "jackpot":
     case "power":
       hit("noise", 0.065, 550, 6300, 0.54, 0.31);
       hit(

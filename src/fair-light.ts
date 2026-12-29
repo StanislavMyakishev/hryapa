@@ -1,5 +1,6 @@
 import * as T from "three";
 import { feedingTiming, type Game } from "./sim";
+import { skyRules } from "./sky-spin";
 
 // 0: clear farm, 1: overcast arena, 2: the moonlit epilogue.
 // The same wake clock that closes the doors brings in the fog. A retry or
@@ -12,6 +13,12 @@ export function fairPhase(g: Game) {
       : 0;
   if (g.afterFight) return 2;
   if (g.phase === "won") return 1 + T.MathUtils.smootherstep(g.outro, 0, 2.6);
+  if (g.slots.prize === "disco") {
+    const left = g.slots.remaining;
+    return (
+      1 + T.MathUtils.smoothstep(Math.min(left, skyRules.disco - left), 0, 0.64)
+    );
+  }
   return 1;
 }
 

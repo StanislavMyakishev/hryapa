@@ -42,6 +42,12 @@
   color: #ff8579;
   border-color: #ff6351;
 }
+#slot-feedback[data-kind="disco"] {
+  color: #ff91ec;
+  border-color: #df58ff;
+}
+#slot-feedback[data-kind="jackpot"],
+#slot-feedback[data-kind="minigun"],
 #slot-feedback[data-kind="power"] {
   color: #ffe535;
   border-color: #ffbd30;
@@ -168,6 +174,11 @@
     inset 0 0.115em #b29064,
     inset 0 -0.13em #524134,
     inset 0 0 0 0.125em #745844;
+}
+#shield,
+#cross.on-reel {
+  color: #77faff;
+  text-shadow: 0 2px 0 #071623, 0 0 7px #007bff;
 }
 #wallet {
   display: flex;
