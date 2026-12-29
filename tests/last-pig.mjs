@@ -63,6 +63,8 @@ try {
       const rgba = new Uint8Array(4);
       const g = new Game();
       for (const b of g.bs) g.damage(b, 160);
+      g.input.fire = true;
+      for (let i = 0; i < 60 * 28 && g.duel; i++) g.step(1 / 60);
       return Array.from({ length: 157 }, () => {
         light(fairPhase(g));
         render.render(sky, camera);
@@ -317,8 +319,9 @@ try {
   assert.equal(await page.evaluate(() => floodVisible()), false);
   await page.evaluate(() => {
     const b = fight.bs[1];
-    Object.assign(b, { hp: 36, x: 0, z: 5, lift: 0 });
+    Object.assign(b, { hp: 10, x: 0, z: 5, lift: 0 });
     Object.assign(fight.p, { x: 0, z: 17 });
+    fight.damage(b, 9);
     advance(5);
   });
   assert(await page.evaluate(() => showdownVisible()));
@@ -402,7 +405,7 @@ try {
   );
   await step(4);
   assert.equal(await page.evaluate(() => fight.p.hp), 100);
-  await step(38);
+  await step(5);
   await page.mouse.up();
   assert.equal(await page.evaluate(() => fight.phase), "won");
   assert(await page.evaluate(() => showdownVisible()));

@@ -26,7 +26,11 @@ export class Reaction {
   }
 
   step(g: Game) {
-    if (g.edition !== "classic" || (g.phase !== "fight" && g.phase !== "won")) {
+    if (
+      g.duel ||
+      g.edition !== "classic" ||
+      (g.phase !== "fight" && g.phase !== "won")
+    ) {
       this.frame = reactionFrames;
       g.step(1 / 60);
       return;

@@ -12,7 +12,7 @@ export function fairPhase(g: Game) {
       ? T.MathUtils.smootherstep(g.feeding.age, 0, feedingTiming.wake)
       : 0;
   if (g.afterFight) return 2;
-  const left = g.slots.prize === "disco" ? g.slots.remaining : g.discoAtWin;
+  const left = g.slots.prize === "disco" ? g.slots.remaining : 0;
   const stage =
     1 + T.MathUtils.smoothstep(Math.min(left, skyRules.disco - left), 0, 0.64);
   return g.phase === "won"

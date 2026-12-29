@@ -378,9 +378,7 @@ export function showdownView(scene: T.Scene) {
     face[0] = 0.68 * anger;
     face[1] = 0.14 + 0.22 * breath + 0.62 * anger;
     face[2] = anger;
-    mesh.material.emissive.setHex(
-      !outro && t - d.hit < 0.14 ? 0x9b240d : 0x2d0502,
-    );
+    mesh.material.emissive.setHex(0x2d0502);
     const grip = gripPoint(false, d.lean, draw);
     const loading = reloading && t >= drawTime;
     if (loading) grip.y -= 0.44;

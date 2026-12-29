@@ -177,8 +177,8 @@ test("a paid Winter boost doubles real shots for ten seconds and respects the 14
   expect(g.powerShot).toBeNull();
 });
 
-test("final hit freezes score and pickups while paid spin, drink and reload finish", () => {
-  const g = new Game(),
+test("Winter victory freezes score and pickups while the paid spin, drink and reload finish", () => {
+  const g = new Game("winter"),
     q = (g.slots = new HogSlots(() => 0.1));
   g.p = atMachine();
   g.p.ammo = 2;
@@ -187,8 +187,7 @@ test("final hit freezes score and pickups while paid spin, drink and reload fini
   q.wallet = 3;
   g.t = 32;
   g.trySpin();
-  for (const boss of g.bs) g.damage(boss, 160);
-  expect(g.phase).toBe("won");
+  g.phase = "won";
   q.coins[0] = { x, z, high: false, cool: 0 };
   g.input.z = 1;
   g.input.fire = true;
@@ -488,16 +487,17 @@ test("jackpot retargets living pigs and respects the barn", () => {
   expect(q.prize).toBeUndefined();
 });
 
-test("A lethal jackpot shot ends Classic before another held shot can fire", () => {
+test("A jackpot shot triggers the duel before another held shot can fire", () => {
   const g = freeSpin(0.96);
   advance(g.slots, g.p, 335);
   g.damage(g.bs[0], 160);
   g.damage(g.bs[2], 160);
-  Object.assign(g.bs[1], { x: 0, z: 13, hp: 2 });
+  Object.assign(g.bs[1], { x: 0, z: 13, hp: 11 });
   g.input.fire = true;
   g.step(dt);
-  expect(g.bs[1].hp).toBe(0);
-  expect(g.phase).toBe("won");
+  expect(g.bs[1].hp).toBe(9);
+  expect(g.duel?.boss).toBe(g.bs[1]);
+  expect(g.phase).toBe("fight");
   expect(g.shotsFired).toBe(0);
   g.step(dt);
   expect(g.slots.turret).toBeUndefined();

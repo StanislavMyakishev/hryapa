@@ -1,5 +1,4 @@
 import type { Boss, Game } from "./sim";
-import { blocked, distance } from "./yard";
 
 // Music and standoff cues share time zero at the cut to the eyes.
 export const runTime = 5.4;
@@ -19,7 +18,8 @@ export const gunLanding = 5.6;
 export const gunBounce = 0.42;
 export const duelOutro = 7.1;
 const salvo = [0, 2.15, 4.05, 6.4, 8.2, 10.4];
-const duration = drawTime + 13.3;
+const salvoPeriod = 12.55;
+export const classicRevolverDamage = 9;
 const eps = 1e-8;
 
 function ease(x: number) {
@@ -46,37 +46,13 @@ export class Duel {
   private fired = 0;
   private dodge = -Infinity;
   private pigDodge = -Infinity;
-  hit = -Infinity;
   lastShot = -Infinity;
   lastEnemy = -Infinity;
 
   constructor(readonly boss: Boss) {}
 
-  static ready(g: Game, b: Boss) {
-    return (
-      !g.night &&
-      b.level === 2 &&
-      b.hp > 0 &&
-      b.hp <= 36 &&
-      !g.finale &&
-      g.nextFinale === Infinity &&
-      !g.corrida &&
-      !b.lift &&
-      !g.p.y &&
-      !g.slots.prize &&
-      !g.slots.spin &&
-      !g.slots.burst &&
-      !g.slots.result &&
-      distance(g.p, b) <= 14 &&
-      !blocked(g.p, b)
-    );
-  }
-
   get aiming() {
     return this.time >= drawTime - eps;
-  }
-  get canShoot() {
-    return this.aiming && this.time < duration - 1.1;
   }
   get teaching() {
     if (this.fired !== 1 || this.dodge !== -Infinity) return false;
@@ -112,10 +88,10 @@ export class Duel {
     }
     g.input.jump = false;
     this.boss.flash -= dt;
-    if (
-      this.fired < salvo.length &&
-      this.time - drawTime >= salvo[this.fired] - eps
-    ) {
+    const next =
+      Math.floor(this.fired / salvo.length) * salvoPeriod +
+      salvo[this.fired % salvo.length];
+    if (this.time - drawTime >= next - eps) {
       this.fired++;
       this.lastEnemy = this.time;
       this.rounds.push({
@@ -137,21 +113,15 @@ export class Duel {
       if (left > eps) continue;
       r.missed = (r.enemy ? this.lean : this.pigLean) >= 0.6;
       if (r.missed) g.event("whistle past");
-      else if (r.enemy) g.hurt(12);
+      else if (!r.enemy) return true;
       else {
-        this.hit = this.time;
-        if (this.boss.hp > 9) g.event("duel hit");
-        g.damage(this.boss, 9);
+        g.hurt(12);
+        if (g.phase !== "fight") return false;
       }
-      if (g.phase !== "fight") return true;
     }
     this.rounds = this.rounds.filter(
       (r) => r.age < r.flight + (r.missed ? 0.65 : 0.19),
     );
-    // Let the last round land before restoring the ordinary fight.
-    return (
-      this.time >= duration - eps &&
-      this.rounds.every((r) => r.missed !== undefined)
-    );
+    return false;
   }
 }

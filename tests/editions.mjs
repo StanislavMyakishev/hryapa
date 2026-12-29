@@ -73,7 +73,8 @@ try {
       const start = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function (...args) {
         const url = clips.get(this.buffer) ?? "";
-        if (url.includes("arrival.mp3")) rides.push(this);
+        if (url.includes("last-draw.mp3")) window.duelScore = this;
+        else if (url.includes("arrival.mp3")) rides.push(this);
         else if (url.includes("feeding.mp3")) {
           mornings.push(this);
           this.addEventListener("ended", () => (window.morningEnded = true));
@@ -598,6 +599,22 @@ try {
     );
     await page.evaluate(() => {
       game.damage(game.bs[1], 160);
+      advance(1);
+    });
+    await wait(() => !!window.duelScore);
+    assert(
+      await page.evaluate(
+        () =>
+          duelScore.loop &&
+          duelScore.loopStart > 13.55 &&
+          duelScore.loopEnd > duelScore.loopStart + 12 &&
+          duelScore.loopEnd < duelScore.buffer.duration,
+      ),
+    );
+    await page.evaluate(() => {
+      game.input.fire = true;
+      for (let i = 0; i < 60 * 32 && game.duel; i++) game.step(1 / 60);
+      game.input.fire = false;
       advance(2);
     });
     assert.equal(await page.evaluate(() => snorts.length), 1);
@@ -609,7 +626,9 @@ try {
         new URL(r.url()).pathname.endsWith("/" + file),
       );
       await page.evaluate(() => {
-        game.phase = "reveal";
+        if (game.night) game.phase = "reveal";
+        for (let i = 0; i < 60 * 10 && game.phase === "won"; i++)
+          game.step(1 / 60);
         advance();
       });
       await request;

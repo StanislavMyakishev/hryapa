@@ -42,13 +42,30 @@ let specialSource: AudioBufferSourceNode | undefined;
 let duelVolume: GainNode | undefined;
 let battleGain: GainNode;
 
+// Eight bars after the draw. Crossfade the lead-in into the final beat
+// once at decode time so Web Audio can loop without another intro.
+const loopStart = 13.71;
+const loopEnd = 27.04;
+function prepareDuelLoop(clip: AudioBuffer) {
+  const count = Math.round(0.18 * clip.sampleRate);
+  const from = Math.round(loopStart * clip.sampleRate) - count;
+  const to = Math.round(loopEnd * clip.sampleRate) - count;
+  for (let c = 0; c < clip.numberOfChannels; c++) {
+    const samples = clip.getChannelData(c);
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1);
+      samples[to + i] += (samples[from + i] - samples[to + i]) * t;
+    }
+  }
+}
+
 // Keep the battle stems in time during the duel or the disco. A death
 // close-up freezes the game clock, so resume at the corresponding sample.
 export function updateSpecialMusic(game?: Game) {
   if (!ctx) return;
   const duel = game?.duel ?? game?.victoryDuel;
   const clip = duel ? showdown?.clip : disco?.clip;
-  const offset = duel
+  let offset = duel
     ? duel.time + (game?.outro ?? 0)
     : game?.phase === "fight" && game.slots.prize === "disco"
       ? skyRules.disco - game.slots.remaining
@@ -64,18 +81,30 @@ export function updateSpecialMusic(game?: Game) {
     battleGain.gain.setTargetAtTime(1, ctx.currentTime, 0.095);
   }
   if (duelVolume && game?.victoryDuel) {
-    duelVolume.gain.setTargetAtTime(0, ctx.currentTime + splitTime, 0.6);
+    duelVolume.gain.setTargetAtTime(
+      0,
+      ctx.currentTime + Math.max(0, splitTime - game.outro),
+      0.6,
+    );
     duelVolume = undefined;
   }
-  if (specialSource || offset === undefined || !clip || offset >= clip.duration)
-    return;
+  if (specialSource || offset === undefined || !clip) return;
+  if (game?.victoryDuel && game.outro >= splitTime) return;
+  if (duel && offset >= loopEnd)
+    offset = loopStart + ((offset - loopStart) % (loopEnd - loopStart));
+  if (offset >= clip.duration) return;
   const source = ctx.createBufferSource();
   source.buffer = clip;
   const volume = ctx.createGain();
   volume.gain.value = duel ? 0.87 : 0.59;
   source.connect(volume).connect(bus);
   battleGain.gain.setTargetAtTime(0.025, ctx.currentTime, 0.035);
-  if (duel) duelVolume = volume;
+  if (duel) {
+    source.loop = true;
+    source.loopStart = loopStart;
+    source.loopEnd = loopEnd;
+    duelVolume = volume;
+  }
   source.start(ctx.currentTime + Math.max(0, -offset), Math.max(0, offset));
   specialSource = source;
 }
@@ -89,7 +118,11 @@ function stopFeeding() {
   feeding = undefined;
 }
 
-function loadVoice(c: AudioContext, url: URL) {
+function loadVoice(
+  c: AudioContext,
+  url: URL,
+  prepare?: (clip: AudioBuffer) => void,
+) {
   // Keep the decode local so a late response can't enable another edition's cues.
   const line: { clip?: AudioBuffer } = {};
   fetch(url)
@@ -98,7 +131,10 @@ function loadVoice(c: AudioContext, url: URL) {
       return r.arrayBuffer();
     })
     .then((bytes) => c.decodeAudioData(bytes))
-    .then((clip) => (line.clip = clip))
+    .then((clip) => {
+      prepare?.(clip);
+      line.clip = clip;
+    })
     .catch(() => console.warn("Voice clip unavailable"));
   return line;
 }
@@ -257,6 +293,7 @@ export function playAudio(edition: Edition, game: Game, fresh: boolean) {
     showdown ??= loadVoice(
       ctx,
       new URL("./assets/audio/last-draw.mp3", import.meta.url),
+      prepareDuelLoop,
     );
     disco ??= loadVoice(
       ctx,
@@ -733,10 +770,6 @@ export function sound(
       0.1,
     );
     if (pass) cue(null, 0, 0.23, 0.064, 1580, 260);
-  } else if (type === "duel hit") {
-    cue(noise, 0, 0.31, 0.43, 2100, 200);
-    cue(null, 0, 0.25, 0.42, 112, 31);
-    squeal(1.54, 0.75, 0.47, 0.45);
   } else if (type === "shot" || type === "duel shot") {
     if (g.duel) pan.pan.value = type === "duel shot" ? 0.6 : -0.6;
     if (g.slots.prize === "minigun") {

@@ -29,7 +29,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 **Bring the apples.** In Classic, press **Space** or tap **Skip** to leave the car. Take the basket just inside the barn doors and approach a sleeping pig. When it turns around, sidestep the jet. Your character draws the revolver automatically. To skip both the drive and the errand, pause and choose **Skip Intro**. A retry after defeat starts at the ambush.
 
-**Pick your last opponent.** Get within 14 m and shoot the gold spots to break their armor. In Classic the revolver deals 9 damage per hit, or 18 on an exposed gold spot. Each kill makes the survivors angrier. In Classic, bringing the last pig to zero HP ends the fight immediately. In Winter, shoot the pulsing red target and watch the barn after the third kill. Santa gets a fight of his own.
+**Pick your last opponent.** Get within 14 m and shoot the gold spots to break their armor. In Classic the revolver deals 9 damage per hit, or 18 on an exposed gold spot. Each kill makes the survivors angrier. In Classic, only a hit in the final duel can finish the last pig. In Winter, shoot the pulsing red target and watch the barn after the third kill. Santa gets a fight of his own.
 
 | Pig | What to watch for |
 | --- | --- |
@@ -45,7 +45,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 **Jump and return fire.** As the last Classic pig starts spinning, vomit flows in from the fence. Stay inside the foamy circle. The longer you stay outside, the more it hurts. The pig sweeps two low jets up to 22 m across the yard. Jump four times while reloading. The pig then stands on its hind legs, stretches its front legs out and spins five more times, scattering 50 apples inside the circle. While the **BULLETPROOF** vest is on, only returned apples can hurt the pig. Watch for growing shadows and dust. Move clear or shoot an apple back for 20 damage.
 
-**Win the showdown.** After the barrage, a surviving Classic pig with 36 HP or less can dash to the barn for a revolver once. The camera moves to the side and both guns aim automatically. Hold **Fire** for a follow-up while the pig recovers from dodging. Press **Space** or tap **Dodge** as its bullet approaches. You can dodge while reloading. If you both survive six enemy shots, the regular fight resumes.
+**Win the showdown.** At 9 HP or less the last Classic pig runs to the barn for a revolver. Even a critical hit or a returned apple that would finish it leaves 1 HP for the duel. The camera moves to the side and both guns aim automatically. Hold **Fire** for a follow-up while the pig recovers from dodging. Press **Space** or tap **Dodge** as its bullet approaches. You can dodge while reloading. The pig keeps shooting until one of you falls. One shot that lands wins the duel.
 
 **Fight the pull.** All three pigs can pull you closer. In Classic, back away when dust starts streaming from your feet toward the pig. The pull gets stronger as the pig spins faster. Orange streaks near the pig warn that the ground is about to explode. Get outside the gold ring before the blast. A hit costs 16 HP. In Winter, back away during the [single roll](previews/roll.mp4) to avoid contact damage. The barn blocks direct [sprays](docs/liquid-spray.md).
 

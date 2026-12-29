@@ -78,7 +78,7 @@ test("Drying flood follows the combat clock and never carries over to another ga
   draw(g, false);
   expect(flood.visible).toBe(true);
 
-  // An early kill stops damage while the flood dries during victory.
+  // The flood dries during the barn run even though the score is frozen.
   g.bs[0].dead = g.bs[2].dead = 1;
   g.damage(g.bs[1], 160);
   expect(g.finale).toBeUndefined();
@@ -425,13 +425,16 @@ test("A reaction holds combat, aim and the sky until the survivors return", () =
   expect(reactionFrames).toBe(90);
 });
 
-test("The final hit bursts immediately and starts the moonlit epilogue without a cut", () => {
+test("The last hit requires a duel and starts the moonlit epilogue without a reaction shot", () => {
   const { g, cut, advance } = encounter();
   g.damage(g.bs[2], 160);
   g.damage(g.bs[0], 160);
   advance(10 + reactionFrames);
   advance(360);
   g.damage(g.bs[1], 160);
+  expect(g.duel?.boss).toBe(g.bs[1]);
+  g.input.fire = true;
+  for (let i = 0; i < 60 * 28 && g.duel; i++) advance(1);
   expect(fairPhase(g)).toBe(1);
   expect(cut.active).toBe(false);
   expect(g.phase).toBe("won");
@@ -446,13 +449,13 @@ test("The final hit bursts immediately and starts the moonlit epilogue without a
   expect(fairPhase(g)).toBeLessThan(light + 0.01);
   advance(71);
   expect(fairPhase(g)).toBeCloseTo((2 + light) / 2);
-  advance(91);
+  advance(350);
   expect(fairPhase(g)).toBe(2);
   expect(g.phase).toBe("reveal");
   expect(g.t).toBe(time);
   expect(cut.active).toBe(false);
 });
-test("Victory keeps the current disco moonlight when the prize clears", () => {
+test("The duel clears disco lighting and keeps the pig alive", () => {
   for (const left of [7.68, 4, 0.32]) {
     const g = new Game();
     g.damage(g.bs[0], 160);
@@ -462,12 +465,10 @@ test("Victory keeps the current disco moonlight when the prize clears", () => {
     const start = fairPhase(g);
     expect(start).toBeCloseTo(left === 4 ? 2 : 1.5);
     g.damage(g.bs[2], 160);
-    expect(fairPhase(g)).toBeCloseTo(start);
-    g.step(1 / 60);
+    expect(g.duel?.boss).toBe(g.bs[2]);
+    expect(g.bs[2].hp).toBe(1);
     expect(g.slots.prize).toBeUndefined();
-    expect(fairPhase(g)).toBeCloseTo(start);
-    for (let i = 1; i < 78; i++) g.step(1 / 60);
-    expect(fairPhase(g)).toBeCloseTo((start + 2) / 2);
+    expect(fairPhase(g)).toBe(1);
   }
 });
 test("A single cut covers simultaneous losses and a new attempt starts fresh", () => {

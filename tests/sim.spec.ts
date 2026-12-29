@@ -39,6 +39,12 @@ for (const order of ["012", "021", "102", "120", "201", "210"])
     for (let n = 0; n < 3; n++) {
       const b = g.bs[+order[n]];
       g.damage(b, 160);
+      if (n === 2) {
+        expect(g.duel?.boss).toBe(b);
+        expect(b.hp).toBe(1);
+        expect(deaths).toHaveLength(2);
+        winDuel(g);
+      }
       expect(
         g.bs
           .filter((o) => !o.dead)
@@ -48,36 +54,56 @@ for (const order of ["012", "021", "102", "120", "201", "210"])
       expect(deaths.join("")).toBe(order.slice(0, n + 1));
     }
   });
-test("The last point of Classic health ends the fight even on a body shot from behind", () => {
-  const g = new Game(),
-    b = g.bs[1];
-  g.damage(g.bs[0], 160);
-  g.damage(g.bs[2], 160);
-  Object.assign(b, { hp: 1, face: Math.PI });
+test("A body shot starts the duel as soon as one more would be lethal", () => {
+  const { g, b, step } = showdown(18);
+  Object.assign(b, { face: Math.PI });
   Object.assign(g.p, { z: 10, yaw: 0, pitch: 0.1 });
-  const events: string[] = [];
-  g.event = (name) => events.push(name);
+  expect(g.duel).toBeUndefined();
   g.input.fire = true;
-  for (let frame = 0; frame < 60; frame++) g.step(1 / 60);
-  expect(b.hp).toBe(0);
+  step(60);
+  expect(g.duel?.boss).toBe(b);
+  expect(b.hp).toBe(9);
   expect(g.shotsFired).toBe(1);
-  expect(g.phase).toBe("won");
-  expect(g.t).toBeCloseTo(1 / 60);
-  expect(events).toEqual(["shot", "hit", "gib", "win"]);
+  expect(g.phase).toBe("fight");
 });
-test("A jump at the snout can hit the last HP from inside the weak spot", () => {
-  const g = new Game(),
-    b = g.bs[1];
-  g.damage(g.bs[0], 160);
-  g.damage(g.bs[2], 160);
-  b.hp = 1;
+test("A lethal jump shot from inside the weak spot cannot skip the duel", () => {
+  const { g, b } = showdown(12);
+  b.armor = 0;
   Object.assign(g.p, { z: 4.8, yaw: 0, y: 0.5, pitch: 0.365 });
   g.shot();
-  expect(b.hp).toBe(0);
-  expect(g.phase).toBe("won");
+  expect(b.hp).toBe(1);
+  expect(g.duel?.boss).toBe(b);
+  expect(g.phase).toBe("fight");
+  g.damage(b, 160);
+  g.damage(b, 20, false, "apple");
+  expect(b.hp).toBe(1);
+  expect(b.dead).toBe(0);
+});
+test("A wounded survivor draws even if the second kill leaves it behind the barn", () => {
+  const g = new Game(),
+    b = g.bs[1];
+  Object.assign(b, world(0, -14));
+  Object.assign(g.p, world(0, 14));
+  g.damage(b, 159);
+  g.damage(g.bs[0], 160);
+  expect(g.duel).toBeUndefined();
+  g.damage(g.bs[2], 160);
+  g.step(1 / 60);
+  expect(g.duel?.boss).toBe(b);
+  expect(g.finale).toBeUndefined();
 });
 const drawFrames = Math.round((5.4 + 16.4) * 60);
-function showdown(hp = 36) {
+function winDuel(g: Game) {
+  g.input.fire = true;
+  for (let i = 0; i < drawFrames + 5 * 60 && g.duel; i++) {
+    g.input.jump = !!g.duel.teaching;
+    g.step(1 / 60);
+  }
+  g.input.fire = false;
+  expect(g.phase).toBe("won");
+  expect(g.victoryDuel).toBeDefined();
+}
+function showdown(hp = 9) {
   const g = new Game(),
     b = g.bs[1];
   g.damage(g.bs[0], 160);
@@ -91,7 +117,7 @@ function showdown(hp = 36) {
   step(1);
   return { g, b, step };
 }
-test("The last pig draws once, dodges a slow round and can be hit on recovery", () => {
+test("The first dodge and six surviving shots cannot return the player to ordinary combat", () => {
   const { g, b, step } = showdown();
   expect(g.duel!.time).toBeCloseTo(-5.4 + 1 / 60);
   const start = [b.x, b.z];
@@ -110,22 +136,44 @@ test("The last pig draws once, dodges a slow round and can be hit on recovery", 
   expect(g.shotsFired).toBe(1);
   expect(g.t).toBeGreaterThan(scoreTime);
   expect(g.duel!.rounds.some((r) => r.enemy)).toBe(true);
-  expect(b.hp).toBe(36);
-  step(50);
-  expect(b.hp).toBe(36);
+  expect(b.hp).toBe(9);
   g.input.fire = false;
+  step(50);
+  expect(b.hp).toBe(9);
   step(55);
   expect(g.duel!.pigLean).toBeGreaterThan(0.6);
   expect(g.p.hp).toBe(100);
   expect(g.duel!.teaching).toBe(true);
   step(84);
-  expect(b.hp).toBe(27);
+  expect(b.hp).toBe(9);
   expect(g.p.hp).toBe(88);
   g.input.z = 0;
-  step(60 * 12);
-  expect(g.duel).toBeUndefined();
+  step(60 * 11);
+  expect(g.duel?.boss).toBe(b);
   expect(g.phase).toBe("fight");
   expect(g.p.hp).toBe(28);
+  step(2 * 60);
+  expect(g.p.hp).toBe(16);
+  expect(g.duel?.teaching).toBe(false);
+});
+test("A long duel keeps firing without a second intro or tutorial and can still be won", () => {
+  const { g, step } = showdown();
+  const events: string[] = [];
+  g.event = (name) => events.push(name);
+  step(drawFrames);
+  for (let i = 0; i < 45 * 60; i++) {
+    const d = g.duel!;
+    if (i > 2 * 60 && d.teaching) throw Error("repeated tutorial");
+    g.input.jump = d.rounds.some(
+      (r) => r.enemy && r.age >= 0.95 && r.age < 1.1,
+    );
+    step(1);
+  }
+  expect(g.p.hp).toBe(100);
+  expect(events.filter((e) => e === "duel shot").length).toBeGreaterThan(18);
+  expect(events.filter((e) => e === "draw revolver")).toHaveLength(1);
+  expect(g.duel!.rounds.length).toBeLessThan(4);
+  winDuel(g);
 });
 test("Space bends under the bullet and a lethal return stops the duel", () => {
   const { g, b, step } = showdown(9);
@@ -172,21 +220,15 @@ test("Reloading during a duel still allows a backbend and an early loss clears t
   expect(g.victoryDuel).toBeUndefined();
   expect(g.fallenRevolver).toBeUndefined();
 });
-test("The showdown waits for the barrage and prizes and skips lethal damage", () => {
-  expect(showdown(37).g.duel).toBeUndefined();
-  expect(showdown(0).g.phase).toBe("won");
-  const { g, b, step } = lastPig();
-  step(36);
-  g.damage(b, 130);
-  step(60);
-  expect(g.duel).toBeUndefined();
-  expect(g.finale?.boss).toBe(b);
-  g.slots.prize = "disco";
-  g.slots.remaining = 5;
-  g.finale = undefined;
-  b.act = "Idle";
-  step(1);
-  expect(g.duel).toBeUndefined();
+test("Only a surviving Classic pig within one body shot draws", () => {
+  expect(showdown(10).g.duel).toBeUndefined();
+  expect(showdown(9).g.duel).toBeDefined();
+  expect(showdown(1).g.duel).toBeDefined();
+  expect(showdown(0).g.duel).toBeDefined();
+  const winter = lastPig(1, "winter");
+  winter.g.damage(winter.b, 159);
+  winter.step(1);
+  expect(winter.g.duel).toBeUndefined();
 });
 test("open yard and solid barn", () => {
   const g = new Game(),
@@ -224,6 +266,7 @@ function winAtBarn(edition: Edition = "winter") {
     last = g.bs[1];
     g.damage(last, last.hp);
   }
+  if (edition === "classic") winDuel(g);
   g.t = 42;
   if (edition === "winter") {
     last.time = 0;
@@ -771,9 +814,9 @@ test("14 m range applies to aim feedback, damage, armor and the last Classic sho
     expect(g.p.ammo).toBe(5);
     g.damage(g.bs[0], 160);
     g.damage(g.bs[2], 160);
-    b.hp = 9;
+    b.hp = 18;
     g.shot();
-    expect(g.phase).toBe(z <= 14 ? "won" : "fight");
+    expect(!!g.duel).toBe(z <= 14);
   }
 });
 test("Classic suction pulls without damage, then explodes once after 24 frames", () => {
@@ -2196,7 +2239,7 @@ test("Only rear ground impacts linger through the first apple volley", () => {
   expect(g.spray.contacts).toHaveLength(0);
 });
 
-test("A lethal hit stops both liquid jets immediately", () => {
+test("A lethal hit stops both liquid jets and starts the duel immediately", () => {
   const { g, b, step, until } = lastPig();
   step(36);
   until(finale.windup + 0.2);
@@ -2210,7 +2253,7 @@ test("A lethal hit stops both liquid jets immediately", () => {
   g.damage(b, 160);
   expect(g.spray.packets).toHaveLength(0);
   expect(g.finale).toBeUndefined();
-  expect(g.phase).toBe("won");
+  expect(g.duel?.boss).toBe(b);
 });
 
 test("The last pig waits for revolver range and catches a retreat to the fence", () => {
@@ -2481,7 +2524,7 @@ test("The vest waits for a late return even after the last scheduled explosion",
   expect(g.bulletproof(b)).toBe(false);
 });
 
-test("A returned apple can win through the vest without leaving live bombs", () => {
+test("A returned apple can trigger the duel through the vest without leaving live bombs", () => {
   const { g, b, step, until, shootApple, events } = lastPig();
   step(36);
   g.damage(b, 145);
@@ -2489,10 +2532,13 @@ test("A returned apple can win through the vest without leaving live bombs", () 
   shootApple();
   step(26);
   expect(g.finale).toBeUndefined();
-  expect(g.phase).toBe("won");
+  expect(g.duel?.boss).toBe(b);
+  expect(b.hp).toBe(1);
   expect(g.p.hp).toBe(76);
   step(160);
   expect(events).not.toContain("apple burst");
+  expect(events).not.toContain("win");
+  winDuel(g);
   expect(events.filter((name) => name === "win")).toHaveLength(1);
   expect(g.phase).toBe("won");
 });
