@@ -151,8 +151,8 @@ test("health caps at 100 and a second lightning prize refreshes the timer", () =
   }
 });
 
-test("a paid boost doubles real shots for ten seconds and respects the 14 m range", () => {
-  const g = new Game(),
+test("a paid Winter boost doubles real shots for ten seconds and respects the 14 m range", () => {
+  const g = new Game("winter"),
     q = (g.slots = new HogSlots(() => 0.45));
   const fire = (z = 8) => {
     Object.assign(g.p, { x: 0, z, yaw: 0, pitch: 0 });
@@ -442,6 +442,29 @@ test("the minigun fires at 15 Hz, explodes once, then restores the loaded rounds
   expect(g.p.ammo).toBe(1);
 });
 
+test("a full Classic minigun burst deals 105 body damage or 210 on an exposed spot", () => {
+  for (const exposed of [false, true]) {
+    const g = freeSpin(0.4);
+    advance(g.slots, g.p, 305);
+    const pig = g.bs[1];
+    Object.assign(pig, { x: -18, z: 8, armor: 0, hp: 320 });
+    Object.assign(g.p, { x: -18, z: 16, pitch: exposed ? 0.18 : -0.02 });
+    g.input.fire = true;
+    for (let i = 0; i < 420; i++) g.step(dt);
+    expect(g.shotsFired).toBe(105);
+    expect(pig.hp).toBe(exposed ? 110 : 215);
+  }
+});
+
+test("a full jackpot leaves a fresh pig alive even with uninterrupted sight", () => {
+  const g = freeSpin(0.96);
+  advance(g.slots, g.p, 305);
+  Object.assign(g.bs[1], { x: 0, z: 13 });
+  for (let i = 0; i < 480; i++) g.step(dt);
+  expect(g.slots.turret).toBeUndefined();
+  expect(g.bs[1].hp).toBe(10);
+});
+
 test("jackpot retargets living pigs, respects the barn and leaves the final shot to the player", () => {
   const g = freeSpin(0.96),
     q = g.slots;
@@ -449,18 +472,18 @@ test("jackpot retargets living pigs, respects the barn and leaves the final shot
   expect(q.prize).toBe("jackpot");
   const turret = q.turret!,
     drop = q.drop!;
-  Object.assign(g.bs[1], { x: 0, z: 13, hp: 4 });
+  Object.assign(g.bs[1], { x: 0, z: 13, hp: 2 });
   turret.tick(g, drop, dt);
   expect(g.bs[1].dead).toBeTruthy();
   Object.assign(g.bs[0], { x: -8, z: 12 });
   turret.tick(g, drop, 0.1);
-  expect(g.bs[0].hp).toBe(156);
+  expect(g.bs[0].hp).toBe(158);
   Object.assign(drop, world(0, 12));
   Object.assign(g.bs[0], world(0, -12));
   g.bs[2].act = "Finish";
   turret.tick(g, drop, 0.1);
   expect(turret.target).toBeUndefined();
-  expect(g.bs[0].hp).toBe(156);
+  expect(g.bs[0].hp).toBe(158);
   expect(g.bs[2].dead).toBe(0);
   advance(q, g.p, 480);
   expect(q.turret).toBeUndefined();

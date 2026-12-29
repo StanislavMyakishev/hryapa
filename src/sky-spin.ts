@@ -22,6 +22,8 @@ export const skyRules = {
   stageOffset: 5.3,
   jackpot: 8,
   shot: 4 / 60,
+  minigunDamage: 1,
+  turretDamage: 2,
   burst: 0.48,
   turretHeight: 5.15,
   playerClearance: 1.94,
@@ -170,6 +172,6 @@ export class Jackpot {
     this.cooldown = 0.1;
     this.target = { x: victim.x, y: 3.37 + victim.lift, z: victim.z };
     game.slotSound("turret");
-    game.damage(victim, 4);
+    game.damage(victim, skyRules.turretDamage);
   }
 }

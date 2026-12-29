@@ -623,8 +623,14 @@ export class Game {
       z,
       victim?.i,
     );
-    if (victim && !far)
-      this.damage(victim, rapid ? 3 : charged ? 20 : 10, weak);
+    if (victim && !far) {
+      const revolver = this.night ? 10 : 9;
+      this.damage(
+        victim,
+        rapid ? skyRules.minigunDamage : revolver * (charged ? 2 : 1),
+        weak,
+      );
+    }
   }
   hurt(n: number, source = "ouch") {
     const p = this.p;

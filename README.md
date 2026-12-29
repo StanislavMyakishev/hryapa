@@ -29,7 +29,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 **Bring the apples.** In Classic, press **Space** or tap **Skip** to leave the car. Take the basket just inside the barn doors and approach a sleeping pig. When it turns around, sidestep the jet. Your character draws the revolver automatically. To skip both the drive and the errand, pause and choose **Skip Intro**. A retry after defeat starts at the ambush.
 
-**Pick your last opponent.** Get within 14 m and shoot the gold spots to break their armor. Each kill makes the survivors angrier. Finish the last pig with a shot to the pulsing red target. In Winter, watch the barn after the third kill. Santa gets a fight of his own.
+**Pick your last opponent.** Get within 14 m and shoot the gold spots to break their armor. In Classic the revolver deals 9 damage per hit, or 18 on an exposed gold spot. Each kill makes the survivors angrier. Finish the last pig with a shot to the pulsing red target. In Winter, watch the barn after the third kill. Santa gets a fight of his own.
 
 | Pig | What to watch for |
 | --- | --- |

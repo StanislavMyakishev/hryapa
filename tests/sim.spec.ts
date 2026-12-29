@@ -532,7 +532,7 @@ test("weak spot and reload", () => {
     g.shot();
   }
   expect(b.armor).toBe(0);
-  expect(b.hp).toBe(110);
+  expect(b.hp).toBe(115);
   g.p.ammo = 0;
   // Recover from the shot, open the cylinder, then seat two rounds.
   for (let j = 0; j < 19 + 33 + 2 * 29; j++) g.step(1 / 60);
@@ -642,7 +642,7 @@ test("14 m range applies to aim feedback, damage, armor and the finisher", () =>
     g.p.pitch = 0.055;
     expect(g.shot(true)).toBe(z > 14);
     g.shot();
-    expect(b.hp).toBe(z <= 14 ? 150 : 160);
+    expect(b.hp).toBe(z <= 14 ? 151 : 160);
     expect(b.armor).toBe(z <= 14 ? 2 : 3);
     expect(g.p.ammo).toBe(5);
     b.act = "Finish";

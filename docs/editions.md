@@ -76,9 +76,9 @@ The first two symbols match. Hearts, bolts and pigs each have a 30% chance to ap
 | Match | Prize |
 | --- | --- |
 | Hearts | Living Water restores 40 HP. Any excess becomes a shield that absorbs damage first and holds up to 40 points. |
-| Bolts | The minigun fires 15 rounds per second while you hold fire. After seven seconds it bursts harmlessly and the revolver returns with its loaded rounds. |
+| Bolts | The minigun fires 15 rounds per second while you hold fire. Each hit deals 1 damage, or 2 on an exposed weak spot. After seven seconds it bursts harmlessly and the revolver returns with its loaded rounds. |
 | Pigs | An eight-second disco brings down a mirror ball and colored lights. The pigs keep fighting. |
-| Sevens | A turret rises from the cabinet in a shower of coins. For eight seconds it targets nearby visible pigs. The vest still blocks bullets and the player must land the finishing shot. |
+| Sevens | A turret rises from the cabinet in a shower of coins. After a half-second warmup it fires ten times per second for the remaining 7.5 seconds, dealing 2 damage per hit. It targets nearby visible pigs. The vest still blocks bullets and the player must land the finishing shot. |
 
 ### Winter
 
