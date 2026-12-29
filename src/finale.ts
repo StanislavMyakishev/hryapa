@@ -9,7 +9,7 @@ import {
   type Pt,
 } from "./yard";
 
-const perTurn = 8;
+const perTurn = 10;
 const sector = (2 * Math.PI) / perTurn;
 
 export const finale = {
@@ -19,13 +19,13 @@ export const finale = {
   passes: 4,
   reach: 22,
   turn: 0.9,
-  interval: 0.15,
+  interval: 7 / 60,
   perTurn,
-  count: 3 * perTurn,
+  count: 5 * perTurn,
   flight: 1.1,
   peak: 22,
   returnTime: 0.42,
-  radius: 0.82,
+  radius: 0.74,
   blast: 3,
 } as const;
 const spinDuration = finale.passes * finale.beat;
@@ -61,7 +61,11 @@ export function cannonPose(t: number) {
   );
   const age = t - firstApple - shot * finale.interval;
   const recoil =
-    shot < 0 ? 0 : 0.38 * ramp(age / 0.05) * (1 - ramp((age - 0.05) / 0.1));
+    shot < 0
+      ? 0
+      : 0.38 *
+        ramp(age / 0.05) *
+        (1 - ramp((age - 0.05) / (finale.interval - 0.05)));
   const drop =
     0.5 * recoil - 2.91 * Math.sin(pitch) - 0.17 * (1 - Math.cos(pitch));
   return { pitch, recoil, drop };
@@ -105,45 +109,59 @@ function offset(center: Pt, bearing: number, radius: number) {
   };
 }
 
-// Lock the whole barrage as the jets stop. Each revolution drops one bomb
-// near the old player position. The others spray out along the spinning snout.
+// Lock the barrage as the jets stop. Each turn keeps one shot near the
+// player's old position. Sample the other landings by area around the snout.
 export function bombTargets(b: Pt, p: Pt, random = Math.random) {
   const start = angle(b, p);
   const targets: Pt[] = [];
+  const reach = finale.reach - finale.radius;
+  const minRadius = 5;
+  const sectorAttempts = 12;
   for (let i = 0; i < finale.count; i++) {
     const bearing = start + i * sector;
     const nearPlayer = i % perTurn === 0;
-    const recent = targets.slice(1 - perTurn);
     let best: Pt | undefined;
     let gap = -1;
     for (let attempt = 0; attempt < 48; attempt++) {
-      // Widen the search when the barn or a fence cuts off this sector.
-      const turn = attempt < 12 ? 0 : (attempt - 11) * 2.4;
+      // Overlap neighboring sectors. Widen the search for obstructed lanes.
+      const local = attempt < sectorAttempts;
+      if (
+        attempt === sectorAttempts &&
+        best &&
+        (nearPlayer || gap >= finale.blast + 0.6)
+      )
+        break;
+      const turn = local ? 0 : (attempt - sectorAttempts + 1) * 2.4;
       const q =
-        nearPlayer && attempt < 12
+        nearPlayer && local
           ? offset(p, random() * Math.PI * 2, 1.7 + random())
           : offset(
               b,
-              bearing + turn + (random() - 0.5) * sector * 0.9,
-              6 + random() * (finale.reach - 6),
+              bearing + turn + (random() - 0.5) * sector * 2,
+              Math.sqrt(mix(minRadius ** 2, reach ** 2, random())),
             );
       const radius = distance(b, q);
       if (
-        radius < 5 ||
-        radius > finale.reach ||
+        radius < minRadius ||
+        radius > reach ||
         (!nearPlayer && distance(p, q) <= finale.blast) ||
-        Math.abs(q.x) > width - 0.5 ||
-        Math.abs(q.z) > depth - 0.5 ||
-        inside(q, 0.5) ||
-        overTrough(q, 0.5) ||
-        blocked(b, q, 0.5)
+        Math.abs(q.x) > width - finale.radius ||
+        Math.abs(q.z) > depth - finale.radius ||
+        inside(q, finale.radius) ||
+        overTrough(q, finale.radius) ||
+        blocked(b, q, finale.radius)
       )
         continue;
-      const separation = Math.min(...recent.map((other) => distance(q, other)));
-      if (separation > gap) {
+      // Seek 5.6 m between live shadows and 4 m from older impacts.
+      let spacing = Infinity;
+      for (let j = targets.length - 1; j >= 0; j--) {
+        const weight = (i - j) * finale.interval < finale.flight ? 1 : 1.4;
+        spacing = Math.min(spacing, distance(q, targets[j]) * weight);
+      }
+      if (spacing > gap) {
         best = q;
-        gap = separation;
-        if (gap >= finale.blast + 0.6) break;
+        gap = spacing;
+        if (gap >= 5.6) break;
       }
     }
     if (best) targets.push(best);

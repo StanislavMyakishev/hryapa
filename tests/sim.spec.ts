@@ -1968,10 +1968,11 @@ test("Any last Classic pig sweeps four times and accepts a return on each revolu
     expect(events.filter((n) => n === "jet sweep")).toHaveLength(4);
     expect(events).not.toContain("Roll");
     g.slots.power = 8;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 5; i++) {
       const index = i * finale.perTurn;
-      until(firstApple + index * finale.interval + 0.4);
-      expect(g.finale!.apples[index].y).toBeGreaterThan(20);
+      // Take the first apple before a later one can cross the sightline.
+      until(firstApple + index * finale.interval + 0.2);
+      expect(g.finale!.apples[index].y).toBeGreaterThan(18);
       shootApple(index);
       expect(b.hp).toBe(160 - i * 20);
       step(26);
@@ -1980,31 +1981,32 @@ test("Any last Classic pig sweeps four times and accepts a return on each revolu
     until(lastImpact);
     expect(b.armor).toBe(3);
     expect(g.p.hp).toBe(100);
-    expect(g.p.ammo).toBe(3);
-    expect(events.filter((n) => n === "apple burst")).toHaveLength(21);
+    expect(g.p.ammo).toBe(1);
+    expect(events.filter((n) => n === "apple burst")).toHaveLength(45);
     step(70);
     expect(g.finale).toBeUndefined();
     expect(events.filter((n) => n === "wind up jets")).toHaveLength(1);
   }
 });
 
-test("The upright cannon turns three times and scatters 24 apples in 66-tick arcs", () => {
+test("The upright cannon turns five times and scatters 50 apples in 66-tick arcs", () => {
   const { g, b, step, until, events } = lastPig();
   step(36);
   until(firstApple - finale.interval);
   const start = b.face;
   const apples = g.finale!.apples;
   let previous = start;
-  for (let i = 0; i < 24; i++) {
-    until(firstApple + 0.15 * i);
+  for (let i = 0; i < 50; i++) {
+    until(firstApple + (7 / 60) * i);
     expect(apples).toHaveLength(i + 1);
     const a = apples[i];
+    if (i >= 4) expect(apples[i - 4].y).toBeCloseTo(22, 1);
     expect(rollPose(b).pitch).toBeCloseTo(Math.PI / 2);
     expect(a.origin).toEqual(zone(b));
-    expect(b.face - previous).toBeCloseTo(i === 0 ? Math.PI / 8 : Math.PI / 4);
+    expect(b.face - previous).toBeCloseTo(i === 0 ? Math.PI / 10 : Math.PI / 5);
     previous = b.face;
-    if (i === 7)
-      expect(apples.filter((q) => q.state === "flying")).toHaveLength(8);
+    if (i === 9)
+      expect(apples.filter((q) => q.state === "flying")).toHaveLength(10);
     step(3);
     expect(zone(b).y).toBeCloseTo(a.origin.y - 0.19);
     expect(a.y).toBeGreaterThan(a.origin.y);
@@ -2012,8 +2014,8 @@ test("The upright cannon turns three times and scatters 24 apples in 66-tick arc
     expect(dist(a, a.target)).toBeLessThan(dist(a.origin, a.target));
   }
   until(lastApple + finale.interval);
-  expect(b.face - start).toBeCloseTo(6 * Math.PI);
-  const last = apples[23];
+  expect(b.face - start).toBeCloseTo(10 * Math.PI);
+  const last = apples[49];
   until(lastApple + 28 / 60);
   expect(last.y).toBeCloseTo(22, 1);
   until(lastApple + 65 / 60);
@@ -2021,8 +2023,8 @@ test("The upright cannon turns three times and scatters 24 apples in 66-tick arc
   expect(last.y).toBeGreaterThan(0);
   expect(last.y).toBeLessThan(2);
   step(1);
-  expect(events.filter((n) => n === "launch apple")).toHaveLength(24);
-  expect(events.filter((n) => n === "apple burst")).toHaveLength(24);
+  expect(events.filter((n) => n === "launch apple")).toHaveLength(50);
+  expect(events.filter((n) => n === "apple burst")).toHaveLength(50);
   for (const a of apples) {
     expect(a.state).toBe("burst");
     expect(a.y).toBe(0);
@@ -2041,9 +2043,9 @@ test("Even against the fence, the first apple of each turn can be shot as it lea
     shootApple(i);
     step(26);
   }
-  expect(events.filter((n) => n === "apple smack")).toHaveLength(3);
+  expect(events.filter((n) => n === "apple smack")).toHaveLength(5);
   expect(events).not.toContain("crit");
-  expect(b.hp).toBe(100);
+  expect(b.hp).toBe(60);
 });
 
 test("Only rear ground impacts linger through the first apple volley", () => {
@@ -2218,8 +2220,8 @@ test("Standing still takes four passes and only the blasts that cover the player
   const hits = g.finale!.apples.filter(
     (a) => dist(a.target, g.p) <= finale.blast,
   );
-  expect(hits).toHaveLength(3);
-  expect(events.filter((n) => n === "apple burst")).toHaveLength(24);
+  expect(hits).toHaveLength(5);
+  expect(events.filter((n) => n === "apple burst")).toHaveLength(50);
   expect(g.p.hp).toBe(76 - 8 * hits.length);
   expect(b.hp).toBe(160);
 });
@@ -2230,20 +2232,57 @@ test("Each turn covers the old position while the remaining bombs spread around 
   jumpFour();
   const center = { x: g.p.x, z: g.p.z };
   g.input.x = 1;
+  until(firstApple + 0.9);
+  g.input.x = 0;
   until(lastImpact);
   const targets = g.finale!.apples.map((a) => a.target);
-  expect(targets).toHaveLength(24);
+  expect(targets).toHaveLength(50);
   for (let i = 0; i < targets.length; i += finale.perTurn) {
     const ring = targets.slice(i, i + finale.perTurn);
     expect(dist(ring[0], center)).toBeGreaterThanOrEqual(1.69);
     expect(dist(ring[0], center)).toBeLessThanOrEqual(2.71);
-    expect(dist(ring[0], g.p)).toBeGreaterThan(25);
+    expect(dist(ring[0], g.p)).toBeGreaterThan(10);
     expect(ring.some((q) => q.x < b.x - 3)).toBe(true);
     expect(ring.some((q) => q.x > b.x + 3)).toBe(true);
     expect(ring.some((q) => q.z < b.z - 3)).toBe(true);
   }
-  expect(events.filter((n) => n === "apple burst")).toHaveLength(24);
+  expect(events.filter((n) => n === "apple burst")).toHaveLength(50);
   expect(b.hp).toBe(160);
+});
+
+test("Random volleys cover the outer yard as well as the inner lanes", () => {
+  const b = { x: 0, z: 5 },
+    p = { x: 0, z: 17 };
+  let seed = 41;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  const lanes: (typeof b)[][] = [[], []];
+  for (let x = -21; x <= 21; x += 2)
+    for (let z = -21; z <= 21; z += 2) {
+      const q = { x: b.x + x, z: b.z + z };
+      const r = dist(b, q);
+      if (
+        r < 5 ||
+        r > 22 ||
+        inside(q, 0.5) ||
+        overTrough(q, 0.5) ||
+        blocked(b, q, 0.5)
+      )
+        continue;
+      lanes[r < 16 ? 0 : 1].push(q);
+    }
+  for (let i = 0; i < 32; i++) {
+    const targets = bombTargets(b, p, random);
+    expect(targets).toHaveLength(50);
+    for (const lane of lanes) {
+      const hit = lane.filter((q) =>
+        targets.some((a) => dist(q, a) <= finale.blast),
+      );
+      expect(hit.length / lane.length).toBeGreaterThan(0.55);
+    }
+  }
 });
 
 test("Bombs vary between volleys and stay in the yard on the visible side of cover", () => {
@@ -2257,15 +2296,15 @@ test("Bombs vary between volleys and stay in the yard on the visible side of cov
   ]) {
     const volley = bombTargets(b, p, () => 0.2);
     expect(volley).not.toEqual(bombTargets(b, p, () => 0.7));
-    expect(volley).toHaveLength(24);
+    expect(volley).toHaveLength(50);
     for (const q of volley) {
       expect(dist(q, b)).toBeGreaterThanOrEqual(5);
-      expect(dist(q, b)).toBeLessThanOrEqual(22);
-      expect(Math.abs(q.x)).toBeLessThan(width);
-      expect(Math.abs(q.z)).toBeLessThan(depth);
-      expect(inside(q, 0.38)).toBe(false);
-      expect(overTrough(q, 0.38)).toBe(false);
-      expect(blocked(b, q, 0.38)).toBe(false);
+      expect(dist(q, b) + finale.radius).toBeLessThanOrEqual(22);
+      expect(Math.abs(q.x) + finale.radius).toBeLessThanOrEqual(width);
+      expect(Math.abs(q.z) + finale.radius).toBeLessThanOrEqual(depth);
+      expect(inside(q, finale.radius)).toBe(false);
+      expect(overTrough(q, finale.radius)).toBe(false);
+      expect(blocked(b, q, finale.radius)).toBe(false);
     }
   }
 });
@@ -2273,7 +2312,7 @@ test("Bombs vary between volleys and stay in the yard on the visible side of cov
 test("A returned apple can expose the finishing target without leaving live bombs", () => {
   const { g, b, step, until, shootApple, events } = lastPig();
   step(36);
-  until(firstApple + 0.4);
+  until(firstApple + 0.2);
   g.damage(b, 145);
   shootApple();
   step(26);

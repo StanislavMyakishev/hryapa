@@ -13,11 +13,11 @@ try {
     let clock = performance.now(),
       pending = [];
     window.requestAnimationFrame = (f) => pending.push(f);
-    window.advance = (n) => {
+    window.advance = (n, dt = 100) => {
       for (let i = 0; i < n; i++) {
         const callbacks = pending;
         pending = [];
-        clock += 100;
+        clock += dt;
         for (const f of callbacks) f(clock);
       }
     };
@@ -150,9 +150,9 @@ try {
   await step(8);
   const shadow = await page.evaluate(() => shadowSize(0));
   assert(shadow > 0);
-  await step(3);
+  await step(1);
   assert((await page.evaluate(() => shadowSize(0))) > shadow);
-  assert.equal(await page.evaluate(() => apples().length), 3);
+  assert.equal(await page.evaluate(() => apples().length), 2);
   const paused = await page.evaluate(() => {
     document.getElementById("pause").click();
     const t = fight.t;
@@ -161,11 +161,11 @@ try {
     return t === fight.t;
   });
   assert(paused);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
     const { feet, arms } = await page.evaluate(() => hooves());
     assert(feet.every((y) => Math.abs(y) < 0.05));
     assert(arms.every((x) => x > 4.5));
-    const index = i * 8;
+    const index = i * 10;
     const shot = await page.evaluate((j) => shootApple(j), index);
     assert(shot.visible);
     assert(shot.projected < 1);
@@ -177,18 +177,19 @@ try {
     );
     assert.equal(await page.evaluate((j) => shadowSize(j), index), 0);
     assert((await page.evaluate((j) => shadowSize(j + 1), index)) > 0);
-    await step(11);
+    // One turn takes 70 simulation ticks. The shot already advanced six.
+    await page.evaluate(() => advance(16, 1000 / 15));
     assert.equal(await page.evaluate(() => fight.bs[1].hp), 140 - i * 20);
   }
-  await step(8);
-  assert.equal(await page.evaluate(() => fight.finale.apples.length), 24);
+  await step(10);
+  assert.equal(await page.evaluate(() => fight.finale.apples.length), 50);
   assert.equal(await page.evaluate(() => apples().length), 0);
   assert.equal(await page.locator("#hp").textContent(), "100");
   await step(12);
   assert.equal(await page.evaluate(() => floodVisible()), false);
   assert.deepEqual(errors, []);
   console.log(
-    "Classic solo jumps, reload, pause, 24 apple barrage, shadows and three returns passed",
+    "Classic solo jumps, reload, pause, 50 apple barrage, shadows and five returns passed",
   );
 } finally {
   await browser.close();
