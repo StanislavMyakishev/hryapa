@@ -997,7 +997,14 @@ export function draw(
     rideCamera(cam, g.ride, p, reduced.matches);
   } else {
     cam.fov = 72;
-    const age = g.impact ? t - g.impact.time : 0;
+    const drop = g.slots.drop;
+    const impactAge = g.impact ? t - g.impact.time : 0;
+    const landed =
+      drop &&
+      drop.age >= 0 &&
+      drop.age < 0.62 &&
+      (!g.impact || drop.age < impactAge);
+    const age = landed ? drop.age : impactAge;
     if (detonation && !reduced.matches) {
       const h = detonation.time;
       const strength = clamp(
@@ -1008,8 +1015,13 @@ export function draw(
       cam.fov +=
         strength * (h < 0 ? -4 * (1 + h / blast.windup) : 9 * Math.exp(-7 * h));
     }
-    const force =
-      g.impact && !reduced.matches ? landingKick(age, g.impact.distance) : 0;
+    const force = reduced.matches
+      ? 0
+      : landed
+        ? 0.46 * landingKick(age, Math.hypot(p.x - drop.x, p.z - drop.z))
+        : g.impact
+          ? landingKick(age, g.impact.distance)
+          : 0;
     // A downward punch followed by damped ground vibration. Leave aim and HUD alone.
     const sway = force * 0.35 * Math.sin(74 * age);
     cam.position.set(

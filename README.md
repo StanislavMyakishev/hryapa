@@ -4,7 +4,7 @@
 
 Bring apples to three sleeping pigs, dodge the ambush and steal away on a motorcycle. Beat them on the farm and they’ll challenge you to a race. For a shorter game, put on the **Level 5** tape straight from the menu.
 
-Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.18](package.json)
+Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.19](package.json)
 
 Contains graphic gore, crude humor, loud gunfire and animal screams.
 
@@ -29,7 +29,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 **Bring the apples.** In Classic, press **Space** or tap **Skip** to leave the car. Take the basket just inside the barn doors and approach a sleeping pig. When it turns around, sidestep the jet. Your character draws the revolver automatically. To skip both the drive and the errand, pause and choose **Skip Intro**. A retry after defeat starts at the ambush.
 
-**Pick your last opponent.** Get within 14 m and shoot the gold spots to break their armor. Each kill makes the survivors angrier. Finish the last pig with a shot to the pulsing red target. In Winter, watch the barn after the third kill. Santa gets a fight of his own.
+**Pick your last opponent.** Get within 14 m and shoot the gold spots to break their armor. In Classic the revolver deals 9 damage per hit, or 18 on an exposed gold spot. Each kill makes the survivors angrier. Finish the last pig with a shot to the pulsing red target. In Winter, watch the barn after the third kill. Santa gets a fight of his own.
 
 | Pig | What to watch for |
 | --- | --- |
@@ -47,7 +47,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 **Fight the pull.** All three pigs can pull you closer. In Classic, back away when dust starts streaming from your feet toward the pig. The pull gets stronger as the pig spins faster. Orange streaks near the pig warn that the ground is about to explode. Get outside the gold ring before the blast. A hit costs 16 HP. In Winter, back away during the [single roll](previews/roll.mp4) to avoid contact damage. The barn blocks direct [sprays](docs/liquid-spray.md).
 
-**Try HOG SPIN in Classic.** Listen for a falling machine. Face it and press **E** or tap **SPIN** within seven seconds of landing. The first two reels match. Shoot the highlighted right reel to lock the symbol you want, or let it stop on its own. Three hearts grant Living Water, three bolts equip a minigun, three pigs start a disco and three sevens deploy a turret. [See the payout rules](docs/editions.md#how-to-use-hog-spin).
+**Try HOG SPIN in Classic.** At the whistle, follow the fiery trail to the machine stuck in the dirt. Once the lights come on, you have seven seconds to face it and press **E** or tap **SPIN** before it breaks apart. The first two reels match. Shoot the highlighted right reel to lock the symbol you want, or let it stop on its own. Three hearts grant Living Water, three bolts equip a minigun, three pigs start a disco and three sevens deploy a turret. [See the drop timing and payout rules](docs/editions.md#how-to-use-hog-spin).
 
 **Play the Winter machine.** Collect three coins and face the machine left of the barn doors. Jump for coins marked with blue arrows. Three hearts restore up to 40 HP, three bolts double damage for 10 seconds, and a mixed row pays nothing.
 
@@ -156,7 +156,7 @@ The local runner builds the hosted and offline versions, runs the unit tests and
 | [television.ts](src/television.ts), [factory.ts](src/factory.ts) and [cream-counter.ts](src/cream-counter.ts) | Level 5 tape, Pie Shift and Cream Pie Counter |
 | [race-main.ts](src/ride/race-main.ts), [race.ts](src/ride/race.ts) and [circuit.ts](src/ride/circuit.ts) | Hog Cup controls, race simulation and track layout |
 | [level5-records.ts](src/level5-records.ts) and [cream-shift.ts](src/cream-shift.ts) | Personal bests and timed cream orders |
-| [slots.ts](src/slots.ts), [sky-spin.ts](src/sky-spin.ts), [cabinet.ts](src/cabinet.ts) and [slot-art.ts](src/slot-art.ts) | Classic drops and shot timing, Winter coins, payouts, 3D cabinet and reel symbols |
+| [slots.ts](src/slots.ts), [sky-spin.ts](src/sky-spin.ts), [cabinet.ts](src/cabinet.ts), [meteor.ts](src/meteor.ts) and [slot-art.ts](src/slot-art.ts) | Classic drops, cabinet breakup and shot timing, Winter coins, payouts, 3D cabinet and reel symbols |
 | [minigun.ts](src/minigun.ts), [disco.ts](src/disco.ts) and [jackpot.ts](src/jackpot.ts) | The six-barrel gun, disco lights and jackpot turret |
 | [weapon.ts](src/weapon.ts), [classic-hands.ts](src/classic-hands.ts), [smoking.ts](src/smoking.ts) and [lighter.ts](src/lighter.ts) | Revolver, hand models, lighter, cigarette and visible wounds |
 | [reload.ts](src/reload.ts) and [reload-view.ts](src/reload-view.ts) | Classic cylinder timing, early closing, spent cases and cartridge placement |

@@ -112,9 +112,9 @@ function slotHud(game: Game, touch: boolean) {
   const timer = $("boost-time");
   if (slots.classic) {
     const { prize, remaining, drop } = slots;
-    timer.hidden = !prize && (!drop || busy || drop.sink !== undefined);
+    timer.hidden = !prize && (!ready || busy);
     if (timer.hidden) return;
-    const left = prize ? remaining : skyRules.ready - Math.max(0, drop!.age);
+    const left = prize ? remaining : skyRules.boot + skyRules.ready - drop!.age;
     const title =
       prize === "minigun"
         ? "∞"

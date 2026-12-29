@@ -10,7 +10,7 @@ import { rollPose, rollTime, blast } from "./roll";
 export { rollTime } from "./roll";
 import { Spray, spraying, type Packet } from "./spray";
 import { HogSlots, type SlotEmitter } from "./slots";
-import { skyRules } from "./sky-spin";
+import { approachDistance, skyRules } from "./sky-spin";
 import type { Edition } from "./edition";
 import { Departure, rideTiming } from "./departure";
 import {
@@ -204,14 +204,20 @@ export class Game {
     if (intro) move(o, x, z, r, this.edition, (p) => intro.blocks(p, this.bs));
     else if (this.phase === "explore") move(o, x, z, r, this.edition);
     else if (this.night && dt > 0) this.night.motion(o, x, z, dt, r);
-    else if (this.slots.drop)
-      move(o, x, z, r, undefined, (p) =>
-        this.slots.blocks(
-          p,
-          o === this.p ? skyRules.playerClearance : skyRules.pigClearance,
-        ),
+    else if (this.slots.drop) {
+      // A shove can put the player inside the footprint during the flight.
+      // Always allow movement out of an overlap.
+      const drop = this.slots.drop,
+        gap = dist(o, drop);
+      move(
+        o,
+        x,
+        z,
+        r,
+        undefined,
+        (p) => this.slots.blocks(p, o !== this.p) && dist(p, drop) < gap,
       );
-    else move(o, x, z, r);
+    } else move(o, x, z, r);
     if (o !== this.p || this.night || this.p.y >= trough.height) return;
     const slid = slideTrough(fromX, fromZ, o, r);
     if (slid && intro?.blocks(o, this.bs)) {
@@ -617,8 +623,14 @@ export class Game {
       z,
       victim?.i,
     );
-    if (victim && !far)
-      this.damage(victim, rapid ? 3 : charged ? 20 : 10, weak);
+    if (victim && !far) {
+      const revolver = this.night ? 10 : 9;
+      this.damage(
+        victim,
+        rapid ? skyRules.minigunDamage : revolver * (charged ? 2 : 1),
+        weak,
+      );
+    }
   }
   hurt(n: number, source = "ouch") {
     const p = this.p;
@@ -690,6 +702,7 @@ export class Game {
           if (
             Math.abs(target.x) > width - 5 ||
             Math.abs(target.z) > depth - 5 ||
+            this.slots.blocks(target, true) ||
             blocked(b, target, 4.7) ||
             inside(target, 4.7)
           )
@@ -824,10 +837,22 @@ export class Game {
       this.phase === "fight",
       (point) =>
         this.bs.some(
-          (b) => !b.dead && dist(b, point) < skyRules.pigClearance,
+          (b) =>
+            !b.dead &&
+            (dist(b, point) < skyRules.pigClearance ||
+              approachDistance(p, point, b) < 3 ||
+              ((b.act === "Slam" || b.act === "Shockwave") &&
+                dist(b.landing, point) < skyRules.pigClearance)),
         ) ||
-        this.pools.some((pool) => dist(pool, point) < pool.radius + 2) ||
-        (!!this.finale && dist(point, this.finale.boss) > finale.reach - 3),
+        this.pools.some(
+          (pool) =>
+            dist(pool, point) < pool.radius + 2 ||
+            approachDistance(p, point, pool) < pool.radius + 0.38,
+        ),
+      !!this.corrida ||
+        !!this.finale ||
+        !!this.shove ||
+        this.bs.some((b) => !b.dead && (b.act === "Roll" || b.act === "Blast")),
     );
     if (slots.prize === "minigun" && !rapid) {
       // Holster the cylinder with only the rounds already seated.

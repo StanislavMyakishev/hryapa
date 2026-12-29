@@ -844,6 +844,7 @@ export function slotSound(kind: SlotSound, index = 0) {
     end: number,
     life: number,
     level: number,
+    attack = 0.0025,
   ) {
     const t = c.currentTime + start;
     const amp = c.createGain();
@@ -865,7 +866,7 @@ export function slotSound(kind: SlotSound, index = 0) {
     pitch.setValueAtTime(hz, t);
     pitch.exponentialRampToValueAtTime(end, t + life);
     amp.gain.setValueAtTime(0.0001, t);
-    amp.gain.linearRampToValueAtTime(level, t + 0.0025);
+    amp.gain.linearRampToValueAtTime(level, t + attack);
     amp.gain.exponentialRampToValueAtTime(0.0001, t + life);
     amp.connect(effects);
     active.add(source);
@@ -879,14 +880,24 @@ export function slotSound(kind: SlotSound, index = 0) {
   }
   switch (kind) {
     case "whistle":
-      hit("sine", 0, 1850, 270, skyRules.fall, 0.125);
-      hit("noise", 0.24, 4200, 600, 0.9, 0.43);
+      hit("sine", 0, 1850, 270, skyRules.fall, 0.095, 0.94);
+      hit("noise", 0, 4200, 480, skyRules.fall, 0.72, skyRules.fall - 0.055);
       break;
     case "land":
     case "burst":
       hit("triangle", 0, 155, 26, 0.55, 0.79);
       hit("noise", 0, kind === "burst" ? 6400 : 1600, 90, 0.63, 1.15);
       hit("noise", 0.13, 4200, 700, 0.36, 0.59);
+      break;
+    case "shatter":
+      hit("triangle", 0, 196, 50, 0.32, 0.38);
+      hit("noise", 0, 2700, 350, 0.4, 0.68);
+      for (let i = 0; i < 5; i++) {
+        const t = 0.06 + i * 0.07 + 0.013 * i * i;
+        const hz = 1700 + ((i * 371) % 830);
+        hit("sine", t, hz, hz * 0.95, 0.15, 0.06 - i * 0.009);
+        hit("noise", t, 6400, 900, 0.06, 0.21 - i * 0.03);
+      }
       break;
     case "turret":
       hit("noise", 0, 4400, 170, 0.17, 0.45);

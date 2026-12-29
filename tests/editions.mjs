@@ -248,7 +248,7 @@ try {
       window.atApples = () =>
         Object.assign(game.p, world(0, 5.35), { yaw: -barn.yaw, pitch: -0.3 });
       window.atMachine = () => {
-        game.slots.drop = { x: -23, z: 0, yaw: 0, age: 0 };
+        game.slots.drop = { x: -23, z: 0, yaw: 0, tilt: 0.17, age: 1 };
         Object.assign(game.p, {
           x: -23,
           z: 4.5,
@@ -662,13 +662,28 @@ try {
     assert.equal(await page.locator("#coins").textContent(), "0");
     assert.equal(await page.locator("#hp").textContent(), "100");
     assert(await page.locator("#wallet").isVisible());
-    await page.evaluate(() => {
-      for (const coin of game.slots.coins.filter((c) => !c.high).slice(0, 3)) {
-        Object.assign(game.p, { x: coin.x, z: coin.z });
-        advance();
-      }
+    // The eastern spawn square overlaps a destructible snowman. Use three
+    // ground coins we can reach without first shooting through a prop.
+    const pickups = await page.evaluate(() => {
+      const snowmen = game.night.props.filter((o) => o.kind === "snowman");
+      return game.slots.coins
+        .filter(
+          (c) =>
+            !c.high &&
+            snowmen.every(
+              (o) => Math.hypot(c.x - o.x, c.z - o.z) >= o.r + 0.38,
+            ),
+        )
+        .slice(0, 3);
     });
-    assert.equal(await page.locator("#coins").textContent(), "3");
+    assert.equal(pickups.length, 3);
+    for (const [i, coin] of pickups.entries()) {
+      await page.evaluate(({ x, z }) => {
+        Object.assign(game.p, { x, z });
+        advance();
+      }, coin);
+      assert.equal(await page.locator("#coins").textContent(), String(i + 1));
+    }
     assert(await page.locator("#boost-time").isHidden());
     await page.evaluate(() => game.damage(game.bs[1], 160));
     await wait(() =>

@@ -45,6 +45,7 @@ type Result = {
 export type SlotSound =
   | "whistle"
   | "land"
+  | "shatter"
   | "burst"
   | "turret"
   | "coin"
@@ -79,18 +80,15 @@ export class HogSlots {
     readonly classic = false,
   ) {
     this.coins = classic ? [] : zones.map((_, i) => this.place(i));
-    if (classic) this.nextDrop = this.delay();
-  }
-
-  private delay() {
-    return 15 + this.random() * 5;
+    // The first timer counts down to the whistle, 1.25 s before impact.
+    if (classic) this.nextDrop = 12 + this.random() * 3 - skyRules.fall;
   }
 
   get ready() {
     return this.classic
       ? !!this.drop &&
-          this.drop.age >= 0 &&
-          this.drop.sink === undefined &&
+          this.drop.age >= skyRules.boot &&
+          this.drop.breakAge === undefined &&
           !this.prize
       : this.wallet >= slotRules.cost;
   }
@@ -105,17 +103,24 @@ export class HogSlots {
       : slotRules.stop[2];
   }
 
-  blocks(p: Pt, clearance: number = skyRules.playerClearance) {
+  // Pigs steer around the reserved site as soon as the whistle sounds.
+  // A player can still cross the shadow until the cabinet touches down.
+  blocks(p: Pt, pig = false) {
     return (
       !!this.drop &&
-      this.drop.age >= 0 &&
-      this.drop.sink === undefined &&
-      distance(p, this.drop) < clearance
+      (this.drop.age >= 0 || pig) &&
+      (this.drop.breakAge ?? 0) < skyRules.rattle &&
+      distance(p, this.drop) <
+        (pig ? skyRules.pigClearance : skyRules.playerClearance)
     );
   }
 
   hit(p: Player) {
-    if (this.drop && this.drop.age >= 0 && this.drop.sink === undefined)
+    if (
+      this.drop &&
+      this.drop.age >= 0 &&
+      (this.drop.breakAge ?? 0) < skyRules.rattle
+    )
       return faceHit(this.drop, p);
   }
 
@@ -131,6 +136,7 @@ export class HogSlots {
     p: Player,
     emit: SlotEmitter,
     unsafe: (point: Pt) => boolean,
+    defer: boolean,
   ) {
     this.nextDrop -= dt;
     this.burst = Math.max(0, this.burst - dt);
@@ -148,34 +154,48 @@ export class HogSlots {
     }
     const drop = this.drop;
     if (!drop) {
-      if (this.nextDrop > 0 || this.prize || this.spin || this.result) return;
+      if (
+        this.nextDrop > 1e-8 ||
+        defer ||
+        this.prize ||
+        this.spin ||
+        this.result
+      )
+        return;
       this.drop = landing(p, this.random, unsafe);
       if (!this.drop) {
         this.nextDrop = 0.5;
         return;
       }
-      this.nextDrop = this.delay();
+      this.nextDrop = 22 + this.random() * 6;
       emit("whistle");
       return;
     }
-    const falling = drop.age < 0;
+    const previous = drop.age;
     drop.age += dt;
-    if (falling && drop.age >= 0) {
-      if (this.blocks(p) || unsafe(drop)) {
-        this.drop = undefined;
-        this.nextDrop = 0.6;
-        return;
-      }
+    if (previous < 0 && drop.age >= -1e-8) {
+      drop.age = Math.max(0, drop.age);
       emit("land");
     }
+    if (previous < skyRules.boot && drop.age >= skyRules.boot - 1e-8) {
+      drop.age = Math.max(skyRules.boot, drop.age);
+      emit("coin");
+    }
     if (this.spin || this.turret) return;
-    if (drop.sink !== undefined) {
-      drop.sink += dt;
-      if (drop.sink >= skyRules.sink) this.drop = undefined;
+    if (drop.breakAge !== undefined) {
+      const intact = drop.breakAge < skyRules.rattle;
+      drop.breakAge += dt;
+      if (intact && drop.breakAge >= skyRules.rattle - 1e-8) {
+        drop.breakAge = Math.max(skyRules.rattle, drop.breakAge);
+        emit("shatter");
+      }
+      if (drop.breakAge >= skyRules.breakup - 1e-8) this.drop = undefined;
     } else if (
-      this.result ? this.result.left <= 0.8 : drop.age >= skyRules.ready
+      this.result
+        ? this.result.left <= 0.8
+        : drop.age >= skyRules.boot + skyRules.ready - 1e-8
     )
-      drop.sink = 0;
+      drop.breakAge = 0;
   }
 
   private place(i: number, player?: Pt): Coin {
@@ -306,7 +326,7 @@ export class HogSlots {
     if (type === "minigun" || type === "disco" || type === "jackpot") {
       this.prize = type;
       this.remaining = skyRules[type];
-      if (type === "minigun" && this.drop) this.drop.sink = 0;
+      if (type === "minigun" && this.drop) this.drop.breakAge = 0;
       if (type === "jackpot") this.turret = new Jackpot();
     }
     if (type === "power") this.power = slotRules.boost;
@@ -321,9 +341,10 @@ export class HogSlots {
     emit: SlotEmitter,
     collect = true,
     unsafe: (point: Pt) => boolean = () => false,
+    defer = false,
   ) {
     if (this.classic) {
-      if (collect) this.updateDrop(dt, p, emit, unsafe);
+      if (collect) this.updateDrop(dt, p, emit, unsafe, defer);
       else {
         this.drop = this.prize = this.turret = undefined;
         this.spin = null;

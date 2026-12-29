@@ -65,16 +65,20 @@ Use the fullscreen icon in the main menu or on the pause screen. The game has no
 
 ### Classic
 
-During combat a whistle announces a drop every 15–20 seconds. The machine looks for a clear landing site and waits if another prize is running. Stand in front of it and press **E** or tap **SPIN** within seven seconds of landing. Each drop has one free spin. The fight continues.
+The first HOG SPIN machine is due 12–15 seconds into combat. Later drops are 22–28 seconds apart. A drop waits for a clear approach and for any active prize, pull and blast, Corrida or final spinning attack to finish.
+
+At the whistle, the machine picks a spot 14–18 m away, 22–35° to your left or right. It streaks across the sky for 1.25 seconds and sticks in the dirt at an angle. You can turn or move without changing where it lands. When the lights come on a quarter of a second later, you have seven seconds to face it from within 5.4 m and press **E** or tap **SPIN**. Each drop has one free spin. The fight continues.
+
+When the offer expires or the machine finishes paying out, the lights flicker and the cabinet breaks apart. The flying coins and parts are decorative. Neither the landing nor the debris deals damage.
 
 The first two symbols match. Hearts, bolts and pigs each have a 30% chance to appear as the pair. Sevens have a 10% chance. Once the cyan frame lights up, shoot the right reel to stop it on the visible symbol. It makes two full turns in 3.36 seconds. If you leave, the automatic stop has a one-in-four chance of matching. A mixed row pays nothing.
 
 | Match | Prize |
 | --- | --- |
 | Hearts | Living Water restores 40 HP. Any excess becomes a shield that absorbs damage first and holds up to 40 points. |
-| Bolts | The minigun fires 15 rounds per second while you hold fire. After seven seconds it bursts harmlessly and the revolver returns with its loaded rounds. |
+| Bolts | The minigun fires 15 rounds per second while you hold fire. Each hit deals 1 damage, or 2 on an exposed weak spot. After seven seconds it bursts harmlessly and the revolver returns with its loaded rounds. |
 | Pigs | An eight-second disco brings down a mirror ball and colored lights. The pigs keep fighting. |
-| Sevens | A turret rises from the cabinet in a shower of coins. For eight seconds it targets nearby visible pigs. The vest still blocks bullets and the player must land the finishing shot. |
+| Sevens | A turret rises from the cabinet in a shower of coins. After a half-second warmup it fires ten times per second for the remaining 7.5 seconds, dealing 2 damage per hit. It targets nearby visible pigs. The vest still blocks bullets and the player must land the finishing shot. |
 
 ### Winter
 

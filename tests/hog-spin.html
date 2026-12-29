@@ -57,10 +57,11 @@
         }
         const q = this.slots;
         if (prize === 4) {
-          q.nextDrop = 0.25;
+          this.p.z = 27;
+          q.nextDrop = 0.75;
           return;
         }
-        q.drop = { x: 0, z: 12.3, yaw: 0, age: 0 };
+        q.drop = { x: 0, z: 12.3, yaw: 0, tilt: -0.17, age: 1 };
         q.random = () => [0.1, 0.38, 0.68, 0.96][prize];
         this.trySpin();
         q.random = Math.random;
