@@ -4,7 +4,7 @@
 
 Bring apples to three sleeping pigs, dodge the ambush and steal away on a motorcycle. Beat them on the farm and they’ll challenge you to a race. For a shorter game, put on the **Level 5** tape straight from the menu.
 
-Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.10](package.json)
+Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.11](package.json)
 
 Contains graphic gore, crude humor, loud gunfire and animal screams.
 
@@ -41,7 +41,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 **Set up a collision.** After the first Classic kill, the two survivors charge in turn. Sidestep when the gold arrows appear. Line the second pig up with the first and step aside again. If they collide, both stagger for four seconds. Start reloading right away to fit the full 3.8-second reload into that opening.
 
-**Jump and return fire.** The last Classic pig sweeps two low jets up to 22 m across the yard. Jump four times while reloading. When the spin ends, the pig rears up and fires three apples straight into the air. They fall around the spot where you stood when the spin ended. Look up and shoot them back or steer clear of the growing shadows and dust.
+**Jump and return fire.** The last Classic pig sweeps two low jets up to 22 m across the yard. Jump four times while reloading. The pig then stands on its hind legs, stretches its front legs out and spins three more times, scattering 24 apples across the yard. Watch for growing shadows and dust. Move clear or shoot an apple back at the pig.
 
 All three can [roll and pull you closer](previews/roll.mp4). Back away when a pig crouches and folds its legs. The barn blocks direct [sprays](docs/liquid-spray.md).
 
