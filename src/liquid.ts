@@ -1,6 +1,6 @@
 import type { teamRunoff } from "./team-runoff";
 import { dropTopTone, pixelDrop } from "./pixels";
-import { finale, type Finale } from "./finale";
+import { finale } from "./finale";
 import { depth, width } from "./yard";
 import { uploadInstances } from "./shapes";
 import * as T from "three";
@@ -27,9 +27,13 @@ const up = new T.Vector3(0, 1, 0);
 // A single sheet covers the playable yard, including corners behind the barn.
 function toxicFlood(scene: T.Scene) {
   const paint = (c: number) => new T.Color(c).multiplyScalar(dropTopTone);
-  const material = new T.MeshBasicMaterial({ color: paint(mouth.olive) });
+  const material = new T.MeshBasicMaterial({
+    color: paint(mouth.olive),
+    transparent: true,
+    depthWrite: false,
+  });
   const center = new T.Vector2(),
-    wave = new T.Vector2();
+    wave = new T.Vector4();
   material.onBeforeCompile = (shader) => {
     shader.uniforms.centerXZ = { value: center };
     shader.uniforms.wave = { value: wave };
@@ -47,9 +51,19 @@ function toxicFlood(scene: T.Scene) {
       `
       varying vec2 yard;
       uniform vec2 centerXZ;
-      uniform vec2 wave, yardSize;
+      uniform vec2 yardSize;
+      uniform vec4 wave; // Flood extent, ripple clock, drying progress, patch offset.
       uniform float reach;
       uniform vec3 foam, sludge;
+
+      // Interpolate neighboring random values so dry spots grow in clusters.
+      float patchNoise(vec2 p) {
+        vec2 f = smoothstep(0.,1.,fract(p));
+        float n = dot(floor(p),vec2(1.,57.));
+        vec4 values = fract(sin(n + vec4(0.,1.,57.,58.))*4375.41);
+        vec2 rows = mix(values.xz,values.yw,f.x);
+        return mix(rows.x,rows.y,f.y);
+      }
     ` +
       shader.fragmentShader.replace(
         "#include <color_fragment>",
@@ -62,7 +76,17 @@ function toxicFlood(scene: T.Scene) {
 
       // Pixel-sized ripples, a foamy leading edge and scattered popping bubbles.
       vec2 p = floor(yard * 9.) / 9.;
-      float t = wave.y;
+      if (wave.z > 0.) {
+        // Anchor the delays to the yard. Only the threshold changes over time.
+        vec2 q = p * .29 + wave.w;
+        mat2 turn = mat2(.8,.6,-.6,.8);
+        float field = .65*patchNoise(q) + .25*patchNoise(turn*q*2.7)
+                    + .10*patchNoise(q*6.9);
+        float delay = .73*smoothstep(.15,.85,field);
+        diffuseColor.a = 1.-smoothstep(delay,delay+.27,wave.z);
+        if (diffuseColor.a <= 0.) discard;
+      }
+      float t = wave.y + .7*wave.z;
       float ripples = sin(p.x*1.9+t+sin(p.y*3.)) + cos(p.y*2.7-t*.7+p.x);
       vec3 wet = mix(diffuseColor.rgb, sludge, .12 + .28*step(1.22,ripples));
       vec2 tile = floor(p*.86);
@@ -70,9 +94,10 @@ function toxicFlood(scene: T.Scene) {
       vec2 offset = fract(p*.86)-.25-.5*fract(seed*vec2(6.1,2.4));
       float bubble = length(offset);
       float size = (.04+.15*seed)*sin(3.14159*fract(seed*4.+t*.9));
-      if (bubble < size) wet = mix(wet,foam,offset.y > 0. ? .76 : .32);
-      if (edge < .26+.095*ripples) wet = foam;
-      diffuseColor.rgb = wet;
+      float froth = 1.-smoothstep(0.,.2,wave.z);
+      if (bubble < size) wet = mix(wet,foam,froth*(offset.y > 0. ? .76 : .32));
+      if (edge < .26+.095*ripples) wet = mix(wet,foam,froth);
+      diffuseColor.rgb = mix(wet,sludge,.36*smoothstep(0.,.35,wave.z));
     `,
       );
   };
@@ -85,12 +110,30 @@ function toxicFlood(scene: T.Scene) {
   surface.position.y = 0.036;
   surface.visible = false;
   scene.add(surface);
-  return (attack?: Finale) => {
-    surface.visible = !!attack && attack.floodProgress > 0;
-    if (!attack || !surface.visible) return;
-    const b = attack.boss;
-    center.set(b.x, b.z);
-    wave.set(attack.floodProgress, b.time);
+  // Keep the last footprint after damage stops, even if the pig walks away.
+  const dryTime = 1.6;
+  let owner: Game | undefined;
+  let lastWet = 0;
+  return (g?: Game) => {
+    const attack = g?.finale;
+    if (g && attack && attack.floodProgress > 0) {
+      if (owner !== g) wave.w = Math.random() * 64;
+      owner = g;
+      lastWet = g.t;
+      center.set(attack.boss.x, attack.boss.z);
+      wave.set(attack.floodProgress, attack.boss.time, 0, wave.w);
+      surface.visible = true;
+    } else if (
+      g &&
+      g === owner &&
+      g.phase === "fight" &&
+      g.t - lastWet < dryTime
+    ) {
+      wave.z = (g.t - lastWet) / dryTime;
+    } else {
+      owner = undefined;
+      surface.visible = false;
+    }
   };
 }
 
@@ -250,7 +293,7 @@ export function liquid(
     paintGround = true,
     runoff?: ReturnType<typeof teamRunoff>["draw"],
   ) => {
-    drawFlood(g.finale);
+    drawFlood(paintGround ? g : undefined);
     drawPuddles(g, low);
     trail.mesh.count = 0;
     mesh.count = 0;
