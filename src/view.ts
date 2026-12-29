@@ -7,7 +7,7 @@ import { spin, spinPose } from "./spin";
 import { corrida, pawStroke } from "./corrida";
 import { appleKick } from "./finale";
 import { finaleView } from "./finale-view";
-import { contacts, rollPose } from "./roll";
+import { contacts, rollPose, stomp } from "./roll";
 import { splodge } from "./pixels";
 import { liquid } from "./liquid";
 import { woundHit } from "./wound-hit";
@@ -39,6 +39,7 @@ import { pigsty } from "./pigsty";
 import { arrivalView } from "./arrival-view";
 import {
   landingKick,
+  jumpMotionFor,
   waveSpeed,
   waveLags,
   pullReach,
@@ -1072,11 +1073,12 @@ export function draw(
     pivot.position.set(motion.side, 3.37 - motion.drop, 0);
     const contactX = x + motion.side * Math.cos(b.face),
       contactZ = z - motion.side * Math.sin(b.face);
+    const jump = jumpMotionFor(act);
     const bend = rig.animate(
       b.stride,
       b.lift,
       h,
-      act === "Slam" || act === "Shockwave",
+      jump,
       t,
       motion,
       act === "Spin" ? spinPose(h).spread : 0,
@@ -1256,20 +1258,20 @@ export function draw(
         );
         mud.rotation.z = t * 9 + j;
       }
-    } else if (act === "Shockwave" || act === "Slam") {
+    } else if (jump) {
       const at = b.landing,
-        slam = act === "Slam";
+        slam = act !== "Shockwave",
+        reach = act === "Stomp" ? stomp.radius : 7;
       if (warn) {
-        const radius = 7;
         if (slam) {
-          obj(ring, 0xffcb49, at.x, 0.063, at.z, radius, 0.82);
+          obj(ring, 0xffcb49, at.x, 0.063, at.z, reach, 0.82);
           obj(
             ring,
             0xff7624,
             at.x,
             0.075,
             at.z,
-            radius * (1 + Math.min(1, -h) * 0.48),
+            reach * (1 + Math.min(1, -h) * 0.48),
             0.64,
           );
         }
@@ -1280,7 +1282,7 @@ export function draw(
             at.x,
             0.035,
             at.z,
-            radius,
+            reach,
             0.105 + 0.055 * Math.cos(h * 14),
           );
       } else {
@@ -1288,7 +1290,7 @@ export function draw(
         if (h < 0.78) {
           const u = h / 0.78,
             fade = (1 - u) ** 1.15;
-          const radius = 1.6 + 5.4 * (1 - (1 - u) ** 3);
+          const radius = 1.6 + (reach - 1.6) * (1 - (1 - u) ** 3);
           if (slam)
             for (let j = 0; j < 3; j++) {
               const r = radius - j * (0.3 + u * 0.88);

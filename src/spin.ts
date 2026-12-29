@@ -48,7 +48,7 @@ export function spinPose(t: number) {
 
 // Prefer straight out. If a fence, a pig or the trough is in the way,
 // fan out toward either side, retaining the longest safe run if boxed in.
-export function spinLane(g: Game, b: Boss, length: number) {
+export function escapeLane(g: Game, b: Boss, length: number, radius: number) {
   const p = g.p;
   const outward = Math.atan2(p.x - b.x, p.z - b.z);
   // Keep the probe spacing at most a quarter meter, even for long throws.
@@ -70,7 +70,7 @@ export function spinLane(g: Game, b: Boss, length: number) {
         g.pools.some((o) => distance(o, q) < 2.35)
       )
         break;
-      if (d > best.length && distance(b, q) > spin.radius + 0.1) {
+      if (d > best.length && distance(b, q) > radius + 0.1) {
         best = { x, z, length: d };
         if (j === steps) return best;
       }
@@ -85,7 +85,10 @@ export function closeSpinner(g: Game, live: Boss[], dt: number) {
   const tracking =
     !g.opening &&
     !live.some(
-      (b) => b.act === "Roll" || (b.act === "Spin" && b.time < spin.active),
+      (b) =>
+        b.act === "Roll" ||
+        b.act === "Stomp" ||
+        (b.act === "Spin" && b.time < spin.active),
     );
   let nearest: Boss | undefined;
   for (const b of live) {
@@ -101,5 +104,6 @@ export function closeSpinner(g: Game, live: Boss[], dt: number) {
       nearest = b;
   }
   // 3.25 m at 8.8 m/s leaves 0.33 s to notice the warning.
-  if (nearest && spinLane(g, nearest, 3.25).length > 0) return nearest;
+  if (nearest && escapeLane(g, nearest, 3.25, spin.radius).length > 0)
+    return nearest;
 }

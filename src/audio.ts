@@ -252,6 +252,7 @@ export function sound(
     "skid",
     "spin land",
     "Roll",
+    "Stomp",
     "hoof",
     "launch",
     "Rear blast",
@@ -689,6 +690,9 @@ export function sound(
   } else if (attack === "spin land") {
     cue(noise, 0, 0.43, 0.48, 1200, 120);
     cue(null, 0, 0.39, 0.48, 114, 39);
+  } else if (type === "Stomp") {
+    cue(noise, 0, 0.28, 0.53, 300, 1800);
+    cue(null, 0, 0.29, 0.36, 100, 235);
   } else if (boss && !release) {
     squeal(
       [1.54, 0.06, 2.13][id],
@@ -707,7 +711,7 @@ export function sound(
   } else if (boss && attack === "Laser eyes") {
     cue(null, 0, 1.4, 0.15, 1440, 143);
     cue(noise, 0, 1.35, 0.24, 4500, 900);
-  } else if (boss && ["Shockwave", "Slam"].includes(attack)) {
+  } else if (boss && ["Shockwave", "Slam", "Stomp"].includes(attack)) {
     cue(noise, 0, 1.15, 0.88, 1700, 60);
     cue(null, 0, 0.68, 0.78, 136, 36);
     cue(noise, 0.055, 0.55, 0.44, 2800, 160);

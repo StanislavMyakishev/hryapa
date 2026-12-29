@@ -600,6 +600,8 @@ test("all attacks fire and acid eventually clears", () => {
     g.step(1 / 60);
   }
   for (const a of [
+    "Roll",
+    "Stomp",
     "Laser eyes",
     "Shockwave",
     "Acid rain",
@@ -647,22 +649,89 @@ test("14 m range applies to aim feedback, damage, armor and the finisher", () =>
     expect(g.phase).toBe(z <= 14 ? "won" : "fight");
   }
 });
-test("roll contact, retreat and cover", () => {
-  for (const mode of ["still", "retreat", "cover"]) {
-    const g = new Game(),
-      b = g.bs[1];
-    g.p.z = 8;
-    if (mode === "cover") {
-      Object.assign(g.p, world(0, 7));
-      Object.assign(b, world(0, -7));
-    }
+test("Classic rolls pull without damage, then stomp once after 51 frames", () => {
+  for (const distance of [8, 25.9]) {
+    const { g, b, step } = spinFixture();
+    g.p.z = distance;
     g.start(b, "Roll");
     b.time = 0;
-    g.input.z = mode === "retreat" ? -1 : 0;
-    for (let j = 0; j < 70; j++) g.step(1 / 60);
-    expect(g.p.hp).toBe(mode === "still" ? 84 : 100);
-    if (mode === "cover") expect(g.p.z).toBe(world(0, 7).z);
+    step(111);
+    expect(b.act).toBe("Stomp");
+    expect(b.time).toBeCloseTo(-0.85);
+    expect(g.p.z).toBeGreaterThan(6.5);
+    expect(g.p.z).toBeLessThan(7);
+    const stop = g.p.z;
+    step(34);
+    expect(b.lift).toBeCloseTo(1.8);
+    expect(g.p.z).toBe(stop);
+    step(16);
+    expect(g.p.hp).toBe(100);
+    step(1);
+    expect(b.lift).toBe(0);
+    expect(g.p.hp).toBe(84);
+    step(49);
+    expect(b.act).toBe("Idle");
+    expect(g.p.hp).toBe(84);
+    expect(b.jumps).toBe(0);
+    expect(g.nextJump).toBe(100);
   }
+});
+test("Backing out after the pull saves HP and re-entering after impact is safe", () => {
+  const { g, b, step } = spinFixture();
+  g.p.z = 4.8;
+  g.start(b, "Roll");
+  b.time = 0;
+  step(111 + 24);
+  g.p.ammo = 2;
+  g.input.reload = true;
+  g.input.z = -1;
+  step(27);
+  expect(g.p.z).toBeGreaterThan(8);
+  expect(g.p.reload).toBeGreaterThan(0);
+  expect(g.p.hp).toBe(100);
+  g.input.z = 1;
+  step(12);
+  expect(g.p.z).toBeLessThan(8);
+  expect(g.p.hp).toBe(100);
+});
+test("Cover stops suction, and the stomp is skipped in a boxed corner", () => {
+  const { g, b, step } = spinFixture();
+  Object.assign(g.p, world(0, 7));
+  Object.assign(b, world(0, -7));
+  g.start(b, "Roll");
+  b.time = 0;
+  step(162);
+  expect(g.p.z).toBe(world(0, 7).z);
+  expect(g.p.hp).toBe(100);
+  Object.assign(b, { x: 33.25, z: 27.25 });
+  Object.assign(g.p, { x: 37.5, z: 31.5 });
+  g.start(b, "Roll");
+  b.time = 0;
+  step(112);
+  expect(b.act).toBe("Idle");
+  expect(g.p.hp).toBe(100);
+});
+test("Killing the roller in midair cancels its stomp", () => {
+  const { g, b, step } = spinFixture();
+  g.start(b, "Roll");
+  b.time = 0;
+  step(145);
+  expect(b.lift).toBeGreaterThan(1.7);
+  g.damage(b, 160);
+  step(30);
+  expect(g.p.hp).toBe(100);
+  expect(g.impact).toBeNull();
+});
+test("Winter still hurts on roll contact and skips the stomp", () => {
+  const { g, b, step } = spinFixture("winter");
+  g.p.z = 8;
+  g.start(b, "Roll");
+  b.time = 0;
+  step(70);
+  expect(g.p.hp).toBe(84);
+  step(42);
+  expect(b.act).toBe("Idle");
+  expect(g.p.hp).toBe(84);
 });
 test("rear blast locks direction and jump clears body height", () => {
   const g = new Game(),
@@ -1431,6 +1500,9 @@ test("Leaving during another pig's attack cancels the spin, and a roll never pri
   g.p.z = b.z + 5;
   g.start(b, "Roll");
   for (let i = 0; i < 200 && b.act === "Roll"; i++) step(1);
+  expect(b.act).toBe("Stomp");
+  for (let i = 0; i < 120 && b.act === "Stomp"; i++) step(1);
+  expect(b.closeTime).toBe(0);
   expect(b.act).toBe("Idle");
   step(29);
   expect(b.nextSpin).toBe(0);

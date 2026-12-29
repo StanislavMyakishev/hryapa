@@ -1,12 +1,12 @@
 import { CylinderReload, type ReloadRequest } from "./reload";
 import { Corrida, corrida } from "./corrida";
 import { cannonMouth, Finale, finale, spinEnd, type Apple } from "./finale";
-import { closeSpinner, spin, spinLane, spinPose } from "./spin";
+import { closeSpinner, escapeLane, spin, spinPose } from "./spin";
 import { Night } from "./night";
 import { Cigarette } from "./cigarette";
 import { Feeding, feedingTiming } from "./feeding";
 export { feedingTiming } from "./feeding";
-import { rollPose, rollTime } from "./roll";
+import { rollPose, rollTime, stomp } from "./roll";
 export { rollTime } from "./roll";
 import { Spray, spraying } from "./spray";
 import { HogSlots, type SlotEmitter } from "./slots";
@@ -41,6 +41,10 @@ const photo = world(photoSpot.x, photoSpot.z);
 export const reloadTime = 1.28;
 const walkSpeed = 8.8;
 export const jumpMotion = { rise: 14.5, air: 2.38, crouch: 0.56 };
+export function jumpMotionFor(act: Action) {
+  if (act === "Stomp") return stomp;
+  if (act === "Slam" || act === "Shockwave") return jumpMotion;
+}
 export const waveSpeed = 15;
 export const pullReach = 26;
 export const waveLags = (level: number) => (level ? [0, 1.1] : [0]);
@@ -85,6 +89,7 @@ export type Action =
   | "Dazed"
   | "Spin"
   | "Roll"
+  | "Stomp"
   | "Rear blast"
   | "Idle"
   | "Spray"
@@ -594,12 +599,12 @@ export class Game {
       b.rolls++;
       this.nextRoll = this.t + 12.5;
     }
-    const jump = act === "Slam" || act === "Shockwave";
+    const jump = jumpMotionFor(act);
     b.time =
       act === "Spin"
         ? -spin.windup
         : jump
-          ? -(jumpMotion.air + jumpMotion.crouch)
+          ? -(jump.air + jump.crouch)
           : act === "Rear blast"
             ? -2.65
             : act === "Triple spray"
@@ -609,7 +614,9 @@ export class Game {
     b.from = b.face;
     b.speed = 0;
     b.aim = { x: this.p.x, z: this.p.z };
-    if (jump) {
+    if (act === "Stomp") {
+      b.takeoff = b.landing = { x: b.x, z: b.z };
+    } else if (jump) {
       this.nextJump = this.t + 7.5;
       b.jumps++;
       b.jumpDelay = 7 + b.i * 1.35;
@@ -907,6 +914,10 @@ export class Game {
         : undefined;
     if (spinner) this.start(spinner, "Spin");
     const spinning = live.find((o) => o.act === "Spin");
+    const clearing =
+      spinning && spinning.time < spin.active
+        ? spinning
+        : live.find((o) => o.act === "Stomp");
     this.trio -= dt;
     if (
       !pendingSpin &&
@@ -969,14 +980,21 @@ export class Game {
         d < pullReach &&
         wall(b, Math.sin(a), Math.cos(a)) >= d
       ) {
-        const pull = dt * (6.45 + 0.45 * b.level);
-        if (d <= 4.8 + pull) {
-          if (!b.crushed) {
-            this.hurt(16);
-            b.crushed = true;
-          }
-        } else
+        // Lock the strength on release. Even a distant idle player ends up
+        // in stomp range, while moving away still buys real distance.
+        const stop = this.night ? 4.8 : stomp.pullStop;
+        const speed = 6.45 + 0.45 * b.level;
+        const pull =
+          dt *
+          (this.night
+            ? speed
+            : Math.max(speed, (dist(b, b.aim) - stop) / rollTime));
+        if (d > stop + pull) {
           this.travel(p, -pull * Math.sin(a), -pull * Math.cos(a), 0.38, 0);
+        } else if (this.night && !b.crushed) {
+          this.hurt(16);
+          b.crushed = true;
+        }
       }
       if (d < 4.8 && b.lift < 2.1 && !blocked(b, p))
         this.travel(
@@ -990,7 +1008,7 @@ export class Game {
       const hidden = blocked(b, p),
         goal = waypoint(b, p);
       const idle = b.act === "Idle" || b.act === "Finish",
-        jump = b.act === "Shockwave" || b.act === "Slam";
+        jump = jumpMotionFor(b.act);
       const rear = b.act === "Rear blast";
       const bearing = idle ? Math.atan2(goal.x - b.x, goal.z - b.z) : a;
       const delta = wrap(bearing + (rear ? Math.PI : 0) - b.face);
@@ -999,10 +1017,11 @@ export class Game {
         idle ||
         (!hidden &&
           b.act !== "Roll" &&
+          b.act !== "Stomp" &&
           b.act !== "Spin" &&
           // The ambush is already aimed when control returns. Leave a dodge window.
           !(rear && this.drawTime <= 0) &&
-          (!jump || b.time < -jumpMotion.air));
+          (!jump || b.time < -jump.air));
       const wanted = canAim ? clamp(delta * 4, -limit, limit) : 0;
       b.yawSpeed += clamp(wanted - b.yawSpeed, -dt * 3.1, dt * 3.1);
       if (canAim && !(spraying(b) && b.time >= 0)) b.face += b.yawSpeed * dt;
@@ -1019,17 +1038,16 @@ export class Game {
       if (b.act === "Idle") {
         b.wait -= dt;
         const old = { x: b.x, z: b.z };
-        // Leave the spinning pig room to extend its hooves. Its neighbors
-        // shuffle clear before the launch instead of following the player in.
-        if (spinning && spinning.time < spin.active) {
-          const gap = dist(b, spinning);
+        // Leave the player room to back away from a spin or a stomp.
+        if (clearing) {
+          const gap = dist(b, clearing);
           const step = Math.min(3.2 * dt, Math.max(0, 10.5 - gap));
           b.speed = 0;
           if (step && gap) {
             move(
               b,
-              ((b.x - spinning.x) * step) / gap,
-              ((b.z - spinning.z) * step) / gap,
+              ((b.x - clearing.x) * step) / gap,
+              ((b.z - clearing.z) * step) / gap,
               4.6,
             );
             b.stride += dist(old, b);
@@ -1091,15 +1109,10 @@ export class Game {
             )[(b.turn - 1) % 5];
           if (hidden) act = "Acid rain";
 
-          const jumping = act === "Slam" || act === "Shockwave";
           if (
-            live.some((o) => o.act === "Slam" || o.act === "Shockwave") ||
-            (jumping && live.some((o) => o.act !== "Idle"))
+            live.some((o) => o.act === "Roll" || jumpMotionFor(o.act)) ||
+            (jumpMotionFor(act) && live.some((o) => o.act !== "Idle"))
           ) {
-            b.turn--;
-            continue;
-          }
-          if (live.some((o) => o.act === "Roll")) {
             b.turn--;
             continue;
           }
@@ -1130,10 +1143,10 @@ export class Game {
         b.lift = pose.lift;
       }
       if (jump) {
-        const u = clamp(1 + t / jumpMotion.air, 0, 1);
-        if (prev < -jumpMotion.air && t >= -jumpMotion.air)
+        const u = clamp(1 + t / jump.air, 0, 1);
+        if (prev < -jump.air && t >= -jump.air)
           this.event("launch", b.x, b.i, b.z);
-        b.lift = jumpMotion.rise * 4 * u * (1 - u);
+        b.lift = jump.rise * 4 * u * (1 - u);
         b.x = b.takeoff.x + (b.landing.x - b.takeoff.x) * u;
         b.z = b.takeoff.z + (b.landing.z - b.takeoff.z) * u;
       }
@@ -1148,7 +1161,7 @@ export class Game {
         end = spin.active + spin.settle;
         if (t < spin.active && !b.crushed && !hidden && d < spin.radius) {
           b.crushed = true;
-          const lane = spinLane(this, b, spin.push);
+          const lane = escapeLane(this, b, spin.push, spin.radius);
           this.shove = {
             x: lane.x * lane.length,
             z: lane.z * lane.length,
@@ -1163,8 +1176,24 @@ export class Game {
           this.event("spin land", b.x, b.i, b.z);
         }
         if (t > end) b.face = b.from;
-      } else if (b.act === "Roll") end = rollTime;
-      else if (spraying(b)) {
+      } else if (b.act === "Roll") {
+        if (prev < 0) b.aim = { x: p.x, z: p.z };
+        end = this.night ? rollTime : rollTime - 1e-8;
+        // A 4.75 m route leaves at least 0.3 s to react at walking speed.
+        if (
+          !this.night &&
+          t > end &&
+          (dist(b, p) >= stomp.radius ||
+            hidden ||
+            escapeLane(this, b, 4.75, stomp.radius).length > 0)
+        ) {
+          this.start(b, "Stomp");
+          continue;
+        }
+      } else if (b.act === "Stomp") {
+        end = stomp.settle;
+        if (prev < 0 && d < stomp.radius && !hidden) this.hurt(stomp.damage);
+      } else if (spraying(b)) {
         if (prev < 0) b.aim = { x: p.x, z: p.z };
         this.spray.emit(b, prev, this.t);
       } else if (b.act === "Shockwave") {

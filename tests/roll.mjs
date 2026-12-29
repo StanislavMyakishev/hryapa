@@ -110,6 +110,48 @@ try {
   await p.evaluate(() => sample(0.38, false));
   await p.screenshot({ path: "/tmp/roll37-front.png" });
   assert.deepEqual(await p.evaluate(() => turnAway()), [true, false, true]);
+  await p.goto(new URL("/tests/roll.html", p.url()).href);
+  await p.waitForFunction(
+    () =>
+      document.querySelector("#classic") &&
+      document.body.style.visibility !== "hidden",
+    null,
+    { polling: 100, timeout: 90000 },
+  );
+  await p.evaluate(async () => {
+    const view = performance
+      .getEntriesByType("resource")
+      .find((e) => new URL(e.name).pathname === "/src/view.ts");
+    const { scene } = await import(view.name);
+    window.stompRing = () =>
+      scene.children.some(
+        (m) =>
+          m.visible &&
+          m.geometry?.type === "RingGeometry" &&
+          m.scale.x === 8 &&
+          m.material.color.getHex() === 0xffcb49,
+      );
+    advance(2);
+    document.getElementById("classic").click();
+  });
+  for (const retreat of [false, true]) {
+    await p.evaluate((retry) => {
+      if (retry) {
+        document.getElementById("pause").click();
+        document.getElementById("back").click();
+        document.getElementById("classic").click();
+      }
+      advance(40);
+    }, retreat);
+    assert(await p.evaluate(() => stompRing()));
+    assert(await p.locator("#warning").isHidden());
+    assert.equal(await p.locator("#hp").textContent(), "100");
+    if (retreat) await p.keyboard.down("s");
+    await p.evaluate(() => advance(8));
+    if (retreat) await p.keyboard.up("s");
+    assert(!(await p.evaluate(() => stompRing())));
+    assert.equal(await p.locator("#hp").textContent(), retreat ? "100" : "84");
+  }
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

@@ -4,6 +4,15 @@ import { cannonPose, finale, spinEnd } from "./finale";
 import type { Boss } from "./sim";
 
 export const rollTime = 1.85;
+export const stomp = {
+  pullStop: 6.6,
+  crouch: 0.3,
+  air: 0.55,
+  rise: 1.8,
+  radius: 8,
+  damage: 16,
+  settle: 0.8,
+} as const;
 export const contacts = [0.38, 0.76, 1.14, 1.51];
 const tau = Math.PI * 2;
 function ease(a: number, b: number, t: number) {
