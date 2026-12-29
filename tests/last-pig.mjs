@@ -80,6 +80,7 @@ try {
       };
     };
     window.liquidVisible = () => scene.getObjectByName("Vomit").count > 0;
+    window.floodVisible = () => scene.getObjectByName("Toxic flood").visible;
     // Measure the posed hoof vertices in world space during the volley.
     const hog = scene.children.flatMap(
       (n) => n.getObjectByName("hog") || [],
@@ -124,12 +125,14 @@ try {
     advance(12);
   });
   const step = (n) => page.evaluate((n) => window.advance(n), n);
+  assert(await page.evaluate(() => floodVisible()));
   for (let i = 0; i < 4; i++) {
     await page.keyboard.press("Space");
     await step(i % 2 ? 9 : 10);
     if (i < 3) assert(await page.evaluate(() => liquidVisible()));
   }
   assert.equal(await page.locator("#hp").textContent(), "100");
+  assert(await page.evaluate(() => floodVisible()));
   assert.equal(await page.evaluate(() => fight.p.ammo), 6);
   assert(await page.locator("#warning").isHidden());
   // The steep lob rises above a level camera. Look up before firing.
@@ -171,6 +174,8 @@ try {
   assert.equal(await page.evaluate(() => fight.finale.apples.length), 24);
   assert.equal(await page.evaluate(() => apples().length), 0);
   assert.equal(await page.locator("#hp").textContent(), "100");
+  await step(12);
+  assert.equal(await page.evaluate(() => floodVisible()), false);
   assert.deepEqual(errors, []);
   console.log(
     "Classic solo jumps, reload, pause, 24 apple barrage, shadows and three returns passed",

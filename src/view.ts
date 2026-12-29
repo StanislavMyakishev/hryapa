@@ -1458,8 +1458,9 @@ export function draw(
     }
   }
   for (const q of g.pools) {
-    obj(circle, 0x85e015, q.x, 0.035, q.z, 2.05, clamp(q.life, 0, 0.91));
-    obj(ring, 0xeaff45, q.x, 0.052, q.z, 2.05);
+    if (q.kind !== "acid") continue;
+    obj(circle, 0x85e015, q.x, 0.035, q.z, q.radius, clamp(q.life, 0, 0.91));
+    obj(ring, 0xeaff45, q.x, 0.052, q.z, q.radius);
   }
   drawFinale(menu ? undefined : g.finale, reduced.matches);
   updateSleepMarks(feeding, cam.position, reduced.matches);

@@ -166,6 +166,43 @@ function launch(b: Boss, target: Pt): Apple {
 export class Finale {
   readonly apples: Apple[] = [];
   private targets: Pt[] = [];
+  private exposure = 0;
+  private burns = 0;
+
+  // From the 14 m trigger, sprinting to the rim takes just over 0.9 s.
+  get floodProgress() {
+    return ramp(this.boss.time / (0.9 * finale.windup));
+  }
+
+  flooded(p: Pt) {
+    // Blend signed distances so all four fence lines flood at once,
+    // even when the pig is off center. The shader uses the same boundary.
+    const fence = Math.min(width - Math.abs(p.x), depth - Math.abs(p.z));
+    const outside = distance(this.boss, p) - finale.reach;
+    return (
+      outside > 0 &&
+      this.floodProgress > 0 &&
+      mix(-fence, outside, this.floodProgress) >= 0
+    );
+  }
+
+  burnOutside(g: Game, dt: number) {
+    const p = g.p;
+    if (!this.flooded(p)) {
+      this.exposure = this.burns = 0;
+      return;
+    }
+    // Jumping delays a hit until landing. Only returning inside resets the burn.
+    this.exposure += dt;
+    if (
+      (p.y > 0 && p.vy !== 0) ||
+      p.ifr > 0 ||
+      this.exposure + eps < 0.6 + this.burns * 0.8
+    )
+      return;
+    this.burns++;
+    g.hurt(4 * this.burns);
+  }
 
   constructor(
     g: Game,

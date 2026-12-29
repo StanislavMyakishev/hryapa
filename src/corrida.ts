@@ -53,6 +53,7 @@ function route(g: Game, b: Boss, other: Boss, baited = false) {
       if (
         solid(q, 0.38) ||
         overTrough(q, 0.38) ||
+        g.pools.some((o) => distance(q, o) < o.radius + 0.3) ||
         distance(other, q) < corrida.radius - eps
       )
         return false;

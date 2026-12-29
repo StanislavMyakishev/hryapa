@@ -26,29 +26,35 @@ try {
       }
     };
   });
-  await p.goto(process.env.GAME_URL || "http://127.0.0.1:5181");
-  await p.waitForFunction(
-    () => document.body.style.visibility !== "hidden",
-    null,
-    { polling: 100, timeout: 90000 },
-  );
-  await p.evaluate(async () => {
-    advance(2);
-    document.querySelector("#start").click();
-    const loaded = (path) =>
-      performance
-        .getEntriesByType("resource")
-        .find((e) => new URL(e.name).pathname === path).name;
-    const { Game } = await import(loaded("/src/sim.ts"));
-    const step = Game.prototype.step;
-    Game.prototype.step = function (dt) {
-      window.g = this;
-      return step.call(this, dt);
-    };
-    advance(1);
-    window.liquid = (
-      await import(loaded("/src/view.ts"))
-    ).scene.getObjectByName("Vomit");
+  const base = process.env.GAME_URL || "http://127.0.0.1:5181";
+  async function start(path, button) {
+    await p.goto(new URL(path, base).href);
+    await p.waitForFunction(
+      () => document.body.style.visibility !== "hidden",
+      null,
+      { polling: 100, timeout: 90000 },
+    );
+    await p.evaluate(async (button) => {
+      advance(2);
+      document.querySelector(button).click();
+      const loaded = (path) =>
+        performance
+          .getEntriesByType("resource")
+          .find((e) => new URL(e.name).pathname === path).name;
+      const { Game } = await import(loaded("/src/sim.ts"));
+      const step = Game.prototype.step;
+      Game.prototype.step = function (dt) {
+        window.g = this;
+        return step.call(this, dt);
+      };
+      advance(1);
+      const { scene } = await import(loaded("/src/view.ts"));
+      window.liquid = scene.getObjectByName("Vomit");
+      window.puddles = scene.getObjectByName("Toxic puddles");
+    }, button);
+  }
+  await start("/", "#start");
+  await p.evaluate(() => {
     g.opening = false;
     g.next = 100;
     g.nextJump = g.nextRoll = g.trio = 100;
@@ -112,9 +118,38 @@ try {
   await p.screenshot({ path: "/tmp/rear-tail.png" });
   await p.evaluate(() => advance(3));
   await p.screenshot({ path: "/tmp/rear-runoff.png" });
+  assert.equal(await p.evaluate(() => g.pools.length), 0);
+
+  await start("/tests/liquid.html", "#classic");
+  await p.evaluate(() => {
+    advance(17);
+    g.p.z = 26;
+    advance(21);
+  });
+  assert(await p.evaluate(() => g.pools.length > 0 && puddles.count > 0));
+  await p.screenshot({ path: "/tmp/toxic-puddle.png" });
+  assert.equal(
+    await p.evaluate(() => {
+      const q = g.pools[0];
+      g.p.x = q.x;
+      g.p.z = q.z;
+      advance(1);
+      return g.p.hp;
+    }),
+    96,
+  );
+  assert.deepEqual(
+    await p.evaluate(() => {
+      g.p.z = 26;
+      for (let i = 0; i < 8 * 60; i++) g.step(1 / 60);
+      advance(1);
+      return [g.pools.length, puddles.count, g.p.hp];
+    }),
+    [0, 0, 96],
+  );
   assert.deepEqual(errors, []);
   console.log(
-    "Triple spray release, independent flight, ground splash, cleanup and rear pressure decay passed",
+    "Triple spray, ground splash, rear pressure, toxic puddle damage and cleanup passed",
   );
 } finally {
   await browser.close();

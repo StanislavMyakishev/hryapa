@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Triple Trouble · Toxic puddle rehearsal</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <script type="module">
+      import { Game } from "/src/sim.ts";
+      const html = await (await fetch("/")).text();
+      const page = new DOMParser().parseFromString(html, "text/html");
+      page.body.querySelectorAll("script").forEach((s) => s.remove());
+      document.body.replaceWith(page.body);
+      // Start with the real triple spray and leave room to back away and watch it dry.
+      Game.prototype.beginFeeding = Game.prototype.startAmbush = function () {
+        this.opening = false;
+        this.trio = 0;
+        this.next = this.nextJump = this.nextRoll = 14;
+        Object.assign(this.p, { z: 17, pitch: -0.14 });
+      };
+      await import("/src/main.ts");
+    </script>
+  </body>
+</html>

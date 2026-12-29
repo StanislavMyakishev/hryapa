@@ -4,7 +4,7 @@
 
 Bring apples to three sleeping pigs, dodge the ambush and steal away on a motorcycle. Beat them on the farm and they’ll challenge you to a race. For a shorter game, put on the **Level 5** tape straight from the menu.
 
-Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.14](package.json)
+Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.15](package.json)
 
 Contains graphic gore, crude humor, loud gunfire and animal screams.
 
@@ -37,11 +37,13 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 | Stas | Put the barn between you and his eye lasers. |
 | Dilyara | Move out of the acid landing zones. The arcs can clear the roof. |
 
+**Watch your step.** In Classic, each burst of vomit lands closer to the pig. The bubbling puddles stay toxic for eight seconds after the last splash. Step in and lose 4 HP, then another 4 each second you stay. Jump over them or wait for the foam to disappear.
+
 **Watch the hooves.** In Classic, linger near any pig and it can crouch, jump and spin twice. Back out of the gold ring before the hooves hit. The kick can throw you beyond revolver range. You can still aim and reload. Each pig has its own cooldown, so watch the next one when you switch targets.
 
 **Set up a collision.** After the first Classic kill, the two survivors charge in turn. Sidestep when the gold arrows appear. Line the second pig up with the first and step aside again. If they collide, both stagger for four seconds. Start reloading right away to fit the full 3.8-second reload into that opening.
 
-**Jump and return fire.** The last Classic pig sweeps two low jets up to 22 m across the yard. Jump four times while reloading. The pig then stands on its hind legs, stretches its front legs out and spins three more times, scattering 24 apples across the yard. Watch for growing shadows and dust. Move clear or shoot an apple back at the pig.
+**Jump and return fire.** When the last Classic pig winds up, vomit rushes in from the fence. Stay inside the foamy circle. The longer you stay outside, the more it hurts. The pig sweeps two low jets up to 22 m across the yard. Jump four times while reloading. The pig then stands on its hind legs, stretches its front legs out and spins three more times, scattering 24 apples across the yard. Watch for growing shadows and dust. Move clear or shoot an apple back at the pig.
 
 **Fight the pull.** All three pigs can pull you closer. In Classic, back away when dust starts streaming from your feet toward the pig. The pull gets stronger as the pig spins faster. Orange streaks near the pig warn that the ground is about to explode. Get outside the gold ring before the blast. A hit costs 16 HP. In Winter, back away during the [single roll](previews/roll.mp4) to avoid contact damage. The barn blocks direct [sprays](docs/liquid-spray.md).
 

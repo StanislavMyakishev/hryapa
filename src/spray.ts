@@ -2,6 +2,7 @@ import { depth, wall, width, type Pt } from "./yard";
 import { finale, spinEnd } from "./finale";
 import { rollPose } from "./roll";
 import type { Boss } from "./sim";
+import type { Edition } from "./edition";
 
 export const spraying = (b: Boss) =>
   b.act === "Spray" || b.act === "Triple spray" || b.act === "Rear blast";
@@ -76,6 +77,7 @@ function intercept(q: Packet, p: Point, dx: number, dy: number, dz: number) {
 }
 
 export class Spray {
+  constructor(private readonly edition: Edition) {}
   packets: Packet[] = [];
   contacts: Contact[] = [];
   private nextSound = 0;
@@ -168,6 +170,12 @@ export class Spray {
                   0.52 * Math.sin(k * 0.39)
               : launch + 0.74 * Math.sin(k * 0.88),
           );
+    // Keep the first heave on target. Reduce horizontal speed after aiming
+    // so the next two fall short instead of arcing back to the same spot.
+    const horizontal =
+      this.edition === "classic" && !rear && teamAngle === undefined
+        ? speed * (1 - 0.35 * Math.floor(index / 11))
+        : speed;
     this.packets.push({
       ...origin,
       rear,
@@ -175,8 +183,8 @@ export class Spray {
       born: now,
       seed: this.serial++,
       distance: 0,
-      vx: speed * Math.sin(angle),
-      vz: speed * Math.cos(angle),
+      vx: horizontal * Math.sin(angle),
+      vz: horizontal * Math.cos(angle),
       vy,
       r: rear
         ? 0.09 + 0.205 * pulse + 0.052 * Math.sin(k * 0.75)
@@ -207,7 +215,7 @@ export class Spray {
     now: number,
     p: Point,
     hit: (rear: boolean, sweep: boolean) => void,
-    splash: (x: number, z: number) => void,
+    splash: (q: Packet, surface: "ground" | "barn", audible: boolean) => void,
     catchDrop?: (
       q: Packet,
       dx: number,
@@ -270,9 +278,11 @@ export class Spray {
         if (kind === "player") {
           hit(q.rear, q.skim !== undefined);
           if (!this.packets.length) return;
-        } else if (now >= this.nextSound) {
-          this.nextSound = now + 0.115;
-          splash(q.x, q.z);
+        } else {
+          // Throttle the sound, never the ground impacts.
+          const audible = now >= this.nextSound;
+          if (audible) this.nextSound = now + 0.115;
+          splash(q, kind, audible);
         }
       }
       if (stop <= 1 || q.distance >= 32) this.packets.splice(i, 1);

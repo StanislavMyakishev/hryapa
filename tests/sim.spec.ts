@@ -614,6 +614,9 @@ test("all attacks fire and acid eventually clears", () => {
   expect(attacks.has("Slam")).toBe(true);
   g.damage(g.bs[2], 200);
   for (let i = 0; i < 420; i++) g.step(1 / 60);
+  expect(g.pools.filter((q) => q.kind === "acid")).toHaveLength(0);
+  // Mouth spray can outlast the longest acid pool.
+  for (let i = 0; i < 60; i++) g.step(1 / 60);
   expect(g.pools.length).toBe(0);
 });
 test("jump clears a traveling wave", () => {
@@ -888,6 +891,106 @@ test("sidestepping after release dodges the locked trajectory", () => {
   expect(g.spray.contacts.some((q) => q.kind === "ground")).toBe(true);
   expect(g.spray.packets).toHaveLength(0);
 });
+
+function missedVomit() {
+  const { g, b, step } = sprayFixture();
+  // Keep just one real packet so a later impact cannot refresh its lifetime.
+  step(1);
+  b.act = "Idle";
+  b.wait = 100;
+  g.p.x = 9;
+  for (let i = 0; i < 100 && !g.pools.length; i++) step(1);
+  expect(g.pools).toHaveLength(1);
+  const pool = g.pools[0];
+  const landing = g.spray.contacts.find((q) => q.kind === "ground")!;
+  expect(pool).toMatchObject({ kind: "vomit", x: landing.x, z: landing.z });
+  return { g, pool, step };
+}
+
+test("Classic vomit lands at three ranges along the locked aim", () => {
+  const { g, step } = sprayFixture();
+  step(2);
+  g.p.x = 10;
+  step(130);
+  for (const z of [9.5, 15.5, 21.5])
+    expect(g.pools.some((q) => Math.abs(q.z - z) < q.radius)).toBe(true);
+  expect(g.pools.every((q) => Math.abs(q.x) < 1.5)).toBe(true);
+});
+
+test("Classic vomit burns on entry, once per second, and dries after eight seconds", () => {
+  const { g, pool, step } = missedVomit();
+  Object.assign(g.p, { x: pool.x + pool.radius + 0.02, z: pool.z });
+  step(1);
+  expect(g.p.hp).toBe(100);
+  g.p.x = pool.x;
+  step(1);
+  expect(g.p.hp).toBe(96);
+  step(59);
+  expect(g.p.hp).toBe(96);
+  step(1);
+  expect(g.p.hp).toBe(92);
+  step(417);
+  expect(g.p.hp).toBe(68);
+  expect(g.pools).toHaveLength(1);
+  step(1);
+  expect(g.pools).toHaveLength(0);
+  step(90);
+  expect(g.p.hp).toBe(68);
+});
+
+test("Jumping clears vomit and leaving stops the burn, even across overlapping splashes", () => {
+  const { g, pool, step } = missedVomit();
+  g.pools.push({ ...pool, x: pool.x + 0.3 });
+  Object.assign(g.p, { x: pool.x, z: pool.z });
+  g.input.jump = true;
+  step(40);
+  expect(g.p.hp).toBe(100);
+  step(12);
+  expect(g.p.hp).toBe(96);
+  g.p.x += 5;
+  step(90);
+  expect(g.p.hp).toBe(96);
+  g.p.x = pool.x;
+  step(1);
+  expect(g.p.hp).toBe(92);
+});
+
+test("A fresh splash renews the patch without stacking burns or hiding stronger acid", () => {
+  const { g, pool, step } = missedVomit();
+  step(120);
+  const b = g.bs[1];
+  g.spray.emit(b, -0.01, g.t);
+  Object.assign(g.spray.packets[0], {
+    x: pool.x,
+    y: 0.05,
+    z: pool.z,
+    vx: 0,
+    vy: -2,
+    vz: 1,
+  });
+  step(1);
+  expect(g.pools).toHaveLength(1);
+  expect(pool.life).toBeCloseTo(8);
+  Object.assign(g.p, { x: pool.x, z: pool.z });
+  g.pools.push({ ...pool, kind: "acid" });
+  step(1);
+  expect(g.p.hp).toBe(92);
+});
+
+test("Only Classic mouth spray leaves toxic puddles", () => {
+  for (const [rear, edition] of [
+    [true, "classic"],
+    [false, "winter"],
+  ] as const) {
+    const { g, step } = sprayFixture(rear, edition);
+    step(2);
+    g.p.x = 10;
+    step(115);
+    expect(g.spray.contacts.some((q) => q.kind === "ground")).toBe(true);
+    expect(g.pools).toHaveLength(0);
+  }
+});
+
 for (const rear of [false, true])
   test((rear ? "rear jet" : "mouth spray") + " splashes against cover", () => {
     const { g, b, step } = sprayFixture(rear);
@@ -898,6 +1001,7 @@ for (const rear of [false, true])
     step(66);
     expect(g.litAt).toBe(0);
     expect(g.spray.contacts.some((q) => q.kind === "barn")).toBe(true);
+    expect(g.pools).toHaveLength(0);
     expect(g.p.hp).toBe(100);
   });
 test("rear pressure drops without slowing liquid already in flight", () => {
@@ -1957,7 +2061,7 @@ test("Both outlets emit real liquid, which clears on the finishing target", () =
   expect(b.act).toBe("Finish");
 });
 
-test("The last pig waits for revolver range and catches a late retreat", () => {
+test("The last pig waits for revolver range and catches a retreat to the fence", () => {
   const { g, b, step, until } = lastPig();
   g.p.z = b.z + 18;
   step(36);
@@ -1969,14 +2073,16 @@ test("The last pig waits for revolver range and catches a late retreat", () => {
   g.input.z = -1;
   until(firstApple);
   expect(dist(g.p, b)).toBeGreaterThan(22);
-  expect(g.p.hp).toBe(94);
+  expect(g.p.hp).toBe(54);
+  until(lastImpact);
+  expect(g.phase).toBe("lost");
 });
 
 test("Both jets reach 22 m and can still be jumped or blocked by the barn", () => {
   for (const [distance, jump, hp] of [
     [21.9, false, 76],
     [21.9, true, 100],
-    [22.1, false, 100],
+    [22.1, false, 16],
   ] as const) {
     const { g, b, step, until, jumpFour } = lastPig();
     step(36);
@@ -1991,6 +2097,80 @@ test("Both jets reach 22 m and can still be jumped or blocked by the barn", () =
   Object.assign(g.p, world(0, -9));
   until(firstApple);
   expect(g.p.hp).toBe(100);
+});
+
+test("The flood advances from all four fences to the 22 m circle during windup", () => {
+  const { g, b, step, until } = lastPig();
+  step(36);
+  const attack = g.finale!;
+  expect(attack.floodProgress).toBe(0);
+  until(0.3);
+  for (const [x, z] of [
+    [37, 5],
+    [-37, 5],
+    [0, 31],
+    [0, -31],
+    [-37, -31],
+  ])
+    expect(attack.flooded({ x, z })).toBe(true);
+  expect(attack.flooded({ x: 24, z: b.z })).toBe(false);
+  until(0.9);
+  expect(attack.floodProgress).toBeCloseTo(1);
+  for (let x = -width; x <= width; x += 2)
+    for (let z = -depth; z <= depth; z += 2)
+      expect(attack.flooded({ x, z })).toBe(dist({ x, z }, b) > finale.reach);
+  g.damage(b, 160);
+  expect(g.finale).toBeUndefined();
+  expect(g.pools).toHaveLength(0);
+});
+
+test("Sprinting from maximum trigger range never finds dry ground beyond the rim", () => {
+  const { g, b, step } = lastPig();
+  g.p.z = b.z + 14;
+  step(36);
+  g.input.z = -1;
+  for (let i = 0; i < 90; i++) {
+    step(1);
+    if (dist(g.p, b) > finale.reach) expect(g.finale!.flooded(g.p)).toBe(true);
+  }
+  expect(dist(g.p, b)).toBeGreaterThan(22);
+});
+
+test("Hiding in the far corner cannot outlast the apple barrage", () => {
+  const { g, step, until } = lastPig();
+  step(36);
+  Object.assign(g.p, { x: -37, z: -31 });
+  until(finale.windup);
+  expect(g.p.hp).toBe(96);
+  until(lastImpact);
+  expect(g.phase).toBe("lost");
+  expect(g.finale).toBeUndefined();
+});
+
+test("The flood gives time to turn back and escalating damage resets inside", () => {
+  const { g, b, step, until } = lastPig();
+  step(36);
+  until(spinEnd + 0.55);
+  // Stay beyond the reach of even the outermost apple explosions.
+  const enter = () => {
+    g.p.z = b.z + 26;
+  };
+  const leave = () => {
+    g.p.z = b.z + 20;
+  };
+  const hp = g.p.hp;
+  enter();
+  step(35);
+  expect(g.p.hp).toBe(hp);
+  step(1);
+  expect(g.p.hp).toBe(hp - 4);
+  step(48);
+  expect(g.p.hp).toBe(hp - 12);
+  leave();
+  step(12);
+  enter();
+  step(36);
+  expect(g.p.hp).toBe(hp - 16);
 });
 
 test("Standing still takes four passes and only the blasts that cover the player", () => {
