@@ -145,7 +145,6 @@
         aria-label="Switch weapon"
         aria-keyshortcuts="Q"
       ></button>
-      <div id="barn-guide" hidden><span>↑</span><b></b></div>
       <button id="interact" type="button" aria-keyshortcuts="E" hidden></button>
       <div id="keepsake">
         <figure>
@@ -164,11 +163,6 @@
       <canvas id="cockpit" aria-hidden="true"></canvas>
       <div id="ride-fade"></div>
       <div id="slot-hud">
-        <div id="machine-guide">
-          <svg id="machine-arrow" viewBox="0 0 14 16">
-            <path d="M6 0h2v2h2v3h2v3h2v5H9v3H5v-3H0V8h2V5h2V2h2z" /></svg
-          ><span id="slot-hint">SLOTS</span>
-        </div>
         <div id="slot-feedback" hidden>
           <canvas id="slot-line" width="110" height="46"></canvas
           ><span id="slot-result" role="status"></span>
@@ -178,11 +172,16 @@
       <div id="bosses"></div>
       <canvas id="ember" width="160" height="128" aria-hidden="true"></canvas>
       <button id="pause" aria-label="Pause" aria-keyshortcuts="Escape P">
-        <span>Ⅱ</span><kbd>Esc</kbd>
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M4 3h4v14H4zM12 3h4v14h-4z" />
+        </svg>
       </button>
       <div id="cross">+</div>
+      <div id="objective" role="status" hidden>
+        <strong id="objective-title"></strong>
+        <span id="objective-step"></span>
+      </div>
       <div id="captions">
-        <strong id="objective" hidden>Feed the pigs</strong>
         <div id="control-tip" hidden></div>
         <div id="warning"></div>
         <div id="notice"></div>
@@ -338,13 +337,19 @@
       <div id="screen-note" role="status" hidden></div>
     </div>
     <div id="panel" hidden>
-      <section>
-        <h2></h2>
+      <section id="panel-main">
+        <h2 id="panel-title"></h2>
         <div id="info"></div>
         <button class="primary" id="next-level" hidden>CONTINUE TO LEVEL 2</button>
         <button class="primary" id="ok"></button
         ><button id="restart" hidden>FIGHT AGAIN</button
+        ><button id="how-to-play" aria-controls="pause-help" hidden>HOW TO PLAY</button
         ><button id="back">MAIN MENU</button>
+      </section>
+      <section id="pause-help" aria-labelledby="help-title" hidden>
+        <h2 id="help-title">HOW TO PLAY</h2>
+        <div id="help-text" tabindex="0"></div>
+        <button id="help-back" aria-keyshortcuts="Escape">BACK</button>
       </section>
     </div>
     <div id="rotate">ROTATE TO LANDSCAPE</div>

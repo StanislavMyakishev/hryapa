@@ -35,6 +35,7 @@ export class Feeding {
   stage: "fetch" | "carry" | "wake" = "fetch";
   age = 0;
   time = 0;
+  farmTime = 0; // Excludes the drive and continues across the basket pickup.
   target = -1;
   private yaw = 0;
   private pitch = 0;
@@ -85,6 +86,7 @@ export class Feeding {
       }
       return;
     }
+    this.farmTime += dt;
     this.age += dt;
     const { p, bs } = game;
     if (this.stage !== "wake") {

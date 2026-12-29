@@ -1,10 +1,10 @@
-/* Compass, slot results and remaining boost time. */
+/* Slot results and remaining boost time. */
 #slot-hud {
   position: absolute;
-  top: max(2vh, env(safe-area-inset-top));
-  left: max(2.4vw, env(safe-area-inset-left));
+  top: var(--hud-top);
+  right: max(2.4vw, env(safe-area-inset-right));
   display: grid;
-  justify-items: start;
+  justify-items: end;
   font:
     400 clamp(18px, 3.8vh, 34px) / 1 "Jersey 10",
     monospace;
@@ -15,7 +15,6 @@
 #slot-hud canvas {
   image-rendering: pixelated;
 }
-#machine-guide,
 #boost-time,
 #slot-feedback {
   display: flex;
@@ -24,18 +23,6 @@
   padding: 0.1em 0.3em;
   background: #180f0bd9;
   border: 2px solid #6c5540;
-}
-#machine-guide {
-  color: #ffd75a;
-  font-size: 0.81em;
-  border: none;
-  gap: 0.32em;
-}
-#machine-arrow {
-  width: 0.74em;
-  height: 0.8em;
-  fill: #ffd544;
-  filter: drop-shadow(0 1px 0 #000);
 }
 #slot-feedback {
   padding: 0.14em;
@@ -121,7 +108,7 @@
 
 @media (max-width: 620px), (max-aspect-ratio: 5/4) {
   #slot-hud {
-    top: max(42px, 9vh);
+    top: max(42px, 9vh, env(safe-area-inset-top));
   }
 }
 @media (max-height: 280px) {

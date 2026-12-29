@@ -198,10 +198,12 @@ try {
   await p.screenshot({ path: "/tmp/barn-reveal.png" });
   await p.evaluate(() => advance(6));
   assert.equal(await phase(), "explore");
+  assert(await p.locator("#objective").isVisible());
+  assert.match(await p.locator("#objective-step").textContent(), /sleigh/);
   assert.deepEqual(await p.evaluate(() => cam.position.toArray()), playerView);
   assert.equal(await p.evaluate(() => loops), 0);
   assert(await p.locator("#panel").isHidden());
-  assert(await p.locator("#barn-guide").isVisible());
+  assert(await p.locator("#slot-hud").isHidden());
   await p.evaluate(() => {
     Object.assign(g.p, yard.world(0, 8), { yaw: -yard.barn.yaw, pitch: 0.05 });
   });
@@ -209,10 +211,13 @@ try {
   await p.evaluate(() => advance(8));
   await p.keyboard.up("w");
   assert(await p.evaluate(() => yard.local(g.p).z < yard.barn.h));
-  assert(await p.locator("#barn-guide").isHidden());
   await p.screenshot({ path: "/tmp/barn-interior.png" });
   await p.keyboard.press("p");
   assert(await p.locator("#restart").isVisible());
+  await p.evaluate(() => document.getElementById("how-to-play").click());
+  assert.match(await p.locator("#help-text").innerText(), /sleigh/);
+  await p.keyboard.press("Escape");
+  assert(await p.locator("#ok").isVisible());
   await p.evaluate(() => {
     document.querySelector("#ok").click();
     Object.assign(g.p, yard.world(yard.photoSpot.x, -3.12));
@@ -224,6 +229,7 @@ try {
   await p.keyboard.press("e");
   await p.evaluate(() => advance(1));
   assert.equal(await phase(), "photo");
+  assert(await p.locator("#objective").isHidden());
   assert(await p.locator("#keepsake").isVisible());
   const snapshot = p.locator("#snapshot");
   await snapshot.evaluate((image) => image.decode());
@@ -331,7 +337,8 @@ try {
   const souvenir = p.locator("#info img");
   await souvenir.evaluate((image) => image.decode());
   assert(await souvenir.isVisible());
-  assert.equal(await p.locator("#panel h2").innerText(), "LEVEL 1 STATS");
+  assert.equal(await p.locator("#panel-title").innerText(), "LEVEL 1 STATS");
+  assert(await p.locator("#how-to-play").isHidden());
   assert(await p.locator("#next-level").isHidden());
   await p.evaluate(() => document.getElementById("next-level").click());
   assert.equal(await p.locator("#cup").count(), 0);

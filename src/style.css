@@ -17,6 +17,9 @@
   -webkit-tap-highlight-color: transparent;
 }
 :root {
+  --hud-top: max(1.9vh, env(safe-area-inset-top));
+  --hud-title-size: clamp(17px, 4vh, 40px);
+  --hud-tools-top: var(--hud-top);
   --gold: #ffbf54;
   --ink: #130e0b;
   --cream: #f3e7cf;
@@ -73,6 +76,7 @@ body:not([data-state="play"]) #hud,
 body:not([data-state="play"], [data-state="menu"]) #fps,
 body:not([data-state="menu"], [data-state="pause"]) #fps-toggle,
 [data-state="play"] #options,
+body:has(#pause-help:not([hidden])) #options,
 body:not([data-state="menu"], [data-state="pause"]) #fullscreen,
 body:not([data-state="menu"], [data-state="pause"]) #screen-note,
 #fullscreen[aria-pressed="false"] .shrink,
@@ -222,6 +226,7 @@ button:focus-visible {
 }
 #team form button,
 #back,
+#help-back,
 #info,
 #team-open,
 small {
@@ -232,19 +237,15 @@ small {
 #team-open {
   padding: 0.1em 0.6em;
 }
-#options,
-#pause {
-  position: absolute;
-  right: max(2.4vw, env(safe-area-inset-right));
-  top: max(3.3vh, env(safe-area-inset-top));
-}
 #options {
+  position: absolute;
+  top: max(3.3vh, env(safe-area-inset-top));
+  right: max(2.4vw, env(safe-area-inset-right));
   z-index: 1;
   display: flex;
   gap: 9px;
 }
-#options button,
-#pause {
+#options button {
   border: 2px solid #aca38b;
   background: #16120fc2;
   width: 46px;
@@ -270,8 +271,6 @@ small {
   position: fixed;
   pointer-events: none;
   z-index: 1;
-  top: max(3.3vh, env(safe-area-inset-top));
-  right: calc(max(2.4vw, env(safe-area-inset-right)) + 56px);
   display: grid;
   grid-template-columns: auto auto;
   justify-content: space-between;
@@ -301,6 +300,16 @@ small {
   image-rendering: pixelated;
   background: #fff1cf10;
 }
+/* Clear the touch pause button and the boss bars on narrow screens. */
+@media (pointer: coarse), (max-width: 950px) {
+  :root {
+    --hud-tools-top: calc(var(--hud-top) + 50px);
+  }
+}
+[data-state="play"] #fps {
+  left: max(2.4vw, env(safe-area-inset-left));
+  top: var(--hud-tools-top);
+}
 [data-state="menu"] #fps {
   right: max(2.4vw, env(safe-area-inset-right));
   top: calc(max(3.3vh, env(safe-area-inset-top)) + 54px);
@@ -318,16 +327,8 @@ small {
     height: 4px;
   }
 }
-@media (max-width: 950px) {
-  [data-state="play"] #fps {
-    right: max(2.4vw, env(safe-area-inset-right));
-    top: calc(max(3.3vh, env(safe-area-inset-top)) + 54px);
-  }
-}
-/* Leave the entire weapon button clear when the quality row is visible. */
 [data-state="play"] #hud:has(#arsenal:not([hidden])) ~ #fps {
-  right: max(2.4vw, env(safe-area-inset-right));
-  top: calc(max(3.3vh, env(safe-area-inset-top)) + 101px);
+  top: calc(var(--hud-tools-top) + 48px);
 }
 #screen-note {
   position: absolute;
@@ -373,9 +374,9 @@ small {
 #hud[data-phase="arrival"] > :not(#pause, #arrival),
 #hud:not([data-phase="arrival"]) #arrival,
 #hud[data-phase="keep"] > :not(#pause),
-#hud[data-phase="explore"] > :not(#touch, #pause, #barn-guide, #interact),
+#hud[data-phase="explore"] > :not(#touch, #pause, #interact, #objective),
 #hud[data-phase="feeding"]
-  > :not(#touch, #pause, #barn-guide, #interact, #captions, #meters),
+  > :not(#touch, #pause, #interact, #objective, #captions, #meters),
 #hud[data-phase="feeding"] :is(#ammo, #wallet),
 #hud[data-phase="photo"] > :not(#pause, #keepsake),
 #hud[data-phase="ride"] > :not(#pause, #cockpit, #ride-fade),
@@ -441,12 +442,6 @@ small {
 }
 @media (pointer: coarse) {
   #skip-trip kbd {
-    display: none;
-  }
-}
-@media (pointer: fine) {
-  #hud:is([data-phase="reveal"], [data-phase="ride"], [data-phase="keep"])
-    #pause {
     display: none;
   }
 }
@@ -517,46 +512,68 @@ small {
     transform: translateY(60vh) rotate(8deg) scale(0.55);
   }
 }
-#barn-guide {
+#objective {
   position: absolute;
-  top: max(4vh, env(safe-area-inset-top));
-  left: max(2.4vw, env(safe-area-inset-left));
-  display: flex;
-  align-items: center;
-  gap: 0.45em;
+  top: var(--hud-top);
+  right: max(2.4vw, env(safe-area-inset-right));
+  max-width: 62vw;
+  display: grid;
+  gap: 0.12em;
+  text-align: right;
+  font-size: clamp(15px, 2.9vh, 26px);
   line-height: 1;
-  background: #180f0bd9;
-  color: #ffd75a;
-  padding: 0.18em 0.5em;
-  font-size: clamp(18px, 3.8vh, 30px);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
   text-shadow: var(--cast);
 }
-#barn-guide span {
-  font: bold 0.85em monospace;
-}
-#barn-guide b {
-  font-weight: normal;
-}
-#objective {
-  font-size: 1.32em;
+#objective-title {
   color: var(--gold);
+  font-size: var(--hud-title-size);
   font-weight: 400;
   letter-spacing: 0.05em;
 }
 #hud[data-phase="feeding"] #captions {
-  gap: 0.12em;
+  /* Leave room for TAKE APPLES if the player reaches the basket early. */
+  bottom: max(26vh, calc(96px + env(safe-area-inset-bottom)));
+}
+#pause {
+  display: none;
+}
+@media (pointer: coarse) {
+  #pause {
+    position: absolute;
+    top: var(--hud-top);
+    left: max(2.4vw, env(safe-area-inset-left));
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: var(--cream);
+    opacity: 0.68;
+  }
+  #pause svg {
+    width: var(--hud-title-size);
+    height: var(--hud-title-size);
+    fill: currentColor;
+    filter: drop-shadow(0 1px 1px #140b06);
+  }
+  #pause:is(:focus-visible, :active) {
+    opacity: 1;
+  }
 }
 #bosses {
   display: flex;
   justify-content: center;
   gap: 2vw;
-  margin-top: 1.9vh;
+  margin-top: var(--hud-top);
   text-transform: uppercase;
 }
 .boss {
   width: min(18vw, 250px);
   text-align: center;
-  font-size: clamp(17px, 4vh, 40px);
+  font-size: var(--hud-title-size);
   line-height: 1;
   text-shadow: var(--cast);
   letter-spacing: 0.05em;
@@ -636,6 +653,7 @@ small {
   color: var(--gold);
   letter-spacing: 0.035em;
 }
+#objective-step:empty,
 #warning:empty,
 #notice:empty,
 #warning:not(:empty) ~ #notice,
@@ -675,7 +693,57 @@ h2 {
   line-height: 1.05;
   font-size: clamp(16px, 3vh, 25px);
 }
-#info strong {
+[data-state="pause"] #panel-main {
+  width: min(420px, 62vw);
+  display: grid;
+  justify-items: center;
+  gap: min(1.3vh, 12px);
+}
+[data-state="pause"] #panel-main #info:empty {
+  display: none;
+}
+[data-state="pause"] #panel-main button:not(.primary) {
+  margin: 0;
+  min-height: 40px;
+  font-size: clamp(19px, 3.5vh, 30px);
+  letter-spacing: 0.045em;
+  text-shadow: var(--cast);
+}
+[data-state="pause"] #ok {
+  margin: min(1.4vh, 12px) 0;
+}
+#pause-help {
+  display: flex;
+  flex-direction: column;
+  width: min(720px, 94vw);
+  max-height: 94dvh;
+  gap: 2vh;
+}
+#help-text {
+  min-height: 0;
+  padding-inline: 0.3em;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  text-align: left;
+  font-size: clamp(17px, 2.9vh, 24px);
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  scrollbar-color: #967a44 #160f09;
+}
+#help-text p {
+  margin: 0;
+}
+#help-text p + p {
+  margin-top: 1.25vh;
+  padding-top: 1.25vh;
+  border-top: 1px solid #73552f;
+}
+#help-back {
+  align-self: center;
+  min-height: 44px;
+}
+#help-text strong {
   color: var(--gold);
 }
 #info p {
@@ -815,43 +883,10 @@ h2 {
 }
 
 @media (max-height: 540px), (max-width: 760px) {
-  #options button,
-  #pause {
+  #options button {
     width: 36px;
     height: 36px;
     padding: 4px;
-  }
-}
-@media (pointer: coarse) {
-  #pause kbd {
-    display: none;
-  }
-}
-@media not (pointer: coarse) {
-  #pause {
-    width: auto;
-    height: auto;
-    padding: 0.3em 0.4em;
-    font-size: clamp(16px, 2.6vh, 23px);
-    background: transparent;
-    border: 0;
-    box-shadow: none;
-    opacity: 0.64;
-  }
-  #pause:is(:hover, :focus-visible) {
-    opacity: 1;
-  }
-  #pause span {
-    display: none;
-  }
-  #pause kbd {
-    font: inherit;
-    line-height: 1;
-    color: #fff6e2;
-    padding: 0.06em 0.32em 0.11em;
-    background: #180f0ba6;
-    border: 1px solid #fff3d4a0;
-    text-shadow: 1px 1px #130e0b;
   }
 }
 @media (max-height: 540px) {
@@ -952,12 +987,6 @@ h2 {
   #smoke kbd {
     display: none;
   }
-  #pause {
-    opacity: 0.68;
-  }
-  #pause:active {
-    opacity: 1;
-  }
 }
 @media (max-aspect-ratio: 3/2) {
   #meters {
@@ -977,19 +1006,14 @@ body[data-reaction] #pause {
 }
 #arsenal {
   position: absolute;
-  right: max(2.4vw, env(safe-area-inset-right));
-  top: calc(max(3.3vh, env(safe-area-inset-top)) + 53px);
+  left: max(2.4vw, env(safe-area-inset-left));
+  top: var(--hud-tools-top);
   background: #20140de6;
   color: var(--gold);
   font-size: clamp(16px, 3.8vh, 22px);
   border: 2px solid #977655;
   padding: 5px 10px;
   min-height: 40px;
-}
-@media (max-height: 540px), (max-width: 760px) {
-  #arsenal {
-    top: calc(max(3.3vh, env(safe-area-inset-top)) + 42px);
-  }
 }
 [data-edition="winter"] .classic-subtitle,
 body:not([data-edition="winter"]) .violent {

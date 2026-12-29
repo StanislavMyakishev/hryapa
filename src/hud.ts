@@ -8,7 +8,6 @@ import {
   feedingTiming,
 } from "./sim";
 import { slotRules } from "./slots";
-import { appleSpot, barn, distance, local, world, type Pt } from "./yard";
 import { makeCockpit, prepareCockpit } from "./cockpit";
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -62,7 +61,7 @@ const action = $("spin-btn") as HTMLButtonElement;
 function slotHud(game: Game, touch: boolean) {
   const { slots, p } = game;
   const { wallet, flash, spin, result, power } = slots;
-  const { cost, x, z, boost } = slotRules;
+  const { cost, boost } = slotRules;
   const ready = wallet >= cost,
     near = slots.near(p);
   const busy = !!(spin || result),
@@ -79,20 +78,6 @@ function slotHud(game: Game, touch: boolean) {
       : "NEED " + (cost - wallet) + " MORE",
   );
   $("cross").hidden = slots.focused(p);
-
-  const guide = $("machine-guide");
-  guide.hidden =
-    !playing || busy || near || (!ready && game.t > 7.5 && flash <= 0);
-  if (!guide.hidden) {
-    const dx = x - p.x,
-      dz = z - p.z;
-    $("machine-arrow").style.transform =
-      "rotate(" + (Math.atan2(dx, -dz) - p.yaw) + "rad)";
-    label(
-      "slot-hint",
-      ready ? "SPIN · " + Math.round(Math.hypot(dx, dz)) + "m" : "SLOTS",
-    );
-  }
 
   const pane = $("slot-feedback");
   pane.hidden = !busy;
@@ -127,67 +112,56 @@ $("bosses").innerHTML = names
       '</span><div class="bar"><i></i></div></div>',
   )
   .join("");
-const gate = world(0, barn.h + 0.6);
-function guideTo(p: Game["p"], goal: Pt, title: string) {
-  const guide = $("barn-guide");
-  guide.hidden = false;
-  const dx = goal.x - p.x,
-    dz = goal.z - p.z;
-  guide.querySelector("span")!.style.transform =
-    "rotate(" + (Math.atan2(dx, -dz) - p.yaw) + "rad)";
-  const text = title + " · " + Math.round(Math.hypot(dx, dz)) + "m";
-  const caption = guide.querySelector("b")!;
-  if (caption.textContent !== text) caption.textContent = text;
-}
-function barnGuide({ p }: Game) {
-  const q = local(p);
-  if (
-    distance(p, gate) < 3 ||
-    (Math.abs(q.x) < barn.w && Math.abs(q.z) < barn.h)
-  )
-    $("barn-guide").hidden = true;
-  else guideTo(p, gate, "BARN");
-}
 
 function feedingHud(g: Game, touch: boolean) {
-  const { p, bs } = g;
-  const { stage } = g.feeding!;
-  const fetch = stage === "fetch";
   const take = g.canTakeApples;
   $("interact").hidden = !take;
   if (take) label("interact", touch ? "TAKE APPLES" : "[E] TAKE APPLES");
   $("spin-btn").hidden = true;
   $("distance").hidden = true;
   label("warning", "");
-  const hide = take || stage === "wake";
-  $("objective").hidden = hide;
-  label(
-    "notice",
-    hide
-      ? ""
-      : fetch
-        ? "Get the apples from the barn"
-        : "Bring them the apples",
-  );
-  const q = local(p);
-  if (hide) $("barn-guide").hidden = true;
-  else if (fetch) {
-    if (
-      distance(p, gate) < 3 ||
-      (Math.abs(q.x) < barn.w && Math.abs(q.z) < barn.h)
-    )
-      guideTo(p, appleSpot, "APPLES");
-    else guideTo(p, gate, "BARN");
-  } else if (Math.abs(q.x) < barn.w && Math.abs(q.z) < barn.h) {
-    guideTo(p, gate, "YARD");
+  label("notice", "");
+}
+function objective(g: Game) {
+  const panel = $("objective");
+  panel.hidden = !g.canMove || (g.phase !== "feeding" && g.phase !== "explore");
+  if (panel.hidden) return;
+  if (g.feeding) {
+    label("objective-title", "Feed the pigs");
+    label("objective-step", "");
   } else {
-    const closest = bs.reduce((a, b) =>
-      distance(a, p) < distance(b, p) ? a : b,
+    label("objective-title", "Leave the farm");
+    label(
+      "objective-step",
+      g.night
+        ? "Find the sleigh in the barn"
+        : "Find the motorcycle in the barn",
     );
-    guideTo(p, closest, "PIGS");
   }
 }
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const tipDuration = 10;
+function controlTip(g: Game, touch: boolean) {
+  const tip = $("control-tip");
+  const elapsed = g.feeding?.farmTime ?? g.t;
+  const remaining = tipDuration - elapsed;
+  tip.hidden =
+    remaining <= 1e-8 ||
+    !g.canMove ||
+    !(g.feeding || (g.night && g.phase === "fight"));
+  if (tip.hidden) return;
+  const text = g.feeding
+    ? touch
+      ? "Left pad to walk · Drag right to look"
+      : "WASD to walk · Mouse to look"
+    : touch
+      ? "Left pad to move · Drag FIRE to aim and shoot"
+      : "WASD to move · Mouse to aim · Hold left click to fire";
+  label("control-tip", text);
+  tip.style.opacity = reduced.matches
+    ? "1"
+    : String(Math.min(1, remaining / 0.5));
+}
 const canvas = $("cockpit") as HTMLCanvasElement;
 const cockpit = makeCockpit(canvas);
 function barnHud(g: Game, touch: boolean) {
@@ -197,7 +171,6 @@ function barnHud(g: Game, touch: boolean) {
   $("interact").hidden = !action;
   if (action) label("interact", key + action);
   if (g.phase === "photo") label("keep", key + "KEEP PHOTO");
-  if (g.phase === "explore") barnGuide(g);
   if (g.ride) {
     const { dashboard, blackout } = g.ride;
     cockpit(g.edition, g.ride, reduced.matches);
@@ -222,24 +195,11 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
     $("skip-trip").hidden = !trip.inCar;
     return;
   }
-  const tip = g.feeding
-    ? g.feeding.stage === "fetch" && g.feeding.age < 6 && !g.canTakeApples
-      ? touch
-        ? "Left pad to walk · Drag right to look"
-        : "WASD to walk · Mouse to look"
-      : ""
-    : g.night && phase === "fight" && g.t < 6 && !g.shotsFired
-      ? touch
-        ? "Left pad to move · Drag FIRE to aim and shoot"
-        : "WASD to move · Mouse to aim · Hold left click to fire"
-      : "";
-  $("control-tip").hidden = !tip;
-  label("control-tip", tip);
+  objective(g);
+  controlTip(g, touch);
   if (g.feeding) return feedingHud(g, touch);
-  $("objective").hidden = true;
   if (g.afterFight) return barnHud(g, touch);
   $("interact").hidden = true;
-  $("barn-guide").hidden = true;
   meters(g);
   const n = g.night,
     santa = n?.stage === "santa";

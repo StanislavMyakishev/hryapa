@@ -4,7 +4,7 @@
 
 Bring apples to three sleeping pigs, dodge the ambush and steal away on a motorcycle. Beat them on the farm and they’ll challenge you to a race. For a shorter game, put on the **Level 5** tape straight from the menu.
 
-Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.13](package.json)
+Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.14](package.json)
 
 Contains graphic gore, crude humor, loud gunfire and animal screams.
 
@@ -27,7 +27,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 ## Level 1 · The farm
 
-**Bring the apples.** In Classic, press **Space** or tap **Skip** to leave the car. Follow the arrow into the barn, take the basket and approach a sleeping pig. When it turns around, sidestep the jet. Your character draws the revolver automatically. To skip both the drive and the errand, pause and choose **Skip Intro**. A retry after defeat starts at the ambush.
+**Bring the apples.** In Classic, press **Space** or tap **Skip** to leave the car. Take the basket just inside the barn doors and approach a sleeping pig. When it turns around, sidestep the jet. Your character draws the revolver automatically. To skip both the drive and the errand, pause and choose **Skip Intro**. A retry after defeat starts at the ambush.
 
 **Pick your last opponent.** Get within 14 m and shoot the gold spots to break their armor. Each kill makes the survivors angrier. Finish the last pig with a shot to the pulsing red target. In Winter, watch the barn after the third kill. Santa gets a fight of his own.
 
@@ -47,7 +47,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 **Try HOG SPIN.** Check your coin count beside the cigarette. Collect three coins and face the machine left of the barn doors. Jump for coins marked with blue arrows. Three hearts restore up to 40 HP, three bolts double damage for 10 seconds, and a mixed row pays nothing. Keep moving while the reels turn.
 
-**Leave through the barn.** After the fight, follow the arrow inside. The optional family photo is on the workbench behind the vehicle. Choose **Keep Photo** to see it alongside your fight time, shots fired and coins collected. In Classic, your character turns the photo face down and slips it into his left breast pocket. Ride out on the motorcycle in Classic or the sleigh in Winter.
+**Leave through the barn.** After the fight, head through the open barn doors. The optional family photo is on the workbench behind the vehicle. Choose **Keep Photo** to see it alongside your fight time, shots fired and coins collected. In Classic, your character turns the photo face down and slips it into his left breast pocket. Ride out on the motorcycle in Classic or the sleigh in Winter.
 
 [Compare editions](docs/editions.md) · [Game concept](docs/concept.md)
 
@@ -67,13 +67,19 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 | Pause | P or Esc | Pause button |
 | Show or hide FPS | F | **FPS** in the menu or on pause |
 
+The upper-right corner shows your current task while feeding the pigs and leaving the farm. Movement tips fade from the center after ten seconds of play.
+
+While paused, open [**How to Play**](previews/classic-help.jpg) for controls and a hint for your current stage. **Back** or **Esc** returns to the pause menu.
+
 Check the revolver cylinder for remaining rounds. In Classic, press **R** or tap **Reload** to top up one round at a time. An empty cylinder reloads automatically. Clicks during extraction leave the reload running. Once the first cartridge comes up, press **Fire** to close after the current round. Hold to shoot when the cylinder locks. Press **Reload** again before it starts closing to keep filling it. Other Winter weapons keep their ammo display.
 
 A cigarette gives up to three draws. It burns down on its own and burns faster as you move. Your character flicks it away when it runs out.
 
 Use the fullscreen and speaker icons in the main menu or on pause. On iPhone, choose **Share → Add to Home Screen** in Safari and open the game from the pig icon.
 
-![Winter Edition on a phone with the weapon selector, cigarette beside the health bar and touch controls](previews/winter-controls.jpg)
+| Classic · Feeding the pigs | Winter Edition · In combat |
+| --- | --- |
+| ![Classic touch controls with the current objective in the upper right and a temporary movement hint in the center](previews/classic-controls.jpg) | ![Winter touch controls with the weapon selector below pause and the coin count beside the cigarette](previews/winter-controls.jpg) |
 
 ## Level 2 · Hog Cup
 

@@ -58,6 +58,7 @@ for (const touch of [false, true])
             : pathToFileURL(process.cwd() + "/Triple Trouble.html").href),
       );
       await expect(page).toHaveTitle("Triple Trouble");
+      await page.locator("#farm-loading").waitFor({ state: "detached" });
       const fullscreen = page.locator("#fullscreen");
       await expect(fullscreen).toBeVisible();
       const subtitle = page.locator(".violent");
@@ -128,7 +129,34 @@ for (const touch of [false, true])
         document.dispatchEvent(new Event("fullscreenerror")),
       );
       await expect(screenNote).toBeVisible();
-      await expect(page.locator("#how")).toHaveCount(0);
+      const how = page.getByRole("button", { name: "HOW TO PLAY" });
+      const help = page.locator("#pause-help");
+      const openHelp = async () => {
+        await expect(page.locator("#panel-title")).toHaveText("PAUSED");
+        await expect(page.locator("#info")).toBeHidden();
+        await expect(help).toBeHidden();
+        if (touch) await how.tap();
+        else await how.click();
+        await expect(help).toBeVisible();
+        await expect(page.locator("#ok")).toBeHidden();
+        await expect(page.locator("body")).toHaveAttribute(
+          "data-state",
+          "pause",
+        );
+        await expect(page.locator("#help-back")).toBeInViewport();
+      };
+      const closeHelp = async () => {
+        if (touch) await page.locator("#help-back").tap();
+        else await page.keyboard.press("Escape");
+        await expect(help).toBeHidden();
+        await expect(how).toBeVisible();
+        await expect(page.locator("#ok")).toHaveText("RESUME");
+        await expect(page.locator("body")).toHaveAttribute(
+          "data-state",
+          "pause",
+        );
+      };
+      await expect(how).toBeHidden();
       const winterFrames = await controlFrames(page);
       await page.locator("#start").click();
       await winterFrames(1);
@@ -137,14 +165,10 @@ for (const touch of [false, true])
         touch ? "Left pad" : "WASD",
       );
       const arsenal = page.locator("#arsenal");
+      const pause = page.locator("#pause");
       const expectFight = async (edition: "winter" | "classic") => {
-        await expect(page.locator("#pause kbd")).toBeVisible({
-          visible: !touch,
-        });
-        await expect(page.locator("#pause span:first-child")).toBeVisible({
-          visible: touch,
-        });
-        if (!touch) await expect(page.locator("#pause kbd")).toHaveText("Esc");
+        await expect(page.locator("#slot-hud")).toBeHidden();
+        await expect(pause).toBeVisible({ visible: touch });
         await expect(page.locator("body")).toHaveAttribute(
           "data-edition",
           edition,
@@ -267,7 +291,7 @@ for (const touch of [false, true])
         await page.locator("#fire").tap();
         await page.locator("#fire").tap();
         expect(await page.evaluate(() => visualViewport?.scale)).toBe(1);
-        await page.locator("#pause").tap();
+        await pause.tap();
       } else {
         await page.keyboard.down("KeyD");
         await page.mouse.move(500, 326);
@@ -277,13 +301,12 @@ for (const touch of [false, true])
         await page.keyboard.up("KeyD");
         await page.keyboard.press("Escape");
       }
-      await expect(page.locator("h2")).toHaveText("PAUSED");
-      await expect(page.locator("#info")).toContainText("Break the gold spots");
-      await expect(page.locator("#info")).toContainText("14 m");
-      await expect(page.locator("#info")).toContainText("VIOLENT NIGHT");
-      await expect(page.locator("#info")).toContainText(
-        touch ? "tap SPIN" : "press E",
-      );
+      await openHelp();
+      await expect(help).toContainText("Break the gold spots");
+      await expect(help).toContainText("14 m");
+      await expect(help).toContainText("VIOLENT NIGHT");
+      await expect(help).toContainText(touch ? "tap SPIN" : "press E");
+      await closeHelp();
       await expect(fullscreen).toBeVisible();
       await (touch ? fpsButton.tap() : fpsButton.click());
       await expect(fpsButton).toHaveAttribute("aria-pressed", "true");
@@ -313,14 +336,34 @@ for (const touch of [false, true])
       );
       await expect(smoke).toBeVisible();
       await expect(page.locator("#ammo")).toBeHidden();
-      await expect(page.locator("#objective")).toHaveText("Feed the pigs");
       await expect(page.locator("#wallet")).toBeHidden();
-      await expect(page.locator("#notice")).toHaveText(
-        "Get the apples from the barn",
-      );
-      await expect(page.locator("#barn-guide")).toContainText("BARN");
-      if (touch) await page.locator("#pause").tap();
-      else await page.keyboard.press("KeyP");
+      await expect(page.locator("#objective")).toHaveText("Feed the pigs");
+      await expect(page.locator("#objective-step")).toBeHidden();
+      await expect(page.locator("#notice")).toBeHidden();
+      const tip = page.locator("#control-tip");
+      await expect(tip).toContainText(touch ? "Left pad" : "WASD");
+      const { width, height } = page.viewportSize()!;
+      const goal = (await page.locator("#objective").boundingBox())!;
+      expect(goal.x + goal.width).toBeGreaterThan(width * 0.9);
+      expect(goal.y).toBeLessThan(height * 0.1);
+      const hint = (await tip.boundingBox())!;
+      expect(Math.abs(hint.x + hint.width / 2 - width / 2)).toBeLessThan(1);
+      expect(hint.y).toBeGreaterThan(goal.y + goal.height);
+      await expect(page.locator("#slot-hud")).toBeHidden();
+      await expect(pause).toBeVisible({ visible: touch });
+      if (touch) {
+        await expect(pause).toHaveAccessibleName("Pause");
+        await expect(pause).toHaveText("");
+        const icon = (await pause.locator("svg").boundingBox())!;
+        expect(icon.x).toBeLessThan(width * 0.1);
+        expect(icon.y).toBeLessThan(height * 0.1);
+        await pause.tap();
+      } else await page.keyboard.press("KeyP");
+      await openHelp();
+      await expect(help).toContainText("Check the barn.");
+      await expect(help).not.toContainText(/apples|basket/i);
+      await expect(help).not.toContainText("VIOLENT NIGHT");
+      await closeHelp();
       const skip = page.getByRole("button", { name: "SKIP INTRO" });
       const advance = await controlFrames(page);
       if (touch) await skip.tap();
@@ -382,9 +425,11 @@ for (const touch of [false, true])
       await expect(ammo).toHaveText("6 / 6");
       await expect(ammo).toBeHidden();
       await page.keyboard.press("KeyP");
-      await expect(page.locator("h2")).toHaveText("PAUSED");
-      await expect(page.locator("#info")).not.toContainText("VIOLENT NIGHT");
-      await expect(page.locator("#info")).not.toContainText("Back away");
+      await openHelp();
+      await expect(help).toContainText("Reload one round at a time");
+      await expect(help).not.toContainText("VIOLENT NIGHT");
+      await expect(help).not.toContainText("Back away");
+      await closeHelp();
       await page.locator("#back").click();
       await expect(classic).toBeVisible();
       await expect(subtitle).toBeHidden();
