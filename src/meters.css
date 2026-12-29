@@ -128,7 +128,7 @@
 }
 
 @media (max-width: 620px), (max-aspect-ratio: 5/4) {
-  #navigation:has(#guide[hidden]) {
+  #hud[data-phase="fight"] #navigation {
     top: max(42px, 9vh, env(safe-area-inset-top));
   }
 }

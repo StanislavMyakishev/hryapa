@@ -54,7 +54,7 @@ Use the fullscreen icon in the main menu or on the pause screen. The game has no
 ## How to use HOG SPIN
 
 1. Collect three of the seven coins. Jump to reach the three marked with blue arrows. Coins return after 22–30 seconds if you move away from the pickup spot.
-2. Follow the gold arrow to **HOG SPIN**, just left of the barn doors. Stand in front of the machine, face the reels and press **E** or tap **SPIN** on your phone. The fight continues while the reels turn. You can run away and check the result in the corner of the screen.
+2. Find **HOG SPIN** just left of the barn doors. Stand in front of the machine, face the reels and press **E** or tap **SPIN** on your phone. The fight continues while the reels turn. You can run away and check the result in the corner of the screen.
 3. Three hearts restore up to 40 HP (30% chance). Three lightning bolts double your damage for 10 seconds (25% chance). Another lightning win resets the timer. The remaining 45% of spins pay nothing.
 
 The revolver hand changes as your health drops below 80, 60, 40 and 20 HP. In the final stage, the bones show and the health icon becomes a skull. Healing restores the skin. You can fire, jump and reload the revolver during both sips.

@@ -58,14 +58,6 @@ function meters(game: Game) {
     ammo.style.setProperty("--ready", (1 - p.reload / reloadTime) * 100 + "%");
 }
 
-const guide = $("guide");
-function guideTo(p: Game["p"], goal: Pt, title: string) {
-  guide.hidden = false;
-  const angle = Math.atan2(goal.x - p.x, p.z - goal.z) - p.yaw;
-  $("guide-arrow").style.transform = "rotate(" + angle + "rad)";
-  label("guide-label", title);
-}
-
 const action = $("spin-btn") as HTMLButtonElement;
 function slotHud(game: Game, touch: boolean) {
   const { slots, p } = game;
@@ -87,10 +79,6 @@ function slotHud(game: Game, touch: boolean) {
       : "NEED " + (cost - wallet) + " MORE",
   );
   $("cross").hidden = slots.focused(p);
-
-  if (!playing || busy || near || (!ready && game.t > 7.5 && flash <= 0))
-    guide.hidden = true;
-  else guideTo(p, slotRules, ready ? "SPIN" : "SLOTS");
 
   const pane = $("slot-feedback");
   pane.hidden = !busy;
@@ -125,6 +113,14 @@ $("bosses").innerHTML = names
       '</span><div class="bar"><i></i></div></div>',
   )
   .join("");
+const guide = $("guide");
+function guideTo(p: Game["p"], goal: Pt, title: string) {
+  guide.hidden = false;
+  const angle = Math.atan2(goal.x - p.x, p.z - goal.z) - p.yaw;
+  $("guide-arrow").style.transform = "rotate(" + angle + "rad)";
+  label("guide-label", title);
+}
+
 const gate = world(0, barn.h + 0.6);
 function barnGuide({ p }: Game) {
   const q = local(p);
@@ -196,7 +192,10 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
   const panel = $("hud");
   const trip = g.feeding?.arrival;
   const phase = trip ? "arrival" : g.phase;
-  if (panel.dataset.phase !== phase) panel.dataset.phase = phase;
+  if (panel.dataset.phase !== phase) {
+    panel.dataset.phase = phase;
+    guide.hidden = true;
+  }
   panel.toggleAttribute(
     "data-drawing",
     !g.feeding && g.drawTime < feedingTiming.draw,

@@ -477,7 +477,7 @@ try {
     assert(await page.evaluate(() => game.p.x < game.bs[1].x - 3));
     if (mobile) await moveStick("touchEnd");
     else await page.keyboard.up("a");
-    await checkGuide("SLOTS");
+    assert(await guide.isHidden());
     await capture("ambush");
     await page.evaluate(() => advance(11));
     assert.equal(await page.evaluate(() => game.p.hp), 100);
@@ -499,7 +499,7 @@ try {
         advance();
       }
     });
-    await checkGuide("SPIN");
+    assert(await guide.isHidden());
     await page.evaluate(() => {
       game.p.hp = 19;
       game.slots.random = () => 0.1;
