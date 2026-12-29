@@ -4,14 +4,15 @@ import { cannonPose, finale, spinEnd } from "./finale";
 import type { Boss } from "./sim";
 
 export const rollTime = 1.85;
-export const stomp = {
+export const blast = {
   pullStop: 6.6,
-  crouch: 0.3,
-  air: 0.55,
-  rise: 1.8,
-  radius: 8,
+  pullTime: 2 * rollTime,
+  startSpeed: 6.4,
+  endSpeed: 9.2,
+  windup: 0.4,
+  radius: 11,
   damage: 16,
-  settle: 0.8,
+  settle: 1.15,
 } as const;
 export const contacts = [0.38, 0.76, 1.14, 1.51];
 const tau = Math.PI * 2;
@@ -96,8 +97,20 @@ export function rollPose(b: Boss) {
       lag: -0.12 * brace + 0.15 * wobble,
     };
   }
+  if (b.act === "Blast") {
+    const brace =
+      ease(-blast.windup, -0.035, b.time) * (1 - ease(-0.035, 0.12, b.time));
+    const impact = pulse(b.time, 0.09, 0.19);
+    return {
+      ...neutral,
+      brace,
+      impact,
+      drop: 0.7 * brace + 0.13 * impact,
+      lag: 0.13 * brace - 0.24 * impact,
+    };
+  }
   if (b.act !== "Roll") return neutral;
-  const t = b.time,
+  const t = b.time > rollTime ? b.time - rollTime : b.time,
     direction = (b.i + b.rolls) % 2 === 0 ? 1 : -1;
   const brace = ease(-0.97, -0.27, t) * (1 - ease(-0.19, 0.24, t));
   const lean = -0.14 * pulse(t, -0.37, 0.42);

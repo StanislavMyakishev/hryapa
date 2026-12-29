@@ -2,7 +2,7 @@ import type { RollPose } from "./roll";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { clamp, type jumpMotion } from "./sim";
+import { clamp, jumpMotion } from "./sim";
 const source = new GLTFLoader()
   .loadAsync(new URL("./assets/models/hog.glb", import.meta.url).href)
   .then((asset) => {
@@ -132,7 +132,7 @@ export function mount(pivot: T.Group, id: number) {
       stride: number,
       lift: number,
       h: number,
-      jump: typeof jumpMotion | undefined,
+      jump: boolean,
       t: number,
       roll: RollPose,
       spread = 0,
@@ -140,9 +140,14 @@ export function mount(pivot: T.Group, id: number) {
     ) => {
       const air = clamp(lift / 4, 0, 1);
       const bend = jump
-        ? h < -jump.air
+        ? h < -jumpMotion.air
           ? Math.sin(
-              Math.PI * clamp((h + jump.air + jump.crouch) / jump.crouch, 0, 1),
+              Math.PI *
+                clamp(
+                  (h + jumpMotion.air + jumpMotion.crouch) / jumpMotion.crouch,
+                  0,
+                  1,
+                ),
             )
           : h >= 0
             ? Math.sin(Math.PI * Math.sqrt(clamp(h / 0.47, 0, 1)))

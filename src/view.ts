@@ -7,7 +7,8 @@ import { spin, spinPose } from "./spin";
 import { corrida, pawStroke } from "./corrida";
 import { appleKick } from "./finale";
 import { finaleView } from "./finale-view";
-import { contacts, rollPose, stomp } from "./roll";
+import { contacts, rollPose, blast, rollTime } from "./roll";
+import { blastView } from "./blast-view";
 import { splodge } from "./pixels";
 import { liquid } from "./liquid";
 import { woundHit } from "./wound-hit";
@@ -39,7 +40,6 @@ import { pigsty } from "./pigsty";
 import { arrivalView } from "./arrival-view";
 import {
   landingKick,
-  jumpMotionFor,
   waveSpeed,
   waveLags,
   pullReach,
@@ -227,6 +227,7 @@ function obj(
 }
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const drawFinale = finaleView(scene, cam);
+const drawBlast = blastView(scene);
 const up = new V(0, 1, 0);
 const lineDirection = new V();
 const streakStart = new V(),
@@ -890,6 +891,10 @@ export function draw(
     feeding = menu ? undefined : g.feeding,
     trip = feeding?.arrival,
     t = feeding?.time ?? g.t + g.outro + g.barnTime;
+  const detonation = menu
+    ? undefined
+    : g.bs.find((b) => b.act === "Blast" && !b.dead);
+  drawBlast(detonation, reduced.matches);
   if (
     !snowy &&
     setFairPhase(
@@ -971,6 +976,16 @@ export function draw(
   } else {
     cam.fov = 72;
     const age = g.impact ? t - g.impact.time : 0;
+    if (detonation && !reduced.matches) {
+      const h = detonation.time;
+      const strength = clamp(
+        1.6 - Math.hypot(detonation.x - p.x, detonation.z - p.z) / 22,
+        0,
+        1,
+      );
+      cam.fov +=
+        strength * (h < 0 ? -4 * (1 + h / blast.windup) : 9 * Math.exp(-7 * h));
+    }
     const force =
       g.impact && !reduced.matches ? landingKick(age, g.impact.distance) : 0;
     // A downward punch followed by damped ground vibration. Leave aim and HUD alone.
@@ -1073,12 +1088,11 @@ export function draw(
     pivot.position.set(motion.side, 3.37 - motion.drop, 0);
     const contactX = x + motion.side * Math.cos(b.face),
       contactZ = z - motion.side * Math.sin(b.face);
-    const jump = jumpMotionFor(act);
     const bend = rig.animate(
       b.stride,
       b.lift,
       h,
-      jump,
+      act === "Slam" || act === "Shockwave",
       t,
       motion,
       act === "Spin" ? spinPose(h).spread : 0,
@@ -1123,7 +1137,7 @@ export function draw(
       morph[1] = 0.91 * (1 - launch);
       morph[2] = 0.5 * (1 - launch);
     }
-    if (act === "Roll") {
+    if (act === "Roll" || act === "Blast") {
       morph[0] = Math.max(morph[0], motion.impact, 0.54 * motion.brace);
       morph[1] = Math.max(0, morph[1] - 0.59 * motion.tuck);
       morph[2] = motion.brace * 0.78 + motion.impact * 0.18;
@@ -1148,10 +1162,16 @@ export function draw(
     head.rotation.z = menu ? 0.052 * Math.sin(t * 1.8 + i) : motion.lag;
     if (!menu) head.rotation.x -= Math.max(0, b.flash) * 1.12;
     if (feeding) restingFace(actors[i], i, feeding, reduced.matches);
-    // Classic signals rage through the cut. Only hits get a brief highlight.
     const glow = snowy ? (b.level ? 0x4d0800 : 0) : 0;
     const hit = snowy ? 0x380304 : 0x303030;
     mesh.material.emissive.setHex(b.flash > 0 ? hit : glow);
+    if (act === "Blast" && !reduced.matches && b.flash <= 0) {
+      mesh.material.emissive
+        .setHex(0xf55c0e)
+        .multiplyScalar(
+          h < 0 ? 0.23 * (1 + h / blast.windup) ** 2 : 0.5 * Math.exp(-7 * h),
+        );
+    }
     const shadow = obj(
       circle,
       0x1e130a,
@@ -1209,7 +1229,7 @@ export function draw(
       spinDust(x, z, h, face);
     } else if (act === "Roll") {
       for (const at of contacts) {
-        const age = h - at;
+        const age = (h > rollTime ? h - rollTime : h) - at;
         if (age < 0 || age > 0.32) continue;
         const u = age / 0.32;
         for (let j = 0; j < 14; j++) {
@@ -1231,8 +1251,13 @@ export function draw(
         }
       }
       const toward = Math.atan2(p.x - x, p.z - z);
+      const pressure = !snowy && !warn ? h / blast.pullTime : 0;
+      if (!snowy && h >= rollTime) {
+        obj(ring, 0xffcb49, x, 0.063, z, blast.radius, 0.78);
+      }
       for (let j = 0; j < 36; j++) {
-        const u = (j * 0.618 + t * (warn ? 0.57 : 1.15)) % 1;
+        const u =
+          (j * 0.618 + t * (warn ? 0.57 : 1.15) + pressure ** 2 * 1.2) % 1;
         const r = 3 + (1 - u) * (j % 2 ? pullReach - 3 : 11);
         const a =
           toward + (j % 2 ? 0.69 * Math.sin(j * 32) : j * 2.4) + u * 0.43;
@@ -1247,7 +1272,13 @@ export function draw(
           y * 0.86,
           z + (r + 1.6) * Math.cos(a - 0.053),
         );
-        line(start, end, 0xe1d6b9, 0.027, Math.sin(Math.PI * u) * 0.64);
+        line(
+          start,
+          end,
+          pressure > 0.5 && j % 3 === 0 ? 0xffb335 : 0xe1d6b9,
+          0.027 + pressure * 0.022,
+          Math.sin(Math.PI * u) * (0.64 + pressure * 0.26),
+        );
         const mud = obj(
           pipe,
           0x69462b,
@@ -1258,20 +1289,35 @@ export function draw(
         );
         mud.rotation.z = t * 9 + j;
       }
-    } else if (jump) {
-      const at = b.landing,
-        slam = act !== "Shockwave",
-        reach = act === "Stomp" ? stomp.radius : 7;
+    } else if (act === "Blast") {
       if (warn) {
+        const k = -h / blast.windup;
+        obj(ring, 0xffcb49, x, 0.063, z, blast.radius, 0.9);
+        obj(ring, 0xff891c, x, 0.1, z, 2 + (blast.radius - 2) * k, 0.84);
+        obj(circle, 0xff640c, x, 0.05, z, blast.radius, 0.27 - 0.18 * k);
+      } else if (h < 0.58) {
+        const u = h / 0.58;
+        const radius = 2.7 + (blast.radius - 2.7) * (1 - (1 - u) ** 3);
+        const heat = (1 - u) ** 2;
+        obj(circle, 0xff9218, x, 0.07, z, radius, 0.68 * heat);
+        const shock = obj(ridge, 0xffe6aa, x, 0.46, z, radius, 0.8 * heat);
+        shock.scale.y = 1.15 * (1 - u);
+        obj(ring, 0xffecb2, x, 0.14, z, radius, 1 - u);
+      }
+    } else if (act === "Shockwave" || act === "Slam") {
+      const at = b.landing,
+        slam = act === "Slam";
+      if (warn) {
+        const radius = 7;
         if (slam) {
-          obj(ring, 0xffcb49, at.x, 0.063, at.z, reach, 0.82);
+          obj(ring, 0xffcb49, at.x, 0.063, at.z, radius, 0.82);
           obj(
             ring,
             0xff7624,
             at.x,
             0.075,
             at.z,
-            reach * (1 + Math.min(1, -h) * 0.48),
+            radius * (1 + Math.min(1, -h) * 0.48),
             0.64,
           );
         }
@@ -1282,7 +1328,7 @@ export function draw(
             at.x,
             0.035,
             at.z,
-            reach,
+            radius,
             0.105 + 0.055 * Math.cos(h * 14),
           );
       } else {
@@ -1290,7 +1336,7 @@ export function draw(
         if (h < 0.78) {
           const u = h / 0.78,
             fade = (1 - u) ** 1.15;
-          const radius = 1.6 + (reach - 1.6) * (1 - (1 - u) ** 3);
+          const radius = 1.6 + 5.4 * (1 - (1 - u) ** 3);
           if (slam)
             for (let j = 0; j < 3; j++) {
               const r = radius - j * (0.3 + u * 0.88);

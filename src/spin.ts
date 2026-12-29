@@ -87,7 +87,7 @@ export function closeSpinner(g: Game, live: Boss[], dt: number) {
     !live.some(
       (b) =>
         b.act === "Roll" ||
-        b.act === "Stomp" ||
+        b.act === "Blast" ||
         (b.act === "Spin" && b.time < spin.active),
     );
   let nearest: Boss | undefined;

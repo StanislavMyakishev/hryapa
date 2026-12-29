@@ -123,12 +123,12 @@ try {
       .getEntriesByType("resource")
       .find((e) => new URL(e.name).pathname === "/src/view.ts");
     const { scene } = await import(view.name);
-    window.stompRing = () =>
+    window.blastRing = () =>
       scene.children.some(
         (m) =>
           m.visible &&
           m.geometry?.type === "RingGeometry" &&
-          m.scale.x === 8 &&
+          m.scale.x === 11 &&
           m.material.color.getHex() === 0xffcb49,
       );
     advance(2);
@@ -141,15 +141,16 @@ try {
         document.getElementById("back").click();
         document.getElementById("classic").click();
       }
-      advance(40);
+      advance(29);
     }, retreat);
-    assert(await p.evaluate(() => stompRing()));
+    if (retreat) await p.keyboard.down("s");
+    await p.evaluate(() => advance(28));
+    assert(await p.evaluate(() => blastRing()));
     assert(await p.locator("#warning").isHidden());
     assert.equal(await p.locator("#hp").textContent(), "100");
-    if (retreat) await p.keyboard.down("s");
-    await p.evaluate(() => advance(8));
+    await p.evaluate(() => advance(5));
     if (retreat) await p.keyboard.up("s");
-    assert(!(await p.evaluate(() => stompRing())));
+    assert(!(await p.evaluate(() => blastRing())));
     assert.equal(await p.locator("#hp").textContent(), retreat ? "100" : "84");
   }
   assert.deepEqual(errors, []);

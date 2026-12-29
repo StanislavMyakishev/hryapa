@@ -601,7 +601,7 @@ test("all attacks fire and acid eventually clears", () => {
   }
   for (const a of [
     "Roll",
-    "Stomp",
+    "Blast",
     "Laser eyes",
     "Shockwave",
     "Acid rain",
@@ -649,80 +649,92 @@ test("14 m range applies to aim feedback, damage, armor and the finisher", () =>
     expect(g.phase).toBe(z <= 14 ? "won" : "fight");
   }
 });
-test("Classic rolls pull without damage, then stomp once after 51 frames", () => {
+test("Two Classic rolls pull without damage, then explode once after 24 frames", () => {
   for (const distance of [8, 25.9]) {
     const { g, b, step } = spinFixture();
     g.p.z = distance;
     g.start(b, "Roll");
     b.time = 0;
     step(111);
-    expect(b.act).toBe("Stomp");
-    expect(b.time).toBeCloseTo(-0.85);
+    expect(b.act).toBe("Roll");
+    step(111);
+    expect(b.act).toBe("Blast");
+    expect(b.time).toBeCloseTo(-0.4);
     expect(g.p.z).toBeGreaterThan(6.5);
     expect(g.p.z).toBeLessThan(7);
     const stop = g.p.z;
-    step(34);
-    expect(b.lift).toBeCloseTo(1.8);
+    step(23);
+    expect(rollPose(b).brace).toBeGreaterThan(0.9);
     expect(g.p.z).toBe(stop);
-    step(16);
     expect(g.p.hp).toBe(100);
     step(1);
     expect(b.lift).toBe(0);
     expect(g.p.hp).toBe(84);
-    step(49);
+    step(70);
     expect(b.act).toBe("Idle");
     expect(g.p.hp).toBe(84);
     expect(b.jumps).toBe(0);
     expect(g.nextJump).toBe(100);
   }
 });
-test("Backing out after the pull saves HP and re-entering after impact is safe", () => {
+test("Holding retreat against suction saves HP and re-entering after the explosion is safe", () => {
   const { g, b, step } = spinFixture();
   g.p.z = 4.8;
   g.start(b, "Roll");
   b.time = 0;
-  step(111 + 24);
-  g.p.ammo = 2;
-  g.input.reload = true;
   g.input.z = -1;
-  step(27);
-  expect(g.p.z).toBeGreaterThan(8);
+  step(160);
+  g.p.ammo = 0;
+  g.input.reload = true;
+  step(86);
+  expect(g.p.z).toBeGreaterThan(11);
   expect(g.p.reload).toBeGreaterThan(0);
   expect(g.p.hp).toBe(100);
   g.input.z = 1;
-  step(12);
-  expect(g.p.z).toBeLessThan(8);
+  step(32);
+  expect(g.p.z).toBeLessThan(11);
   expect(g.p.hp).toBe(100);
 });
-test("Cover stops suction, and the stomp is skipped in a boxed corner", () => {
+test("Waiting until the second turn is too late at the snout", () => {
+  const { g, b, step } = spinFixture();
+  g.p.z = 8;
+  g.start(b, "Roll");
+  b.time = 0;
+  step(111);
+  g.input.z = -1;
+  step(111 + 24);
+  expect(g.p.z).toBeLessThan(11);
+  expect(g.p.hp).toBe(84);
+});
+test("Cover stops suction, and the blast is skipped in a boxed corner", () => {
   const { g, b, step } = spinFixture();
   Object.assign(g.p, world(0, 7));
   Object.assign(b, world(0, -7));
   g.start(b, "Roll");
   b.time = 0;
-  step(162);
+  step(246);
   expect(g.p.z).toBe(world(0, 7).z);
   expect(g.p.hp).toBe(100);
   Object.assign(b, { x: 33.25, z: 27.25 });
   Object.assign(g.p, { x: 37.5, z: 31.5 });
   g.start(b, "Roll");
   b.time = 0;
-  step(112);
+  step(223);
   expect(b.act).toBe("Idle");
   expect(g.p.hp).toBe(100);
 });
-test("Killing the roller in midair cancels its stomp", () => {
+test("Killing the pig as it braces cancels the explosion", () => {
   const { g, b, step } = spinFixture();
   g.start(b, "Roll");
   b.time = 0;
-  step(145);
-  expect(b.lift).toBeGreaterThan(1.7);
+  step(234);
+  expect(b.act).toBe("Blast");
   g.damage(b, 160);
   step(30);
   expect(g.p.hp).toBe(100);
   expect(g.impact).toBeNull();
 });
-test("Winter still hurts on roll contact and skips the stomp", () => {
+test("Winter still hurts on roll contact and skips the blast", () => {
   const { g, b, step } = spinFixture("winter");
   g.p.z = 8;
   g.start(b, "Roll");
@@ -1499,9 +1511,9 @@ test("Leaving during another pig's attack cancels the spin, and a roll never pri
   g.bs[0].wait = 100;
   g.p.z = b.z + 5;
   g.start(b, "Roll");
-  for (let i = 0; i < 200 && b.act === "Roll"; i++) step(1);
-  expect(b.act).toBe("Stomp");
-  for (let i = 0; i < 120 && b.act === "Stomp"; i++) step(1);
+  for (let i = 0; i < 310 && b.act === "Roll"; i++) step(1);
+  expect(b.act).toBe("Blast");
+  for (let i = 0; i < 120 && b.act === "Blast"; i++) step(1);
   expect(b.closeTime).toBe(0);
   expect(b.act).toBe("Idle");
   step(29);

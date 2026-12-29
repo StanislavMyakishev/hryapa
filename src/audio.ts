@@ -2,7 +2,7 @@ import { reactionSeconds } from "./reaction";
 import type { Edition } from "./edition";
 import { BattleMusic } from "./music";
 import type { SlotSound } from "./slots";
-import { contacts } from "./roll";
+import { blast, contacts, rollTime } from "./roll";
 import { pressure } from "./spray";
 import type { Game } from "./sim";
 import { rideTiming } from "./departure";
@@ -252,7 +252,7 @@ export function sound(
     "skid",
     "spin land",
     "Roll",
-    "Stomp",
+    "Blast",
     "hoof",
     "launch",
     "Rear blast",
@@ -690,9 +690,17 @@ export function sound(
   } else if (attack === "spin land") {
     cue(noise, 0, 0.43, 0.48, 1200, 120);
     cue(null, 0, 0.39, 0.48, 114, 39);
-  } else if (type === "Stomp") {
-    cue(noise, 0, 0.28, 0.53, 300, 1800);
-    cue(null, 0, 0.29, 0.36, 100, 235);
+  } else if (type === "Blast") {
+    cue(noise, 0, blast.windup, 0.65, 310, 4600, 0, 1, 0.32);
+    cue(null, 0, blast.windup, 0.31, 70, 260, 0, 1, 0.32);
+  } else if (attack === "Blast") {
+    // Crack, low pressure thump, then clods falling back onto the yard.
+    cue(noise, 0, 0.34, 0.78, 9600, 620);
+    cue(null, 0, 0.93, 0.88, 117, 26);
+    cue(noise, 0.018, 1.65, 0.94, 2100, 68, 0, 0.76, 0.042);
+    cue(null, 0.078, 0.67, 0.46, 67, 33);
+    for (const t of [0.19, 0.27, 0.37, 0.46, 0.61, 0.75])
+      cue(noise, t, 0.16, 0.18, 2900, 160);
   } else if (boss && !release) {
     squeal(
       [1.54, 0.06, 2.13][id],
@@ -704,14 +712,17 @@ export function sound(
     if (attack === "Roll") cue(noise, 0, 1.48, 0.65, 140, 2700, 0, 1, 1.15);
   } else if (boss && attack === "Roll") {
     cue(noise, 0, 0.45, 0.34, 800, 125);
-    for (const at of contacts) {
-      cue(noise, at, 0.42, 0.4, 1100, 95);
-      cue(null, at, 0.32, at > 1.5 ? 0.6 : 0.42, 106, 33);
+    for (const start of g.night ? [0] : [0, rollTime]) {
+      if (!g.night) cue(noise, start, rollTime, 0.44, 220, 2200, 0, 1, 1.46);
+      for (const at of contacts) {
+        cue(noise, start + at, 0.42, 0.4, 1100, 95);
+        cue(null, start + at, 0.32, at > 1.5 ? 0.6 : 0.42, 106, 33);
+      }
     }
   } else if (boss && attack === "Laser eyes") {
     cue(null, 0, 1.4, 0.15, 1440, 143);
     cue(noise, 0, 1.35, 0.24, 4500, 900);
-  } else if (boss && ["Shockwave", "Slam", "Stomp"].includes(attack)) {
+  } else if (boss && ["Shockwave", "Slam"].includes(attack)) {
     cue(noise, 0, 1.15, 0.88, 1700, 60);
     cue(null, 0, 0.68, 0.78, 136, 36);
     cue(noise, 0.055, 0.55, 0.44, 2800, 160);

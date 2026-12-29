@@ -20,9 +20,11 @@ Classic leaves attack names and dodge instructions off the screen. Watch the pig
 
 Stay within 6.5 m of a pig's center in Classic for half a second and it can spin. When it crouches, move beyond the 7 m ring. You have 0.7 seconds before two turns in one second. A hit costs up to 10 HP once and throws you up to 13 m over 0.75 seconds. This can put the pig beyond the revolver's 14 m range.
 
-Each pig has its own 12-second cooldown from the start of its crouch. Time at the snout counts during other attacks and during the one-second recovery after a spin. Rolls, stomps and the windup and active part of a spin reset the count. The next crouch waits for attacks to finish, the last spray droplets to land and an escape route to open. Leaving before the crouch cancels the pending spin.
+Each pig has its own 12-second cooldown from the start of its crouch. Time at the snout counts during other attacks and during the one-second recovery after a spin. Rolls, the following explosion and the windup and active part of a spin reset the count. The next crouch waits for attacks to finish, the last spray droplets to land and an escape route to open. Leaving before the crouch cancels the pending spin.
 
-In Classic, a rolling pig pulls you in for 1.85 seconds without causing damage. When the pull stops, the pig crouches for 0.3 seconds and hops in place for 0.55 seconds. Get at least 8 m from its center before it lands. Anyone still inside the gold ring loses 16 HP on impact, even in midair. You can step back in immediately. The pig skips the stomp if you are trapped with no clear way out. In Winter the roll still deals 16 HP on contact and ends without a stomp.
+In Classic, a pig rolls twice over 3.7 seconds. Within 26 m, the pull builds from 6.4 to 9.2 m/s. You walk at 8.8 m/s, so start moving away during the first turn. The second turn reveals the 11 m blast radius. When the pull ends, the pig braces for 0.4 seconds and the ground explodes. You lose 16 HP once if you are inside the ring at that instant, even in midair. The pull itself deals no damage. You can re-enter immediately and reload throughout.
+
+The pig skips the explosion if you are boxed in. At least 16 seconds pass between the starts of Classic rolls, leaving time for other attacks. Winter keeps one 1.85-second roll with 16 HP of contact damage.
 
 After the first Classic kill, any two survivors can perform **Corrida**. The closer pig paws the ground and follows your movement for 1.5 seconds. Gold arrows mark its final direction for 0.9 seconds. Step sideways. The pig charges at 20 m/s and tries to run 6 m past your old position. The fence, barn and slot machine can shorten the run.
 
