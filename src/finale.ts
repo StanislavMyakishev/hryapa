@@ -28,7 +28,8 @@ export const finale = {
   radius: 0.82,
   blast: 3,
 } as const;
-export const spinEnd = finale.windup + finale.passes * finale.beat;
+const spinDuration = finale.passes * finale.beat;
+export const spinEnd = finale.windup + spinDuration;
 export const firstApple = spinEnd + finale.turn;
 export const lastApple = firstApple + (finale.count - 1) * finale.interval;
 export const lastImpact = lastApple + finale.flight;
@@ -169,10 +170,10 @@ export class Finale {
   private exposure = 0;
   private burns = 0;
 
-  // Keep the windup dry. Each beat is a half-turn of the rotating jets.
+  // Keep the windup dry and close the circle as the jets stop.
   get floodProgress() {
     const elapsed = this.boss.time - finale.windup;
-    return elapsed <= eps ? 0 : ramp(elapsed / (2 * finale.beat));
+    return elapsed <= eps ? 0 : ramp(elapsed / spinDuration);
   }
 
   flooded(p: Pt) {
