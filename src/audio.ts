@@ -2,7 +2,7 @@ import { reactionSeconds } from "./reaction";
 import type { Edition } from "./edition";
 import { BattleMusic } from "./music";
 import type { SlotSound } from "./slots";
-import { blast, contacts, rollTime } from "./roll";
+import { blast, contacts } from "./roll";
 import { pressure } from "./spray";
 import type { Game } from "./sim";
 import { rideTiming } from "./departure";
@@ -712,12 +712,25 @@ export function sound(
     if (attack === "Roll") cue(noise, 0, 1.48, 0.65, 140, 2700, 0, 1, 1.15);
   } else if (boss && attack === "Roll") {
     cue(noise, 0, 0.45, 0.34, 800, 125);
-    for (const start of g.night ? [0] : [0, rollTime]) {
-      if (!g.night) cue(noise, start, rollTime, 0.44, 220, 2200, 0, 1, 1.46);
+    if (g.night) {
       for (const at of contacts) {
-        cue(noise, start + at, 0.42, 0.4, 1100, 95);
-        cue(null, start + at, 0.32, at > 1.5 ? 0.6 : 0.42, 106, 33);
+        cue(noise, at, 0.42, 0.4, 1100, 95);
+        cue(null, at, 0.32, at > 1.5 ? 0.6 : 0.42, 106, 33);
       }
+    } else {
+      cue(
+        noise,
+        0,
+        blast.pullTime,
+        0.56,
+        240,
+        2600,
+        0,
+        0.76,
+        blast.pullTime - 0.19,
+      );
+      cue(noise, 0.12, 2.85, 0.35, 430, 1350, 0, 0.88, 1.17);
+      cue(noise, blast.pullTime - 0.05, 0.31, 0.53, 910, 110);
     }
   } else if (boss && attack === "Laser eyes") {
     cue(null, 0, 1.4, 0.15, 1440, 143);

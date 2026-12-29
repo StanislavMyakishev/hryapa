@@ -123,6 +123,7 @@ try {
       .getEntriesByType("resource")
       .find((e) => new URL(e.name).pathname === "/src/view.ts");
     const { scene } = await import(view.name);
+    window.suction = scene.getObjectByName("Roll suction");
     window.blastRing = () =>
       scene.children.some(
         (m) =>
@@ -143,8 +144,14 @@ try {
       }
       advance(29);
     }, retreat);
+    assert(
+      await p.evaluate(
+        () => suction.visible && suction.geometry.drawRange.count > 0,
+      ),
+    );
     if (retreat) await p.keyboard.down("s");
     await p.evaluate(() => advance(28));
+    assert(!(await p.evaluate(() => suction.visible)));
     assert(await p.evaluate(() => blastRing()));
     assert(await p.locator("#warning").isHidden());
     assert.equal(await p.locator("#hp").textContent(), "100");

@@ -7,7 +7,8 @@ import { spin, spinPose } from "./spin";
 import { corrida, pawStroke } from "./corrida";
 import { appleKick } from "./finale";
 import { finaleView } from "./finale-view";
-import { contacts, rollPose, blast, rollTime } from "./roll";
+import { suctionView } from "./suction";
+import { contacts, rollPose, blast } from "./roll";
 import { blastView } from "./blast-view";
 import { splodge } from "./pixels";
 import { liquid } from "./liquid";
@@ -228,6 +229,7 @@ function obj(
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const drawFinale = finaleView(scene, cam);
 const drawBlast = blastView(scene);
+const drawAir = suctionView(scene, cam);
 const up = new V(0, 1, 0);
 const lineDirection = new V();
 const streakStart = new V(),
@@ -1056,6 +1058,10 @@ export function draw(
     }
   }
   cam.updateProjectionMatrix();
+  drawAir(
+    menu || snowy ? undefined : g.bs.find((b) => b.act === "Roll" && !b.dead),
+    reduced.matches,
+  );
   if (g.night?.stage === "santa" && !g.bs[1].dead) exploded.delete(1);
   for (const b of g.bs) {
     const { root, head, mesh, rig, pivot, rear, wound } = actors[b.i],
@@ -1228,8 +1234,13 @@ export function draw(
     if (act === "Spin") {
       spinDust(x, z, h, face);
     } else if (act === "Roll") {
+      if (!snowy) {
+        if (h >= blast.pullTime * 0.5)
+          obj(ring, 0xffcb49, x, 0.063, z, blast.radius, 0.78);
+        continue;
+      }
       for (const at of contacts) {
-        const age = (h > rollTime ? h - rollTime : h) - at;
+        const age = h - at;
         if (age < 0 || age > 0.32) continue;
         const u = age / 0.32;
         for (let j = 0; j < 14; j++) {
@@ -1251,13 +1262,8 @@ export function draw(
         }
       }
       const toward = Math.atan2(p.x - x, p.z - z);
-      const pressure = !snowy && !warn ? h / blast.pullTime : 0;
-      if (!snowy && h >= rollTime) {
-        obj(ring, 0xffcb49, x, 0.063, z, blast.radius, 0.78);
-      }
       for (let j = 0; j < 36; j++) {
-        const u =
-          (j * 0.618 + t * (warn ? 0.57 : 1.15) + pressure ** 2 * 1.2) % 1;
+        const u = (j * 0.618 + t * (warn ? 0.57 : 1.15)) % 1;
         const r = 3 + (1 - u) * (j % 2 ? pullReach - 3 : 11);
         const a =
           toward + (j % 2 ? 0.69 * Math.sin(j * 32) : j * 2.4) + u * 0.43;
@@ -1272,13 +1278,7 @@ export function draw(
           y * 0.86,
           z + (r + 1.6) * Math.cos(a - 0.053),
         );
-        line(
-          start,
-          end,
-          pressure > 0.5 && j % 3 === 0 ? 0xffb335 : 0xe1d6b9,
-          0.027 + pressure * 0.022,
-          Math.sin(Math.PI * u) * (0.64 + pressure * 0.26),
-        );
+        line(start, end, 0xe1d6b9, 0.027, Math.sin(Math.PI * u) * 0.64);
         const mud = obj(
           pipe,
           0x69462b,

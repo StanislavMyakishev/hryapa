@@ -649,7 +649,7 @@ test("14 m range applies to aim feedback, damage, armor and the finisher", () =>
     expect(g.phase).toBe(z <= 14 ? "won" : "fight");
   }
 });
-test("Two Classic rolls pull without damage, then explode once after 24 frames", () => {
+test("Classic suction pulls without damage, then explodes once after 24 frames", () => {
   for (const distance of [8, 25.9]) {
     const { g, b, step } = spinFixture();
     g.p.z = distance;
@@ -695,7 +695,7 @@ test("Holding retreat against suction saves HP and re-entering after the explosi
   expect(g.p.z).toBeLessThan(11);
   expect(g.p.hp).toBe(100);
 });
-test("Waiting until the second turn is too late at the snout", () => {
+test("Waiting until halfway through suction is too late at the snout", () => {
   const { g, b, step } = spinFixture();
   g.p.z = 8;
   g.start(b, "Roll");
@@ -959,8 +959,30 @@ test("a low glob passes under a jumping player", () => {
   }
 });
 
-test("roll alternates shoulders and settles upright", () => {
-  const g = new Game(),
+test("Classic spins eight times without resetting the body or unfolding the legs", () => {
+  const g = new Game();
+  for (const b of g.bs) {
+    g.start(b, "Roll");
+    let previous = 0;
+    for (let frame = 1; frame <= 222; frame++) {
+      b.time = frame / 60;
+      const pose = rollPose(b);
+      const angle = pose.angle * pose.direction;
+      expect(angle).toBeGreaterThan(previous);
+      if (frame >= 24 && frame <= 206) {
+        expect(angle - previous).toBeGreaterThan(0.15);
+        expect(pose.tuck).toBe(1);
+        expect(pose.side).toBe(0);
+      }
+      previous = angle;
+    }
+    expect(previous).toBeCloseTo(16 * Math.PI);
+    expect(rollPose(b).tuck).toBe(0);
+    expect(rollPose(b).drop).toBeCloseTo(0);
+  }
+});
+test("Winter roll alternates shoulders and settles upright", () => {
+  const g = new Game("winter"),
     b = g.bs[1];
   g.start(b, "Roll");
   expect(rollPose(b).angle).toBe(0);
@@ -975,20 +997,24 @@ test("roll alternates shoulders and settles upright", () => {
   for (const v of [end.tuck, end.drop, end.side, end.lag])
     expect(v).toBeCloseTo(0);
 });
-test("mouth remains hittable at all four roll contacts", () => {
-  for (const t of contacts) {
-    const g = new Game(),
-      b = g.bs[1];
-    g.p.z = 9;
-    g.start(b, "Roll");
-    b.time = t;
-    const q = zone(b),
-      x = q.x - g.p.x,
-      z = q.z - g.p.z;
-    g.p.yaw = Math.atan2(x, -z);
-    g.p.pitch = Math.atan2(q.y - 1.85, Math.hypot(x, z));
-    g.shot();
-    expect(b.armor).toBe(2);
+test("mouth remains hittable throughout Classic rotation and all four Winter contacts", () => {
+  for (const edition of ["classic", "winter"] as const) {
+    for (const t of edition === "winter"
+      ? contacts
+      : [0.26, 0.82, 1.56, 1.85, 2.67, 3.51]) {
+      const g = new Game(edition),
+        b = g.bs[1];
+      g.p.z = 9;
+      g.start(b, "Roll");
+      b.time = t;
+      const q = zone(b),
+        x = q.x - g.p.x,
+        z = q.z - g.p.z;
+      g.p.yaw = Math.atan2(x, -z);
+      g.p.pitch = Math.atan2(q.y - 1.85, Math.hypot(x, z));
+      g.shot();
+      expect(b.armor).toBe(2);
+    }
   }
 });
 

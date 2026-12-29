@@ -43,7 +43,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 **Jump and return fire.** The last Classic pig sweeps two low jets up to 22 m across the yard. Jump four times while reloading. The pig then stands on its hind legs, stretches its front legs out and spins three more times, scattering 24 apples across the yard. Watch for growing shadows and dust. Move clear or shoot an apple back at the pig.
 
-**Fight the pull.** All three pigs can [roll and pull you closer](previews/roll.mp4). In Classic, start backing away on the first turn and keep moving through the second. The pull gets stronger until the pig braces and the ground explodes. Get outside the gold ring to save 16 HP. In Winter, back away during the single roll to avoid contact damage. The barn blocks direct [sprays](docs/liquid-spray.md).
+**Fight the pull.** All three pigs can pull you closer. In Classic, back away as soon as dust starts streaming toward the pig. Keep moving as it spins faster. The pull gets stronger until the pig braces and the ground explodes. Get outside the gold ring to save 16 HP. In Winter, back away during the [single roll](previews/roll.mp4) to avoid contact damage. The barn blocks direct [sprays](docs/liquid-spray.md).
 
 **Try HOG SPIN.** Check your coin count beside the cigarette. Collect three coins and face the machine left of the barn doors. Jump for coins marked with blue arrows. Three hearts restore up to 40 HP, three bolts double damage for 10 seconds, and a mixed row pays nothing. Keep moving while the reels turn.
 

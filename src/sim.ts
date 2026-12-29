@@ -123,6 +123,7 @@ export function boss(i: number) {
     nextSpin: 0,
     crushed: false,
     rolls: 0,
+    rollTurns: 1,
     dead: 0,
     level: 0,
     lift: 0,
@@ -593,6 +594,7 @@ export class Game {
     if (act === "Roll") {
       b.crushed = false;
       b.rolls++;
+      b.rollTurns = this.night ? 1 : blast.turns;
       // Keep about ten seconds for other attacks after either roll ends.
       this.nextRoll = this.t + (this.night ? 12.5 : 16);
     }
