@@ -58,11 +58,19 @@ function meters(game: Game) {
     ammo.style.setProperty("--ready", (1 - p.reload / reloadTime) * 100 + "%");
 }
 
+const guide = $("guide");
+function guideTo(p: Game["p"], goal: Pt, title: string) {
+  guide.hidden = false;
+  const angle = Math.atan2(goal.x - p.x, p.z - goal.z) - p.yaw;
+  $("guide-arrow").style.transform = "rotate(" + angle + "rad)";
+  label("guide-label", title);
+}
+
 const action = $("spin-btn") as HTMLButtonElement;
 function slotHud(game: Game, touch: boolean) {
   const { slots, p } = game;
   const { wallet, flash, spin, result, power } = slots;
-  const { cost, x, z, boost } = slotRules;
+  const { cost, boost } = slotRules;
   const ready = wallet >= cost,
     near = slots.near(p);
   const busy = !!(spin || result),
@@ -80,19 +88,9 @@ function slotHud(game: Game, touch: boolean) {
   );
   $("cross").hidden = slots.focused(p);
 
-  const guide = $("machine-guide");
-  guide.hidden =
-    !playing || busy || near || (!ready && game.t > 7.5 && flash <= 0);
-  if (!guide.hidden) {
-    const dx = x - p.x,
-      dz = z - p.z;
-    $("machine-arrow").style.transform =
-      "rotate(" + (Math.atan2(dx, -dz) - p.yaw) + "rad)";
-    label(
-      "slot-hint",
-      ready ? "SPIN · " + Math.round(Math.hypot(dx, dz)) + "m" : "SLOTS",
-    );
-  }
+  if (!playing || busy || near || (!ready && game.t > 7.5 && flash <= 0))
+    guide.hidden = true;
+  else guideTo(p, slotRules, ready ? "SPIN" : "SLOTS");
 
   const pane = $("slot-feedback");
   pane.hidden = !busy;
@@ -128,24 +126,13 @@ $("bosses").innerHTML = names
   )
   .join("");
 const gate = world(0, barn.h + 0.6);
-function guideTo(p: Game["p"], goal: Pt, title: string) {
-  const guide = $("barn-guide");
-  guide.hidden = false;
-  const dx = goal.x - p.x,
-    dz = goal.z - p.z;
-  guide.querySelector("span")!.style.transform =
-    "rotate(" + (Math.atan2(dx, -dz) - p.yaw) + "rad)";
-  const text = title + " · " + Math.round(Math.hypot(dx, dz)) + "m";
-  const caption = guide.querySelector("b")!;
-  if (caption.textContent !== text) caption.textContent = text;
-}
 function barnGuide({ p }: Game) {
   const q = local(p);
   if (
     distance(p, gate) < 3 ||
     (Math.abs(q.x) < barn.w && Math.abs(q.z) < barn.h)
   )
-    $("barn-guide").hidden = true;
+    guide.hidden = true;
   else guideTo(p, gate, "BARN");
 }
 
@@ -170,7 +157,7 @@ function feedingHud(g: Game, touch: boolean) {
         : "Bring them the apples",
   );
   const q = local(p);
-  if (hide) $("barn-guide").hidden = true;
+  if (hide) guide.hidden = true;
   else if (fetch) {
     if (
       distance(p, gate) < 3 ||
@@ -239,7 +226,6 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
   $("objective").hidden = true;
   if (g.afterFight) return barnHud(g, touch);
   $("interact").hidden = true;
-  $("barn-guide").hidden = true;
   meters(g);
   const n = g.night,
     santa = n?.stage === "santa";

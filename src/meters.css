@@ -1,5 +1,5 @@
 /* Compass, slot results and remaining boost time. */
-#slot-hud {
+#navigation {
   position: absolute;
   top: max(2vh, env(safe-area-inset-top));
   right: max(2.4vw, env(safe-area-inset-right));
@@ -12,10 +12,10 @@
   text-shadow: var(--cast);
   gap: 4px;
 }
-#slot-hud canvas {
+#navigation canvas {
   image-rendering: pixelated;
 }
-#machine-guide,
+#guide,
 #boost-time,
 #slot-feedback {
   display: flex;
@@ -25,13 +25,17 @@
   background: #180f0bd9;
   border: 2px solid #6c5540;
 }
-#machine-guide {
+#guide {
   color: #ffd75a;
   font-size: 0.81em;
   border: none;
   gap: 0.32em;
 }
-#machine-arrow {
+#guide-label {
+  min-width: 2.7em;
+  text-align: center;
+}
+#guide-arrow {
   width: 0.74em;
   height: 0.8em;
   fill: #ffd544;
@@ -98,7 +102,7 @@
   background: #dc3019;
 }
 @media (max-height: 540px) {
-  #slot-hud {
+  #navigation {
     gap: 2px;
   }
   #slot-line {
@@ -120,8 +124,8 @@
 }
 
 @media (max-width: 620px), (max-aspect-ratio: 5/4) {
-  #slot-hud {
-    top: max(42px, 9vh);
+  #navigation:has(#guide[hidden]) {
+    top: max(42px, 9vh, env(safe-area-inset-top));
   }
 }
 @media (max-height: 280px) {
@@ -129,7 +133,7 @@
     font-size: 14px;
     padding-block: 1px;
   }
-  #slot-hud {
+  #navigation {
     font-size: 16px;
   }
   #slot-line {

@@ -145,7 +145,6 @@
         aria-label="Switch weapon"
         aria-keyshortcuts="Q"
       ></button>
-      <div id="barn-guide" hidden><span>↑</span><b></b></div>
       <button id="interact" type="button" aria-keyshortcuts="E" hidden></button>
       <div id="keepsake">
         <figure>
@@ -163,11 +162,11 @@
       </div>
       <canvas id="cockpit" aria-hidden="true"></canvas>
       <div id="ride-fade"></div>
-      <div id="slot-hud">
-        <div id="machine-guide">
-          <svg id="machine-arrow" viewBox="0 0 14 16">
+      <div id="navigation">
+        <div id="guide" hidden>
+          <svg id="guide-arrow" aria-hidden="true" viewBox="0 0 14 16">
             <path d="M6 0h2v2h2v3h2v3h2v5H9v3H5v-3H0V8h2V5h2V2h2z" /></svg
-          ><span id="slot-hint">SLOTS</span>
+          ><span id="guide-label"></span>
         </div>
         <div id="slot-feedback" hidden>
           <canvas id="slot-line" width="110" height="46"></canvas

@@ -137,10 +137,12 @@ for (const touch of [false, true])
         touch ? "Left pad" : "WASD",
       );
       const arsenal = page.locator("#arsenal");
-      const expectHudCorners = async (guide: string) => {
+      const expectHudCorners = async (target: string) => {
+        const guide = page.locator("#guide");
+        await expect(guide).toHaveText(target);
         const { width, height } = page.viewportSize()!;
         const pause = (await page.locator("#pause").boundingBox())!;
-        const nav = (await page.locator(guide).boundingBox())!;
+        const nav = (await guide.boundingBox())!;
         expect(pause.x).toBeLessThan(width * 0.1);
         expect(nav.x + nav.width).toBeGreaterThan(width * 0.9);
         expect(Math.max(pause.y, nav.y)).toBeLessThan(height * 0.2);
@@ -153,7 +155,7 @@ for (const touch of [false, true])
           visible: touch,
         });
         if (!touch) await expect(page.locator("#pause kbd")).toHaveText("Esc");
-        await expectHudCorners("#machine-guide");
+        await expectHudCorners("SLOTS");
         await expect(page.locator("body")).toHaveAttribute(
           "data-edition",
           edition,
@@ -327,8 +329,7 @@ for (const touch of [false, true])
       await expect(page.locator("#notice")).toHaveText(
         "Get the apples from the barn",
       );
-      await expect(page.locator("#barn-guide")).toContainText("BARN");
-      await expectHudCorners("#barn-guide");
+      await expectHudCorners("BARN");
       if (touch) await page.locator("#pause").tap();
       else await page.keyboard.press("KeyP");
       const skip = page.getByRole("button", { name: "SKIP INTRO" });

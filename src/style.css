@@ -378,10 +378,11 @@ small {
 #hud[data-phase="arrival"] > :not(#pause, #arrival),
 #hud:not([data-phase="arrival"]) #arrival,
 #hud[data-phase="keep"] > :not(#pause),
-#hud[data-phase="explore"] > :not(#touch, #pause, #barn-guide, #interact),
+#hud[data-phase="explore"] > :not(#touch, #pause, #navigation, #interact),
 #hud[data-phase="feeding"]
-  > :not(#touch, #pause, #barn-guide, #interact, #captions, #meters),
+  > :not(#touch, #pause, #navigation, #interact, #captions, #meters),
 #hud[data-phase="feeding"] :is(#ammo, #wallet),
+#hud:not([data-phase="fight"]) :is(#slot-feedback, #boost-time),
 #hud[data-phase="photo"] > :not(#pause, #keepsake),
 #hud[data-phase="ride"] > :not(#pause, #cockpit, #ride-fade),
 #hud:is([data-phase="explore"], [data-phase="feeding"])
@@ -521,26 +522,6 @@ small {
   from {
     transform: translateY(60vh) rotate(8deg) scale(0.55);
   }
-}
-#barn-guide {
-  position: absolute;
-  top: max(4vh, env(safe-area-inset-top));
-  right: max(2.4vw, env(safe-area-inset-right));
-  display: flex;
-  align-items: center;
-  gap: 0.45em;
-  line-height: 1;
-  background: #180f0bd9;
-  color: #ffd75a;
-  padding: 0.18em 0.5em;
-  font-size: clamp(18px, 3.8vh, 30px);
-  text-shadow: var(--cast);
-}
-#barn-guide span {
-  font: bold 0.85em monospace;
-}
-#barn-guide b {
-  font-weight: normal;
 }
 #objective {
   font-size: 1.32em;
