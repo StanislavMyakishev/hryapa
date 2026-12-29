@@ -2,9 +2,9 @@
 #slot-hud {
   position: absolute;
   top: max(2vh, env(safe-area-inset-top));
-  left: max(2.4vw, env(safe-area-inset-left));
+  right: max(2.4vw, env(safe-area-inset-right));
   display: grid;
-  justify-items: start;
+  justify-items: end;
   font:
     400 clamp(18px, 3.8vh, 34px) / 1 "Jersey 10",
     monospace;

@@ -235,10 +235,13 @@ small {
 #options,
 #pause {
   position: absolute;
-  right: max(2.4vw, env(safe-area-inset-right));
   top: max(3.3vh, env(safe-area-inset-top));
 }
+#pause {
+  left: max(2.4vw, env(safe-area-inset-left));
+}
 #options {
+  right: max(2.4vw, env(safe-area-inset-right));
   z-index: 1;
   display: flex;
   gap: 9px;
@@ -271,7 +274,6 @@ small {
   pointer-events: none;
   z-index: 1;
   top: max(3.3vh, env(safe-area-inset-top));
-  right: calc(max(2.4vw, env(safe-area-inset-right)) + 56px);
   display: grid;
   grid-template-columns: auto auto;
   justify-content: space-between;
@@ -301,6 +303,9 @@ small {
   image-rendering: pixelated;
   background: #fff1cf10;
 }
+[data-state="play"] #fps {
+  left: calc(max(2.4vw, env(safe-area-inset-left)) + 56px);
+}
 [data-state="menu"] #fps {
   right: max(2.4vw, env(safe-area-inset-right));
   top: calc(max(3.3vh, env(safe-area-inset-top)) + 54px);
@@ -320,13 +325,13 @@ small {
 }
 @media (max-width: 950px) {
   [data-state="play"] #fps {
-    right: max(2.4vw, env(safe-area-inset-right));
+    left: max(2.4vw, env(safe-area-inset-left));
     top: calc(max(3.3vh, env(safe-area-inset-top)) + 54px);
   }
 }
 /* Leave the entire weapon button clear when the quality row is visible. */
 [data-state="play"] #hud:has(#arsenal:not([hidden])) ~ #fps {
-  right: max(2.4vw, env(safe-area-inset-right));
+  left: max(2.4vw, env(safe-area-inset-left));
   top: calc(max(3.3vh, env(safe-area-inset-top)) + 101px);
 }
 #screen-note {
@@ -520,7 +525,7 @@ small {
 #barn-guide {
   position: absolute;
   top: max(4vh, env(safe-area-inset-top));
-  left: max(2.4vw, env(safe-area-inset-left));
+  right: max(2.4vw, env(safe-area-inset-right));
   display: flex;
   align-items: center;
   gap: 0.45em;
@@ -977,7 +982,7 @@ body[data-reaction] #pause {
 }
 #arsenal {
   position: absolute;
-  right: max(2.4vw, env(safe-area-inset-right));
+  left: max(2.4vw, env(safe-area-inset-left));
   top: calc(max(3.3vh, env(safe-area-inset-top)) + 53px);
   background: #20140de6;
   color: var(--gold);

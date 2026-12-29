@@ -4,7 +4,7 @@
 
 Bring apples to three sleeping pigs, dodge the ambush and steal away on a motorcycle. Beat them on the farm and they’ll challenge you to a race. For a shorter game, put on the **Level 5** tape straight from the menu.
 
-Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.12](package.json)
+Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.13](package.json)
 
 Contains graphic gore, crude humor, loud gunfire and animal screams.
 

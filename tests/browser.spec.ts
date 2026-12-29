@@ -137,6 +137,14 @@ for (const touch of [false, true])
         touch ? "Left pad" : "WASD",
       );
       const arsenal = page.locator("#arsenal");
+      const expectHudCorners = async (guide: string) => {
+        const { width, height } = page.viewportSize()!;
+        const pause = (await page.locator("#pause").boundingBox())!;
+        const nav = (await page.locator(guide).boundingBox())!;
+        expect(pause.x).toBeLessThan(width * 0.1);
+        expect(nav.x + nav.width).toBeGreaterThan(width * 0.9);
+        expect(Math.max(pause.y, nav.y)).toBeLessThan(height * 0.2);
+      };
       const expectFight = async (edition: "winter" | "classic") => {
         await expect(page.locator("#pause kbd")).toBeVisible({
           visible: !touch,
@@ -145,6 +153,7 @@ for (const touch of [false, true])
           visible: touch,
         });
         if (!touch) await expect(page.locator("#pause kbd")).toHaveText("Esc");
+        await expectHudCorners("#machine-guide");
         await expect(page.locator("body")).toHaveAttribute(
           "data-edition",
           edition,
@@ -319,6 +328,7 @@ for (const touch of [false, true])
         "Get the apples from the barn",
       );
       await expect(page.locator("#barn-guide")).toContainText("BARN");
+      await expectHudCorners("#barn-guide");
       if (touch) await page.locator("#pause").tap();
       else await page.keyboard.press("KeyP");
       const skip = page.getByRole("button", { name: "SKIP INTRO" });
