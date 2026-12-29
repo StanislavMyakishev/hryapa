@@ -170,7 +170,7 @@ function toxicPuddles(scene: T.Scene) {
 // impact along the tangent so the wet edges meet as the jet sweeps past.
 function rearRunoff(scene: T.Scene) {
   const mesh = new T.InstancedMesh(
-    new T.CircleGeometry(1, 14).rotateX(-Math.PI / 2),
+    new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({
       color: new T.Color(rearJet.olive).multiplyScalar(dropTopTone),
     }),
@@ -181,10 +181,10 @@ function rearRunoff(scene: T.Scene) {
   mesh.count = 0;
   scene.add(mesh);
   const pose = new T.Object3D();
-  const lobe = new T.Matrix4();
+  const stamp = new T.Matrix4();
   function patch(side: number, inward: number, width: number, depth: number) {
-    lobe.makeScale(width, 1, depth).setPosition(side, 0, -inward);
-    mesh.setMatrixAt(mesh.count++, lobe.premultiply(pose.matrix));
+    stamp.makeScale(width, 1, depth).setPosition(side, 0, -inward);
+    mesh.setMatrixAt(mesh.count++, stamp.premultiply(pose.matrix));
   }
   function spread(q: Contact, r: number) {
     if (mesh.count + 3 > mesh.instanceMatrix.count) return;
@@ -195,9 +195,9 @@ function rearRunoff(scene: T.Scene) {
     pose.updateMatrix();
     const side = Math.sin(q.seed * 3.8);
     const reach = 0.9 + 0.55 * Math.cos(q.seed * 2.7);
-    patch(0, 0.25, 2.25, 1.2 + 0.16 * side);
-    patch(side, reach, 0.94, 0.7);
-    patch(-side, reach + 1.16, 0.28, 0.22);
+    patch(0, 0.25, 2.1, 1 + 0.18 * side);
+    patch(side, reach, 0.7, 0.7);
+    patch(-side, reach + 1.16, 0.24, 0.24);
   }
   return { mesh, spread };
 }
@@ -353,6 +353,9 @@ export function liquid(
       );
     }
     for (const q of g.spray.contacts) {
+      // Only the inward flood paints the green edge. The spinning mouth jet
+      // would otherwise trace the final circle ahead of the moving front.
+      if (q.kind === "ground" && q.sweep && !q.rear) continue;
       const { olive, foam, sludge } = q.rear ? rearJet : spray;
       const age = g.t - q.time;
       if (q.kind === "player") continue;

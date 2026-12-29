@@ -22,7 +22,9 @@ In Classic, the first heave aims at the player. The next two keep the same direc
 
 [Rendering](../src/liquid.ts) stretches short sections between nearby packets. They separate when the gaps widen. Instanced meshes draw the flow, foam, runoff and puddles with the same palette. Bubbles subside over the last 0.8 seconds. When the foamy edge vanishes, the remaining brown stain is safe. Lower resolutions reduce decorative droplets and bubbles without changing damage.
 
-In Classic, brown drops from both the ordinary rear blast and the final spin linger on the ground for eight seconds. During the spin, the drops spread along the arc and merge into a continuous trail where the jet reaches the ground. They shrink into dry stains over the last 0.9 seconds. Walking on them is safe. Overlapping toxic areas still deal damage. Winter keeps its short splashes.
+In Classic, droppings from ordinary rear blasts and the final spin linger on the ground for eight seconds. They shrink into dry stains over the last 0.9 seconds. Walking on them is safe. Overlapping toxic areas still deal damage. Winter keeps its short splashes.
+
+During the spin, square brown splashes spread along the arc and merge into a continuous trail. The mouth jet leaves no marks on the ground during the spin, so the green edge only appears where the flood has reached.
 
 ## Visual checks
 

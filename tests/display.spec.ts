@@ -7,6 +7,7 @@ import { bake, box, cyl, group } from "../src/shapes";
 import { Reaction, reactionFrames } from "../src/reaction";
 import { fairPhase, fairLights } from "../src/fair-light";
 import { Game, feedingTiming } from "../src/sim";
+import { liquid } from "../src/liquid";
 import { grassCover } from "../src/meadow";
 import { barn, trough, world, width, depth } from "../src/yard";
 import { trees, thickets } from "../src/classic-grove";
@@ -23,6 +24,7 @@ import {
   MeshBasicMaterial,
   PlaneGeometry,
   Points,
+  Scene,
   Vector2,
   Vector3,
   Vector4,
@@ -40,6 +42,30 @@ import { Graphics, rasterSize, worldSamples } from "../src/graphics";
 import { terrainWave } from "../src/terrain-wave";
 import { FrameRate } from "../src/fps";
 import { snowfall } from "../src/winter";
+
+test("Only the rear sweep marks the ground while the flood closes in", () => {
+  const scene = new Scene();
+  const marks: number[] = [];
+  const draw = liquid(scene, (x) => marks.push(x));
+  const g = new Game();
+  const b = g.bs[1];
+  Object.assign(b, { act: "Finale", time: 1, x: 0, z: 5, face: Math.PI / 2 });
+  g.spray.sweep(b, 0);
+  // Inspect the ground after both jets have landed and the spray has settled.
+  const noop = () => {};
+  for (let i = 0; i < 72; i++) {
+    g.t += 1 / 60;
+    g.spray.advance(1 / 60, g.t, g.p, noop, noop);
+  }
+  expect(g.spray.contacts.filter((q) => q.kind === "ground")).toHaveLength(2);
+  draw(g, false);
+  expect(marks).toHaveLength(1);
+  expect(marks[0]).toBeCloseTo(-22);
+  expect((scene.getObjectByName("Vomit") as InstancedMesh).count).toBe(0);
+  const trail = scene.getObjectByName("Rear runoff") as InstancedMesh;
+  expect(trail.count).toBeGreaterThan(0);
+  expect(trail.geometry).toBeInstanceOf(PlaneGeometry);
+});
 
 test("FPS uses real intervals, including long frames and fast displays", () => {
   const rate = new FrameRate();
