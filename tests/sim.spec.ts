@@ -2082,7 +2082,7 @@ test("Both jets reach 22 m and can still be jumped or blocked by the barn", () =
   for (const [distance, jump, hp] of [
     [21.9, false, 76],
     [21.9, true, 100],
-    [22.1, false, 16],
+    [22.1, false, 76],
   ] as const) {
     const { g, b, step, until, jumpFour } = lastPig();
     step(36);
@@ -2099,12 +2099,15 @@ test("Both jets reach 22 m and can still be jumped or blocked by the barn", () =
   expect(g.p.hp).toBe(100);
 });
 
-test("The flood advances from all four fences to the 22 m circle during windup", () => {
+test("The windup stays dry and the flood reaches 22 m over the first rotation", () => {
   const { g, b, step, until } = lastPig();
   step(36);
   const attack = g.finale!;
+  until(finale.windup);
   expect(attack.floodProgress).toBe(0);
-  until(0.3);
+  expect(attack.flooded({ x: width, z: depth })).toBe(false);
+  until(finale.windup + finale.beat);
+  expect(attack.floodProgress).toBeCloseTo(0.5);
   for (const [x, z] of [
     [37, 5],
     [-37, 5],
@@ -2114,7 +2117,7 @@ test("The flood advances from all four fences to the 22 m circle during windup",
   ])
     expect(attack.flooded({ x, z })).toBe(true);
   expect(attack.flooded({ x: 24, z: b.z })).toBe(false);
-  until(0.9);
+  until(finale.windup + 2 * finale.beat);
   expect(attack.floodProgress).toBeCloseTo(1);
   for (let x = -width; x <= width; x += 2)
     for (let z = -depth; z <= depth; z += 2)
@@ -2124,16 +2127,16 @@ test("The flood advances from all four fences to the 22 m circle during windup",
   expect(g.pools).toHaveLength(0);
 });
 
-test("Sprinting from maximum trigger range never finds dry ground beyond the rim", () => {
-  const { g, b, step } = lastPig();
+test("Sprinting from maximum trigger range reaches a flooded fence during the first turn", () => {
+  const { g, b, step, until } = lastPig();
   g.p.z = b.z + 14;
   step(36);
   g.input.z = -1;
-  for (let i = 0; i < 90; i++) {
-    step(1);
-    if (dist(g.p, b) > finale.reach) expect(g.finale!.flooded(g.p)).toBe(true);
-  }
+  until(finale.windup + finale.beat);
   expect(dist(g.p, b)).toBeGreaterThan(22);
+  expect(g.finale!.flooded(g.p)).toBe(true);
+  until(finale.windup + 2 * finale.beat);
+  expect(g.p.hp).toBeLessThan(100);
 });
 
 test("Hiding in the far corner cannot outlast the apple barrage", () => {
@@ -2141,6 +2144,8 @@ test("Hiding in the far corner cannot outlast the apple barrage", () => {
   step(36);
   Object.assign(g.p, { x: -37, z: -31 });
   until(finale.windup);
+  expect(g.p.hp).toBe(100);
+  until(finale.windup + finale.beat);
   expect(g.p.hp).toBe(96);
   until(lastImpact);
   expect(g.phase).toBe("lost");

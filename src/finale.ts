@@ -169,9 +169,10 @@ export class Finale {
   private exposure = 0;
   private burns = 0;
 
-  // From the 14 m trigger, sprinting to the rim takes just over 0.9 s.
+  // Keep the windup dry. Each beat is a half-turn of the rotating jets.
   get floodProgress() {
-    return ramp(this.boss.time / (0.9 * finale.windup));
+    const elapsed = this.boss.time - finale.windup;
+    return elapsed <= eps ? 0 : ramp(elapsed / (2 * finale.beat));
   }
 
   flooded(p: Pt) {

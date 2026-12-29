@@ -122,9 +122,11 @@ try {
     document.getElementById("sound").click();
     document.getElementById("classic").click();
     for (let i = 0; i < 30 && !window.fight?.finale; i++) advance(1);
-    advance(12);
+    advance(9);
   });
   const step = (n) => page.evaluate((n) => window.advance(n), n);
+  assert.equal(await page.evaluate(() => floodVisible()), false);
+  await step(3);
   assert(await page.evaluate(() => floodVisible()));
   for (let i = 0; i < 4; i++) {
     await page.keyboard.press("Space");
