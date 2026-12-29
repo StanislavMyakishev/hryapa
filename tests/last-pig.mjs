@@ -31,16 +31,13 @@ try {
     null,
     { polling: 100 },
   );
-  // Park the cursor before play. A mouse.click after aiming also moves it,
-  // which turns the camera when Chromium grants pointer lock.
-  await page.mouse.move(480, 270);
   await page.evaluate(async () => {
     const loaded = (path) =>
       performance
         .getEntriesByType("resource")
         .find((r) => new URL(r.name).pathname === path).name;
     const { Game } = await import(loaded("/src/sim.ts"));
-    const { scene, cam } = await import(loaded("/src/view.ts"));
+    const { scene, cam, render } = await import(loaded("/src/view.ts"));
     const damage = Game.prototype.damage;
     Game.prototype.damage = function (...args) {
       window.fight = this;
@@ -60,7 +57,7 @@ try {
         }),
       );
     };
-    window.aim = () => {
+    window.shootApple = () => {
       const q = apples()[0].position,
         p = fight.p;
       const x = q.x - p.x,
@@ -68,8 +65,20 @@ try {
       const yaw = Math.atan2(x, z);
       const pitch = Math.atan2(q.y - 1.85 - p.y, Math.hypot(x, z));
       const projected = q.clone().project(cam);
+      // Aim and click in the same simulated frame. As in shooting.mjs,
+      // send both button events to the game canvas through the DOM.
       look(yaw, pitch);
-      return Math.max(Math.abs(projected.x), Math.abs(projected.y));
+      for (const type of ["mousedown", "mouseup"])
+        render.domElement.dispatchEvent(
+          new MouseEvent(type, { bubbles: true, button: 0 }),
+        );
+      const error = Math.hypot(p.yaw - yaw, p.pitch - pitch);
+      advance(1);
+      return {
+        projected: Math.max(Math.abs(projected.x), Math.abs(projected.y)),
+        error,
+        shots: fight.shotsFired,
+      };
     };
     window.liquidVisible = () => scene.getObjectByName("Vomit").count > 0;
     // Measure the posed hoof vertices in world space during the volley.
@@ -135,10 +144,10 @@ try {
     const { feet, arms } = await page.evaluate(() => hooves());
     assert(feet.every((y) => Math.abs(y) < 0.05));
     assert(arms.every((x) => x > 4.5));
-    assert((await page.evaluate(() => aim())) < 1);
-    await page.mouse.down();
-    await page.mouse.up();
-    await step(1);
+    const shot = await page.evaluate(() => shootApple());
+    assert(shot.projected < 1);
+    assert(shot.error < 0.0024, `Aim error: ${shot.error} radians`);
+    assert.equal(shot.shots, i + 1);
     assert.equal(
       await page.evaluate((i) => fight.finale.apples[i].state, i),
       "returning",
