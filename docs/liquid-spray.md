@@ -4,9 +4,9 @@
 
 | Attack | What to look for | Counterplay |
 | --- | --- | --- |
-| Spray and triple spray | Three uneven heaves of yellow-green liquid with gaps between them | Dodge across the stream. A low glob can pass underneath a jump. |
+| Spray and triple spray | Three uneven heaves of yellow-green liquid with gaps between them | Dodge across the stream. In Classic, watch where the spray lands and jump over the bubbling patches. |
 | Rear blast | A narrow brown jet at full pressure for 0.4 seconds, then a short sputtering tail | Sidestep early. The last drops land near the pig, but the first burst can still hit you farther out. |
-| Last Classic pig | Both outlets fire as the pig spins. The streams trail the turn and skim the ground. | Jump over the four passes or retreat beyond 22 m. |
+| Last Classic pig | Both outlets fire as the pig spins. Vomit fills the ground outside the 22 m ring. | Jump over the four passes and stay inside the ring during the apple barrage. |
 
 ## How it works
 
@@ -16,9 +16,15 @@ The rear jet starts at 44.3 horizontal units per second. Its pressure tapers smo
 
 [Combat](../src/sim.ts) applies 10 damage for ordinary vomit or 15 for an ordinary rear hit, subject to the shared invulnerability timer. Killing the source stops new emission. Fluid already in the air continues until impact or the end of the fight. When picking an escape lane, the attack scheduler projects where existing liquid will be when the player reaches it.
 
-The [last pig](../src/finale.ts) emits one packet from each outlet every tick. Each packet keeps its own release direction. After a short downward pour, it skims the ground and can deal 6 damage. The finishing target clears both streams immediately.
+As the [last pig](../src/finale.ts) starts spinning, a wave advances from the fences to the 22 m circle over both turns (3.8 seconds). The flood reaches both sides of the barn and causes escalating damage outside the ring through the apple barrage. During the spin each outlet emits one packet every tick. Each packet keeps its release direction and skims the ground after a short downward pour. A hit costs 6 HP. The barn still blocks direct jets. The finishing target clears the streams, puddles and flood immediately.
 
-[Rendering](../src/liquid.ts) stretches short sections between nearby packets. They separate when the gaps widen. An instanced mesh draws the flow and cosmetic foam, droplets, runoff and spreading splashes. A lower resolution reduces decorative droplets without changing damage. Stains remain harmless. Only Dilyara’s acid pools cause lingering damage.
+In Classic, the first heave aims at the player. The next two keep the same direction with 65% and 30% of the horizontal speed, spreading the impacts back toward the pig. Each ground impact leaves a toxic patch with a 1.2 m radius. Nearby drops refresh the same patch for eight seconds. Stepping on a patch costs 4 HP, with at most one hit per second across all patches. Jumping or walking out stops further damage. Direct hits share the normal damage cooldown. Dilyara's acid takes priority where both overlap.
+
+[Rendering](../src/liquid.ts) stretches short sections between nearby packets. They separate when the gaps widen. Instanced meshes draw the flow, foam, runoff and puddles with the same palette. Bubbles subside over the last 0.8 seconds. When the foamy edge vanishes, the remaining brown stain is safe. Lower resolutions reduce decorative droplets and bubbles without changing damage.
+
+In Classic, droppings from ordinary rear blasts and the final spin linger on the ground for eight seconds. They shrink into dry stains over the last 0.9 seconds. Walking on them is safe. Overlapping toxic areas still deal damage. Winter keeps its short splashes.
+
+During the spin, square brown splashes spread along the arc and merge into a continuous trail. The mouth jet leaves no marks on the ground during the spin, so the green edge only appears where the flood has reached.
 
 ## Visual checks
 

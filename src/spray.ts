@@ -2,6 +2,7 @@ import { depth, wall, width, type Pt } from "./yard";
 import { finale, spinEnd } from "./finale";
 import { rollPose } from "./roll";
 import type { Boss } from "./sim";
+import type { Edition } from "./edition";
 
 export const spraying = (b: Boss) =>
   b.act === "Spray" || b.act === "Triple spray" || b.act === "Rear blast";
@@ -43,14 +44,18 @@ export type Packet = Point & {
   distance: number;
   skim?: number;
 };
-type Contact = Point & {
+export type Contact = Point & {
   rear: boolean;
+  sweep: boolean;
   kind: "ground" | "barn" | "player";
   time: number;
+  life: number;
   seed: number;
   angle: number;
   r: number;
 };
+export const splashLife = 1.3;
+const droppingsLife = 8;
 const gravity = 16;
 const skimHeight = 0.35;
 const clamp = (x: number, lo: number, hi: number) =>
@@ -76,6 +81,7 @@ function intercept(q: Packet, p: Point, dx: number, dy: number, dz: number) {
 }
 
 export class Spray {
+  constructor(private readonly edition: Edition) {}
   packets: Packet[] = [];
   contacts: Contact[] = [];
   private nextSound = 0;
@@ -168,6 +174,12 @@ export class Spray {
                   0.52 * Math.sin(k * 0.39)
               : launch + 0.74 * Math.sin(k * 0.88),
           );
+    // Keep the first heave on target. Reduce horizontal speed after aiming
+    // so the next two fall short instead of arcing back to the same spot.
+    const horizontal =
+      this.edition === "classic" && !rear && teamAngle === undefined
+        ? speed * (1 - 0.35 * Math.floor(index / 11))
+        : speed;
     this.packets.push({
       ...origin,
       rear,
@@ -175,8 +187,8 @@ export class Spray {
       born: now,
       seed: this.serial++,
       distance: 0,
-      vx: speed * Math.sin(angle),
-      vz: speed * Math.cos(angle),
+      vx: horizontal * Math.sin(angle),
+      vz: horizontal * Math.cos(angle),
       vy,
       r: rear
         ? 0.09 + 0.205 * pulse + 0.052 * Math.sin(k * 0.75)
@@ -207,7 +219,7 @@ export class Spray {
     now: number,
     p: Point,
     hit: (rear: boolean, sweep: boolean) => void,
-    splash: (x: number, z: number) => void,
+    splash: (q: Packet, surface: "ground" | "barn", audible: boolean) => void,
     catchDrop?: (
       q: Packet,
       dx: number,
@@ -216,8 +228,11 @@ export class Spray {
       now: number,
     ) => boolean,
   ) {
-    while (this.contacts.length && now - this.contacts[0].time > 1.3)
-      this.contacts.shift();
+    // A later splash can dry before an earlier rear impact.
+    let kept = 0;
+    for (const q of this.contacts)
+      if (now - q.time < q.life - 1e-8) this.contacts[kept++] = q;
+    this.contacts.length = kept;
     for (let i = this.packets.length - 1; i >= 0; i--) {
       const q = this.packets[i];
       // The sweep pours down before spreading across the dirt. Only the
@@ -256,9 +271,17 @@ export class Spray {
       if (stop <= 1) {
         const kind =
           building === stop ? "barn" : floor === stop ? "ground" : "player";
+        // The team lineup catches drops on the other pigs and has no yard.
+        const linger =
+          this.edition === "classic" &&
+          !catchDrop &&
+          q.rear &&
+          kind === "ground";
         this.contacts.push({
           kind,
           rear: q.rear,
+          sweep: q.skim !== undefined,
+          life: linger ? droppingsLife : splashLife,
           x: q.x,
           y: q.y,
           z: q.z,
@@ -270,9 +293,11 @@ export class Spray {
         if (kind === "player") {
           hit(q.rear, q.skim !== undefined);
           if (!this.packets.length) return;
-        } else if (now >= this.nextSound) {
-          this.nextSound = now + 0.115;
-          splash(q.x, q.z);
+        } else {
+          // Throttle the sound, never the ground impacts.
+          const audible = now >= this.nextSound;
+          if (audible) this.nextSound = now + 0.115;
+          splash(q, kind, audible);
         }
       }
       if (stop <= 1 || q.distance >= 32) this.packets.splice(i, 1);

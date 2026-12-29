@@ -9,7 +9,7 @@ import {
   type Pt,
 } from "./yard";
 
-const perTurn = 8;
+const perTurn = 10;
 const sector = (2 * Math.PI) / perTurn;
 
 export const finale = {
@@ -19,16 +19,18 @@ export const finale = {
   passes: 4,
   reach: 22,
   turn: 0.9,
-  interval: 0.15,
+  interval: 7 / 60,
   perTurn,
-  count: 3 * perTurn,
+  count: 5 * perTurn,
   flight: 1.1,
   peak: 22,
   returnTime: 0.42,
-  radius: 0.82,
+  radius: 0.74,
   blast: 3,
 } as const;
-export const spinEnd = finale.windup + finale.passes * finale.beat;
+const spinDuration = finale.passes * finale.beat;
+export const spinEnd = finale.windup + spinDuration;
+const riseStart = spinEnd + 0.08;
 export const firstApple = spinEnd + finale.turn;
 export const lastApple = firstApple + (finale.count - 1) * finale.interval;
 export const lastImpact = lastApple + finale.flight;
@@ -51,8 +53,8 @@ function barrageTurn(t: number) {
 // Rotate the back legs down as the spine turns up. The hip joint is
 // 2.91 m behind the pivot and 0.17 m above it in the bind pose.
 export function cannonPose(t: number) {
-  const up = ramp((t - spinEnd - 0.08) / 0.43);
-  const down = ramp((t - lastApple - 0.45) / 0.58);
+  const up = ramp((t - riseStart) / 0.43);
+  const down = ramp((t - lastImpact) / 0.58);
   const pitch = (Math.PI / 2) * up * (1 - down);
   const shot = Math.min(
     finale.count - 1,
@@ -60,7 +62,11 @@ export function cannonPose(t: number) {
   );
   const age = t - firstApple - shot * finale.interval;
   const recoil =
-    shot < 0 ? 0 : 0.38 * ramp(age / 0.05) * (1 - ramp((age - 0.05) / 0.1));
+    shot < 0
+      ? 0
+      : 0.38 *
+        ramp(age / 0.05) *
+        (1 - ramp((age - 0.05) / (finale.interval - 0.05)));
   const drop =
     0.5 * recoil - 2.91 * Math.sin(pitch) - 0.17 * (1 - Math.cos(pitch));
   return { pitch, recoil, drop };
@@ -104,45 +110,59 @@ function offset(center: Pt, bearing: number, radius: number) {
   };
 }
 
-// Lock the whole barrage as the jets stop. Each revolution drops one bomb
-// near the old player position. The others spray out along the spinning snout.
+// Lock the barrage as the jets stop. Each turn keeps one shot near the
+// player's old position. Sample the other landings by area around the snout.
 export function bombTargets(b: Pt, p: Pt, random = Math.random) {
   const start = angle(b, p);
   const targets: Pt[] = [];
+  const reach = finale.reach - finale.radius;
+  const minRadius = 5;
+  const sectorAttempts = 12;
   for (let i = 0; i < finale.count; i++) {
     const bearing = start + i * sector;
     const nearPlayer = i % perTurn === 0;
-    const recent = targets.slice(1 - perTurn);
     let best: Pt | undefined;
     let gap = -1;
     for (let attempt = 0; attempt < 48; attempt++) {
-      // Widen the search when the barn or a fence cuts off this sector.
-      const turn = attempt < 12 ? 0 : (attempt - 11) * 2.4;
+      // Overlap neighboring sectors. Widen the search for obstructed lanes.
+      const local = attempt < sectorAttempts;
+      if (
+        attempt === sectorAttempts &&
+        best &&
+        (nearPlayer || gap >= finale.blast + 0.6)
+      )
+        break;
+      const turn = local ? 0 : (attempt - sectorAttempts + 1) * 2.4;
       const q =
-        nearPlayer && attempt < 12
+        nearPlayer && local
           ? offset(p, random() * Math.PI * 2, 1.7 + random())
           : offset(
               b,
-              bearing + turn + (random() - 0.5) * sector * 0.9,
-              6 + random() * (finale.reach - 6),
+              bearing + turn + (random() - 0.5) * sector * 2,
+              Math.sqrt(mix(minRadius ** 2, reach ** 2, random())),
             );
       const radius = distance(b, q);
       if (
-        radius < 5 ||
-        radius > finale.reach ||
+        radius < minRadius ||
+        radius > reach ||
         (!nearPlayer && distance(p, q) <= finale.blast) ||
-        Math.abs(q.x) > width - 0.5 ||
-        Math.abs(q.z) > depth - 0.5 ||
-        inside(q, 0.5) ||
-        overTrough(q, 0.5) ||
-        blocked(b, q, 0.5)
+        Math.abs(q.x) > width - finale.radius ||
+        Math.abs(q.z) > depth - finale.radius ||
+        inside(q, finale.radius) ||
+        overTrough(q, finale.radius) ||
+        blocked(b, q, finale.radius)
       )
         continue;
-      const separation = Math.min(...recent.map((other) => distance(q, other)));
-      if (separation > gap) {
+      // Seek 5.6 m between live shadows and 4 m from older impacts.
+      let spacing = Infinity;
+      for (let j = targets.length - 1; j >= 0; j--) {
+        const weight = (i - j) * finale.interval < finale.flight ? 1 : 1.4;
+        spacing = Math.min(spacing, distance(q, targets[j]) * weight);
+      }
+      if (spacing > gap) {
         best = q;
-        gap = separation;
-        if (gap >= finale.blast + 0.6) break;
+        gap = spacing;
+        if (gap >= 5.6) break;
       }
     }
     if (best) targets.push(best);
@@ -166,6 +186,54 @@ function launch(b: Boss, target: Pt): Apple {
 export class Finale {
   readonly apples: Apple[] = [];
   private targets: Pt[] = [];
+  private exposure = 0;
+  private burns = 0;
+
+  get bulletproof() {
+    return (
+      this.boss.time + eps >= riseStart &&
+      (this.apples.length < this.targets.length ||
+        this.apples.some(
+          (a) => a.state === "flying" || a.state === "returning",
+        ))
+    );
+  }
+
+  // Keep the windup dry and close the circle as the jets stop.
+  get floodProgress() {
+    const elapsed = this.boss.time - finale.windup;
+    return elapsed <= eps ? 0 : ramp(elapsed / spinDuration);
+  }
+
+  flooded(p: Pt) {
+    // Blend signed distances so all four fence lines flood at once,
+    // even when the pig is off center. The shader uses the same boundary.
+    const fence = Math.min(width - Math.abs(p.x), depth - Math.abs(p.z));
+    const outside = distance(this.boss, p) - finale.reach;
+    return (
+      outside > 0 &&
+      this.floodProgress > 0 &&
+      mix(-fence, outside, this.floodProgress) >= 0
+    );
+  }
+
+  burnOutside(g: Game, dt: number) {
+    const p = g.p;
+    if (!this.flooded(p)) {
+      this.exposure = this.burns = 0;
+      return;
+    }
+    // Jumping delays a hit until landing. Only returning inside resets the burn.
+    this.exposure += dt;
+    if (
+      (p.y > 0 && p.vy !== 0) ||
+      p.ifr > 0 ||
+      this.exposure + eps < 0.6 + this.burns * 0.8
+    )
+      return;
+    this.burns++;
+    g.hurt(4 * this.burns);
+  }
 
   constructor(
     g: Game,
@@ -217,7 +285,7 @@ export class Finale {
       a.state = "splat";
       a.age = 0;
       g.event("apple smack", a.x, b.i, a.z);
-      g.damage(b, 20);
+      g.damage(b, 20, false, "apple");
     }
   }
 

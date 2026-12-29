@@ -1,4 +1,5 @@
 import * as T from "three";
+export const dropTopTone = 1.48;
 // An asymmetric stepped droplet with baked four-tone shading.
 // All sizes and both liquids share one instanced geometry.
 export function pixelDrop() {
@@ -23,7 +24,7 @@ export function pixelDrop() {
       positions.push(position.getX(j), position.getY(j), position.getZ(j));
       const tone =
         normal.getY(j) > 0
-          ? 1.48
+          ? dropTopTone
           : normal.getY(j) < 0
             ? 0.39
             : normal.getX(j)

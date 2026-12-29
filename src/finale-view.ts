@@ -17,7 +17,7 @@ export function finaleView(scene: T.Scene, cam: T.Camera) {
   const drops = new T.InstancedMesh(
     new T.SphereGeometry(1, 6, 4),
     new T.MeshBasicMaterial(),
-    // At most eight airborne apples plus several overlapping ground bursts.
+    // Reserve space for overlapping launches, returns and ground bursts.
     34 *
       Math.ceil((finale.flight + finale.returnTime + 0.53) / finale.interval),
   );
@@ -140,9 +140,9 @@ export function finaleView(scene: T.Scene, cam: T.Camera) {
           const at = j * Math.PI * 0.2 + age * 3;
           const trail = returning ? j * 0.036 : 0;
           drop(
-            x + Math.cos(at) * 0.72 + (a.origin.x - x) * trail,
-            y + 0.65 * Math.sin(at) + (returning ? 0.15 : -0.4),
-            z + Math.sin(at) * 0.52 + (a.origin.z - z) * trail,
+            x + Math.cos(at) * finale.radius * 0.88 + (a.origin.x - x) * trail,
+            y + finale.radius * 0.8 * Math.sin(at) + (returning ? 0.15 : -0.4),
+            z + Math.sin(at) * finale.radius * 0.64 + (a.origin.z - z) * trail,
             0.04 + 0.025 * (j % 3),
             returning ? 0xa9ffe3 : 0xffe289,
           );

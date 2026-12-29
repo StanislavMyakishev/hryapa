@@ -8,7 +8,7 @@ import { Feeding, feedingTiming } from "./feeding";
 export { feedingTiming } from "./feeding";
 import { rollPose, rollTime, blast } from "./roll";
 export { rollTime } from "./roll";
-import { Spray, spraying } from "./spray";
+import { Spray, spraying, type Packet } from "./spray";
 import { HogSlots, type SlotEmitter } from "./slots";
 import type { Edition } from "./edition";
 import { Departure, rideTiming } from "./departure";
@@ -40,6 +40,15 @@ const gravity = 22;
 const photo = world(photoSpot.x, photoSpot.z);
 export const reloadTime = 1.28;
 const walkSpeed = 8.8;
+const attackWindup = 1.18;
+const slam = { radius: 7, leap: 9 };
+const vomit = { life: 8, radius: 1.2, damage: 4, interval: 1 };
+type Pool = Pt & {
+  kind: "acid" | "vomit";
+  radius: number;
+  life: number;
+  owner: number;
+};
 export const jumpMotion = { rise: 14.5, air: 2.38, crouch: 0.56 };
 export const waveSpeed = 15;
 export const pullReach = 26;
@@ -181,7 +190,9 @@ export function beam(b: Boss, side: number) {
 }
 export class Game {
   night?: Night;
+  spray: Spray;
   constructor(readonly edition: Edition = "classic") {
+    this.spray = new Spray(edition);
     if (edition === "winter") this.night = new Night();
   }
   travel(o: Pt, x: number, z: number, r: number, dt: number) {
@@ -199,7 +210,6 @@ export class Game {
       o.z = fromZ;
     }
   }
-  spray = new Spray();
   slots = new HogSlots();
   slotSound: SlotEmitter = () => {};
   powerShot: (Pt & { y: number; hit: boolean }) | null = null;
@@ -268,8 +278,8 @@ export class Game {
   nextFinale = Infinity;
   private shove?: { x: number; z: number; age: number };
   next = 0;
-  pools: { x: number; z: number; life: number; max: number; owner: number }[] =
-    [];
+  pools: Pool[] = [];
+  private nextBurn = 0;
   event = (name: string, x = 0, y = 0, z = 0, id = -1) => {};
   feeding?: Feeding;
   private drawAt = -Infinity;
@@ -373,8 +383,17 @@ export class Game {
     this.event("mount");
     return true;
   }
-  damage(b: Boss, n: number, weak = false) {
+  bulletproof(b: Boss) {
+    return this.finale?.boss === b && this.finale.bulletproof;
+  }
+  damage(
+    b: Boss,
+    n: number,
+    weak = false,
+    source: "direct" | "apple" = "direct",
+  ) {
     if (b.dead || this.phase !== "fight") return;
+    if (source !== "apple" && this.bulletproof(b)) return;
     if (b.act === "Finish") {
       if (weak && b.time >= 0) {
         b.dead = 0.001;
@@ -560,6 +579,11 @@ export class Game {
       y = 1.85 + p.y + dy * near,
       z = p.z + dz * near;
     const charged = this.slots.power > 0;
+    if (victim && !far && this.bulletproof(victim)) {
+      this.powerShot = charged ? { x, y, z, hit: false } : null;
+      this.event("ricochet", x, y, z, victim.i);
+      return;
+    }
     this.powerShot = charged ? { x, y, z, hit: !!victim && !far } : null;
     if (!victim && near >= 80) return;
     this.event(
@@ -581,6 +605,7 @@ export class Game {
       this.phase = "lost";
       this.finale = undefined;
       this.spray.clear();
+      this.pools = [];
       this.event("lose");
     }
   }
@@ -610,7 +635,7 @@ export class Game {
               ? -2.65
               : act === "Triple spray"
                 ? -1.65
-                : -1.18;
+                : -attackWindup;
     b.angle = b.face + (act === "Rear blast" ? Math.PI : 0);
     b.from = b.face;
     b.speed = 0;
@@ -625,12 +650,14 @@ export class Game {
         a = Math.atan2(this.p.x - b.x, this.p.z - b.z);
       if (
         leap &&
-        d > 7 &&
+        d > slam.radius &&
         this.hasExit(b, act) &&
-        !this.pools.length &&
+        // A distant pig can still close the gap without landing in hit range.
+        ((!this.night && d > slam.leap + slam.radius) ||
+          !this.pools.some((q) => q.kind === "acid")) &&
         !blocked(b, this.p)
       ) {
-        const length = Math.min(9, d - 3);
+        const length = Math.min(slam.leap, d - 3);
         for (const skew of [0, 0.38, -0.38, 0.68, -0.68]) {
           const target = offset(b, a + skew, length);
           if (
@@ -665,9 +692,39 @@ export class Game {
       acidPath(b, offset(b.aim, b.face + Math.PI / 2, k * 4), high ? 14 : 6),
     );
   }
+  private spill(q: Packet) {
+    // The finale owns a single continuous flood outside its safe circle.
+    if (
+      this.night ||
+      q.rear ||
+      q.skim !== undefined ||
+      Math.abs(q.x) >= width - 1e-8 ||
+      Math.abs(q.z) >= depth - 1e-8 ||
+      this.bs.some((b) => b.act === "Finish")
+    )
+      return;
+    // A stream lands in clusters. Refresh the wet patch under each impact.
+    const wet = this.pools.find((o) => o.kind === "vomit" && dist(o, q) < 0.8);
+    if (wet) wet.life = vomit.life;
+    else
+      this.pools.push({
+        kind: "vomit",
+        x: q.x,
+        z: q.z,
+        owner: q.owner,
+        radius: vomit.radius,
+        life: vomit.life,
+      });
+  }
   // Sample reachable lanes before combining a special with lingering hazards.
   hasExit(b: Boss, act: Action) {
     const p = this.p;
+    // Acid follows the player during windup. A patch that dries before
+    // aim locks leaves the entire flight time available to cross it.
+    const pools =
+      act === "Acid rain"
+        ? this.pools.filter((q) => q.kind === "acid" || q.life > attackWindup)
+        : this.pools;
     for (let i = 0; i < 16; i++) {
       const yaw = (i * Math.PI) / 8;
       let safe = true;
@@ -679,7 +736,9 @@ export class Game {
           q.z < 0.5 - depth ||
           inside(q, 0.4) ||
           this.bs.some((o) => !o.dead && dist(o, q) < 3.45) ||
-          this.pools.some((o) => dist(o, q) < 2.2 && dist(o, q) < dist(o, p))
+          pools.some(
+            (o) => dist(o, q) < o.radius + 0.15 && dist(o, q) < dist(o, p),
+          )
         ) {
           safe = false;
           break;
@@ -699,7 +758,8 @@ export class Game {
             continue;
           if (act === "Acid rain" && Math.abs(Math.cos(yaw - angle)) < 0.6)
             continue;
-          if (this.pools.every((o) => dist(o, q) > 2.35) && safe) return true;
+          if (pools.every((o) => dist(o, q) > o.radius + 0.3) && safe)
+            return true;
         }
       }
     }
@@ -830,6 +890,7 @@ export class Game {
     }
     if (this.phase !== "fight") return;
     this.t += dt;
+    this.pools = this.pools.filter((q) => (q.life -= dt) > 1e-8);
     this.night?.tick(this, dt);
     if (this.phase !== "fight") return;
     const distance = this.walk(dt);
@@ -869,8 +930,11 @@ export class Game {
       this.start(this.bs[1], "Slam");
     }
     const due = live.length === 2 && this.t >= this.nextCorrida - 1e-8;
+    // A distant patch can outlast the opening for the next phase.
     const clear =
-      !this.shove && !this.pools.length && !this.spray.packets.length;
+      !this.shove &&
+      !this.spray.packets.length &&
+      !this.pools.some((q) => q.kind === "acid" || dist(q, p) < q.radius + 0.3);
     if (this.finale) {
       if (this.finale.step(this, dt)) this.finale = undefined;
     } else if (
@@ -932,7 +996,7 @@ export class Game {
       !reserved &&
       !pendingSpin &&
       this.t >= this.nextRoll &&
-      this.pools.length === 0
+      !this.pools.some((q) => q.kind === "acid")
         ? live
             .filter(
               (o) =>
@@ -1221,14 +1285,21 @@ export class Game {
             if (this.night) this.night.freeze = 1.5;
           }
       } else if (b.act === "Slam") {
-        if (t < 0.2 && dist(b, p) < 7 && !blocked(b, p)) this.hurt(17);
+        if (t < 0.2 && dist(b, p) < slam.radius && !blocked(b, p))
+          this.hurt(17);
       } else if (b.act === "Acid rain") {
         end = 1.48;
         if (prev < 1.23 && t >= 1.23)
           for (const path of b.paths) {
             if (path.blocked) continue;
             const life = b.level ? 6 : 3.4;
-            this.pools.push({ ...path.impact, life, max: life, owner: b.i });
+            this.pools.push({
+              ...path.impact,
+              kind: "acid",
+              radius: 2.05,
+              life,
+              owner: b.i,
+            });
           }
       } else if (b.act === "Laser eyes") {
         end = b.level ? 1.32 : 1.7;
@@ -1267,9 +1338,22 @@ export class Game {
           }
           this.hurt(sweep ? 6 : rear ? 15 : 10, rear ? "soiled" : "drenched");
         },
-        (x, z) => this.event("splash", x, 0, z),
+        (q, surface, audible) => {
+          if (surface === "ground") this.spill(q);
+          if (audible) this.event("splash", q.x, 0, q.z);
+        },
       );
-    this.pools = this.pools.filter((q) => (q.life -= dt) > 0);
-    if (!p.y && this.pools.some((q) => dist(q, p) < 2.05)) this.hurt(8);
+    this.finale?.burnOutside(this, dt);
+    if (p.y || p.ifr > 0) return;
+    // Acid takes priority. All vomit patches share one damage timer.
+    if (this.pools.some((q) => q.kind === "acid" && dist(q, p) < q.radius))
+      this.hurt(8);
+    else if (
+      this.t >= this.nextBurn - 1e-8 &&
+      this.pools.some((q) => q.kind === "vomit" && dist(q, p) < q.radius)
+    ) {
+      this.nextBurn = this.t + vomit.interval;
+      this.hurt(vomit.damage);
+    }
   }
 }

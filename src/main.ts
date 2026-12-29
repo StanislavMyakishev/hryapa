@@ -157,7 +157,13 @@ function event(name: string, x = 0, y = 0, z = 0, id = -1) {
     )
       message(name);
   }
-  if (name === "hit" || name === "crit" || name === "dust" || name === "far") {
+  if (
+    name === "hit" ||
+    name === "crit" ||
+    name === "dust" ||
+    name === "far" ||
+    name === "ricochet"
+  ) {
     if (name === "crit" || name === "hit") {
       const impact = mark(id, x, y, z, name === "crit");
       x = impact.x;

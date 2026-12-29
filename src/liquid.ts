@@ -1,13 +1,207 @@
 import type { teamRunoff } from "./team-runoff";
-import { pixelDrop } from "./pixels";
+import { dropTopTone, pixelDrop } from "./pixels";
+import { finale, type Finale } from "./finale";
+import { depth, width } from "./yard";
 import { uploadInstances } from "./shapes";
 import * as T from "three";
-import { outlet, spraying, sprayTime, sweeping } from "./spray";
+import {
+  type Contact,
+  outlet,
+  splashLife,
+  spraying,
+  sprayTime,
+  sweeping,
+} from "./spray";
 import type { Game } from "./sim";
 
-const olive = 0x999418,
-  foam = 0xd3c741;
+const mouth = {
+  olive: 0x999418,
+  foam: 0xd3c741,
+  sludge: 0x68600c,
+  highlight: 0xab9f18,
+};
+const winter = { olive: 0xd4b259, foam: 0xffefb8, sludge: 0x853411 };
+const rearJet = { olive: 0x784018, foam: 0xc68538, sludge: 0x411d0b };
 const up = new T.Vector3(0, 1, 0);
+
+// A single sheet covers the playable yard, including corners behind the barn.
+function toxicFlood(scene: T.Scene) {
+  const paint = (c: number) => new T.Color(c).multiplyScalar(dropTopTone);
+  const material = new T.MeshBasicMaterial({ color: paint(mouth.olive) });
+  const center = new T.Vector2(),
+    wave = new T.Vector2();
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.centerXZ = { value: center };
+    shader.uniforms.wave = { value: wave };
+    shader.uniforms.yardSize = { value: new T.Vector2(width, depth) };
+    shader.uniforms.reach = { value: finale.reach };
+    shader.uniforms.foam = { value: paint(mouth.foam) };
+    shader.uniforms.sludge = { value: paint(mouth.sludge) };
+    shader.vertexShader =
+      "varying vec2 yard;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nyard = vec2(position.x, -position.y);",
+      );
+    shader.fragmentShader =
+      `
+      varying vec2 yard;
+      uniform vec2 centerXZ;
+      uniform vec2 wave, yardSize;
+      uniform float reach;
+      uniform vec3 foam, sludge;
+    ` +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `
+      vec2 delta = yard - centerXZ;
+      float radius = length(delta);
+      vec2 fence = yardSize - abs(yard);
+      float edge = mix(-min(fence.x, fence.y), radius - reach, wave.x);
+      if (radius <= reach || edge < 0.) discard;
+
+      // Pixel-sized ripples, a foamy leading edge and scattered popping bubbles.
+      vec2 p = floor(yard * 9.) / 9.;
+      float t = wave.y;
+      float ripples = sin(p.x*1.9+t+sin(p.y*3.)) + cos(p.y*2.7-t*.7+p.x);
+      vec3 wet = mix(diffuseColor.rgb, sludge, .12 + .28*step(1.22,ripples));
+      vec2 tile = floor(p*.86);
+      float seed = fract(sin(dot(tile,vec2(43.1,17.7)))*4271.);
+      vec2 offset = fract(p*.86)-.25-.5*fract(seed*vec2(6.1,2.4));
+      float bubble = length(offset);
+      float size = (.04+.15*seed)*sin(3.14159*fract(seed*4.+t*.9));
+      if (bubble < size) wet = mix(wet,foam,offset.y > 0. ? .76 : .32);
+      if (edge < .26+.095*ripples) wet = foam;
+      diffuseColor.rgb = wet;
+    `,
+      );
+  };
+  const surface = new T.Mesh(
+    new T.PlaneGeometry(2 * width, 2 * depth),
+    material,
+  );
+  surface.name = "Toxic flood";
+  surface.rotation.x = -Math.PI / 2;
+  surface.position.y = 0.036;
+  surface.visible = false;
+  scene.add(surface);
+  return (attack?: Finale) => {
+    surface.visible = !!attack && attack.floodProgress > 0;
+    if (!attack || !surface.visible) return;
+    const b = attack.boss;
+    center.set(b.x, b.z);
+    wave.set(attack.floodProgress, b.time);
+  };
+}
+
+// Overlapping lobes make one wet footprint. Keep its full radius while it burns.
+function toxicPuddles(scene: T.Scene) {
+  const mesh = new T.InstancedMesh(
+    new T.SphereGeometry(1, 12, 6),
+    // Match the upward-facing pixels of the splash on the ground.
+    new T.MeshBasicMaterial({ color: new T.Color().setScalar(dropTopTone) }),
+    1024,
+  );
+  mesh.name = "Toxic puddles";
+  mesh.count = 0;
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  const pose = new T.Object3D(),
+    tint = new T.Color(),
+    dry = new T.Color(mouth.sludge);
+  function blob(
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    h: number,
+    color: number,
+    fade: number,
+  ) {
+    pose.position.set(x, y, z);
+    pose.scale.set(r, h, r);
+    pose.updateMatrix();
+    mesh.setMatrixAt(mesh.count, pose.matrix);
+    mesh.setColorAt(mesh.count++, tint.setHex(color).lerp(dry, fade));
+  }
+  return (g: Game, low: boolean) => {
+    mesh.count = 0;
+    for (const q of g.pools) {
+      if (q.kind !== "vomit") continue;
+      const fade = Math.max(0, 1 - q.life / 0.8);
+      blob(q.x, 0.023, q.z, q.radius, 0.018, mouth.foam, fade * 0.55);
+      blob(q.x, 0.045, q.z, q.radius * 0.89, 0.018, mouth.olive, fade);
+    }
+    // Reserve room for every patch before adding bubbles.
+    const bubbles = Math.min(
+      low ? 3 : 6,
+      Math.floor(
+        (mesh.instanceMatrix.count - mesh.count) / Math.max(1, mesh.count),
+      ),
+    );
+    for (const q of g.pools) {
+      if (q.kind !== "vomit") continue;
+      const fade = Math.max(0, 1 - q.life / 0.8);
+      for (let i = 0; i < bubbles; i++) {
+        const seed = q.x * 2.4 + q.z + i * 2.4;
+        const age = (g.t * 1.65 + Math.abs(seed)) % 1;
+        const r =
+          (0.055 + 0.07 * (i % 2)) * Math.sin(age * Math.PI) * (1 - fade);
+        const d = q.radius * (0.29 + (i % 3) * 0.21);
+        const x = q.x + d * Math.cos(seed),
+          z = q.z + d * Math.sin(seed);
+        blob(x, 0.054, z, r, r, mouth.highlight, fade);
+        blob(
+          x - r * 0.3,
+          0.054 + r * 0.79,
+          z + r * 0.24,
+          r * 0.38,
+          r * 0.18,
+          mouth.foam,
+          fade,
+        );
+      }
+    }
+    uploadInstances(mesh);
+  };
+}
+
+// The rotating rear jet hits the ground every 1.2 m at full reach. Spread each
+// impact along the tangent so the wet edges meet as the jet sweeps past.
+function rearRunoff(scene: T.Scene) {
+  const mesh = new T.InstancedMesh(
+    new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({
+      color: new T.Color(rearJet.olive).multiplyScalar(dropTopTone),
+    }),
+    1024,
+  );
+  mesh.name = "Rear runoff";
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  scene.add(mesh);
+  const pose = new T.Object3D();
+  const stamp = new T.Matrix4();
+  function patch(side: number, inward: number, width: number, depth: number) {
+    stamp.makeScale(width, 1, depth).setPosition(side, 0, -inward);
+    mesh.setMatrixAt(mesh.count++, stamp.premultiply(pose.matrix));
+  }
+  function spread(q: Contact, r: number) {
+    if (mesh.count + 3 > mesh.instanceMatrix.count) return;
+    // Keep the entire footprint below the advancing toxic surface.
+    pose.position.set(q.x, 0.029, q.z);
+    pose.rotation.y = q.angle;
+    pose.scale.setScalar(r);
+    pose.updateMatrix();
+    const side = Math.sin(q.seed * 3.8);
+    const reach = 0.9 + 0.55 * Math.cos(q.seed * 2.7);
+    patch(0, 0.25, 2.1, 1 + 0.18 * side);
+    patch(side, reach, 0.7, 0.7);
+    patch(-side, reach + 1.16, 0.24, 0.24);
+  }
+  return { mesh, spread };
+}
+
 export function liquid(
   scene: T.Scene,
   stain: (x: number, z: number, color: string, size: number) => void,
@@ -21,6 +215,9 @@ export function liquid(
   mesh.count = 0;
   mesh.name = "Vomit";
   scene.add(mesh);
+  const drawPuddles = toxicPuddles(scene);
+  const drawFlood = toxicFlood(scene);
+  const trail = rearRunoff(scene);
   const pose = new T.Object3D(),
     color = new T.Color(),
     direction = new T.Vector3();
@@ -53,6 +250,9 @@ export function liquid(
     paintGround = true,
     runoff?: ReturnType<typeof teamRunoff>["draw"],
   ) => {
+    drawFlood(g.finale);
+    drawPuddles(g, low);
+    trail.mesh.count = 0;
     mesh.count = 0;
     for (const b of g.bs) {
       const both = sweeping(b);
@@ -61,19 +261,18 @@ export function liquid(
       if (t >= 0 || t <= -1.05) continue;
       for (const rear of both ? [false, true] : [b.act === "Rear blast"]) {
         const m = outlet(b, rear);
-        const olive = rear ? 0x784018 : 0x999418;
+        const olive = rear ? rearJet.olive : mouth.olive;
         const u = Math.min(1, -t),
           drip = (g.t * 2 + b.i * 0.28) % 1;
         drop(m.x, m.y, m.z, 0.14 + 0.23 * (1 - u), olive);
-        drop(m.x, m.y - drip * 0.35, m.z, 0.046, foam, 0.35 * drip);
+        drop(m.x, m.y - drip * 0.35, m.z, 0.046, mouth.foam, 0.35 * drip);
         drop(m.x, m.y - 0.72 * drip, m.z, 0.09, olive, 0.135);
       }
     }
+    const spray = g.night ? winter : mouth;
     const last: ((typeof g.spray.packets)[number] | undefined)[] = [];
     for (const q of g.spray.packets) {
-      const olive = q.rear ? 0x784018 : g.night ? 0xd4b259 : 0x999418,
-        foam = q.rear ? 0xc68538 : g.night ? 0xffefb8 : 0xd3c741,
-        sludge = q.rear ? 0x411d0b : g.night ? 0x853411 : 0x68600c;
+      const { olive, foam, sludge } = q.rear ? rearJet : spray;
       const age = g.t - q.born,
         k = q.seed,
         r = q.r * (1 - 0.23 * age);
@@ -104,7 +303,7 @@ export function liquid(
         q.y,
         q.z,
         r,
-        k % 4 === 0 ? (q.rear ? 0x904719 : 0xab9f18) : olive,
+        k % 4 === 0 ? (q.rear ? 0x904719 : mouth.highlight) : olive,
         r * (1.62 + 0.42 * Math.sin(k * 7.7)),
         q.vx,
         q.vy,
@@ -146,7 +345,7 @@ export function liquid(
         m.y + dy * 0.5,
         m.z + dz * 0.5,
         q.r * 0.88,
-        q.rear ? 0x784018 : olive,
+        q.rear ? rearJet.olive : mouth.olive,
         Math.hypot(dx, dy, dz) * 0.62,
         dx,
         dy,
@@ -154,15 +353,22 @@ export function liquid(
       );
     }
     for (const q of g.spray.contacts) {
-      const olive = q.rear ? 0x784018 : g.night ? 0xd4b259 : 0x999418,
-        foam = q.rear ? 0xc68538 : g.night ? 0xffefb8 : 0xd3c741,
-        sludge = q.rear ? 0x411d0b : g.night ? 0x853411 : 0x68600c;
+      // Only the inward flood paints the green edge. The spinning mouth jet
+      // would otherwise trace the final circle ahead of the moving front.
+      if (q.kind === "ground" && q.sweep && !q.rear) continue;
+      const { olive, foam, sludge } = q.rear ? rearJet : spray;
       const age = g.t - q.time;
       if (q.kind === "player") continue;
       const wall = q.kind === "barn",
         base = q.angle + (wall ? Math.PI : 0);
+      const rearSweep = q.rear && q.sweep;
       if (paintGround && !painted.has(q) && !wall) {
-        stain(q.x, q.z, q.rear ? "#522606df" : "#807306cd", 6 + q.r * 16);
+        stain(
+          q.x,
+          q.z,
+          q.rear ? "#522606df" : g.night ? "#807306cd" : "#73602694",
+          rearSweep ? 9 + 2 * Math.sin(q.seed * 2.5) : 6 + q.r * 16,
+        );
         painted.add(q);
       }
       if (wall) {
@@ -171,19 +377,22 @@ export function liquid(
           q.x,
           q.y - h * 0.5,
           q.z,
-          q.r * 0.48 * (1 - age / 1.3),
+          q.r * 0.48 * (1 - age / q.life),
           sludge,
           h * 0.5 + 0.09,
         );
       } else {
-        drop(
-          q.x,
-          0.034,
-          q.z,
-          q.r * (1 + Math.min(0.4, age) * 3) * (1 - age / 1.3),
-          olive,
-          0.038,
-        );
+        // Hold the original splash at its widest until the last 0.9 seconds.
+        const spread = Math.min(0.4, age);
+        const fade = Math.min(splashLife - spread, q.life - age) / splashLife;
+        const r = q.r * (1 + spread * 3) * fade;
+        if (rearSweep) trail.spread(q, r);
+        else {
+          // Let the brown drops settle below the toxic surface as the splash ends.
+          const h =
+            q.life > splashLife ? Math.max(0.016, 0.038 - age * 0.04) : 0.038;
+          drop(q.x, Math.min(0.034, h), q.z, r, olive, h);
+        }
       }
       if (age > 0.62) continue;
       for (let i = 0; i < (low ? 4 : 9); i++) {
@@ -211,6 +420,7 @@ export function liquid(
       }
     }
     runoff?.(g.t, drop);
+    uploadInstances(trail.mesh);
     uploadInstances(mesh);
   };
 }

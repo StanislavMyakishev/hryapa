@@ -7,6 +7,7 @@ import { spin, spinPose } from "./spin";
 import { corrida, pawStroke } from "./corrida";
 import { appleKick } from "./finale";
 import { finaleView } from "./finale-view";
+import { bulletproofVest } from "./vest";
 import { footStreams, suctionView, yardStreams } from "./suction";
 import { contacts, rollPose, blast } from "./roll";
 import { blastView } from "./blast-view";
@@ -408,6 +409,7 @@ function spinDust(x: number, z: number, h: number, face: number) {
 }
 
 const actors = [0, 1, 2].map((i) => pig(scene, i));
+const vest = bulletproofVest();
 export const runoff = teamRunoff(actors);
 export function classicCustomers() {
   return counterPortraits(actors);
@@ -748,17 +750,35 @@ export function burst(
   x: number,
   y: number,
   z: number,
-  kind: "dust" | "hit" | "far" | "crit" | "gib",
+  kind: "dust" | "hit" | "far" | "crit" | "gib" | "ricochet",
   eye: { x: number; y: number; z: number },
 ) {
   const dust = kind === "dust",
     gib = kind === "gib",
     critical = kind === "crit";
-  const count = gib ? 144 : critical ? 62 : dust ? 13 : 32;
+  const small = dust || kind === "ricochet";
+  const count = gib ? 144 : critical ? 62 : small ? 13 : 32;
   const back = new V(eye.x - x, eye.y + 1.85 - y, eye.z - z).normalize();
   if (debris.length + count > 256)
     debris.splice(0, debris.length + count - 256);
   for (let j = 0; j < count; j++) {
+    if (kind === "ricochet") {
+      const v = new V(
+        (Math.random() - 0.5) * 9,
+        Math.random() * 7,
+        (Math.random() - 0.5) * 9,
+      ).addScaledVector(back, 4 + Math.random() * 5);
+      debris.push({
+        p: new V(x, y, z).addScaledVector(back, 0.42),
+        v,
+        c: j % 2 ? 0xffbe47 : 0xfff6cf,
+        life: 0.16 + Math.random() * 0.1,
+        radius: 0.045,
+        chunk: false,
+        landed: true,
+      });
+      continue;
+    }
     const chunk = !dust && kind !== "far" && j % (gib ? 3 : 8) === 0;
     const spread = gib ? 12 : dust ? 3 : j % 3 === 0 ? 6 : 2.5;
     const v = new V(
@@ -1059,6 +1079,12 @@ export function draw(
   }
   cam.updateProjectionMatrix();
   drawAir.wind.visible = false;
+  const protectedPig = !menu && g.finale?.bulletproof ? g.finale.boss : null;
+  vest.visible = !!protectedPig;
+  if (protectedPig) {
+    const pivot = actors[protectedPig.i].pivot;
+    if (vest.parent !== pivot) pivot.add(vest);
+  }
   if (g.night?.stage === "santa" && !g.bs[1].dead) exploded.delete(1);
   for (const b of g.bs) {
     const { root, head, mesh, rig, pivot, rear, wound } = actors[b.i],
@@ -1145,7 +1171,7 @@ export function draw(
       morph[1] = Math.max(0, morph[1] - 0.59 * motion.tuck);
       morph[2] = motion.brace * 0.78 + motion.impact * 0.18;
     }
-    wound.visible = !b.armor && !menu;
+    wound.visible = !b.armor && !menu && b !== protectedPig;
     wound.position.set(0, i === 1 ? -1 : -0.78, 2.96);
     head.rotation.x = menu
       ? 0.037 * Math.sin(t * 2 + i)
@@ -1199,7 +1225,7 @@ export function draw(
       2.1,
       (0.34 + 0.23 * motion.tuck) / (1 + b.lift),
     );
-    if (menu || feeding || !alive) continue;
+    if (menu || feeding || !alive || b === protectedPig) continue;
     const q = zone(b);
     if (finish && h < 0) continue;
     const marker = obj(
@@ -1458,8 +1484,9 @@ export function draw(
     }
   }
   for (const q of g.pools) {
-    obj(circle, 0x85e015, q.x, 0.035, q.z, 2.05, clamp(q.life, 0, 0.91));
-    obj(ring, 0xeaff45, q.x, 0.052, q.z, 2.05);
+    if (q.kind !== "acid") continue;
+    obj(circle, 0x85e015, q.x, 0.035, q.z, q.radius, clamp(q.life, 0, 0.91));
+    obj(ring, 0xeaff45, q.x, 0.052, q.z, q.radius);
   }
   drawFinale(menu ? undefined : g.finale, reduced.matches);
   updateSleepMarks(feeding, cam.position, reduced.matches);
