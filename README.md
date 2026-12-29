@@ -69,7 +69,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 The upper-right corner shows your current task while feeding the pigs and leaving the farm. Movement tips fade from the center after ten seconds of play.
 
-While paused, open **How to Play** for controls and tips for your current stage. **Back** or **Esc** returns to the pause menu.
+While paused, open [**How to Play**](previews/classic-help.jpg) for controls and a hint for your current stage. **Back** or **Esc** returns to the pause menu.
 
 Check the revolver cylinder for remaining rounds. In Classic, press **R** or tap **Reload** to top up one round at a time. An empty cylinder reloads automatically. Clicks during extraction leave the reload running. Once the first cartridge comes up, press **Fire** to close after the current round. Hold to shoot when the cylinder locks. Press **Reload** again before it starts closing to keep filling it. Other Winter weapons keep their ammo display.
 
@@ -77,7 +77,9 @@ A cigarette gives up to three draws. It burns down on its own and burns faster a
 
 Use the fullscreen and speaker icons in the main menu or on pause. On iPhone, choose **Share → Add to Home Screen** in Safari and open the game from the pig icon.
 
-![Winter Edition on a phone with the weapon selector, cigarette beside the health bar and touch controls](previews/winter-controls.jpg)
+| Classic · Feeding the pigs | Winter Edition · In combat |
+| --- | --- |
+| ![Classic touch controls with the current objective in the upper right and a temporary movement hint in the center](previews/classic-controls.jpg) | ![Winter touch controls with the weapon selector below pause and the coin count beside the cigarette](previews/winter-controls.jpg) |
 
 ## Level 2 · Hog Cup
 

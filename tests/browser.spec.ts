@@ -58,6 +58,7 @@ for (const touch of [false, true])
             : pathToFileURL(process.cwd() + "/Triple Trouble.html").href),
       );
       await expect(page).toHaveTitle("Triple Trouble");
+      await page.locator("#farm-loading").waitFor({ state: "detached" });
       const fullscreen = page.locator("#fullscreen");
       await expect(fullscreen).toBeVisible();
       const subtitle = page.locator(".violent");
