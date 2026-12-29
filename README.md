@@ -37,7 +37,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 | Stas | Put the barn between you and his eye lasers. |
 | Dilyara | Move out of the acid landing zones. The arcs can clear the roof. |
 
-**Watch your step.** In Classic, each burst of vomit lands closer to the pig. The bubbling puddles stay toxic for eight seconds after the last splash. Step in and lose 4 HP, then another 4 each second you stay. Jump over them or wait for the foam to disappear.
+**Watch your step.** In Classic, each burst of vomit lands closer to the pig. The bubbling puddles stay toxic for eight seconds after the last splash. Step in and lose 4 HP, then another 4 each second you stay. Jump over them or wait for the foam to disappear. Brown droppings also linger for eight seconds and are safe to step on.
 
 **Watch the hooves.** In Classic, linger near any pig and it can crouch, jump and spin twice. Back out of the gold ring before the hooves hit. The kick can throw you beyond revolver range. You can still aim and reload. Each pig has its own cooldown, so watch the next one when you switch targets.
 

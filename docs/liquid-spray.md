@@ -20,7 +20,7 @@ As the [last pig](../src/finale.ts) starts spinning, a wave advances from the fe
 
 In Classic, the first heave aims at the player. The next two keep the same direction with 65% and 30% of the horizontal speed, spreading the impacts back toward the pig. Each ground impact leaves a toxic patch with a 1.2 m radius. Nearby drops refresh the same patch for eight seconds. Stepping on a patch costs 4 HP, with at most one hit per second across all patches. Jumping or walking out stops further damage. Direct hits share the normal damage cooldown. Dilyara's acid takes priority where both overlap.
 
-[Rendering](../src/liquid.ts) stretches short sections between nearby packets. They separate when the gaps widen. Instanced meshes draw the flow, foam, runoff and puddles with the same palette. Bubbles subside over the last 0.8 seconds. When the foamy edge vanishes, the remaining brown stain is safe. Lower resolutions reduce decorative droplets and bubbles without changing damage. Rear blasts and Winter sprays leave harmless stains.
+[Rendering](../src/liquid.ts) stretches short sections between nearby packets. They separate when the gaps widen. Instanced meshes draw the flow, foam, runoff and puddles with the same palette. Bubbles subside over the last 0.8 seconds. When the foamy edge vanishes, the remaining brown stain is safe. Lower resolutions reduce decorative droplets and bubbles without changing damage. In Classic, brown drops from both the ordinary rear blast and the final spin linger on the ground for eight seconds. They shrink into dry stains over the last 0.9 seconds. Walking on them is safe. Overlapping toxic areas still deal damage. Winter keeps its short splashes.
 
 ## Visual checks
 

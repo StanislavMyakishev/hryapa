@@ -4,7 +4,7 @@ import { finale, type Finale } from "./finale";
 import { depth, width } from "./yard";
 import { uploadInstances } from "./shapes";
 import * as T from "three";
-import { outlet, spraying, sprayTime, sweeping } from "./spray";
+import { outlet, splashLife, spraying, sprayTime, sweeping } from "./spray";
 import type { Game } from "./sim";
 
 const mouth = {
@@ -328,18 +328,24 @@ export function liquid(
           q.x,
           q.y - h * 0.5,
           q.z,
-          q.r * 0.48 * (1 - age / 1.3),
+          q.r * 0.48 * (1 - age / q.life),
           sludge,
           h * 0.5 + 0.09,
         );
       } else {
+        // Hold the original splash at its widest until the last 0.9 seconds.
+        const spread = Math.min(0.4, age);
+        const fade = Math.min(splashLife - spread, q.life - age) / splashLife;
+        // Let the brown drops settle below the toxic surface as the splash ends.
+        const h =
+          q.life > splashLife ? Math.max(0.016, 0.038 - age * 0.04) : 0.038;
         drop(
           q.x,
-          0.034,
+          Math.min(0.034, h),
           q.z,
-          q.r * (1 + Math.min(0.4, age) * 3) * (1 - age / 1.3),
+          q.r * (1 + spread * 3) * fade,
           olive,
-          0.038,
+          h,
         );
       }
       if (age > 0.62) continue;

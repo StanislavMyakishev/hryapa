@@ -48,10 +48,13 @@ type Contact = Point & {
   rear: boolean;
   kind: "ground" | "barn" | "player";
   time: number;
+  life: number;
   seed: number;
   angle: number;
   r: number;
 };
+export const splashLife = 1.3;
+const droppingsLife = 8;
 const gravity = 16;
 const skimHeight = 0.35;
 const clamp = (x: number, lo: number, hi: number) =>
@@ -224,8 +227,11 @@ export class Spray {
       now: number,
     ) => boolean,
   ) {
-    while (this.contacts.length && now - this.contacts[0].time > 1.3)
-      this.contacts.shift();
+    // A later splash can dry before an earlier rear impact.
+    let kept = 0;
+    for (const q of this.contacts)
+      if (now - q.time < q.life - 1e-8) this.contacts[kept++] = q;
+    this.contacts.length = kept;
     for (let i = this.packets.length - 1; i >= 0; i--) {
       const q = this.packets[i];
       // The sweep pours down before spreading across the dirt. Only the
@@ -264,9 +270,16 @@ export class Spray {
       if (stop <= 1) {
         const kind =
           building === stop ? "barn" : floor === stop ? "ground" : "player";
+        // The team lineup catches drops on the other pigs and has no yard.
+        const linger =
+          this.edition === "classic" &&
+          !catchDrop &&
+          q.rear &&
+          kind === "ground";
         this.contacts.push({
           kind,
           rear: q.rear,
+          life: linger ? droppingsLife : splashLife,
           x: q.x,
           y: q.y,
           z: q.z,

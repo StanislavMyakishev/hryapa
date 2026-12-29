@@ -1417,6 +1417,7 @@ test("wet cable shorts, a rolling pig hits the grinder and ice preserves momentu
     ...wire,
     kind: "ground",
     rear: false,
+    life: 1.3,
     seed: 1,
     time: g.t,
     angle: 0,
@@ -2042,6 +2043,23 @@ test("Even against the fence, the first apple of each turn can be shot as it lea
   expect(events.filter((n) => n === "apple smack")).toHaveLength(3);
   expect(events).not.toContain("crit");
   expect(b.hp).toBe(100);
+});
+
+test("Only rear ground impacts linger through the first apple volley", () => {
+  const { g, b, step, until } = lastPig();
+  step(36);
+  until(firstApple + 1);
+  const marks = g.spray.contacts;
+  expect(marks.length).toBeGreaterThan(0);
+  expect(marks.every((q) => q.rear && q.kind === "ground")).toBe(true);
+  const first = marks[0];
+  step(Math.round((first.time + 8 - g.t) * 60) - 1);
+  expect(g.spray.contacts).toContain(first);
+  step(1);
+  expect(g.spray.contacts).not.toContain(first);
+  expect(g.spray.contacts.length).toBeGreaterThan(0);
+  g.damage(b, 160);
+  expect(g.spray.contacts).toHaveLength(0);
 });
 
 test("Both outlets emit real liquid, which clears on the finishing target", () => {

@@ -120,6 +120,27 @@ try {
   await p.screenshot({ path: "/tmp/rear-runoff.png" });
   assert.equal(await p.evaluate(() => g.pools.length), 0);
 
+  await start("/tests/liquid.html?rear", "#classic");
+  await p.evaluate(() => {
+    for (let i = 0; i < 162; i++) g.step(1 / 60);
+    g.p.x = 6;
+    for (let i = 0; i < 96; i++) g.step(1 / 60);
+    advance(1);
+    const mark = g.spray.contacts.find((q) => q.rear && q.kind === "ground");
+    Object.assign(g.p, { x: mark.x, z: mark.z, pitch: -0.65 });
+    for (let i = 0; i < 5 * 60; i++) g.step(1 / 60);
+    advance(1);
+  });
+  assert(await p.evaluate(() => liquid.count > 0 && g.pools.length === 0));
+  assert.equal(await p.evaluate(() => g.p.hp), 100);
+  await p.screenshot({ path: "/tmp/rear-ground.png" });
+  await p.evaluate(() => {
+    for (let i = 0; i < 3 * 60; i++) g.step(1 / 60);
+    advance(1);
+  });
+  assert.equal(await p.evaluate(() => liquid.count), 0);
+  assert.equal(await p.evaluate(() => g.p.hp), 100);
+
   await start("/tests/liquid.html", "#classic");
   await p.evaluate(() => {
     advance(17);
@@ -149,7 +170,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    "Triple spray, ground splash, rear pressure, toxic puddle damage and cleanup passed",
+    "Triple spray, rear pressure, harmless droppings, toxic puddle damage and cleanup passed",
   );
 } finally {
   await browser.close();

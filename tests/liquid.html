@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <title>Triple Trouble · Toxic puddle rehearsal</title>
+    <title>Triple Trouble · Ground splash rehearsal</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -16,12 +16,17 @@
       const page = new DOMParser().parseFromString(html, "text/html");
       page.body.querySelectorAll("script").forEach((s) => s.remove());
       document.body.replaceWith(page.body);
-      // Start with the real triple spray and leave room to back away and watch it dry.
+      // Leave room to sidestep either attack and watch the ground dry.
+      const rear = new URLSearchParams(location.search).has("rear");
       Game.prototype.beginFeeding = Game.prototype.startAmbush = function () {
         this.opening = false;
-        this.trio = 0;
+        this.trio = rear ? 14 : 0;
         this.next = this.nextJump = this.nextRoll = 14;
         Object.assign(this.p, { z: 17, pitch: -0.14 });
+        if (rear) {
+          this.bs[1].face = Math.PI;
+          this.start(this.bs[1], "Rear blast");
+        }
       };
       await import("/src/main.ts");
     </script>
