@@ -370,10 +370,12 @@ try {
     assert.notDeepEqual(await page.evaluate(() => sleepFrames()), sleeping);
     assert(await page.locator("#objective").isVisible());
     assert.match(
-      await page.locator("#notice").textContent(),
+      await page.locator("#objective-step").textContent(),
       /apples from the barn/,
     );
     assert.equal(await page.evaluate(() => songs.length), 0);
+    const controls = page.locator("#control-tip");
+    assert(await controls.isVisible());
     await capture("asleep");
     if (mobile) await page.locator("#smoke").tap();
     else await page.keyboard.press("c");
@@ -400,6 +402,8 @@ try {
     const apples = page.locator("#interact");
     assert(await apples.isVisible());
     assert.match(await apples.textContent(), /TAKE APPLES/);
+    const hint = await controls.boundingBox();
+    assert(hint && hint.y + hint.height < (await apples.boundingBox()).y);
     await capture("apples");
     if (mobile) await apples.tap();
     else await page.keyboard.press("e");
@@ -415,10 +419,18 @@ try {
     assert.equal(await page.locator("#smoke").getAttribute("data-left"), "3");
     assert(await apples.isHidden());
     assert.match(
-      await page.locator("#notice").textContent(),
+      await page.locator("#objective-step").textContent(),
       /Bring them the apples/,
     );
     await capture("carry");
+    // Neither the drive nor picking up the basket resets the ten-second hint.
+    await page.evaluate(() =>
+      advance(Math.round((9.3 - game.feeding.farmTime) * 10)),
+    );
+    assert(await controls.isVisible());
+    await page.evaluate(() => advance(8));
+    assert(await controls.isHidden());
+    assert(await page.locator("#objective").isVisible());
     // Keep a thumb on the stick across the wake-up, then dodge without a retap.
     const cdp = mobile ? await page.context().newCDPSession(page) : null;
     const stick = await page.locator("#stick").boundingBox();

@@ -114,26 +114,59 @@ $("bosses").innerHTML = names
   .join("");
 
 function feedingHud(g: Game, touch: boolean) {
-  const { stage } = g.feeding!;
-  const fetch = stage === "fetch";
   const take = g.canTakeApples;
   $("interact").hidden = !take;
   if (take) label("interact", touch ? "TAKE APPLES" : "[E] TAKE APPLES");
   $("spin-btn").hidden = true;
   $("distance").hidden = true;
   label("warning", "");
-  const hide = take || stage === "wake";
-  $("objective").hidden = hide;
-  label(
-    "notice",
-    hide
-      ? ""
-      : fetch
+  label("notice", "");
+}
+function objective(g: Game) {
+  const panel = $("objective");
+  panel.hidden = !g.canMove || (g.phase !== "feeding" && g.phase !== "explore");
+  if (panel.hidden) return;
+  if (g.feeding) {
+    label("objective-title", "Feed the pigs");
+    label(
+      "objective-step",
+      g.feeding.stage === "fetch"
         ? "Get the apples from the barn"
         : "Bring them the apples",
-  );
+    );
+  } else {
+    label("objective-title", "Leave the farm");
+    label(
+      "objective-step",
+      g.night
+        ? "Find the sleigh in the barn"
+        : "Find the motorcycle in the barn",
+    );
+  }
 }
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const tipDuration = 10;
+function controlTip(g: Game, touch: boolean) {
+  const tip = $("control-tip");
+  const elapsed = g.feeding?.farmTime ?? g.t;
+  const remaining = tipDuration - elapsed;
+  tip.hidden =
+    remaining <= 1e-8 ||
+    !g.canMove ||
+    !(g.feeding || (g.night && g.phase === "fight"));
+  if (tip.hidden) return;
+  const text = g.feeding
+    ? touch
+      ? "Left pad to walk · Drag right to look"
+      : "WASD to walk · Mouse to look"
+    : touch
+      ? "Left pad to move · Drag FIRE to aim and shoot"
+      : "WASD to move · Mouse to aim · Hold left click to fire";
+  label("control-tip", text);
+  tip.style.opacity = reduced.matches
+    ? "1"
+    : String(Math.min(1, remaining / 0.5));
+}
 const canvas = $("cockpit") as HTMLCanvasElement;
 const cockpit = makeCockpit(canvas);
 function barnHud(g: Game, touch: boolean) {
@@ -167,21 +200,9 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
     $("skip-trip").hidden = !trip.inCar;
     return;
   }
-  const tip = g.feeding
-    ? g.feeding.stage === "fetch" && g.feeding.age < 6 && !g.canTakeApples
-      ? touch
-        ? "Left pad to walk · Drag right to look"
-        : "WASD to walk · Mouse to look"
-      : ""
-    : g.night && phase === "fight" && g.t < 6 && !g.shotsFired
-      ? touch
-        ? "Left pad to move · Drag FIRE to aim and shoot"
-        : "WASD to move · Mouse to aim · Hold left click to fire"
-      : "";
-  $("control-tip").hidden = !tip;
-  label("control-tip", tip);
+  objective(g);
+  controlTip(g, touch);
   if (g.feeding) return feedingHud(g, touch);
-  $("objective").hidden = true;
   if (g.afterFight) return barnHud(g, touch);
   $("interact").hidden = true;
   meters(g);

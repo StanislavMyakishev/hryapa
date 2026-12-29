@@ -198,6 +198,8 @@ try {
   await p.screenshot({ path: "/tmp/barn-reveal.png" });
   await p.evaluate(() => advance(6));
   assert.equal(await phase(), "explore");
+  assert(await p.locator("#objective").isVisible());
+  assert.match(await p.locator("#objective-step").textContent(), /sleigh/);
   assert.deepEqual(await p.evaluate(() => cam.position.toArray()), playerView);
   assert.equal(await p.evaluate(() => loops), 0);
   assert(await p.locator("#panel").isHidden());
@@ -227,6 +229,7 @@ try {
   await p.keyboard.press("e");
   await p.evaluate(() => advance(1));
   assert.equal(await phase(), "photo");
+  assert(await p.locator("#objective").isHidden());
   assert(await p.locator("#keepsake").isVisible());
   const snapshot = p.locator("#snapshot");
   await snapshot.evaluate((image) => image.decode());

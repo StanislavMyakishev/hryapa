@@ -138,7 +138,10 @@ for (const touch of [false, true])
         else await how.click();
         await expect(help).toBeVisible();
         await expect(page.locator("#ok")).toBeHidden();
-        await expect(page.locator("body")).toHaveAttribute("data-state", "pause");
+        await expect(page.locator("body")).toHaveAttribute(
+          "data-state",
+          "pause",
+        );
         await expect(page.locator("#help-back")).toBeInViewport();
       };
       const closeHelp = async () => {
@@ -147,7 +150,10 @@ for (const touch of [false, true])
         await expect(help).toBeHidden();
         await expect(how).toBeVisible();
         await expect(page.locator("#ok")).toHaveText("RESUME");
-        await expect(page.locator("body")).toHaveAttribute("data-state", "pause");
+        await expect(page.locator("body")).toHaveAttribute(
+          "data-state",
+          "pause",
+        );
       };
       await expect(how).toBeHidden();
       const winterFrames = await controlFrames(page);
@@ -329,17 +335,28 @@ for (const touch of [false, true])
       );
       await expect(smoke).toBeVisible();
       await expect(page.locator("#ammo")).toBeHidden();
-      await expect(page.locator("#objective")).toHaveText("Feed the pigs");
       await expect(page.locator("#wallet")).toBeHidden();
-      await expect(page.locator("#notice")).toHaveText(
+      await expect(page.locator("#objective-title")).toHaveText(
+        "Feed the pigs",
+      );
+      await expect(page.locator("#objective-step")).toHaveText(
         "Get the apples from the barn",
       );
+      await expect(page.locator("#notice")).toBeHidden();
+      const tip = page.locator("#control-tip");
+      await expect(tip).toContainText(touch ? "Left pad" : "WASD");
+      const { width, height } = page.viewportSize()!;
+      const goal = (await page.locator("#objective").boundingBox())!;
+      expect(goal.x + goal.width).toBeGreaterThan(width * 0.9);
+      expect(goal.y).toBeLessThan(height * 0.1);
+      const hint = (await tip.boundingBox())!;
+      expect(Math.abs(hint.x + hint.width / 2 - width / 2)).toBeLessThan(1);
+      expect(hint.y).toBeGreaterThan(goal.y + goal.height);
       await expect(page.locator("#slot-hud")).toBeHidden();
       await expect(pause).toBeVisible({ visible: touch });
       if (touch) {
         await expect(pause).toHaveAccessibleName("Pause");
         await expect(pause).toHaveText("");
-        const { width, height } = page.viewportSize()!;
         const icon = (await pause.locator("svg").boundingBox())!;
         expect(icon.x).toBeLessThan(width * 0.1);
         expect(icon.y).toBeLessThan(height * 0.1);

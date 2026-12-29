@@ -374,9 +374,9 @@ small {
 #hud[data-phase="arrival"] > :not(#pause, #arrival),
 #hud:not([data-phase="arrival"]) #arrival,
 #hud[data-phase="keep"] > :not(#pause),
-#hud[data-phase="explore"] > :not(#touch, #pause, #interact),
+#hud[data-phase="explore"] > :not(#touch, #pause, #interact, #objective),
 #hud[data-phase="feeding"]
-  > :not(#touch, #pause, #interact, #captions, #meters),
+  > :not(#touch, #pause, #interact, #objective, #captions, #meters),
 #hud[data-phase="feeding"] :is(#ammo, #wallet),
 #hud[data-phase="photo"] > :not(#pause, #keepsake),
 #hud[data-phase="ride"] > :not(#pause, #cockpit, #ride-fade),
@@ -513,13 +513,28 @@ small {
   }
 }
 #objective {
-  font-size: 1.32em;
+  position: absolute;
+  top: var(--hud-top);
+  right: max(2.4vw, env(safe-area-inset-right));
+  max-width: 62vw;
+  display: grid;
+  gap: 0.12em;
+  text-align: right;
+  font-size: clamp(15px, 2.9vh, 26px);
+  line-height: 1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-shadow: var(--cast);
+}
+#objective-title {
   color: var(--gold);
+  font-size: var(--hud-title-size);
   font-weight: 400;
   letter-spacing: 0.05em;
 }
 #hud[data-phase="feeding"] #captions {
-  gap: 0.12em;
+  /* Leave room for TAKE APPLES if the player reaches the basket early. */
+  bottom: max(26vh, calc(96px + env(safe-area-inset-bottom)));
 }
 #pause {
   display: none;
