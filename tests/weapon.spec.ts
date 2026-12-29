@@ -560,9 +560,59 @@ test("a healing sip hides the left hand and its loose cartridge together", () =>
   expect(g.p.ammo).toBe(4);
 });
 
+test("Classic ignores a follow-up click during extraction after firing and pressing R", () => {
+  for (const [request, held] of [
+    [1, false],
+    [10, false],
+    [32, true],
+    [33, false],
+  ] as const) {
+    const g = new Game();
+    g.p.ammo = 4;
+    g.input.fire = true;
+    g.step(frame);
+    g.input.fire = false;
+    g.input.reload = true;
+    g.step(frame);
+    expect(g.p.ammo).toBe(3);
+    for (let tick = 1; tick <= 33 + 3 * insertTicks + 21; tick++) {
+      g.input.firePressed = tick === request;
+      g.input.fire = tick === request || (held && tick > request);
+      g.step(frame);
+    }
+    expect(g.p.reload).toBe(0);
+    expect(g.p.ammo).toBe(6);
+    expect(g.shotsFired).toBe(1);
+    g.step(frame);
+    expect(g.shotsFired).toBe(held ? 2 : 1);
+  }
+});
+
+test("R during automatic reload keeps filling the open cylinder without restarting it", () => {
+  for (const request of [40, 50]) {
+    const g = new Game();
+    g.p.ammo = 1;
+    g.input.fire = true;
+    g.step(frame);
+    g.input.fire = false;
+    for (let i = 0; i < 19; i++) g.step(frame);
+    expect(g.p.reload).toBeCloseTo(3.8);
+    for (let tick = 1; tick <= 228; tick++) {
+      g.input.fire = tick === 40;
+      g.input.reload = tick === request;
+      g.step(frame);
+      if (tick === 40 && request > 40) expect(g.loading?.target).toBe(1);
+      if (tick === request) expect(g.loading?.target).toBe(6);
+    }
+    expect(g.p.reload).toBe(0);
+    expect(g.p.ammo).toBe(6);
+    expect(g.shotsFired).toBe(1);
+  }
+});
+
 test("Classic fresh fire ends after the current round, including on an empty cylinder", () => {
   for (const [initial, request, final] of [
-    [0, 10, 1],
+    [0, 34, 1],
     [1, 49, 2],
     [1, 72, 3],
     [3, 104, 6],

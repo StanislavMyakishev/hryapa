@@ -1,12 +1,12 @@
-import { CylinderReload } from "./reload";
+import { CylinderReload, type ReloadRequest } from "./reload";
 import { Corrida, corrida } from "./corrida";
 import { cannonMouth, Finale, finale, spinEnd, type Apple } from "./finale";
-import { closeSpinner, spin, spinLane, spinPose } from "./spin";
+import { closeSpinner, escapeLane, spin, spinPose } from "./spin";
 import { Night } from "./night";
 import { Cigarette } from "./cigarette";
 import { Feeding, feedingTiming } from "./feeding";
 export { feedingTiming } from "./feeding";
-import { rollPose, rollTime } from "./roll";
+import { rollPose, rollTime, blast } from "./roll";
 export { rollTime } from "./roll";
 import { Spray, spraying } from "./spray";
 import { HogSlots, type SlotEmitter } from "./slots";
@@ -85,6 +85,7 @@ export type Action =
   | "Dazed"
   | "Spin"
   | "Roll"
+  | "Blast"
   | "Rear blast"
   | "Idle"
   | "Spray"
@@ -122,6 +123,7 @@ export function boss(i: number) {
     nextSpin: 0,
     crushed: false,
     rolls: 0,
+    rollTurns: 1,
     dead: 0,
     level: 0,
     lift: 0,
@@ -592,19 +594,23 @@ export class Game {
     if (act === "Roll") {
       b.crushed = false;
       b.rolls++;
-      this.nextRoll = this.t + 12.5;
+      b.rollTurns = this.night ? 1 : blast.turns;
+      // Keep about ten seconds for other attacks after either roll ends.
+      this.nextRoll = this.t + (this.night ? 12.5 : 16);
     }
     const jump = act === "Slam" || act === "Shockwave";
     b.time =
-      act === "Spin"
-        ? -spin.windup
-        : jump
-          ? -(jumpMotion.air + jumpMotion.crouch)
-          : act === "Rear blast"
-            ? -2.65
-            : act === "Triple spray"
-              ? -1.65
-              : -1.18;
+      act === "Blast"
+        ? -blast.windup
+        : act === "Spin"
+          ? -spin.windup
+          : jump
+            ? -(jumpMotion.air + jumpMotion.crouch)
+            : act === "Rear blast"
+              ? -2.65
+              : act === "Triple spray"
+                ? -1.65
+                : -1.18;
     b.angle = b.face + (act === "Rear blast" ? Math.PI : 0);
     b.from = b.face;
     b.speed = 0;
@@ -699,13 +705,13 @@ export class Game {
     }
     return false;
   }
-  private advanceTimers(dt: number, interrupt = false) {
+  private advanceTimers(dt: number, request?: ReloadRequest) {
     const p = this.p;
     p.ifr -= dt;
     p.cd -= dt;
     if (this.loading) {
       const load = this.loading;
-      load.advance(dt, interrupt);
+      load.advance(dt, request);
       p.reload = load.remaining;
       if (p.ammo !== load.seated) {
         p.ammo = load.seated;
@@ -833,7 +839,7 @@ export class Game {
     const pressed = c.firePressed || (c.fire && !this.firing);
     this.firing = c.fire;
     c.firePressed = false;
-    this.advanceTimers(dt, pressed);
+    this.advanceTimers(dt, c.reload ? "reload" : pressed ? "fire" : undefined);
     this.advanceCigarette(dt, distance);
     if (!reloading) {
       if (
@@ -907,6 +913,10 @@ export class Game {
         : undefined;
     if (spinner) this.start(spinner, "Spin");
     const spinning = live.find((o) => o.act === "Spin");
+    const clearing =
+      spinning && spinning.time < spin.active
+        ? spinning
+        : live.find((o) => o.act === "Blast");
     this.trio -= dt;
     if (
       !pendingSpin &&
@@ -965,18 +975,25 @@ export class Game {
       if (
         b.act === "Roll" &&
         b.time >= 0 &&
-        b.time < rollTime &&
+        b.time < (this.night ? rollTime : blast.pullTime) &&
         d < pullReach &&
         wall(b, Math.sin(a), Math.cos(a)) >= d
       ) {
-        const pull = dt * (6.45 + 0.45 * b.level);
-        if (d <= 4.8 + pull) {
-          if (!b.crushed) {
-            this.hurt(16);
-            b.crushed = true;
-          }
-        } else
+        // A full retreat gains ground early. By the end suction wins
+        // against walking speed, so a last-second sidestep is too late.
+        const stop = this.night ? 4.8 : blast.pullStop;
+        const pull =
+          dt *
+          (this.night
+            ? 6.45 + 0.45 * b.level
+            : blast.startSpeed +
+              ((blast.endSpeed - blast.startSpeed) * b.time) / blast.pullTime);
+        if (d > stop + pull) {
           this.travel(p, -pull * Math.sin(a), -pull * Math.cos(a), 0.38, 0);
+        } else if (this.night && !b.crushed) {
+          this.hurt(16);
+          b.crushed = true;
+        }
       }
       if (d < 4.8 && b.lift < 2.1 && !blocked(b, p))
         this.travel(
@@ -999,6 +1016,7 @@ export class Game {
         idle ||
         (!hidden &&
           b.act !== "Roll" &&
+          b.act !== "Blast" &&
           b.act !== "Spin" &&
           // The ambush is already aimed when control returns. Leave a dodge window.
           !(rear && this.drawTime <= 0) &&
@@ -1019,17 +1037,16 @@ export class Game {
       if (b.act === "Idle") {
         b.wait -= dt;
         const old = { x: b.x, z: b.z };
-        // Leave the spinning pig room to extend its hooves. Its neighbors
-        // shuffle clear before the launch instead of following the player in.
-        if (spinning && spinning.time < spin.active) {
-          const gap = dist(b, spinning);
+        // Leave the player room to back away from a spin or a blast.
+        if (clearing) {
+          const gap = dist(b, clearing);
           const step = Math.min(3.2 * dt, Math.max(0, 10.5 - gap));
           b.speed = 0;
           if (step && gap) {
             move(
               b,
-              ((b.x - spinning.x) * step) / gap,
-              ((b.z - spinning.z) * step) / gap,
+              ((b.x - clearing.x) * step) / gap,
+              ((b.z - clearing.z) * step) / gap,
               4.6,
             );
             b.stride += dist(old, b);
@@ -1091,15 +1108,17 @@ export class Game {
             )[(b.turn - 1) % 5];
           if (hidden) act = "Acid rain";
 
-          const jumping = act === "Slam" || act === "Shockwave";
           if (
-            live.some((o) => o.act === "Slam" || o.act === "Shockwave") ||
-            (jumping && live.some((o) => o.act !== "Idle"))
+            live.some(
+              (o) =>
+                o.act === "Roll" ||
+                o.act === "Blast" ||
+                o.act === "Slam" ||
+                o.act === "Shockwave",
+            ) ||
+            ((act === "Slam" || act === "Shockwave") &&
+              live.some((o) => o.act !== "Idle"))
           ) {
-            b.turn--;
-            continue;
-          }
-          if (live.some((o) => o.act === "Roll")) {
             b.turn--;
             continue;
           }
@@ -1122,8 +1141,10 @@ export class Game {
         }
         continue;
       }
-      const prev = b.time,
-        t = (b.time += dt);
+      const prev = b.time;
+      b.time += dt;
+      if (b.act === "Blast" && Math.abs(b.time) < 1e-8) b.time = 0;
+      const t = b.time;
       if (b.act === "Spin") {
         const pose = spinPose(t);
         b.face = b.from + pose.yaw;
@@ -1140,7 +1161,7 @@ export class Game {
       if (t < 0) continue;
       if (b.act !== "Spin") b.lift = 0;
       let end = 1.05;
-      if (prev < 0 && jump)
+      if (prev < 0 && (jump || b.act === "Blast"))
         this.impact = { time: this.t, distance: dist(p, b) };
       if (prev < 0) this.night?.release(this, b);
       if (prev < 0) this.event("release " + b.act, b.x, b.i, b.z);
@@ -1148,7 +1169,7 @@ export class Game {
         end = spin.active + spin.settle;
         if (t < spin.active && !b.crushed && !hidden && d < spin.radius) {
           b.crushed = true;
-          const lane = spinLane(this, b, spin.push);
+          const lane = escapeLane(this, b, spin.push, spin.radius);
           this.shove = {
             x: lane.x * lane.length,
             z: lane.z * lane.length,
@@ -1163,8 +1184,29 @@ export class Game {
           this.event("spin land", b.x, b.i, b.z);
         }
         if (t > end) b.face = b.from;
-      } else if (b.act === "Roll") end = rollTime;
-      else if (spraying(b)) {
+      } else if (b.act === "Roll") {
+        end = this.night ? rollTime : blast.pullTime - 1e-8;
+        // Check the route from the closest possible position. The
+        // player has to fight the pull before the fuse starts.
+        if (
+          !this.night &&
+          t > end &&
+          (dist(b, p) >= blast.radius ||
+            hidden ||
+            escapeLane(this, b, 7, blast.radius).length > 0)
+        ) {
+          this.start(b, "Blast");
+          // Give ordinary attacks a turn before the next scheduled jump.
+          this.nextJump = Math.max(
+            this.nextJump,
+            this.t + blast.windup + blast.settle + 2,
+          );
+          continue;
+        }
+      } else if (b.act === "Blast") {
+        end = blast.settle;
+        if (prev < 0 && d < blast.radius && !hidden) this.hurt(blast.damage);
+      } else if (spraying(b)) {
         if (prev < 0) b.aim = { x: p.x, z: p.z };
         this.spray.emit(b, prev, this.t);
       } else if (b.act === "Shockwave") {

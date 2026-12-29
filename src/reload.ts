@@ -5,6 +5,8 @@ export const reloadTiming = {
   close: 0.35,
 } as const;
 
+export type ReloadRequest = "fire" | "reload";
+
 export class CylinderReload {
   elapsed = 0;
   target = 6;
@@ -39,9 +41,14 @@ export class CylinderReload {
     return this.seated === this.target;
   }
 
-  advance(dt: number, interrupt: boolean) {
-    // A request made during extraction still seats the first fresh round.
-    if (interrupt && !this.closing) this.target = this.seated + 1;
+  advance(dt: number, request?: ReloadRequest) {
+    // Discard clicks during extraction. Only a fresh press while inserting
+    // a round can end the reload early. R can undo that until closing starts.
+    if (!this.closing) {
+      if (request === "reload") this.target = 6;
+      else if (request === "fire" && this.elapsed + 1e-8 >= reloadTiming.open)
+        this.target = this.seated + 1;
+    }
     this.elapsed += dt;
     if (this.remaining < 1e-8) this.elapsed = this.duration;
   }

@@ -4,7 +4,7 @@
 
 Bring apples to three sleeping pigs, dodge the ambush and steal away on a motorcycle. Beat them on the farm and they’ll challenge you to a race. For a shorter game, put on the **Level 5** tape straight from the menu.
 
-Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.13](package.json)
+Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.14](package.json)
 
 Contains graphic gore, crude humor, loud gunfire and animal screams.
 
@@ -43,7 +43,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 **Jump and return fire.** The last Classic pig sweeps two low jets up to 22 m across the yard. Jump four times while reloading. The pig then stands on its hind legs, stretches its front legs out and spins three more times, scattering 24 apples across the yard. Watch for growing shadows and dust. Move clear or shoot an apple back at the pig.
 
-All three can [roll and pull you closer](previews/roll.mp4). Back away when a pig crouches and folds its legs. The barn blocks direct [sprays](docs/liquid-spray.md).
+**Fight the pull.** All three pigs can pull you closer. In Classic, back away when dust starts streaming from your feet toward the pig. The pull gets stronger as the pig spins faster. Orange streaks near the pig warn that the ground is about to explode. Get outside the gold ring before the blast. A hit costs 16 HP. In Winter, back away during the [single roll](previews/roll.mp4) to avoid contact damage. The barn blocks direct [sprays](docs/liquid-spray.md).
 
 **Try HOG SPIN.** Check your coin count beside the cigarette. Collect three coins and face the machine left of the barn doors. Jump for coins marked with blue arrows. Three hearts restore up to 40 HP, three bolts double damage for 10 seconds, and a mixed row pays nothing. Keep moving while the reels turn.
 
@@ -71,7 +71,7 @@ The upper-right corner shows your current task while feeding the pigs and leavin
 
 While paused, open **How to Play** for controls and tips for your current stage. **Back** or **Esc** returns to the pause menu.
 
-Check the revolver cylinder for remaining rounds. In Classic, press **R** or tap **Reload** to top up one round at a time. An empty cylinder reloads automatically. A fresh press of **Fire** closes the cylinder after the current round. Keep that press held to fire when it locks. Holding fire continuously from before the reload fills all six chambers. Other Winter weapons keep their ammo display.
+Check the revolver cylinder for remaining rounds. In Classic, press **R** or tap **Reload** to top up one round at a time. An empty cylinder reloads automatically. Clicks during extraction leave the reload running. Once the first cartridge comes up, press **Fire** to close after the current round. Hold to shoot when the cylinder locks. Press **Reload** again before it starts closing to keep filling it. Other Winter weapons keep their ammo display.
 
 A cigarette gives up to three draws. It burns down on its own and burns faster as you move. Your character flicks it away when it runs out.
 

@@ -600,6 +600,8 @@ test("all attacks fire and acid eventually clears", () => {
     g.step(1 / 60);
   }
   for (const a of [
+    "Roll",
+    "Blast",
     "Laser eyes",
     "Shockwave",
     "Acid rain",
@@ -647,22 +649,101 @@ test("14 m range applies to aim feedback, damage, armor and the finisher", () =>
     expect(g.phase).toBe(z <= 14 ? "won" : "fight");
   }
 });
-test("roll contact, retreat and cover", () => {
-  for (const mode of ["still", "retreat", "cover"]) {
-    const g = new Game(),
-      b = g.bs[1];
-    g.p.z = 8;
-    if (mode === "cover") {
-      Object.assign(g.p, world(0, 7));
-      Object.assign(b, world(0, -7));
-    }
+test("Classic suction pulls without damage, then explodes once after 24 frames", () => {
+  for (const distance of [8, 25.9]) {
+    const { g, b, step } = spinFixture();
+    g.p.z = distance;
     g.start(b, "Roll");
     b.time = 0;
-    g.input.z = mode === "retreat" ? -1 : 0;
-    for (let j = 0; j < 70; j++) g.step(1 / 60);
-    expect(g.p.hp).toBe(mode === "still" ? 84 : 100);
-    if (mode === "cover") expect(g.p.z).toBe(world(0, 7).z);
+    step(111);
+    expect(b.act).toBe("Roll");
+    step(111);
+    expect(b.act).toBe("Blast");
+    expect(b.time).toBeCloseTo(-0.4);
+    expect(g.p.z).toBeGreaterThan(6.5);
+    expect(g.p.z).toBeLessThan(7);
+    const stop = g.p.z;
+    step(23);
+    expect(rollPose(b).brace).toBeGreaterThan(0.9);
+    expect(g.p.z).toBe(stop);
+    expect(g.p.hp).toBe(100);
+    step(1);
+    expect(b.lift).toBe(0);
+    expect(g.p.hp).toBe(84);
+    step(70);
+    expect(b.act).toBe("Idle");
+    expect(g.p.hp).toBe(84);
+    expect(b.jumps).toBe(0);
+    expect(g.nextJump).toBe(100);
   }
+});
+test("Holding retreat against suction saves HP and re-entering after the explosion is safe", () => {
+  const { g, b, step } = spinFixture();
+  g.p.z = 4.8;
+  g.start(b, "Roll");
+  b.time = 0;
+  g.input.z = -1;
+  step(160);
+  g.p.ammo = 0;
+  g.input.reload = true;
+  step(86);
+  expect(g.p.z).toBeGreaterThan(11);
+  expect(g.p.reload).toBeGreaterThan(0);
+  expect(g.p.hp).toBe(100);
+  g.input.z = 1;
+  step(32);
+  expect(g.p.z).toBeLessThan(11);
+  expect(g.p.hp).toBe(100);
+});
+test("Waiting until halfway through suction is too late at the snout", () => {
+  const { g, b, step } = spinFixture();
+  g.p.z = 8;
+  g.start(b, "Roll");
+  b.time = 0;
+  step(111);
+  g.input.z = -1;
+  step(111 + 24);
+  expect(g.p.z).toBeLessThan(11);
+  expect(g.p.hp).toBe(84);
+});
+test("Cover stops suction, and the blast is skipped in a boxed corner", () => {
+  const { g, b, step } = spinFixture();
+  Object.assign(g.p, world(0, 7));
+  Object.assign(b, world(0, -7));
+  g.start(b, "Roll");
+  b.time = 0;
+  step(246);
+  expect(g.p.z).toBe(world(0, 7).z);
+  expect(g.p.hp).toBe(100);
+  Object.assign(b, { x: 33.25, z: 27.25 });
+  Object.assign(g.p, { x: 37.5, z: 31.5 });
+  g.start(b, "Roll");
+  b.time = 0;
+  step(223);
+  expect(b.act).toBe("Idle");
+  expect(g.p.hp).toBe(100);
+});
+test("Killing the pig as it braces cancels the explosion", () => {
+  const { g, b, step } = spinFixture();
+  g.start(b, "Roll");
+  b.time = 0;
+  step(234);
+  expect(b.act).toBe("Blast");
+  g.damage(b, 160);
+  step(30);
+  expect(g.p.hp).toBe(100);
+  expect(g.impact).toBeNull();
+});
+test("Winter still hurts on roll contact and skips the blast", () => {
+  const { g, b, step } = spinFixture("winter");
+  g.p.z = 8;
+  g.start(b, "Roll");
+  b.time = 0;
+  step(70);
+  expect(g.p.hp).toBe(84);
+  step(42);
+  expect(b.act).toBe("Idle");
+  expect(g.p.hp).toBe(84);
 });
 test("rear blast locks direction and jump clears body height", () => {
   const g = new Game(),
@@ -878,8 +959,30 @@ test("a low glob passes under a jumping player", () => {
   }
 });
 
-test("roll alternates shoulders and settles upright", () => {
-  const g = new Game(),
+test("Classic spins eight times without resetting the body or unfolding the legs", () => {
+  const g = new Game();
+  for (const b of g.bs) {
+    g.start(b, "Roll");
+    let previous = 0;
+    for (let frame = 1; frame <= 222; frame++) {
+      b.time = frame / 60;
+      const pose = rollPose(b);
+      const angle = pose.angle * pose.direction;
+      expect(angle).toBeGreaterThan(previous);
+      if (frame >= 24 && frame <= 206) {
+        expect(angle - previous).toBeGreaterThan(0.15);
+        expect(pose.tuck).toBe(1);
+        expect(pose.side).toBe(0);
+      }
+      previous = angle;
+    }
+    expect(previous).toBeCloseTo(16 * Math.PI);
+    expect(rollPose(b).tuck).toBe(0);
+    expect(rollPose(b).drop).toBeCloseTo(0);
+  }
+});
+test("Winter roll alternates shoulders and settles upright", () => {
+  const g = new Game("winter"),
     b = g.bs[1];
   g.start(b, "Roll");
   expect(rollPose(b).angle).toBe(0);
@@ -894,20 +997,24 @@ test("roll alternates shoulders and settles upright", () => {
   for (const v of [end.tuck, end.drop, end.side, end.lag])
     expect(v).toBeCloseTo(0);
 });
-test("mouth remains hittable at all four roll contacts", () => {
-  for (const t of contacts) {
-    const g = new Game(),
-      b = g.bs[1];
-    g.p.z = 9;
-    g.start(b, "Roll");
-    b.time = t;
-    const q = zone(b),
-      x = q.x - g.p.x,
-      z = q.z - g.p.z;
-    g.p.yaw = Math.atan2(x, -z);
-    g.p.pitch = Math.atan2(q.y - 1.85, Math.hypot(x, z));
-    g.shot();
-    expect(b.armor).toBe(2);
+test("mouth remains hittable throughout Classic rotation and all four Winter contacts", () => {
+  for (const edition of ["classic", "winter"] as const) {
+    for (const t of edition === "winter"
+      ? contacts
+      : [0.26, 0.82, 1.56, 1.85, 2.67, 3.51]) {
+      const g = new Game(edition),
+        b = g.bs[1];
+      g.p.z = 9;
+      g.start(b, "Roll");
+      b.time = t;
+      const q = zone(b),
+        x = q.x - g.p.x,
+        z = q.z - g.p.z;
+      g.p.yaw = Math.atan2(x, -z);
+      g.p.pitch = Math.atan2(q.y - 1.85, Math.hypot(x, z));
+      g.shot();
+      expect(b.armor).toBe(2);
+    }
   }
 });
 
@@ -1430,7 +1537,10 @@ test("Leaving during another pig's attack cancels the spin, and a roll never pri
   g.bs[0].wait = 100;
   g.p.z = b.z + 5;
   g.start(b, "Roll");
-  for (let i = 0; i < 200 && b.act === "Roll"; i++) step(1);
+  for (let i = 0; i < 310 && b.act === "Roll"; i++) step(1);
+  expect(b.act).toBe("Blast");
+  for (let i = 0; i < 120 && b.act === "Blast"; i++) step(1);
+  expect(b.closeTime).toBe(0);
   expect(b.act).toBe("Idle");
   step(29);
   expect(b.nextSpin).toBe(0);

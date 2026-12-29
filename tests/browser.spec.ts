@@ -413,6 +413,15 @@ for (const touch of [false, true])
       await expect(ammo).toHaveText("RELOADING");
       await advance(3);
       await expect(ammo).toHaveText("4 / 6");
+      // Reload again. A quick follow-up click during extraction must not
+      // close the cylinder after the fifth round.
+      if (touch) await page.locator("#reload").tap();
+      else await page.keyboard.press("KeyR");
+      await advance(1);
+      if (touch) await page.locator("#fire").tap();
+      else await page.mouse.click(400, 200);
+      await advance(19);
+      await expect(ammo).toHaveText("6 / 6");
       await expect(ammo).toBeHidden();
       await page.keyboard.press("KeyP");
       await openHelp();

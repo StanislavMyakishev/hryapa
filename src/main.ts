@@ -230,7 +230,7 @@ function pauseHelp() {
         ? `<p><strong>VIOLENT NIGHT</strong> · ${switchWeapon} to switch. Collect meat after kills. Shoot presents, tanks and the tree trunk. ${touch ? "Tap the cigarette" : "Press C"} again to flick it into fuel early. Watch the barn after the third kill.</p>
     <p><strong>Break the gold spots</strong> within ${range} m for extra damage. Hit the final red target to win.</p>
     <p>Back away from rolls, jump waves and dodge rear blasts. The barn blocks lasers and spray. Acid can clear its roof.</p>`
-        : `<p><strong>Reload one round at a time.</strong> ${touch ? "Tap RELOAD" : "Press R"} to top up. ${touch ? "Tap FIRE" : "Click"} again to close after the current round. Hold to shoot when ready.</p>`
+        : `<p><strong>Reload one round at a time.</strong> ${touch ? "Tap RELOAD" : "Press R"} to top up. Once the first round comes up, ${touch ? "tap FIRE" : "click"} to close after the current round. Hold to shoot when ready.</p>`
     }
     <p><strong>HOG SPIN</strong> · Collect ${slotRules.cost} coins. Jump for raised coins. Find the machine just left of the barn doors.
     Face it and ${touch ? "tap SPIN" : "press E"} for a chance at +${slotRules.heal} HP or 2× damage for ${slotRules.boost}s.</p>`;
@@ -302,11 +302,7 @@ function mode(s: Screen) {
     info.innerHTML = s === "lost" || g.afterFight ? score : "";
   }
   $("ok").textContent =
-    s === "pause"
-      ? "RESUME"
-      : s === "complete"
-        ? "PLAY AGAIN"
-        : "FIGHT AGAIN";
+    s === "pause" ? "RESUME" : s === "complete" ? "PLAY AGAIN" : "FIGHT AGAIN";
 }
 function play(fresh = state !== "pause") {
   if (fresh) {

@@ -7,7 +7,9 @@ import { spin, spinPose } from "./spin";
 import { corrida, pawStroke } from "./corrida";
 import { appleKick } from "./finale";
 import { finaleView } from "./finale-view";
-import { contacts, rollPose } from "./roll";
+import { footStreams, suctionView, yardStreams } from "./suction";
+import { contacts, rollPose, blast } from "./roll";
+import { blastView } from "./blast-view";
 import { splodge } from "./pixels";
 import { liquid } from "./liquid";
 import { woundHit } from "./wound-hit";
@@ -226,6 +228,8 @@ function obj(
 }
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const drawFinale = finaleView(scene, cam);
+const drawBlast = blastView(scene);
+const drawAir = suctionView(scene, cam);
 const up = new V(0, 1, 0);
 const lineDirection = new V();
 const streakStart = new V(),
@@ -889,6 +893,10 @@ export function draw(
     feeding = menu ? undefined : g.feeding,
     trip = feeding?.arrival,
     t = feeding?.time ?? g.t + g.outro + g.barnTime;
+  const detonation = menu
+    ? undefined
+    : g.bs.find((b) => b.act === "Blast" && !b.dead);
+  drawBlast(detonation, reduced.matches);
   if (
     !snowy &&
     setFairPhase(
@@ -970,6 +978,16 @@ export function draw(
   } else {
     cam.fov = 72;
     const age = g.impact ? t - g.impact.time : 0;
+    if (detonation && !reduced.matches) {
+      const h = detonation.time;
+      const strength = clamp(
+        1.6 - Math.hypot(detonation.x - p.x, detonation.z - p.z) / 22,
+        0,
+        1,
+      );
+      cam.fov +=
+        strength * (h < 0 ? -4 * (1 + h / blast.windup) : 9 * Math.exp(-7 * h));
+    }
     const force =
       g.impact && !reduced.matches ? landingKick(age, g.impact.distance) : 0;
     // A downward punch followed by damped ground vibration. Leave aim and HUD alone.
@@ -1040,6 +1058,7 @@ export function draw(
     }
   }
   cam.updateProjectionMatrix();
+  drawAir.wind.visible = false;
   if (g.night?.stage === "santa" && !g.bs[1].dead) exploded.delete(1);
   for (const b of g.bs) {
     const { root, head, mesh, rig, pivot, rear, wound } = actors[b.i],
@@ -1121,7 +1140,7 @@ export function draw(
       morph[1] = 0.91 * (1 - launch);
       morph[2] = 0.5 * (1 - launch);
     }
-    if (act === "Roll") {
+    if (act === "Roll" || act === "Blast") {
       morph[0] = Math.max(morph[0], motion.impact, 0.54 * motion.brace);
       morph[1] = Math.max(0, morph[1] - 0.59 * motion.tuck);
       morph[2] = motion.brace * 0.78 + motion.impact * 0.18;
@@ -1146,10 +1165,16 @@ export function draw(
     head.rotation.z = menu ? 0.052 * Math.sin(t * 1.8 + i) : motion.lag;
     if (!menu) head.rotation.x -= Math.max(0, b.flash) * 1.12;
     if (feeding) restingFace(actors[i], i, feeding, reduced.matches);
-    // Classic signals rage through the cut. Only hits get a brief highlight.
     const glow = snowy ? (b.level ? 0x4d0800 : 0) : 0;
     const hit = snowy ? 0x380304 : 0x303030;
     mesh.material.emissive.setHex(b.flash > 0 ? hit : glow);
+    if (act === "Blast" && !reduced.matches && b.flash <= 0) {
+      mesh.material.emissive
+        .setHex(0xf55c0e)
+        .multiplyScalar(
+          h < 0 ? 0.23 * (1 + h / blast.windup) ** 2 : 0.5 * Math.exp(-7 * h),
+        );
+    }
     const shadow = obj(
       circle,
       0x1e130a,
@@ -1203,9 +1228,84 @@ export function draw(
       continue;
     }
     const warn = h < 0;
+    if (act === "Roll" || (act === "Blast" && warn)) {
+      const toward = Math.atan2(p.x - x, p.z - z);
+      const distance = Math.hypot(p.x - x, p.z - z);
+      const charging = act === "Blast";
+      const pullAge = charging ? blast.pullTime + blast.windup + h : h;
+      const heat = T.MathUtils.smoothstep(
+        pullAge,
+        blast.pullTime - 1,
+        blast.pullTime,
+      );
+      const collapse = charging ? 1 + h / blast.windup : 0;
+      const flowClock = snowy
+        ? t * (warn ? 0.57 : 1.15)
+        : 1 + pullAge * (pullAge < 0 ? 0.57 : 1.15);
+      const streams = snowy ? yardStreams : yardStreams + footStreams;
+      for (let j = 0; j < streams; j++) {
+        // Keep the original low sweep toward the pig. The extra lanes
+        // start just beside the player's feet, even at close range.
+        const feet = j >= yardStreams;
+        const u = (j * 0.618 + flowClock) % 1;
+        const radius = feet
+          ? 2 + (1 - u) * Math.max(2, Math.min(pullReach, distance) - 0.75)
+          : 3 + (1 - u) * (j % 2 ? pullReach - 3 : 11);
+        const r = radius * (1 - 0.8 * collapse);
+        const a =
+          toward +
+          (feet
+            ? (j % 2 ? 1 : -1) * (0.12 + 0.12 * Math.sin(j * 13)) + u * 0.11
+            : (j % 2 ? 0.69 * Math.sin(j * 32) : j * 2.4) + u * 0.43);
+        const y = feet
+          ? 0.09 + u * u * (0.6 + 0.4 * Math.cos(j))
+          : 0.14 + (1 + Math.sin(j * 3.1)) * 0.68 * u;
+        const start = streakStart.set(
+          x + r * Math.sin(a),
+          y,
+          z + r * Math.cos(a),
+        );
+        const length = snowy
+          ? 1.6
+          : (2.25 + 0.53 * Math.sin(j * 43)) * (1 - collapse);
+        const end = streakEnd.set(
+          x + (r + length) * Math.sin(a - 0.053),
+          y * (snowy ? 0.86 : 0.57),
+          z + (r + length) * Math.cos(a - 0.053),
+        );
+        const fade = Math.sin(Math.PI * u);
+        if (snowy) line(start, end, 0xe1d6b9, 0.027, fade * 0.64);
+        else
+          drawAir.streak(
+            j,
+            start,
+            end,
+            fade ** 0.6 * (1 - collapse) * (reduced.matches ? 0.48 : 1),
+            heat * (1 - T.MathUtils.smoothstep(r, 3.8, 8.5)),
+          );
+        if (!feet) {
+          const mud = obj(
+            pipe,
+            0x69462b,
+            start.x,
+            y,
+            start.z,
+            (0.108 + 0.053 * Math.sin(j)) *
+              (snowy ? 1 : (1 - collapse) * fade ** 0.35),
+          );
+          mud.rotation.z = t * 9 + j;
+          if (!snowy) mud.rotation.x = j + t * 6;
+        }
+      }
+    }
     if (act === "Spin") {
       spinDust(x, z, h, face);
     } else if (act === "Roll") {
+      if (!snowy) {
+        if (h >= blast.pullTime * 0.5)
+          obj(ring, 0xffcb49, x, 0.063, z, blast.radius, 0.78);
+        continue;
+      }
       for (const at of contacts) {
         const age = h - at;
         if (age < 0 || age > 0.32) continue;
@@ -1228,33 +1328,20 @@ export function draw(
           puff.scale.y *= 0.54;
         }
       }
-      const toward = Math.atan2(p.x - x, p.z - z);
-      for (let j = 0; j < 36; j++) {
-        const u = (j * 0.618 + t * (warn ? 0.57 : 1.15)) % 1;
-        const r = 3 + (1 - u) * (j % 2 ? pullReach - 3 : 11);
-        const a =
-          toward + (j % 2 ? 0.69 * Math.sin(j * 32) : j * 2.4) + u * 0.43;
-        const y = 0.14 + (1 + Math.sin(j * 3.1)) * 0.68 * u;
-        const start = streakStart.set(
-          x + r * Math.sin(a),
-          y,
-          z + r * Math.cos(a),
-        );
-        const end = streakEnd.set(
-          x + (r + 1.6) * Math.sin(a - 0.053),
-          y * 0.86,
-          z + (r + 1.6) * Math.cos(a - 0.053),
-        );
-        line(start, end, 0xe1d6b9, 0.027, Math.sin(Math.PI * u) * 0.64);
-        const mud = obj(
-          pipe,
-          0x69462b,
-          start.x,
-          y,
-          start.z,
-          0.108 + 0.053 * Math.sin(j),
-        );
-        mud.rotation.z = t * 9 + j;
+    } else if (act === "Blast") {
+      if (warn) {
+        const k = -h / blast.windup;
+        obj(ring, 0xffcb49, x, 0.063, z, blast.radius, 0.9);
+        obj(ring, 0xff891c, x, 0.1, z, 2 + (blast.radius - 2) * k, 0.84);
+        obj(circle, 0xff640c, x, 0.05, z, blast.radius, 0.27 - 0.18 * k);
+      } else if (h < 0.58) {
+        const u = h / 0.58;
+        const radius = 2.7 + (blast.radius - 2.7) * (1 - (1 - u) ** 3);
+        const heat = (1 - u) ** 2;
+        obj(circle, 0xff9218, x, 0.07, z, radius, 0.68 * heat);
+        const shock = obj(ridge, 0xffe6aa, x, 0.46, z, radius, 0.8 * heat);
+        shock.scale.y = 1.15 * (1 - u);
+        obj(ring, 0xffecb2, x, 0.14, z, radius, 1 - u);
       }
     } else if (act === "Shockwave" || act === "Slam") {
       const at = b.landing,
