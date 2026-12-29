@@ -47,7 +47,9 @@ Run `node scripts/profile.mjs` to compare nine fixed views and the cost of a clo
 
 The build job runs the cache and rollback tests, `npm run build` and `npm test` every time. Eight parallel browser jobs follow. The final `test` check requires the build and every browser job to succeed. A new push to the same PR cancels the previous run.
 
-For a fresh browser run, the **Prepare Playwright** step installs the locked browser binaries. Chromium-only jobs first try launching the headless shell with the runner's installed libraries. If that fails, Playwright installs its Linux dependencies. The WebKit job always installs its dependencies. The **Run browser suite** step measures the scenarios separately.
+For a fresh browser run, **Prepare Playwright** installs the locked npm packages. Chromium-only jobs try the headless shell with the runner's installed libraries and install missing Linux dependencies if launch fails.
+
+The `devices` job pulls the official Playwright image matching the version installed by `npm ci`. **Run browser suite** starts Vite and runs the tests inside that image using its Chromium, WebKit and Linux libraries. The container shares the checkout, npm packages and game build with the runner. A reused result skips the image pull and test run.
 
 Use `node scripts/test-all.mjs <name>` with a job name to reproduce one CI job or with a local group to run the related checks together. Run `npm run build` first for jobs that use the preview or standalone HTML. The dev-only jobs start Vite from source and skip the artifact download.
 

@@ -108,7 +108,6 @@ jobs:
         run: |
           # The build already ran npm's audit on this lockfile.
           npm ci --prefer-offline --no-audit
-          read -ra browsers <<< "$BROWSERS"
           if [[ "$BROWSERS" == chromium ]]; then
             # The Ubuntu image usually has the libraries for headless Chromium.
             node_modules/.bin/playwright install --only-shell chromium
@@ -116,14 +115,27 @@ jobs:
               node_modules/.bin/playwright install-deps chromium
             fi
           else
-            node_modules/.bin/playwright install --with-deps --only-shell "${browsers[@]}"
+            # Use the browsers and Linux libraries built for the locked Playwright version.
+            version=$(node -p "require('playwright/package.json').version")
+            image="mcr.microsoft.com/playwright:v$version-noble"
+            docker pull "$image"
+            echo "image=$image" >> "$GITHUB_OUTPUT"
           fi
       - name: Run browser suite
         id: fresh
         if: steps.prepare.outcome == 'success'
         env:
           SUITE: ${{ matrix.name }}
-        run: node scripts/test-all.mjs "$SUITE"
+          IMAGE: ${{ steps.prepare.outputs.image }}
+        run: |
+          if [[ -n "$IMAGE" ]]; then
+            docker run --rm --init --shm-size=1g \
+              --user "$(id -u):$(id -g)" --env HOME=/tmp --env CI \
+              --volume "$GITHUB_WORKSPACE:/work" --workdir /work \
+              "$IMAGE" node scripts/test-all.mjs "$SUITE"
+          else
+            node scripts/test-all.mjs "$SUITE"
+          fi
       - name: Verified ${{ steps.inputs.outputs.key }}
         env:
           CACHED: ${{ steps.passed.outputs.cache-hit }}
