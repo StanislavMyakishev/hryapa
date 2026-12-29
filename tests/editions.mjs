@@ -206,7 +206,6 @@ try {
           })
         );
       };
-      const { slotRules: rules } = await import(loaded("/src/slots.ts"));
       const step = Game.prototype.step;
       Game.prototype.step = function (dt) {
         window.game = this;
@@ -248,14 +247,16 @@ try {
       };
       window.atApples = () =>
         Object.assign(game.p, world(0, 5.35), { yaw: -barn.yaw, pitch: -0.3 });
-      window.atMachine = () =>
+      window.atMachine = () => {
+        game.slots.drop = { x: -23, z: 0, yaw: 0, age: 0 };
         Object.assign(game.p, {
-          x: rules.x + Math.sin(rules.yaw) * 4.5,
-          z: rules.z + Math.cos(rules.yaw) * 4.5,
-          yaw: -rules.yaw,
+          x: -23,
+          z: 4.5,
+          yaw: 0,
           pitch: 0,
           y: 0,
         });
+      };
       window.outfits = () => {
         let capes = 0,
           accessories = 0;
@@ -489,12 +490,7 @@ try {
     assert(!audio.has("pig-bells.mp3"));
     assert(!audio.has("violent-night.mp3"));
     await capture("classic");
-    await page.evaluate(() => {
-      for (const coin of game.slots.coins.filter((c) => !c.high).slice(0, 3)) {
-        Object.assign(game.p, { x: coin.x, z: coin.z });
-        advance();
-      }
-    });
+    assert.equal(await page.evaluate(() => game.slots.coins.length), 0);
     assert(await page.locator("#slot-hud").isHidden());
     await page.evaluate(() => {
       game.p.hp = 19;
@@ -502,7 +498,7 @@ try {
       atMachine();
       advance(3);
     });
-    assert.equal(await page.locator("#coins").textContent(), "3");
+    assert(await page.locator("#wallet").isHidden());
     assert(await page.locator("#health.critical").isVisible());
     assert.deepEqual(await page.evaluate(() => visibleHands()), [
       "SkeletonL",
@@ -525,8 +521,8 @@ try {
     assert.equal(await page.evaluate(() => game.slots.spin.age), age);
     await wait(() => songs[0].context.state === "running");
     await page.evaluate(() => {
-      game.p.yaw = 0;
-      advance(26);
+      game.p.yaw = 1.2;
+      advance(56);
     });
     assert.equal(await page.locator("#slot-result").textContent(), "+40 HP");
     assert.equal(await page.locator("#hp").textContent(), "59");
@@ -542,25 +538,23 @@ try {
     await capture("drink");
     await page.evaluate(() => {
       advance(12);
-      game.slots.wallet = 3;
       game.slots.random = () => 0.4;
       atMachine();
       advance();
     });
     await page.keyboard.press("e");
     await page.evaluate(() => {
-      game.p.yaw = 0;
-      advance(23);
+      game.p.yaw = 1.2;
+      advance(52);
     });
     assert(await page.locator("#ammo").isHidden());
     assert(await page.locator("#boost-time").isVisible());
-    assert.equal(
-      await page.locator("#boost-time").textContent(),
-      "2× DMG · 10s",
-    );
-    await capture("power");
+    assert.equal(await page.locator("#boost-time").textContent(), "∞ · 7s");
+    await capture("minigun");
     // Reload with the same wounded hand that held the bottle.
     const reloading = await page.evaluate(() => {
+      game.slots.remaining = 0.02;
+      advance(6);
       game.p.ammo = 5;
       game.input.reload = true;
       advance(9);
@@ -667,6 +661,14 @@ try {
     });
     assert.equal(await page.locator("#coins").textContent(), "0");
     assert.equal(await page.locator("#hp").textContent(), "100");
+    assert(await page.locator("#wallet").isVisible());
+    await page.evaluate(() => {
+      for (const coin of game.slots.coins.filter((c) => !c.high).slice(0, 3)) {
+        Object.assign(game.p, { x: coin.x, z: coin.z });
+        advance();
+      }
+    });
+    assert.equal(await page.locator("#coins").textContent(), "3");
     assert(await page.locator("#boost-time").isHidden());
     await page.evaluate(() => game.damage(game.bs[1], 160));
     await wait(() =>
@@ -688,7 +690,7 @@ try {
     assert.deepEqual(errors, []);
     console.log(
       mobile ? "Touch" : "Desktop",
-      "Classic, slots, pause, healing, boost and Winter restart passed",
+      "Classic, slots, pause, healing, minigun and Winter restart passed",
     );
     await page.close();
   }

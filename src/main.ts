@@ -16,6 +16,7 @@ import {
   slotSound,
   stopEffects,
   sound,
+  updateDisco,
   updateFeedingAudio,
   updateRideAudio,
 } from "./audio";
@@ -238,8 +239,12 @@ function pauseHelp() {
     <p>Back away from rolls, jump waves and dodge rear blasts. The barn blocks lasers and spray. Acid can clear its roof.</p>`
         : `<p><strong>Reload one round at a time.</strong> ${touch ? "Tap RELOAD" : "Press R"} to top up. Once the first round comes up, ${touch ? "tap FIRE" : "click"} to close after the current round. Hold to shoot when ready.</p>`
     }
-    <p><strong>HOG SPIN</strong> · Collect ${slotRules.cost} coins. Jump for raised coins. Find the machine just left of the barn doors.
-    Face it and ${touch ? "tap SPIN" : "press E"} for a chance at +${slotRules.heal} HP or 2× damage for ${slotRules.boost}s.</p>`;
+    <p><strong>HOG SPIN</strong> · ${
+      g.night
+        ? `Collect ${slotRules.cost} coins. Jump for raised coins. Find the machine just left of the barn doors.
+    Face it and ${touch ? "tap SPIN" : "press E"} for a chance at +${slotRules.heal} HP or 2× damage for ${slotRules.boost}s.`
+        : `Watch for a falling machine. Face it and ${touch ? "tap SPIN" : "press E"} for a free spin. Shoot the right reel to lock your symbol, or let it stop by itself.`
+    }</p>`;
 }
 
 function showPauseHelp(open: boolean) {
@@ -296,7 +301,7 @@ function mode(s: Screen) {
   const score = `<p>${kills} / ${g.night ? 4 : 3} bosses down &nbsp; · &nbsp; ${Math.floor(g.t)} seconds</p>`;
   const info = $("info");
   if (s === "complete") {
-    typing = printStats(info, g.t, g.shotsFired, g.slots.collected, (index) => {
+    typing = printStats(info, g.t, g.shotsFired, g.slots, (index) => {
       if (!mute) printGrunt(index);
     });
     if (g.photoTaken) {
@@ -751,6 +756,7 @@ function frame(now: number) {
       if (!mute) playSnort(reaction.stage);
       reaction.cue = false;
     }
+    if (!mute) updateDisco(reaction.active ? undefined : g);
     if (g.feeding) updateFeedingAudio(g);
     if (g.phase === "ride") updateRideAudio(g, mute);
     hud(g, touch, hit, notice);

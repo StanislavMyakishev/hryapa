@@ -16,7 +16,7 @@ export const suites = {
   },
   poses: { group: "combat", preview: ["poses.mjs"] },
   story: { group: "campaign", dev: ["liquid.mjs", "death.mjs"] },
-  editions: { group: "campaign", dev: ["editions.mjs"] },
+  editions: { group: "campaign", dev: ["editions.mjs", "hog-spin.mjs"] },
 };
 
 export const jobs = Object.entries(suites).flatMap(([name, suite]) => {

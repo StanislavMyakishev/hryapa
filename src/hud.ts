@@ -8,6 +8,7 @@ import {
   feedingTiming,
 } from "./sim";
 import { slotRules } from "./slots";
+import { skyRules } from "./sky-spin";
 import { makeCockpit, prepareCockpit } from "./cockpit";
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -62,22 +63,31 @@ function slotHud(game: Game, touch: boolean) {
   const { slots, p } = game;
   const { wallet, flash, spin, result, power } = slots;
   const { cost, boost } = slotRules;
-  const ready = wallet >= cost,
+  const ready = slots.ready,
     near = slots.near(p);
   const busy = !!(spin || result),
     playing = game.phase === "fight";
   label("coins", String(wallet));
+  $("wallet").hidden = slots.classic;
+  $("shield").hidden = !slots.shield;
+  if (slots.shield) label("shield", "+" + slots.shield);
   $("wallet").classList.toggle("collected", flash > 0);
   $("wallet").classList.toggle("ready", ready);
   action.hidden = !near || busy || !playing;
   if (action.disabled === ready) action.disabled = !ready;
   label(
     "spin-btn",
-    ready
-      ? (touch ? "SPIN · " : "[E] SPIN · ") + cost
-      : "NEED " + (cost - wallet) + " MORE",
+    slots.classic
+      ? (touch ? "SPIN" : "[E] SPIN") + " · FREE"
+      : ready
+        ? (touch ? "SPIN · " : "[E] SPIN · ") + cost
+        : "NEED " + (cost - wallet) + " MORE",
   );
   $("cross").hidden = slots.focused(p);
+  $("cross").classList.toggle(
+    "on-reel",
+    !!(slots.aiming && slots.hit(p)?.reel),
+  );
 
   const pane = $("slot-feedback");
   pane.hidden = !busy;
@@ -86,13 +96,44 @@ function slotHud(game: Game, touch: boolean) {
     if (pane.dataset.kind !== kind) pane.dataset.kind = kind;
     const titles = {
       rolling: "SPINNING",
-      heal: result?.gained ? "+" + result.gained + " HP" : "FULL HP",
+      heal: slots.shield
+        ? "LIVING WATER"
+        : result?.gained
+          ? "+" + result.gained + " HP"
+          : "FULL HP",
       power: "2× DAMAGE",
+      minigun: "MINIGUN",
+      disco: "HOG DISCO",
+      jackpot: "JACKPOT",
       miss: "NO WIN",
     };
     label("slot-result", titles[kind]);
   }
   const timer = $("boost-time");
+  if (slots.classic) {
+    const { prize, remaining, drop } = slots;
+    timer.hidden = !prize && (!drop || busy || drop.sink !== undefined);
+    if (timer.hidden) return;
+    const left = prize ? remaining : skyRules.ready - Math.max(0, drop!.age);
+    const title =
+      prize === "minigun"
+        ? "∞"
+        : prize === "disco"
+          ? "DISCO"
+          : prize === "jackpot"
+            ? "777"
+            : "HOG SPIN";
+    timer.classList.toggle("ending", left <= 2);
+    label(
+      "boost-time",
+      title + " · " + Math.max(1, Math.ceil(left - 1e-8)) + "s",
+    );
+    timer.style.setProperty(
+      "--time",
+      (100 * left) / (prize ? skyRules[prize] : skyRules.ready) + "%",
+    );
+    return;
+  }
   timer.hidden = power <= 0;
   if (power > 0) {
     timer.classList.toggle("ending", power <= 2 + 1e-8);

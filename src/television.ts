@@ -40,11 +40,15 @@ function loadTape(ejecting = false) {
   if (ejecting) samples.reverse();
   source.buffer = noise;
   source.connect(filter).connect(ctx.destination);
-  source.onended = () => void ctx.close();
-  source.start(ctx.currentTime + (reduced.matches || ejecting ? 0 : 2.56));
-  return () => {
-    if (ctx.state !== "closed") void ctx.close();
+  // Skipping the tape can coincide with a queued ended event.
+  const stop = () => {
+    if (!source.onended) return;
+    source.onended = null;
+    void ctx.close();
   };
+  source.onended = stop;
+  source.start(ctx.currentTime + (reduced.matches || ejecting ? 0 : 2.56));
+  return stop;
 }
 
 function broadcastArt(canvas: HTMLCanvasElement) {

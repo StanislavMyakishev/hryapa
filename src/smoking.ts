@@ -141,6 +141,7 @@ export function smokingHand(camera: T.Camera) {
       g.slots.result?.type === "heal" ? g.slots.result.left : undefined;
     root.visible =
       !!c &&
+      g.slots.prize !== "minigun" &&
       (g.phase === "fight" || !!g.feeding) &&
       (healing === undefined || healing < returnTime);
     if (!c || !root.visible) return;
@@ -252,7 +253,7 @@ export function smokingHand(camera: T.Camera) {
     smoke(c, t, end, trail, wet, reduced);
     // Stow the hand while the reels settle so a healing bottle has priority.
     const busy = g.slots.spin
-      ? ease(g.slots.spin.age, slotRules.stop[2] - 0.32, slotRules.stop[2])
+      ? ease(g.slots.spin.age, g.slots.stopTime - 0.32, g.slots.stopTime)
       : g.slots.result
         ? ease(g.slots.result.left, slotRules.hold - 0.32, slotRules.hold)
         : 0;

@@ -4,7 +4,7 @@
 
 Bring apples to three sleeping pigs, dodge the ambush and steal away on a motorcycle. Beat them on the farm and they’ll challenge you to a race. For a shorter game, put on the **Level 5** tape straight from the menu.
 
-Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.17](package.json)
+Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.18](package.json)
 
 Contains graphic gore, crude humor, loud gunfire and animal screams.
 
@@ -47,9 +47,11 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 **Fight the pull.** All three pigs can pull you closer. In Classic, back away when dust starts streaming from your feet toward the pig. The pull gets stronger as the pig spins faster. Orange streaks near the pig warn that the ground is about to explode. Get outside the gold ring before the blast. A hit costs 16 HP. In Winter, back away during the [single roll](previews/roll.mp4) to avoid contact damage. The barn blocks direct [sprays](docs/liquid-spray.md).
 
-**Try HOG SPIN.** Check your coin count beside the cigarette. Collect three coins and face the machine left of the barn doors. Jump for coins marked with blue arrows. Three hearts restore up to 40 HP, three bolts double damage for 10 seconds, and a mixed row pays nothing. Keep moving while the reels turn.
+**Try HOG SPIN in Classic.** Listen for a falling machine. Face it and press **E** or tap **SPIN** within seven seconds of landing. The first two reels match. Shoot the highlighted right reel to lock the symbol you want, or let it stop on its own. Three hearts grant Living Water, three bolts equip a minigun, three pigs start a disco and three sevens deploy a turret. [See the payout rules](docs/editions.md#how-to-use-hog-spin).
 
-**Leave through the barn.** After the fight, head through the open barn doors. The optional family photo is on the workbench behind the vehicle. Choose **Keep Photo** to see it alongside your fight time, shots fired and coins collected. Your character turns the photo face down and slips it into his left breast pocket. Ride out on the motorcycle in Classic or the sleigh in Winter.
+**Play the Winter machine.** Collect three coins and face the machine left of the barn doors. Jump for coins marked with blue arrows. Three hearts restore up to 40 HP, three bolts double damage for 10 seconds, and a mixed row pays nothing.
+
+**Leave through the barn.** After the fight, head through the open barn doors. The optional family photo is on the workbench behind the vehicle. Choose **Keep Photo** to see it alongside your fight time, shots fired and Classic spins or Winter coins. Your character turns the photo face down and slips it into his left breast pocket. Ride out on the motorcycle in Classic or the sleigh in Winter.
 
 [Compare editions](docs/editions.md) · [Game concept](docs/concept.md)
 
@@ -154,7 +156,8 @@ The local runner builds the hosted and offline versions, runs the unit tests and
 | [television.ts](src/television.ts), [factory.ts](src/factory.ts) and [cream-counter.ts](src/cream-counter.ts) | Level 5 tape, Pie Shift and Cream Pie Counter |
 | [race-main.ts](src/ride/race-main.ts), [race.ts](src/ride/race.ts) and [circuit.ts](src/ride/circuit.ts) | Hog Cup controls, race simulation and track layout |
 | [level5-records.ts](src/level5-records.ts) and [cream-shift.ts](src/cream-shift.ts) | Personal bests and timed cream orders |
-| [slots.ts](src/slots.ts), [cabinet.ts](src/cabinet.ts) and [slot-art.ts](src/slot-art.ts) | Coins, payouts, 3D cabinet, reel textures and symbols |
+| [slots.ts](src/slots.ts), [sky-spin.ts](src/sky-spin.ts), [cabinet.ts](src/cabinet.ts) and [slot-art.ts](src/slot-art.ts) | Classic drops and shot timing, Winter coins, payouts, 3D cabinet and reel symbols |
+| [minigun.ts](src/minigun.ts), [disco.ts](src/disco.ts) and [jackpot.ts](src/jackpot.ts) | The six-barrel gun, disco lights and jackpot turret |
 | [weapon.ts](src/weapon.ts), [classic-hands.ts](src/classic-hands.ts), [smoking.ts](src/smoking.ts) and [lighter.ts](src/lighter.ts) | Revolver, hand models, lighter, cigarette and visible wounds |
 | [reload.ts](src/reload.ts) and [reload-view.ts](src/reload-view.ts) | Classic cylinder timing, early closing, spent cases and cartridge placement |
 | [rewards.ts](src/rewards.ts) | Healing bottle and charged barrel effects |

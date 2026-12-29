@@ -10,6 +10,7 @@ import { rollPose, rollTime, blast } from "./roll";
 export { rollTime } from "./roll";
 import { Spray, spraying, type Packet } from "./spray";
 import { HogSlots, type SlotEmitter } from "./slots";
+import { skyRules } from "./sky-spin";
 import type { Edition } from "./edition";
 import { Departure, rideTiming } from "./departure";
 import {
@@ -192,6 +193,7 @@ export class Game {
   night?: Night;
   spray: Spray;
   constructor(readonly edition: Edition = "classic") {
+    this.slots = new HogSlots(Math.random, edition === "classic");
     this.spray = new Spray(edition);
     if (edition === "winter") this.night = new Night();
   }
@@ -202,6 +204,13 @@ export class Game {
     if (intro) move(o, x, z, r, this.edition, (p) => intro.blocks(p, this.bs));
     else if (this.phase === "explore") move(o, x, z, r, this.edition);
     else if (this.night && dt > 0) this.night.motion(o, x, z, dt, r);
+    else if (this.slots.drop)
+      move(o, x, z, r, undefined, (p) =>
+        this.slots.blocks(
+          p,
+          o === this.p ? skyRules.playerClearance : skyRules.pigClearance,
+        ),
+      );
     else move(o, x, z, r);
     if (o !== this.p || this.night || this.p.y >= trough.height) return;
     const slid = slideTrough(fromX, fromZ, o, r);
@@ -210,7 +219,7 @@ export class Game {
       o.z = fromZ;
     }
   }
-  slots = new HogSlots();
+  slots: HogSlots;
   slotSound: SlotEmitter = () => {};
   powerShot: (Pt & { y: number; hit: boolean }) | null = null;
   p = player();
@@ -244,7 +253,12 @@ export class Game {
       ? this.canMove
       : this.phase === "fight" && this.drawTime >= feedingTiming.draw;
     if (!available || this.t - this.wetAt < 0.6) return;
-    if (this.slots.spin || this.slots.result?.type === "heal") return;
+    if (
+      this.slots.spin ||
+      this.slots.result?.type === "heal" ||
+      this.slots.prize === "minigun"
+    )
+      return;
     if (this.cigarette) return this.cigarette.draw();
     this.cigarette = new Cigarette(!!this.night);
     this.litAt = this.t;
@@ -452,18 +466,24 @@ export class Game {
     if (this.drawTime < feedingTiming.draw || (!preview && this.loading))
       return false;
     const p = this.p;
+    const rapid = this.slots.prize === "minigun";
     if (this.night?.gun) return preview ? false : this.night.fire(this);
     if (!preview) {
       if (this.night) this.night.lastGun = 0;
-      p.ammo--;
+      if (!rapid) p.ammo--;
       this.shotsFired++;
-      p.cd = 0.31;
+      p.cd = rapid ? skyRules.shot : 0.31;
       this.event("shot");
     }
     const dx = Math.sin(p.yaw),
       dz = -Math.cos(p.yaw),
       dy = Math.tan(p.pitch);
-    let near = Math.min(wall(p, dx, dz), dy < 0 ? -(1.85 + p.y) / dy : 80),
+    const cabinet = this.slots.hit(p);
+    let near = Math.min(
+        wall(p, dx, dz),
+        dy < 0 ? -(1.85 + p.y) / dy : 80,
+        cabinet?.d ?? Infinity,
+      ),
       solid = near,
       victim: Boss | undefined,
       weak = false;
@@ -568,6 +588,10 @@ export class Game {
         return;
       }
     }
+    if (cabinet?.reel && near === cabinet.d && this.slots.aiming) {
+      if (!preview) this.slots.stopReel(p, this.slotSound);
+      return false;
+    }
     const prop = this.night?.target(this, near);
     if (prop) {
       if (!preview) this.night!.break(this, prop);
@@ -593,12 +617,15 @@ export class Game {
       z,
       victim?.i,
     );
-    if (victim && !far) this.damage(victim, charged ? 20 : 10, weak);
+    if (victim && !far)
+      this.damage(victim, rapid ? 3 : charged ? 20 : 10, weak);
   }
   hurt(n: number, source = "ouch") {
     const p = this.p;
     if (p.ifr > 0 || this.phase !== "fight") return;
-    p.hp = Math.max(0, p.hp - n);
+    const absorbed = Math.min(n, this.slots.shield);
+    this.slots.shield -= absorbed;
+    p.hp = Math.max(0, p.hp - (n - absorbed));
     p.ifr = 0.72;
     this.event(source);
     if (!p.hp) {
@@ -788,7 +815,28 @@ export class Game {
         if (this.night) this.night.barrels = 2;
       }
     }
-    this.slots.tick(dt, p, this.slotSound, this.phase === "fight");
+    const slots = this.slots;
+    const rapid = slots.prize === "minigun";
+    slots.tick(
+      dt,
+      p,
+      this.slotSound,
+      this.phase === "fight",
+      (point) =>
+        this.bs.some(
+          (b) => !b.dead && dist(b, point) < skyRules.pigClearance,
+        ) ||
+        this.pools.some((pool) => dist(pool, point) < pool.radius + 2) ||
+        (!!this.finale && dist(point, this.finale.boss) > finale.reach - 3),
+    );
+    if (slots.prize === "minigun" && !rapid) {
+      // Holster the cylinder with only the rounds already seated.
+      this.loading = undefined;
+      p.reload = 0;
+      p.cd = 0.2;
+    }
+    if (slots.turret && slots.drop && slots.remaining <= skyRules.jackpot - 0.5)
+      slots.turret.tick(this, slots.drop, dt);
   }
   private walk(dt: number) {
     const p = this.p,
@@ -902,7 +950,11 @@ export class Game {
     c.firePressed = false;
     this.advanceTimers(dt, c.reload ? "reload" : pressed ? "fire" : undefined);
     this.advanceCigarette(dt, distance);
-    if (!reloading) {
+    if (this.slots.prize === "minigun") {
+      if (c.fire && p.cd <= 1e-8) this.shot();
+    } else if (this.slots.burst > 0) {
+      p.cd = 0;
+    } else if (!reloading) {
       if (
         this.night?.gun === 2
           ? this.night.barrels < 2 &&

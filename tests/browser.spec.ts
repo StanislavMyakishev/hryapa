@@ -382,7 +382,7 @@ for (const touch of [false, true])
       await expect(smoke).toBeVisible({ timeout: 15_000 });
       if (touch) await send("touchEnd", []);
       else await page.keyboard.up("KeyA");
-      await expect(page.locator("#smoke + #wallet")).toBeVisible();
+      await expect(page.locator("#wallet")).toBeHidden();
       await expect(page.locator("#coins")).toHaveText("0");
       await checkCigarette("classic", advance);
       // Spend three rounds, then interrupt the first insertion with a tap.
