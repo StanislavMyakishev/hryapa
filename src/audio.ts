@@ -242,6 +242,12 @@ export function sound(
     "Spin",
     "Charge",
     "lock charge",
+    "wind up jets",
+    "jet sweep",
+    "launch apple",
+    "return apple",
+    "apple burst",
+    "apple smack",
     "clash",
     "skid",
     "spin land",
@@ -636,6 +642,25 @@ export function sound(
         snap ? 138 : 1350,
       );
     }
+  } else if (type === "wind up jets") {
+    squeal([1.54, 0.06, 2.13][id], 0.7, 0.76, 0.76);
+    cue(noise, 0.25, 0.68, 0.38, 120, 1100);
+  } else if (type === "jet sweep") {
+    cue(noise, 0, 0.68, 0.5, 1100, 270, 0, 1, 0.29);
+    cue(null, 0.14, 0.12, 0.32, 250, 86);
+    cue(noise, 0.35, 0.42, 0.55, 230, 2600);
+  } else if (type === "launch apple") {
+    cue(null, 0, 0.21, 0.53, 87, 398);
+    cue(noise, 0, 0.23, 0.47, 420, 1300);
+    cue(null, 0.1, 0.47, 0.12, 480, 940);
+  } else if (type === "return apple") {
+    cue(noise, 0, 0.19, 0.52, 2300, 260);
+    cue(null, 0, 0.31, 0.41, 1250, 350);
+  } else if (type === "apple burst" || type === "apple smack") {
+    cue(noise, 0, 0.47, 0.92, 1350, 90);
+    cue(null, 0, 0.35, 0.79, 144, 42);
+    if (type === "apple smack")
+      squeal([1.54, 0.06, 2.13][id], 1.28, 0.45, 0.69);
   } else if (type === "Charge") {
     squeal([1.54, 0.06, 2.13][id], 0.75, 0.48, 0.65);
   } else if (type === "lock charge") {

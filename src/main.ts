@@ -170,6 +170,7 @@ function event(name: string, x = 0, y = 0, z = 0, id = -1) {
     }
     burst(x, y, z, name, g.p);
   }
+  if (name === "return apple") hit = g.t + 0.14;
   if (name === "barn") {
     endAudio(false);
     smear.getAnimations().forEach((a) => a.cancel());

@@ -109,6 +109,8 @@ export function restingBody(
   const i = Math.min(Math.floor(frame), heights.length - 2);
   const angle = direction * (1.55 - id * 0.023) * rest;
   return {
+    pitch: 0,
+    recoil: 0,
     angle,
     turn: angle,
     direction,

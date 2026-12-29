@@ -5,13 +5,15 @@ import type { Edition } from "./edition";
 import { makeHogCabinet } from "./cabinet";
 import { spin, spinPose } from "./spin";
 import { corrida, pawStroke } from "./corrida";
+import { appleKick } from "./finale";
+import { finaleView } from "./finale-view";
 import { contacts, rollPose } from "./roll";
 import { splodge } from "./pixels";
 import { liquid } from "./liquid";
 import { woundHit } from "./wound-hit";
 import { terrainWave } from "./terrain-wave";
 import { uploadInstances } from "./shapes";
-import { spraying } from "./spray";
+import { spraying, sprayTime, sweeping } from "./spray";
 import { loadWinterOutfits, winterOutfit } from "./winter-outfit";
 import { holiday } from "./holiday";
 import { snowfall } from "./winter";
@@ -223,6 +225,7 @@ function obj(
   return m;
 }
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const drawFinale = finaleView(scene, cam);
 const up = new V(0, 1, 0);
 const lineDirection = new V();
 const streakStart = new V(),
@@ -1065,7 +1068,7 @@ export function draw(
     const motion = feeding
       ? restingBody(i, feeding, reduced.matches)
       : rollPose(b);
-    pivot.rotation.z = motion.angle;
+    pivot.rotation.set(-motion.pitch, 0, motion.angle);
     pivot.position.set(motion.side, 3.37 - motion.drop, 0);
     const contactX = x + motion.side * Math.cos(b.face),
       contactZ = z - motion.side * Math.sin(b.face);
@@ -1081,22 +1084,28 @@ export function draw(
     );
     if (snowy) outfits[i]?.pose(bend, motion.brace, motion.impact);
     head.position.y = -0.38 * bend + 0.045 * Math.sin(t * 3 + i);
-    const blasting = act === "Rear blast",
-      active = act.includes("spray") || act === "Spray" || act === "Acid rain";
+    const jets = sweeping(b),
+      flow = sprayTime(b);
+    const launch = act === "Finale" ? appleKick(h) : 0;
+    const blasting = act === "Rear blast" || jets,
+      active =
+        jets || act.includes("spray") || act === "Spray" || act === "Acid rain";
+    rear.visible = motion.pitch < 0.12;
     rear.scale.z = blasting
-      ? clamp((h + 1.1) * 1.6, 0.15, 1.25) + 0.12 * Math.sin(26 * t)
+      ? clamp((flow + 1.1) * 1.6, 0.15, 1.25) + 0.12 * Math.sin(26 * t)
       : 0.14;
-    head.position.z = 2.25 + (blasting && h > 0 ? 0.11 * Math.sin(h * 21) : 0);
+    head.position.z =
+      2.25 + (blasting && flow > 0 ? 0.11 * Math.sin(flow * 21) : 0);
     const morph = mesh.morphTargetInfluences!;
-    morph[0] = (t + i * 0.55) % 3 < 0.11 ? 1 : active && h > 0 ? 0.56 : 0;
+    morph[0] = (t + i * 0.55) % 3 < 0.11 ? 1 : active && flow > 0 ? 0.56 : 0;
     morph[1] = active
-      ? clamp(-h, 0, 1)
+      ? clamp(-flow, 0, 1)
       : menu
         ? 0.2 + 0.19 * Math.sin(t * 3 + i)
         : 0.7 + 0.2 * Math.sin(t * 5 + i);
-    if (!blasting && spraying(b) && h >= 0)
-      head.position.z += 0.13 * Math.sin(h * 17);
-    morph[2] = active && h < 0 ? clamp(h + 1.5, 0, 1) : 0;
+    if ((jets || (!blasting && spraying(b))) && flow >= 0)
+      head.position.z += 0.13 * Math.sin(flow * 17);
+    morph[2] = active && flow < 0 ? clamp(flow + 1.5, 0, 1) : 0;
     if (act === "Spin") {
       morph[0] = 0.8 * motion.brace + motion.impact;
       morph[1] = h < 0 ? 1 - motion.brace : h < spin.active ? 1 : 0.4;
@@ -1106,6 +1115,11 @@ export function draw(
       morph[0] = act === "Dazed" ? 0.75 : 0.48 * motion.brace;
       morph[1] = act === "Dazed" ? 0.27 : h >= 0 ? 0.92 : 0.12;
       morph[2] = motion.brace;
+    }
+    if (act === "Finale" && !jets) {
+      morph[0] = 0.06 + 0.9 * launch;
+      morph[1] = 0.91 * (1 - launch);
+      morph[2] = 0.5 * (1 - launch);
     }
     if (act === "Roll") {
       morph[0] = Math.max(morph[0], motion.impact, 0.54 * motion.brace);
@@ -1145,7 +1159,11 @@ export function draw(
       1,
       0.48 / (1 + b.lift * 0.15),
     );
-    shadow.scale.set(2.56 + 0.42 * motion.tuck, 4.45, 1);
+    shadow.scale.set(
+      2.56 + 0.42 * motion.tuck,
+      2.35 + 2.1 * Math.cos(motion.pitch),
+      1,
+    );
     shadow.rotation.z = b.face;
     obj(
       circle,
@@ -1178,7 +1196,8 @@ export function draw(
       finish ? 0.93 : 0.45,
     );
     halo.lookAt(cam.position);
-    if (finish || act === "Idle" || act === "Watch") continue;
+    if (finish || act === "Idle" || act === "Watch" || act === "Finale")
+      continue;
     if (act === "Charge" || act === "Brake" || act === "Dazed") {
       chargeEffects(b);
       continue;
@@ -1355,6 +1374,7 @@ export function draw(
     obj(circle, 0x85e015, q.x, 0.035, q.z, 2.05, clamp(q.life, 0, 0.91));
     obj(ring, 0xeaff45, q.x, 0.052, q.z, 2.05);
   }
+  drawFinale(menu ? undefined : g.finale, reduced.matches);
   updateSleepMarks(feeding, cam.position, reduced.matches);
   dress(g, snowy, t, reduced.matches);
   if (g.night && !menu && g.canMove) effectsNight(g);

@@ -1,4 +1,5 @@
 import { rollPose, rollTime, contacts } from "../src/roll";
+import { bombTargets, finale, firstApple, spinEnd } from "../src/finale";
 import { deflect } from "../src/remains";
 import { Vector3 } from "three";
 import {
@@ -6,6 +7,7 @@ import {
   local,
   barn,
   inside,
+  depth,
   overTrough,
   blocked,
   acidPath,
@@ -562,8 +564,14 @@ test("combat can be won with ordinary aimed fire", () => {
     g.input.x = g.pools.some((o) => Math.hypot(p.x - o.x, p.z - o.z) < 2.4)
       ? 1
       : 0;
+    // Let the low spray travel a few steps after each audible sweep.
     g.input.jump = g.bs.some(
-      (o) => o.act === "Shockwave" && o.time > 0 && o.time % 1.1 < 0.15,
+      (o) =>
+        (o.act === "Shockwave" && o.time > 0 && o.time % 1.1 < 0.15) ||
+        (o.act === "Finale" &&
+          o.time >= finale.windup + 0.15 &&
+          o.time < spinEnd &&
+          (o.time - finale.windup - 0.15) % finale.beat < 0.15),
     );
     g.step(1 / 60);
   }
@@ -1683,4 +1691,276 @@ test("The charge stops at a fence, with the player still able to sidestep", () =
   expect(first.act).toBe("Brake");
   expect(first.z).toBeCloseTo(first.landing.z);
   expect(g.p.hp).toBe(100);
+});
+
+function lastPig(id = 1, edition: Edition = "classic") {
+  const g = new Game(edition);
+  g.opening = false;
+  const b = g.bs[id];
+  const events: string[] = [];
+  g.event = (name) => events.push(name);
+  Object.assign(g.p, { z: 17, ammo: 0 });
+  Object.assign(b, { x: 0, z: 5, face: 0 });
+  for (const other of g.bs) if (other !== b) g.damage(other, 160);
+  g.nextRoll = g.nextJump = 0;
+  function step(n: number) {
+    for (let i = 0; i < n; i++) g.step(1 / 60);
+  }
+  function jumpFour(delay = 0.15) {
+    until(finale.windup + delay);
+    for (let i = 0; i < 4; i++) {
+      g.input.jump = true;
+      step(Math.round(finale.beat * 60));
+    }
+  }
+  function until(t: number) {
+    step(Math.round((t - b.time) * 60));
+  }
+  function shootApple() {
+    const a = g.finale!.apples.find((a) => a.state === "flying")!;
+    expect(a.y).toBeGreaterThan(20);
+    const p = g.p;
+    p.yaw = Math.atan2(a.x - p.x, p.z - a.z);
+    p.pitch = Math.min(1.34, Math.atan2(a.y - 1.85 - p.y, dist(a, p)));
+    expect(g.shot(true)).toBe(false);
+    expect(a.state).toBe("flying");
+    g.input.fire = true;
+    step(1);
+    g.input.fire = false;
+    expect(a.state).toBe("returning");
+  }
+  return { g, b, step, until, jumpFour, shootApple, events };
+}
+
+test("Any last Classic pig sweeps four times while the player jumps and reloads, then accepts three returns", () => {
+  for (const id of [0, 1, 2]) {
+    const { g, b, step, until, jumpFour, shootApple, events } = lastPig(id);
+    step(35);
+    expect(g.finale).toBeUndefined();
+    step(1);
+    expect(g.finale?.boss).toBe(b);
+    jumpFour();
+    expect(g.p.hp).toBe(100);
+    expect(g.p.ammo).toBe(6);
+    expect(g.p.reload).toBe(0);
+    expect(events.filter((n) => n === "jet sweep")).toHaveLength(4);
+    expect(events).not.toContain("Roll");
+    until(firstApple + finale.flight / 2);
+    g.slots.power = 8;
+    for (let i = 0; i < 3; i++) {
+      shootApple();
+      expect(b.hp).toBe(160 - i * 20);
+      step(finale.interval * 60 - 1);
+      expect(b.hp).toBe(140 - i * 20);
+    }
+    expect(b.armor).toBe(3);
+    expect(g.p.hp).toBe(100);
+    expect(g.p.ammo).toBe(3);
+    expect(events).not.toContain("apple burst");
+    step(70);
+    expect(g.finale).toBeUndefined();
+    expect(events.filter((n) => n === "wind up jets")).toHaveLength(1);
+  }
+});
+
+test("The cannon fires vertically three times with recoil and a fixed 66-tick flight", () => {
+  const { g, b, step, until } = lastPig();
+  step(36);
+  for (let i = 0; i < 3; i++) {
+    const launch = firstApple + 0.75 * i;
+    until(launch);
+    const a = g.finale!.apples[i];
+    expect(rollPose(b).pitch).toBeCloseTo(Math.PI / 2);
+    expect(a.origin).toEqual(zone(b));
+    const face = b.face;
+    step(6);
+    expect(zone(b).y).toBeCloseTo(a.origin.y - 0.5, 2);
+    expect(a.y).toBeGreaterThan(a.origin.y);
+    expect(dist(a, a.origin)).toBeCloseTo(0);
+    step(22);
+    expect(dist(a, a.origin)).toBeCloseTo(0);
+    expect(a.y).toBeCloseTo(22, 1);
+    expect(b.face).toBeCloseTo(face);
+    if (i < 2) {
+      until(launch + 0.75);
+      expect(a.state).toBe("flying");
+      expect(a.y).toBeLessThan(20);
+      expect(dist(a, a.origin)).toBeGreaterThan(0);
+    }
+  }
+  const last = g.finale!.apples[2];
+  until(firstApple + 1.5 + 65 / 60);
+  expect(last.state).toBe("flying");
+  expect(last.y).toBeGreaterThan(0);
+  expect(last.y).toBeLessThan(2);
+  step(1);
+  expect(last.state).toBe("burst");
+  expect(g.finale!.apples.map((a) => a.y)).toEqual([0, 0, 0]);
+  expect(dist(last, last.target)).toBeCloseTo(0);
+  expect(rollPose(b).pitch).toBe(0);
+});
+
+test("A pig backed against a fence leaves all three apples clear of its snout", () => {
+  const { g, b, step, until, shootApple, events } = lastPig();
+  b.z = -27.4;
+  g.p.z = b.z + 4.9;
+  step(36);
+  until(firstApple + 0.45);
+  for (let i = 0; i < 3; i++) {
+    shootApple();
+    step(finale.interval * 60 - 1);
+  }
+  expect(events.filter((n) => n === "apple smack")).toHaveLength(3);
+  expect(events).not.toContain("crit");
+  expect(b.hp).toBe(100);
+});
+
+test("Both outlets emit real liquid, which clears on the finishing target", () => {
+  const { g, b, step, until } = lastPig();
+  step(36);
+  until(finale.windup + 0.2);
+  for (const rear of [true, false]) {
+    const stream = g.spray.packets.filter((q) => q.rear === rear);
+    expect(stream.length).toBeGreaterThan(5);
+    expect(stream[0].y).toBeLessThan(0.5);
+    expect(stream.at(-1)!.y).toBeGreaterThan(1);
+    expect(stream.every((q) => q.owner === b.i)).toBe(true);
+  }
+  g.damage(b, 160);
+  expect(g.spray.packets).toHaveLength(0);
+  expect(g.finale).toBeUndefined();
+  expect(b.act).toBe("Finish");
+});
+
+test("The last pig waits for revolver range and catches a late retreat", () => {
+  const { g, b, step, until } = lastPig();
+  g.p.z = b.z + 18;
+  step(36);
+  expect(g.finale).toBeUndefined();
+  g.p.z = b.z + 12;
+  step(1);
+  expect(g.finale?.boss).toBe(b);
+  until(finale.windup);
+  g.input.z = -1;
+  until(firstApple);
+  expect(dist(g.p, b)).toBeGreaterThan(22);
+  expect(g.p.hp).toBe(94);
+});
+
+test("Both jets reach 22 m and can still be jumped or blocked by the barn", () => {
+  for (const [distance, jump, hp] of [
+    [21.9, false, 76],
+    [21.9, true, 100],
+    [22.1, false, 100],
+  ] as const) {
+    const { g, b, step, until, jumpFour } = lastPig();
+    step(36);
+    g.p.z = b.z + distance;
+    if (jump) jumpFour(0.4);
+    until(firstApple);
+    expect(g.p.hp).toBe(hp);
+  }
+  const { g, b, step, until } = lastPig();
+  step(36);
+  Object.assign(b, world(0, 11));
+  Object.assign(g.p, world(0, -9));
+  until(firstApple);
+  expect(g.p.hp).toBe(100);
+});
+
+test("Standing still takes four passes and only the blasts that cover the player", () => {
+  const { g, b, step, until, events } = lastPig();
+  step(36);
+  until(firstApple);
+  expect(events.filter((n) => n === "drenched" || n === "soiled")).toEqual([
+    "drenched",
+    "soiled",
+    "drenched",
+    "soiled",
+  ]);
+  expect(g.p.hp).toBe(76);
+  expect(g.spray.packets).toHaveLength(0);
+  until(firstApple + 2 * finale.interval + finale.flight);
+  const hits = g.finale!.apples.filter(
+    (a) => dist(a.target, g.p) <= finale.blast,
+  );
+  expect(hits.length).toBeGreaterThan(0);
+  expect(hits.length).toBeLessThan(3);
+  expect(events.filter((n) => n === "apple burst")).toHaveLength(3);
+  expect(g.p.hp).toBe(76 - 8 * hits.length);
+  expect(b.hp).toBe(160);
+});
+
+test("All three apples use the position before the first launch, even when the player runs", () => {
+  const { g, b, step, until, jumpFour, events } = lastPig();
+  step(36);
+  jumpFour();
+  const center = { x: g.p.x, z: g.p.z };
+  g.input.x = 1;
+  until(firstApple + 2 * finale.interval + finale.flight);
+  const targets = g.finale!.apples.map((a) => a.target);
+  expect(targets).toHaveLength(3);
+  for (const q of targets) {
+    expect(dist(q, center)).toBeGreaterThanOrEqual(1.89);
+    expect(dist(q, center)).toBeLessThanOrEqual(5.31);
+    expect(dist(q, g.p)).toBeGreaterThan(10);
+    for (const other of targets)
+      if (q !== other) expect(dist(q, other)).toBeGreaterThanOrEqual(3);
+  }
+  expect(events.filter((n) => n === "apple burst")).toHaveLength(3);
+  expect(g.p.hp).toBe(100);
+  expect(b.hp).toBe(160);
+});
+
+test("Bombs vary between volleys and stay in the yard on the visible side of cover", () => {
+  for (const [b, p] of [
+    [
+      { x: 24, z: 31 },
+      { x: 37, z: 31 },
+    ],
+    [world(-5, 20), world(-5, 9)],
+    [world(0, 12), world(0, -9)],
+  ]) {
+    const volley = bombTargets(b, p, () => 0.2);
+    expect(volley).not.toEqual(bombTargets(b, p, () => 0.7));
+    expect(volley).toHaveLength(3);
+    for (const q of volley) {
+      expect(Math.abs(q.x)).toBeLessThan(width);
+      expect(Math.abs(q.z)).toBeLessThan(depth);
+      expect(inside(q, 0.38)).toBe(false);
+      expect(blocked(b, q, 0.38)).toBe(false);
+    }
+  }
+});
+
+test("A returned apple can expose the finishing target without leaving live bombs", () => {
+  const { g, b, step, until, shootApple, events } = lastPig();
+  step(36);
+  until(firstApple + finale.flight / 2);
+  g.damage(b, 145);
+  shootApple();
+  step(26);
+  expect(g.finale).toBeUndefined();
+  expect(b.act).toBe("Finish");
+  expect(g.p.hp).toBe(76);
+  step(160);
+  expect(events).not.toContain("apple burst");
+  expect(b.act).toBe("Finish");
+  g.damage(b, 10, true);
+  expect(g.phase).toBe("won");
+});
+
+test("The solo attack waits for line of sight and is absent in Winter", () => {
+  const { g, b, step } = lastPig();
+  Object.assign(g.p, world(0, -12));
+  Object.assign(b, world(0, 15));
+  step(50);
+  expect(g.finale).toBeUndefined();
+  Object.assign(g.p, { x: 0, z: 17 });
+  Object.assign(b, { x: 0, z: 5 });
+  step(1);
+  expect(g.finale?.boss).toBe(b);
+  const winter = lastPig(1, "winter");
+  winter.step(96);
+  expect(winter.g.finale).toBeUndefined();
 });

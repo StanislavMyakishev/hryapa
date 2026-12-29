@@ -56,7 +56,7 @@ Use `node scripts/test-all.mjs <name>` with a job name to reproduce one CI job o
 | `controls` | `input-1`, `input-2` | Two Playwright shards covering offline desktop and touch preview |
 | `controls` | `devices` | Offline sky, mobile WebKit and the motorcycle race |
 | `controls` | `factory` | Level 5 menus, both mini-games, playback and records |
-| `combat` | `weapons` | Shooting, menu captures, winter audio, wounds, roll, spin and Corrida |
+| `combat` | `weapons` | Shooting, menu captures, winter audio, wounds, roll, spin, Corrida and last pig |
 | `combat` | `poses` | Desktop and touch jump, impact, roll and shockwave cues |
 | `campaign` | `story` | Liquid attacks, death and barn exit (dev only) |
 | `campaign` | `editions` | Desktop and touch transitions through Classic and Winter (dev only) |
@@ -98,6 +98,7 @@ Run `npm run build` first for the offline and production tests. For checks marke
 | `MOBILE=1 node tests/liquid.mjs` | Dev only | Inspect the liquid captures in landscape with touch controls. |
 | `node tests/spin.mjs` | Dev only | Enter Classic via Skip Intro. Test the gold ring across pause without attack captions, all four legs, the Move Closer prompt after desktop knockback, reduced-motion touch retreat and recovery. |
 | `node tests/corrida.mjs` | Dev only | Check the first death reaction, two locked paths, pause, two keyboard dodges, collision stars and recovery. Repeat with one dodge and check that a hit prevents the stun. |
+| `node tests/last-pig.mjs` | Dev only | Check liquid during four jumps, reload, look up, pause and return three apples. Measure hoof positions in the T-pose and verify that the shadow grows and vanishes on a return. |
 | `node tests/roll.mjs` | Dev only | Measure hoof and body clearance, knee movement and reset. Inspect front and side captures in `/tmp/roll37-*.png`. |
 | `node tests/liquid.mjs` | Dev only | Capture the triple spray and compare jet speed at full pressure and cutoff. Inspect `spray-front.png`, `spray-side.png`, `spray-floor.png`, `rear-pressure.png`, `rear-tail.png` and `rear-runoff.png`. |
 | `node tests/death.mjs` | Dev only | Three cries, four music loops, a single blackout cue, Santa fight, victory sting, 144 pieces with shadows and ground stains through the exit, automatic door opening, camera return, walk inside, photo pickup, pause during the wipe and sleigh ride, open farm gate, typed stats with one grunt per character and clean replay with one music loop. Inspect `burst34.png`, `settled34.png`, `santa40.png`, `death34.webm`, `barn-*.png` and `sleigh-*.png`. |
@@ -106,11 +107,14 @@ For a deployed site, use the [production checks](../README.md#deploy). Setting `
 
 To rehearse Corrida on the dev server, open [the test yard](http://127.0.0.1:5181/tests/corrida.html) and select Classic. The fixture removes Stas on the first tick. Use `?lost=0`, `?lost=1` or `?lost=2` to remove Nastya, Stas or Dilyara. On the first gold arrows, hold D for about 0.6 seconds and stop. Dodge right again on the next arrows and turn left to see both pigs stagger. Reload the page and try going left first to make them miss each other.
 
+To rehearse the last pig, open [the solo yard](http://127.0.0.1:5181/tests/last-pig.html) on the dev server and select Classic. Stas starts with full health and the player starts empty. Use `?pig=0` for Nastya or `?pig=2` for Dilyara. Jump on the four sweeps. Shoot the apples near the top of each arc, then repeat and run away from the growing shadows. Refresh to restart.
+
 ## Manual release checks
 
 - [ ] On a physical iPhone in Safari, rotate to landscape and show or hide the browser bars. Check that the view keeps its proportions and Winter attack captions stay above the bottom controls. Hold movement while aiming, tapping Fire and jumping. Verify that controls remain reachable and page scale stays fixed.
 - [ ] In Classic, choose Skip Intro, wait three seconds, then walk straight toward Stas. Check for the gold ring after the triple spray and no text telling you how to dodge. Repeat and leave before the crouch to cancel the spin.
 - [ ] In a regular Classic fight, kill one pig. Watch the survivors take turns charging when they have space. Check that the charge stops if another pig dies. On touch, use the stick to leave each marked lane.
+- [ ] Reach the last Classic pig through the normal menu. Check rotation at close range and near the fence. Check that both hind hooves stay planted during recoil. Shoot an airborne apple, move clear of the other shadows and verify the blasts start at ground level. Exposing the red target should stop the attack.
 - [ ] Empty the Classic revolver with fire held. Check that all six rounds load. Fire three shots, reload and tap fire as the first cartridge comes up. Check that four rounds remain. Repeat with a sustained new press to shoot after the cylinder locks.
 - [ ] On Android, check the same gestures and try a headset. Listen through a full music loop and a kill. Pause, resume, mute and restart.
 - [ ] On desktop, check pointer capture, Escape, fallback arrow aiming and the downloaded offline HTML with networking disabled.

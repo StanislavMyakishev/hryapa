@@ -1,24 +1,32 @@
-import { wall, type Pt } from "./yard";
+import { depth, wall, width, type Pt } from "./yard";
+import { finale, spinEnd } from "./finale";
+import { rollPose } from "./roll";
 import type { Boss } from "./sim";
 
 export const spraying = (b: Boss) =>
   b.act === "Spray" || b.act === "Triple spray" || b.act === "Rear blast";
+export const sweeping = (b: Boss) =>
+  b.act === "Finale" && b.time < spinEnd - 1e-8;
+export const sprayTime = (b: Boss) =>
+  b.act === "Finale" ? b.time - finale.windup : b.time;
 export function pressure(t: number) {
   const u = clamp((t - 0.4) / 0.57, 0, 1);
   return 1 - u * u * (3 - 2 * u);
 }
-export function outlet(b: Boss) {
-  if (b.act === "Rear blast") {
-    const reach = 4.18 + 0.68 * clamp((b.time + 1.1) * 1.6, 0.15, 1.25);
+export function outlet(b: Boss, rear = b.act === "Rear blast") {
+  const drop = b.act === "Finale" ? rollPose(b).drop : 0;
+  if (rear) {
+    const reach = 4.18 + 0.68 * clamp((sprayTime(b) + 1.1) * 1.6, 0.15, 1.25);
+    const angle = b.act === "Finale" ? b.face + Math.PI : b.angle;
     return {
-      x: b.x + reach * Math.sin(b.angle),
-      y: 3.12,
-      z: b.z + reach * Math.cos(b.angle),
+      x: b.x + reach * Math.sin(angle),
+      y: 3.12 - drop,
+      z: b.z + reach * Math.cos(angle),
     };
   }
   return {
     x: b.x + 4.08 * Math.sin(b.face),
-    y: b.i === 1 ? 2.61 : 2.78,
+    y: (b.i === 1 ? 2.61 : 2.78) - drop,
     z: b.z + 4.08 * Math.cos(b.face),
   };
 }
@@ -33,6 +41,7 @@ export type Packet = Point & {
   born: number;
   seed: number;
   distance: number;
+  skim?: number;
 };
 type Contact = Point & {
   rear: boolean;
@@ -43,6 +52,7 @@ type Contact = Point & {
   r: number;
 };
 const gravity = 16;
+const skimHeight = 0.35;
 const clamp = (x: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(x, hi));
 
@@ -70,6 +80,38 @@ export class Spray {
   contacts: Contact[] = [];
   private nextSound = 0;
   private serial = 0;
+  // Both outlets feed low jets. Each drop keeps its release bearing as
+  // the pig rotates, so the trailing arcs are also the actual hit paths.
+  sweep(b: Boss, now: number) {
+    for (const rear of [false, true]) {
+      const m = outlet(b, rear);
+      const a = b.face + (rear ? Math.PI : 0);
+      const x = Math.sin(a),
+        z = Math.cos(a);
+      const pulse = Math.sin(sprayTime(b) * (rear ? 26 : 17));
+      const r = rear ? 0.32 + 0.05 * pulse : 0.34 + 0.1 * pulse;
+      const skim = Math.min(
+        finale.reach - Math.hypot(m.x - b.x, m.z - b.z),
+        (width - Math.sign(x) * m.x) / Math.abs(x),
+        (depth - Math.sign(z) * m.z) / Math.abs(z),
+      );
+      if (skim <= 0) continue;
+      const speed = rear ? 44.3 : 40;
+      this.packets.push({
+        ...m,
+        rear,
+        owner: b.i,
+        born: now,
+        seed: this.serial++,
+        distance: 0,
+        skim,
+        r,
+        vx: speed * x,
+        vz: speed * z,
+        vy: (skimHeight - m.y) / 0.05,
+      });
+    }
+  }
   // Three distinct heaves. Aim is sampled once at release, never in flight.
   emit(b: Boss, previous: number, now: number, teamAngle?: number) {
     const rear = b.act === "Rear blast",
@@ -164,7 +206,7 @@ export class Spray {
     dt: number,
     now: number,
     p: Point,
-    hit: (rear: boolean) => void,
+    hit: (rear: boolean, sweep: boolean) => void,
     splash: (x: number, z: number) => void,
     catchDrop?: (
       q: Packet,
@@ -177,10 +219,17 @@ export class Spray {
     while (this.contacts.length && now - this.contacts[0].time > 1.3)
       this.contacts.shift();
     for (let i = this.packets.length - 1; i >= 0; i--) {
-      const q = this.packets[i],
-        dx = q.vx * dt,
-        dz = q.vz * dt,
-        dy = (q.vy - gravity * dt * 0.5) * dt;
+      const q = this.packets[i];
+      // The sweep pours down before spreading across the dirt. Only the
+      // low, outward part can hit, even at point-blank range.
+      const pouring = q.skim !== undefined && q.y > skimHeight + 1e-8;
+      const travel = pouring ? dt * (q.rear ? 0.12 : 0.55) : dt;
+      const dx = q.vx * travel,
+        dz = q.vz * travel,
+        dy =
+          q.skim === undefined
+            ? (q.vy - gravity * dt * 0.5) * dt
+            : Math.max(skimHeight - q.y, q.vy * dt);
       if (catchDrop?.(q, dx, dy, dz, now)) {
         this.packets.splice(i, 1);
         continue;
@@ -189,14 +238,20 @@ export class Spray {
       // Peak height stays below the lowest eave even on the longest shot.
       const building =
         wall(q, dx / length, dz / length, 90, q.r * 0.65) / length;
-      const floor = dy < 0 ? (q.y - 0.045) / -dy : Infinity;
-      const player = intercept(q, p, dx, dy, dz);
+      const floor =
+        q.skim !== undefined
+          ? (q.skim - q.distance) / length
+          : dy < 0
+            ? (q.y - 0.045) / -dy
+            : Infinity;
+      const player = pouring ? Infinity : intercept(q, p, dx, dy, dz);
       const stop = Math.min(floor, building, player);
       const fraction = Math.min(stop, 1);
       q.x += dx * fraction;
       q.z += dz * fraction;
       q.y += dy * fraction;
-      q.vy -= gravity * dt;
+      if (q.skim === undefined) q.vy -= gravity * dt;
+      else if (q.y <= skimHeight + 1e-8) q.vy = 0;
       q.distance += length * fraction;
       if (stop <= 1) {
         const kind =
@@ -213,7 +268,7 @@ export class Spray {
           time: now,
         });
         if (kind === "player") {
-          hit(q.rear);
+          hit(q.rear, q.skim !== undefined);
           if (!this.packets.length) return;
         } else if (now >= this.nextSound) {
           this.nextSound = now + 0.115;
