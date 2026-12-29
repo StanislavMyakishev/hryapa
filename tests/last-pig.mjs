@@ -43,10 +43,8 @@ try {
       window.fight = this;
       return damage.apply(this, args);
     };
-    window.apples = () =>
-      scene
-        .getObjectsByProperty("name", "Airborne apple")
-        .filter((a) => a.visible && a.parent.visible);
+    const fruit = scene.getObjectsByProperty("name", "Airborne apple");
+    window.apples = () => fruit.filter((a) => a.visible && a.parent.visible);
     window.look = (yaw, pitch) => {
       const p = fight.p;
       document.dispatchEvent(
@@ -57,8 +55,8 @@ try {
         }),
       );
     };
-    window.shootApple = () => {
-      const q = apples()[0].position,
+    window.shootApple = (index) => {
+      const q = fruit[index].position,
         p = fight.p;
       const x = q.x - p.x,
         z = p.z - q.z;
@@ -78,6 +76,7 @@ try {
         projected: Math.max(Math.abs(projected.x), Math.abs(projected.y)),
         error,
         shots: fight.shotsFired,
+        visible: fruit[index].visible,
       };
     };
     window.liquidVisible = () => scene.getObjectByName("Vomit").count > 0;
@@ -96,19 +95,28 @@ try {
         hog.getVertexPosition(i, tip).applyMatrix4(hog.matrixWorld);
         if (position.getZ(i) < 0) feet[side] = Math.min(feet[side], tip.y);
         else if (tip.y > 7)
-          arms[side] = Math.max(arms[side], Math.abs(tip.x - fight.bs[1].x));
+          arms[side] = Math.max(
+            arms[side],
+            Math.hypot(tip.x - fight.bs[1].x, tip.z - fight.bs[1].z),
+          );
       }
       return { feet, arms };
     };
-    window.shadowSize = () =>
-      Math.max(
+    window.shadowSize = (i) => {
+      const { x, z } = fight.finale.apples[i].target;
+      return Math.max(
         0,
-        ...apples()[0]
-          .parent.children.filter(
-            (m) => m.visible && m.geometry?.type === "CircleGeometry",
+        ...fruit[i].parent.children
+          .filter(
+            (m) =>
+              m.visible &&
+              m.geometry?.type === "CircleGeometry" &&
+              m.position.x === x &&
+              m.position.z === z,
           )
           .map((m) => m.scale.x),
       );
+    };
     advance(2);
     document.getElementById("sound").click();
     document.getElementById("classic").click();
@@ -126,12 +134,12 @@ try {
   assert(await page.locator("#warning").isHidden());
   // The steep lob rises above a level camera. Look up before firing.
   await page.evaluate(() => look(0, 0.93));
-  await step(6);
-  const shadow = await page.evaluate(() => shadowSize());
+  await step(8);
+  const shadow = await page.evaluate(() => shadowSize(0));
   assert(shadow > 0);
   await step(3);
-  assert((await page.evaluate(() => shadowSize())) > shadow);
-  assert.equal(await page.evaluate(() => apples().length), 1);
+  assert((await page.evaluate(() => shadowSize(0))) > shadow);
+  assert.equal(await page.evaluate(() => apples().length), 3);
   const paused = await page.evaluate(() => {
     document.getElementById("pause").click();
     const t = fight.t;
@@ -144,24 +152,28 @@ try {
     const { feet, arms } = await page.evaluate(() => hooves());
     assert(feet.every((y) => Math.abs(y) < 0.05));
     assert(arms.every((x) => x > 4.5));
-    const shot = await page.evaluate(() => shootApple());
+    const index = i * 8;
+    const shot = await page.evaluate((j) => shootApple(j), index);
+    assert(shot.visible);
     assert(shot.projected < 1);
     assert(shot.error < 0.0024, `Aim error: ${shot.error} radians`);
     assert.equal(shot.shots, i + 1);
     assert.equal(
-      await page.evaluate((i) => fight.finale.apples[i].state, i),
+      await page.evaluate((j) => fight.finale.apples[j].state, index),
       "returning",
     );
-    assert.equal(await page.evaluate(() => shadowSize()), 0);
-    await step(i % 2 ? 6 : 7);
+    assert.equal(await page.evaluate((j) => shadowSize(j), index), 0);
+    assert((await page.evaluate((j) => shadowSize(j + 1), index)) > 0);
+    await step(11);
     assert.equal(await page.evaluate(() => fight.bs[1].hp), 140 - i * 20);
   }
-  await step(13);
+  await step(8);
+  assert.equal(await page.evaluate(() => fight.finale.apples.length), 24);
   assert.equal(await page.evaluate(() => apples().length), 0);
   assert.equal(await page.locator("#hp").textContent(), "100");
   assert.deepEqual(errors, []);
   console.log(
-    "Classic solo jumps, liquid, reload, pause, apple shadows and three mouse returns passed",
+    "Classic solo jumps, reload, pause, 24 apple barrage, shadows and three returns passed",
   );
 } finally {
   await browser.close();

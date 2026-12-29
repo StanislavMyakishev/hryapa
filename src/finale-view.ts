@@ -17,7 +17,9 @@ export function finaleView(scene: T.Scene, cam: T.Camera) {
   const drops = new T.InstancedMesh(
     new T.SphereGeometry(1, 6, 4),
     new T.MeshBasicMaterial(),
-    112,
+    // At most eight airborne apples plus several overlapping ground bursts.
+    34 *
+      Math.ceil((finale.flight + finale.returnTime + 0.53) / finale.interval),
   );
   drops.frustumCulled = false;
   root.add(drops);

@@ -650,15 +650,16 @@ export function sound(
     cue(null, 0.14, 0.12, 0.32, 250, 86);
     cue(noise, 0.35, 0.42, 0.55, 230, 2600);
   } else if (type === "launch apple") {
-    cue(null, 0, 0.21, 0.53, 87, 398);
-    cue(noise, 0, 0.23, 0.47, 420, 1300);
-    cue(null, 0.1, 0.47, 0.12, 480, 940);
+    cue(null, 0, 0.14, 0.34, 87, 398);
+    cue(noise, 0, 0.16, 0.3, 420, 1300);
+    cue(null, 0.06, 0.27, 0.08, 480, 940);
   } else if (type === "return apple") {
     cue(noise, 0, 0.19, 0.52, 2300, 260);
     cue(null, 0, 0.31, 0.41, 1250, 350);
   } else if (type === "apple burst" || type === "apple smack") {
-    cue(noise, 0, 0.47, 0.92, 1350, 90);
-    cue(null, 0, 0.35, 0.79, 144, 42);
+    const gain = type === "apple burst" ? 0.54 : 1;
+    cue(noise, 0, 0.4, 0.92 * gain, 1350, 90);
+    cue(null, 0, 0.3, 0.79 * gain, 144, 42);
     if (type === "apple smack")
       squeal([1.54, 0.06, 2.13][id], 1.28, 0.45, 0.69);
   } else if (type === "Charge") {
