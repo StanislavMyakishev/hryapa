@@ -31,6 +31,9 @@ try {
     null,
     { polling: 100 },
   );
+  // Park the cursor before play. A mouse.click after aiming also moves it,
+  // which turns the camera when Chromium grants pointer lock.
+  await page.mouse.move(480, 270);
   await page.evaluate(async () => {
     const loaded = (path) =>
       performance
@@ -133,8 +136,13 @@ try {
     assert(feet.every((y) => Math.abs(y) < 0.05));
     assert(arms.every((x) => x > 4.5));
     assert((await page.evaluate(() => aim())) < 1);
-    await page.mouse.click(480, 270);
+    await page.mouse.down();
+    await page.mouse.up();
     await step(1);
+    assert.equal(
+      await page.evaluate((i) => fight.finale.apples[i].state, i),
+      "returning",
+    );
     assert.equal(await page.evaluate(() => shadowSize()), 0);
     await step(i % 2 ? 6 : 7);
     assert.equal(await page.evaluate(() => fight.bs[1].hp), 140 - i * 20);
