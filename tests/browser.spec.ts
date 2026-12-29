@@ -141,20 +141,21 @@ for (const touch of [false, true])
         const guide = page.locator("#guide");
         await expect(guide).toHaveText(target);
         const { width, height } = page.viewportSize()!;
-        const pause = (await page.locator("#pause").boundingBox())!;
         const nav = (await guide.boundingBox())!;
-        expect(pause.x).toBeLessThan(width * 0.1);
         expect(nav.x + nav.width).toBeGreaterThan(width * 0.9);
-        expect(Math.max(pause.y, nav.y)).toBeLessThan(height * 0.2);
+        expect(nav.y).toBeLessThan(height * 0.1);
+        const pause = page.locator("#pause");
+        await expect(pause).toBeVisible({ visible: touch });
+        if (touch) {
+          await expect(pause).toHaveAccessibleName("Pause");
+          await expect(pause).toHaveText("");
+          const icon = (await pause.locator("svg").boundingBox())!;
+          expect(icon.x).toBeLessThan(width * 0.1);
+          expect(icon.y).toBeCloseTo(nav.y, 1);
+          expect(icon.height).toBeCloseTo(nav.height, 1);
+        }
       };
       const expectFight = async (edition: "winter" | "classic") => {
-        await expect(page.locator("#pause kbd")).toBeVisible({
-          visible: !touch,
-        });
-        await expect(page.locator("#pause span:first-child")).toBeVisible({
-          visible: touch,
-        });
-        if (!touch) await expect(page.locator("#pause kbd")).toHaveText("Esc");
         await expectHudCorners("SLOTS");
         await expect(page.locator("body")).toHaveAttribute(
           "data-edition",
@@ -166,7 +167,12 @@ for (const touch of [false, true])
           "data-phase",
           "fight",
         );
-        await expect(page.locator("#bosses .boss:visible")).toHaveCount(3);
+        const bosses = page.locator("#bosses .boss:visible");
+        await expect(bosses).toHaveCount(3);
+        const last = (await bosses.last().boundingBox())!;
+        const nav = (await page.locator("#guide").boundingBox())!;
+        expect(last.y).toBeCloseTo(nav.y, 1);
+        expect(last.x + last.width).toBeLessThan(nav.x);
         await expect(page.locator("#hud")).not.toContainText(/PIGS \d/);
         if (edition === "winter") {
           await expect(arsenal).toBeVisible();

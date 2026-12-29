@@ -17,6 +17,9 @@
   -webkit-tap-highlight-color: transparent;
 }
 :root {
+  --hud-top: max(1.9vh, env(safe-area-inset-top));
+  --hud-title-size: clamp(17px, 4vh, 40px);
+  --hud-tools-top: var(--hud-top);
   --gold: #ffbf54;
   --ink: #130e0b;
   --cream: #f3e7cf;
@@ -232,22 +235,15 @@ small {
 #team-open {
   padding: 0.1em 0.6em;
 }
-#options,
-#pause {
+#options {
   position: absolute;
   top: max(3.3vh, env(safe-area-inset-top));
-}
-#pause {
-  left: max(2.4vw, env(safe-area-inset-left));
-}
-#options {
   right: max(2.4vw, env(safe-area-inset-right));
   z-index: 1;
   display: flex;
   gap: 9px;
 }
-#options button,
-#pause {
+#options button {
   border: 2px solid #aca38b;
   background: #16120fc2;
   width: 46px;
@@ -273,7 +269,6 @@ small {
   position: fixed;
   pointer-events: none;
   z-index: 1;
-  top: max(3.3vh, env(safe-area-inset-top));
   display: grid;
   grid-template-columns: auto auto;
   justify-content: space-between;
@@ -303,8 +298,15 @@ small {
   image-rendering: pixelated;
   background: #fff1cf10;
 }
+/* Clear the touch pause button and the boss bars on narrow screens. */
+@media (pointer: coarse), (max-width: 950px) {
+  :root {
+    --hud-tools-top: calc(var(--hud-top) + 50px);
+  }
+}
 [data-state="play"] #fps {
-  left: calc(max(2.4vw, env(safe-area-inset-left)) + 56px);
+  left: max(2.4vw, env(safe-area-inset-left));
+  top: var(--hud-tools-top);
 }
 [data-state="menu"] #fps {
   right: max(2.4vw, env(safe-area-inset-right));
@@ -323,16 +325,8 @@ small {
     height: 4px;
   }
 }
-@media (max-width: 950px) {
-  [data-state="play"] #fps {
-    left: max(2.4vw, env(safe-area-inset-left));
-    top: calc(max(3.3vh, env(safe-area-inset-top)) + 54px);
-  }
-}
-/* Leave the entire weapon button clear when the quality row is visible. */
 [data-state="play"] #hud:has(#arsenal:not([hidden])) ~ #fps {
-  left: max(2.4vw, env(safe-area-inset-left));
-  top: calc(max(3.3vh, env(safe-area-inset-top)) + 101px);
+  top: calc(var(--hud-tools-top) + 48px);
 }
 #screen-note {
   position: absolute;
@@ -450,12 +444,6 @@ small {
     display: none;
   }
 }
-@media (pointer: fine) {
-  #hud:is([data-phase="reveal"], [data-phase="ride"], [data-phase="keep"])
-    #pause {
-    display: none;
-  }
-}
 #hud:not([data-phase="photo"]) #keepsake,
 #hud:not([data-phase="ride"]) :is(#cockpit, #ride-fade) {
   display: none;
@@ -532,17 +520,44 @@ small {
 #hud[data-phase="feeding"] #captions {
   gap: 0.12em;
 }
+#pause {
+  display: none;
+}
+@media (pointer: coarse) {
+  #pause {
+    position: absolute;
+    top: var(--hud-top);
+    left: max(2.4vw, env(safe-area-inset-left));
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: var(--cream);
+    opacity: 0.68;
+  }
+  #pause svg {
+    width: var(--hud-title-size);
+    height: var(--hud-title-size);
+    fill: currentColor;
+    filter: drop-shadow(0 1px 1px #140b06);
+  }
+  #pause:is(:focus-visible, :active) {
+    opacity: 1;
+  }
+}
 #bosses {
   display: flex;
   justify-content: center;
   gap: 2vw;
-  margin-top: 1.9vh;
+  margin-top: var(--hud-top);
   text-transform: uppercase;
 }
 .boss {
   width: min(18vw, 250px);
   text-align: center;
-  font-size: clamp(17px, 4vh, 40px);
+  font-size: var(--hud-title-size);
   line-height: 1;
   text-shadow: var(--cast);
   letter-spacing: 0.05em;
@@ -801,43 +816,10 @@ h2 {
 }
 
 @media (max-height: 540px), (max-width: 760px) {
-  #options button,
-  #pause {
+  #options button {
     width: 36px;
     height: 36px;
     padding: 4px;
-  }
-}
-@media (pointer: coarse) {
-  #pause kbd {
-    display: none;
-  }
-}
-@media not (pointer: coarse) {
-  #pause {
-    width: auto;
-    height: auto;
-    padding: 0.3em 0.4em;
-    font-size: clamp(16px, 2.6vh, 23px);
-    background: transparent;
-    border: 0;
-    box-shadow: none;
-    opacity: 0.64;
-  }
-  #pause:is(:hover, :focus-visible) {
-    opacity: 1;
-  }
-  #pause span {
-    display: none;
-  }
-  #pause kbd {
-    font: inherit;
-    line-height: 1;
-    color: #fff6e2;
-    padding: 0.06em 0.32em 0.11em;
-    background: #180f0ba6;
-    border: 1px solid #fff3d4a0;
-    text-shadow: 1px 1px #130e0b;
   }
 }
 @media (max-height: 540px) {
@@ -938,12 +920,6 @@ h2 {
   #smoke kbd {
     display: none;
   }
-  #pause {
-    opacity: 0.68;
-  }
-  #pause:active {
-    opacity: 1;
-  }
 }
 @media (max-aspect-ratio: 3/2) {
   #meters {
@@ -964,18 +940,13 @@ body[data-reaction] #pause {
 #arsenal {
   position: absolute;
   left: max(2.4vw, env(safe-area-inset-left));
-  top: calc(max(3.3vh, env(safe-area-inset-top)) + 53px);
+  top: var(--hud-tools-top);
   background: #20140de6;
   color: var(--gold);
   font-size: clamp(16px, 3.8vh, 22px);
   border: 2px solid #977655;
   padding: 5px 10px;
   min-height: 40px;
-}
-@media (max-height: 540px), (max-width: 760px) {
-  #arsenal {
-    top: calc(max(3.3vh, env(safe-area-inset-top)) + 42px);
-  }
 }
 [data-edition="winter"] .classic-subtitle,
 body:not([data-edition="winter"]) .violent {

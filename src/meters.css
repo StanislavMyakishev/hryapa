@@ -1,7 +1,7 @@
 /* Compass, slot results and remaining boost time. */
 #navigation {
   position: absolute;
-  top: max(2vh, env(safe-area-inset-top));
+  top: var(--hud-top);
   right: max(2.4vw, env(safe-area-inset-right));
   display: grid;
   justify-items: end;
@@ -26,7 +26,11 @@
   border: 2px solid #6c5540;
 }
 #guide {
-  color: #ffd75a;
+  height: var(--hud-title-size);
+  color: #ffe291;
+  background: #180f0b70;
+  opacity: 0.86;
+  text-shadow: 1px 1px 1px #120e09;
   font-size: 0.81em;
   border: none;
   gap: 0.32em;
