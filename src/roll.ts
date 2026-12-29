@@ -4,14 +4,44 @@ import { cannonPose, finale, spinEnd } from "./finale";
 import type { Boss } from "./sim";
 
 export const rollTime = 1.85;
+export const blast = {
+  pullStop: 6.6,
+  pullTime: 3.7,
+  turns: 8,
+  startSpeed: 6.4,
+  endSpeed: 9.2,
+  windup: 0.4,
+  radius: 11,
+  damage: 16,
+  settle: 1.15,
+} as const;
 export const contacts = [0.38, 0.76, 1.14, 1.51];
 const tau = Math.PI * 2;
+export function rollDirection(b: Boss) {
+  return (b.i + b.rolls) % 2 === 0 ? 1 : -1;
+}
+
 function ease(a: number, b: number, t: number) {
   const u = Math.min(1, Math.max(0, (t - a) / (b - a)));
   return u * u * (3 - 2 * u);
 }
 function pulse(t: number, center: number, width: number) {
   return 1 - ease(0, width, Math.abs(t - center));
+}
+
+// Integral of a linear speed ramp. Only the launch and the final plant
+// ease to rest, so crossing a full turn never resets the angular velocity.
+function ramp(t: number, duration: number) {
+  if (t <= 0) return 0;
+  return t < duration ? (t * t) / (2 * duration) : t - duration / 2;
+}
+
+function rotation(t: number, turns: number) {
+  const launch = 0.38,
+    brake = 0.26;
+  const span = blast.pullTime - (launch + brake) / 2;
+  const u = (ramp(t, launch) - ramp(t - blast.pullTime + brake, brake)) / span;
+  return tau * turns * u * (0.68 + 0.32 * u);
 }
 const neutral = {
   pitch: 0,
@@ -87,11 +117,40 @@ export function rollPose(b: Boss) {
       lag: -0.12 * brace + 0.15 * wobble,
     };
   }
+  if (b.act === "Blast") {
+    const brace =
+      ease(-blast.windup, -0.035, b.time) * (1 - ease(-0.035, 0.12, b.time));
+    const impact = pulse(b.time, 0.09, 0.19);
+    return {
+      ...neutral,
+      brace,
+      impact,
+      drop: 0.7 * brace + 0.13 * impact,
+      lag: 0.13 * brace - 0.24 * impact,
+    };
+  }
   if (b.act !== "Roll") return neutral;
   const t = b.time,
-    direction = (b.i + b.rolls) % 2 === 0 ? 1 : -1;
+    direction = rollDirection(b);
   const brace = ease(-0.97, -0.27, t) * (1 - ease(-0.19, 0.24, t));
   const lean = -0.14 * pulse(t, -0.37, 0.42);
+  if (b.rollTurns > 1) {
+    const tuck =
+      ease(-0.12, 0.19, t) *
+      (1 - ease(blast.pullTime - 0.14, blast.pullTime, t));
+    // The hooves carry no alternating load while the body spins in the air.
+    return {
+      ...neutral,
+      direction,
+      brace,
+      tuck,
+      angle: direction * (rotation(t, b.rollTurns) + lean),
+      // Clear the ground as the legs fold and extend.
+      drop: 0.36 * brace + 0.24 * tuck - 0.32 * Math.sin(Math.PI * tuck),
+      lag: direction * (0.1 * brace - 0.075 * tuck),
+      twist: -0.06 * direction * (brace + tuck),
+    };
+  }
   const u = Math.min(1, Math.max(0, t / 1.52));
   const turn = tau * u - 0.26 * Math.sin(2 * tau * u);
   const settle = 0.105 * pulse(t, 1.57, 0.14) - 0.035 * pulse(t, 1.747, 0.097);

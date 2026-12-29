@@ -110,6 +110,64 @@ try {
   await p.evaluate(() => sample(0.38, false));
   await p.screenshot({ path: "/tmp/roll37-front.png" });
   assert.deepEqual(await p.evaluate(() => turnAway()), [true, false, true]);
+  await p.goto(new URL("/tests/roll.html", p.url()).href);
+  await p.waitForFunction(
+    () =>
+      document.querySelector("#classic") &&
+      document.body.style.visibility !== "hidden",
+    null,
+    { polling: 100, timeout: 90000 },
+  );
+  await p.evaluate(async () => {
+    const view = performance
+      .getEntriesByType("resource")
+      .find((e) => new URL(e.name).pathname === "/src/view.ts");
+    const { scene } = await import(view.name);
+    const suction = scene.getObjectByName("Roll suction");
+    window.windColors = () => {
+      if (!suction.visible) return [];
+      const { color } = suction.geometry.attributes;
+      const colors = new Set();
+      for (let i = 0; i < color.count; i++) {
+        if (color.getW(i) < 0.08) continue;
+        if (color.getY(i) < 0.3) colors.add("amber");
+        if (color.getY(i) > 0.78) colors.add("pale");
+      }
+      return [...colors].sort();
+    };
+    window.blastRing = () =>
+      scene.children.some(
+        (m) =>
+          m.visible &&
+          m.geometry?.type === "RingGeometry" &&
+          m.scale.x === 11 &&
+          m.material.color.getHex() === 0xffcb49,
+      );
+    advance(2);
+    document.getElementById("classic").click();
+  });
+  for (const retreat of [false, true]) {
+    await p.evaluate((retry) => {
+      if (retry) {
+        document.getElementById("pause").click();
+        document.getElementById("back").click();
+        document.getElementById("classic").click();
+      }
+      advance(29);
+    }, retreat);
+    assert.deepEqual(await p.evaluate(() => windColors()), ["pale"]);
+    if (retreat) await p.keyboard.down("s");
+    await p.evaluate(() => advance(28));
+    assert.deepEqual(await p.evaluate(() => windColors()), ["amber", "pale"]);
+    assert(await p.evaluate(() => blastRing()));
+    assert(await p.locator("#warning").isHidden());
+    assert.equal(await p.locator("#hp").textContent(), "100");
+    await p.evaluate(() => advance(5));
+    if (retreat) await p.keyboard.up("s");
+    assert.deepEqual(await p.evaluate(() => windColors()), []);
+    assert(!(await p.evaluate(() => blastRing())));
+    assert.equal(await p.locator("#hp").textContent(), retreat ? "100" : "84");
+  }
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
