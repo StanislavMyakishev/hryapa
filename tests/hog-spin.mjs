@@ -59,6 +59,16 @@ try {
       return step.call(this, dt);
     };
     window.visible = (name) => scene.getObjectByName(name).visible;
+    const reel = scene.getObjectByName("Right reel");
+    window.cabinet = reel.parent;
+    window.aimAtReel = () => {
+      const { p } = fight;
+      const center = reel.getWorldPosition(reel.position.clone());
+      const dx = center.x - p.x,
+        dz = center.z - p.z;
+      p.yaw = Math.atan2(dx, -dz);
+      p.pitch = Math.atan2(center.y - p.y - 1.85, Math.hypot(dx, dz));
+    };
     window.fire = () => {
       for (const type of ["mousedown", "mouseup"])
         render.domElement.dispatchEvent(
@@ -76,6 +86,28 @@ try {
     Object.assign(fight.p, { x: -19, z: 27, yaw: 0.14 });
     advance(15);
   });
+  assert(
+    await page.evaluate(
+      () =>
+        visible("Meteor") &&
+        cabinet.position.y > 4 &&
+        Math.abs(cabinet.position.x) > 4,
+    ),
+  );
+  assert(await page.locator("#boost-time").isHidden());
+  await page.evaluate(() => advance(8));
+  assert(
+    await page.evaluate(() => {
+      const d = fight.slots.drop;
+      return (
+        cabinet.position.y === -0.4 &&
+        cabinet.position.x === 0 &&
+        Math.abs(cabinet.rotation.z) > 0.13 &&
+        Math.abs(cabinet.rotation.z - d.tilt) < 1e-6
+      );
+    }),
+  );
+  assert(await page.locator("#boost-time").isVisible());
   await wait(() => !!window.discoClip);
   await page.evaluate(() => {
     const { p, slots } = fight;
@@ -95,8 +127,7 @@ try {
   await page.keyboard.press("e");
   await page.evaluate(() => {
     advance(21);
-    fight.p.yaw += Math.atan2(0.595, 4.5 - 0.83);
-    fight.p.pitch = 0.07;
+    aimAtReel();
     advance();
   });
   assert(await page.locator("#cross.on-reel").isVisible());
@@ -140,9 +171,27 @@ try {
     ]),
     [false, true, true, 6],
   );
+  // The cabinet stays planted through the payout. Only loose parts move
+  // once its cover is gone, then the whole effect leaves the scene.
+  await page.evaluate(() => {
+    fight.slots.remaining = 0.1;
+    advance(6);
+  });
+  assert(
+    await page.evaluate(
+      () =>
+        !visible("Jackpot") &&
+        visible("HOG SPIN") &&
+        cabinet.position.y === -0.4 &&
+        !fight.slots.blocks(fight.slots.drop) &&
+        cabinet.children.some((part) => part.position.z < -0.25),
+    ),
+  );
+  await page.evaluate(() => advance(14));
+  assert(await page.evaluate(() => !fight.slots.drop && !visible("HOG SPIN")));
   assert.deepEqual(errors, []);
   console.log(
-    "Classic reel shot, disco audio pause, replay and jackpot passed",
+    "Classic meteor, tilted reel shot, disco audio pause, replay, jackpot and breakup passed",
   );
 } finally {
   await browser.close();

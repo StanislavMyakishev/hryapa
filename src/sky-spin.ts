@@ -10,9 +10,12 @@ import {
 } from "./yard";
 
 export const skyRules = {
-  fall: 1.15,
+  fall: 1.25,
+  boot: 0.25,
+  buried: 0.4,
   ready: 7,
-  sink: 0.6,
+  rattle: 0.2,
+  breakup: 1.6,
   symbol: 0.42,
   minigun: 7,
   disco: 8,
@@ -26,7 +29,12 @@ export const skyRules = {
 } as const;
 
 export type Prize = "minigun" | "disco" | "jackpot";
-export type Drop = Pt & { yaw: number; age: number; sink?: number };
+export type Drop = Pt & {
+  yaw: number;
+  tilt: number;
+  age: number;
+  breakAge?: number;
+};
 type View = Pt & { yaw: number; y: number; pitch: number };
 
 export function discoPosition(p: Pt, yaw: number) {
@@ -36,31 +44,29 @@ export function discoPosition(p: Pt, yaw: number) {
   };
 }
 
-// Prefer an open approach just to one side of the player's sight line.
-// Check both the landing site and the walk from the player to the lever.
+// Minimum clearance along the straight approach, including both endpoints.
+export function approachDistance(a: Pt, b: Pt, obstacle: Pt) {
+  const dx = b.x - a.x,
+    dz = b.z - a.z;
+  const x = obstacle.x - a.x,
+    z = obstacle.z - a.z;
+  const t = Math.min(1, Math.max(0, (x * dx + z * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(x - dx * t, z - dz * t);
+}
+
+// Try both sides of the reticle. If both sectors are blocked, wait for
+// the view to change before whistling. The flight never tracks the player.
 export function landing(
   p: View,
   random: () => number,
   unsafe: (point: Pt) => boolean,
 ) {
-  const sign = random() < 0.5 ? 1 : -1;
-  // Sprinting straight at the shadow must leave room for the landing.
-  const radius = 12.5 + random() * 2;
-  for (const turn of [
-    0.35,
-    -0.35,
-    0,
-    0.8,
-    -0.8,
-    1.3,
-    -1.3,
-    1.9,
-    -1.9,
-    2.5,
-    -2.5,
-    Math.PI,
-  ]) {
-    const yaw = -p.yaw + sign * turn;
+  const first = random() < 0.5 ? 1 : -1;
+  const degree = Math.PI / 180;
+  for (let i = 0; i < 12; i++) {
+    const side = i % 2 ? -first : first;
+    const yaw = -p.yaw + side * (22 + random() * 13) * degree;
+    const radius = 14 + random() * 4;
     const point = {
       x: p.x - Math.sin(yaw) * radius,
       z: p.z - Math.cos(yaw) * radius,
@@ -75,7 +81,22 @@ export function landing(
       unsafe(point)
     )
       continue;
-    return { ...point, yaw, age: -skyRules.fall };
+    let clear = true;
+    for (let d = 0.25; d < radius; d += 0.25) {
+      if (
+        overTrough(
+          { x: p.x - Math.sin(yaw) * d, z: p.z - Math.cos(yaw) * d },
+          0.38,
+        )
+      ) {
+        clear = false;
+        break;
+      }
+    }
+    if (clear) {
+      const tilt = side * (8 + 4 * random()) * degree;
+      return { ...point, yaw, tilt, age: -skyRules.fall };
+    }
   }
 }
 
@@ -85,12 +106,19 @@ export function faceHit(drop: Drop, p: View) {
     c = Math.cos(drop.yaw);
   const x = p.x - drop.x,
     z = p.z - drop.z;
-  const u = x * c - z * s,
+  // Undo the yaw, burial and roll of the cabinet before the slab test.
+  const horizontal = x * c - z * s,
+    vertical = 1.85 + p.y + skyRules.buried;
+  const ct = Math.cos(drop.tilt),
+    st = Math.sin(drop.tilt);
+  const u = horizontal * ct + vertical * st,
     v = x * s + z * c,
-    y = 1.85 + p.y;
-  const du = Math.sin(p.yaw + drop.yaw) || 1e-10;
+    y = vertical * ct - horizontal * st;
+  const dx = Math.sin(p.yaw + drop.yaw),
+    rise = Math.tan(p.pitch);
+  const du = dx * ct + rise * st || 1e-10;
   const dv = -Math.cos(p.yaw + drop.yaw) || 1e-10;
-  const dy = Math.tan(p.pitch) || 1e-10;
+  const dy = rise * ct - dx * st || 1e-10;
   const left = (-1.23 - u) / du,
     right = (1.23 - u) / du;
   const back = (-1.02 - v) / dv,

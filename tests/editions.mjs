@@ -248,7 +248,7 @@ try {
       window.atApples = () =>
         Object.assign(game.p, world(0, 5.35), { yaw: -barn.yaw, pitch: -0.3 });
       window.atMachine = () => {
-        game.slots.drop = { x: -23, z: 0, yaw: 0, age: 0 };
+        game.slots.drop = { x: -23, z: 0, yaw: 0, tilt: 0.17, age: 1 };
         Object.assign(game.p, {
           x: -23,
           z: 4.5,

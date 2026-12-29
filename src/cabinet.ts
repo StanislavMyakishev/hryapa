@@ -6,6 +6,7 @@ import { makeDisplays, makeGlow, jumpArrow } from "./slot-art";
 import { skyRules } from "./sky-spin";
 import { disco } from "./disco";
 import { jackpot } from "./jackpot";
+import { meteor } from "./meteor";
 import { bake, box, group } from "./shapes";
 
 function piece<M extends T.Material>(
@@ -523,7 +524,7 @@ function buildMachine(cab: T.Group, displays: ReturnType<typeof makeDisplays>) {
   slab(coke, 0, 1.625, 0.572, 1.86, 0.239, 0.585);
   slab(gilt, 0, 1.728, 0.844, 1.897, 0.052, 0.086, metal);
   slab(bronze, 0, 1.603, 0.861, 1.258, 0.225, 0.043, metal);
-  litFace(panelMap, 0, 1.608, 0.887, 1.112, 0.189);
+  const panel = litFace(panelMap, 0, 1.608, 0.887, 1.112, 0.189);
   for (const s of [-1, 1])
     for (let i = 0; i < 3; i++)
       slab(
@@ -539,6 +540,7 @@ function buildMachine(cab: T.Group, displays: ReturnType<typeof makeDisplays>) {
   slab(coke, 0, 2.62, 0.475, 1.87, 0.272, 0.531);
   slab(bright, 0, 2.506, 0.734, 1.922, 0.054, 0.083, metal);
   // Arched marquee with warm chasing bulbs and a little gilt-crowned pig.
+  const startOfSign = chassis.children.length;
   function arch(
     col: number,
     w: number,
@@ -565,7 +567,7 @@ function buildMachine(cab: T.Group, displays: ReturnType<typeof makeDisplays>) {
   arch(garnet, 1.189, 1.095, 0.148, 0.68, 2.908, enamel);
   arch(gilt, 1.071, 0.822, 0.097, 0.765, 2.924, metal);
   arch(coke, 1.023, 0.733, 0.072, 0.804, 2.919, enamel);
-  litFace(titleMap, 0, 2.939, 0.846, 1.778, 0.368);
+  const title = litFace(titleMap, 0, 2.939, 0.846, 1.778, 0.368);
   for (let i = 0; i < 17; i++) {
     const a = (i / 16) * Math.PI,
       x = 1.119 * Math.cos(a),
@@ -616,6 +618,12 @@ function buildMachine(cab: T.Group, displays: ReturnType<typeof makeDisplays>) {
     );
     oval(0, x + i * 0.047, 4.066 + h, 0.411, 0.037, 0.037, 0.037, lamps[2]);
   }
+  // Give the whole sign, including its crown and bulbs, one hinge.
+  const marquee = group(cab, 0, 3.28, 0);
+  const sign = group(marquee, 0, -3.28, 0);
+  sign.add(...chassis.children.slice(startOfSign));
+  bakeDetails(sign);
+  sign.add(title);
   // External one-armed lever with a mechanical axle, ferrules and ruby knob.
   lever.position.set(1.411, 1.505, 0.479);
   for (const [x, r, d, col] of [
@@ -633,7 +641,69 @@ function buildMachine(cab: T.Group, displays: ReturnType<typeof makeDisplays>) {
   detail(lever, ball, 0xffbc8e, -0.04, 1.39, 0.133, 0.043, 0.039, 0.028);
 
   for (const part of [chassis, button, lever]) bakeDetails(part);
-  return { lamps, glass, drums, button, lever, metal, enamel };
+  const body = group(cab);
+  body.add(chassis, button, panel);
+  return {
+    lamps,
+    glass,
+    drums,
+    button,
+    lever,
+    metal,
+    enamel,
+    title,
+    body,
+    marquee,
+  };
+}
+
+// Throw the actual moving parts clear of the broken casing. Keep their
+// pivots separate from the live reel rotation and the lever's pull.
+function looseParts(
+  cab: T.Group,
+  marquee: T.Group,
+  lever: T.Group,
+  drums: T.Mesh[],
+) {
+  const parts = [marquee, lever, ...drums].map((node, i) => {
+    const pivot = group(cab);
+    pivot.position.copy(node.position);
+    node.position.set(0, 0, 0);
+    pivot.add(node);
+    return {
+      pivot,
+      start: pivot.position.clone(),
+      vx: [-1.6, 2.8, -3.5, 0.7, 2.4][i],
+      vy: [2.4, 3.6, 2.6, 4.8, 3.3][i],
+      vz: [-2.7, -1.6, -0.5, 0.85, 0.3][i],
+    };
+  });
+  return (time: number, tilt: number, reduced: boolean) => {
+    const c = Math.cos(tilt),
+      s = Math.sin(tilt);
+    for (const [i, { pivot, start, vx, vy, vz }] of parts.entries()) {
+      const t = Math.max(0, time);
+      const floor =
+        skyRules.buried + (i === 0 ? 0.65 : 0.36) - (start.x * s + start.y * c);
+      const dx = vx * t * (reduced ? 0.3 : 1);
+      const dy = Math.max(floor, vy * t - 11 * t * t);
+      pivot.position.set(
+        start.x + dx * c + dy * s,
+        start.y + dy * c - dx * s,
+        start.z + vz * t,
+      );
+      const spin = (reduced ? 0.23 : 1) * Math.min(t, 0.8);
+      pivot.rotation.set(
+        (i === 0 ? -2 : 8) * spin,
+        vx * spin * 0.5,
+        -vx * spin,
+      );
+      pivot.scale.setScalar(
+        1 - T.MathUtils.smoothstep(t, 0.7 - 0.04 * i, 1.16 - 0.04 * i),
+      );
+      pivot.visible = pivot.scale.x > 0;
+    }
+  };
 }
 
 function makeTokens(
@@ -757,17 +827,28 @@ export function makeHogCabinet(scene: T.Scene) {
   base.name = "HOG SPIN";
 
   const displays = makeDisplays();
-  const { drums, lamps, button, glass, lever, metal, enamel } = buildMachine(
-    cab,
-    displays,
-  );
+  const {
+    drums,
+    lamps,
+    button,
+    glass,
+    lever,
+    metal,
+    enamel,
+    title,
+    body,
+    marquee,
+  } = buildMachine(cab, displays);
+  const scatter = looseParts(cab, marquee, lever, drums);
   const plane = new T.PlaneGeometry(),
     haze = makeGlow();
   const updateTokens = makeTokens(world, displays.tokenMap, haze);
   const crates = feedCrates(world);
   const dance = disco(world, haze);
   const payout = jackpot(base, displays.tokenMap);
+  const fall = meteor(base, haze, displays.tokenMap);
   const target = group(cab, 0.595, 2.108, 0.897);
+  target.name = "Right reel";
   const edge = new T.MeshBasicMaterial({ color: 0x50faff });
   for (const s of [-1, 1]) {
     piece(target, plane, edge, s * 0.302, 0, 0, 0.035, 0.88);
@@ -821,6 +902,14 @@ export function makeHogCabinet(scene: T.Scene) {
       return;
     }
     const site = drop ?? slotRules;
+    const age = drop?.age ?? 1;
+    const end = drop?.breakAge;
+    const broken = (end ?? 0) >= skyRules.rattle;
+    const lit =
+      age >= skyRules.boot &&
+      (end === undefined || (!reduced.matches && end >= 0.06 && end < 0.14));
+    body.visible = !broken;
+    title.material.color.setHex(lit ? 0xffffff : 0x442f2b);
     base.position.set(site.x, 0, site.z);
     base.rotation.y = site.yaw;
     lamp.position.set(
@@ -838,7 +927,15 @@ export function makeHogCabinet(scene: T.Scene) {
     for (let i = 0; i < 4; i++) {
       const n = (i + phase) % 4;
       lamps[i].color.setHex(
-        n === 0 ? 0xfff9cd : n === 1 ? 0xffce52 : n === 2 ? 0xf37421 : 0x99331a,
+        !lit
+          ? 0x582919
+          : n === 0
+            ? 0xfff9cd
+            : n === 1
+              ? 0xffce52
+              : n === 2
+                ? 0xf37421
+                : 0x99331a,
       );
     }
     const pull = run ? Math.sin(Math.PI * Math.min(1, run.age / 0.45)) : 0;
@@ -851,13 +948,13 @@ export function makeHogCabinet(scene: T.Scene) {
     cab.position.x = amp * 0.031 * Math.sin(63 * t);
     cab.rotation.z = amp * 0.009 * Math.cos(45 * t);
     cab.position.y = amp * 0.012 * Math.sin(54 * t);
-    const age = drop?.age ?? 1;
-    const sink = T.MathUtils.smoothstep(drop?.sink ?? 0, 0, skyRules.sink);
-    if (age < 0) cab.position.y += 18 * (1 - (1 + age / skyRules.fall) ** 2);
-    else if (age < 0.24 && !reduced.matches)
-      cab.position.y += 0.19 * Math.sin((Math.PI * age) / 0.24);
-    cab.position.y -= 4.45 * sink;
-    contact.material.opacity = (1 - sink) * (age < 0 ? 0.58 : 0.94);
+    const fade = T.MathUtils.smoothstep(end ?? 0, 0.87, skyRules.breakup);
+    cab.position.z = 0;
+    fall(cab, drop, fade, reduced.matches);
+    if (end !== undefined && !broken && !reduced.matches)
+      cab.rotation.z += 0.046 * Math.sin(end * 92);
+    scatter((end ?? 0) - skyRules.rattle, drop?.tilt ?? 0, reduced.matches);
+    contact.material.opacity = (1 - fade) * (age < 0 ? 0.58 : 0.94);
     contact.scale.setScalar(age < 0 ? 4.7 - 2 * age : 4.5);
     lever.rotation.x = 1.12 * pull;
     const pulse = 0.5 + 0.5 * Math.sin(t * (run ? 13 : 4));
@@ -868,8 +965,8 @@ export function makeHogCabinet(scene: T.Scene) {
         : q.ready
           ? 2.45 + pulse
           : 0.9;
-    floor.material.opacity = (1 - sink) * (0.29 + light * 0.075);
-    lamp.intensity = age < 0 ? 0 : (1 - sink) * light;
+    floor.material.opacity = lit ? 0.29 + light * 0.075 : 0;
+    lamp.intensity = lit ? light : 0;
     if (q.prize === "disco") {
       lamp.position.set(
         site.x - 3 * Math.sin(site.yaw),
@@ -881,7 +978,7 @@ export function makeHogCabinet(scene: T.Scene) {
 
     lamp.color.setHex(q.result?.type === "heal" ? 0xff4035 : 0xffa32d);
     if (q.prize === "disco") lamp.color.setHSL((t * 0.42) % 1, 1, 0.58);
-    bulbs.opacity = 0.055 + light * 0.027;
+    bulbs.opacity = lit ? 0.055 + light * 0.027 : 0;
   }
   return { world, update };
 }

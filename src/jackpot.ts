@@ -41,16 +41,20 @@ export function jackpot(base: T.Group, token: T.Texture) {
     if (!turret || !drop) return;
     const age = skyRules.jackpot - q.remaining;
     const up = T.MathUtils.smoothstep(Math.min(age, q.remaining), 0, 0.45);
-    lift.position.y = skyRules.turretHeight - 1.6 * (1 - up);
+    // Keep the gun level and the post anchored behind the tilted marquee.
+    lift.position.x = -3.4 * Math.sin(drop.tilt);
+    lift.position.y = skyRules.turretHeight - skyRules.buried - 1.6 * (1 - up);
     lift.scale.setScalar(up);
     const aim = turret.target;
     ray.visible = !!aim && turret.cooldown > 0.042 && up === 1;
     flash.visible = !reduced && ray.visible;
     if (aim) {
       target.set(aim.x - drop.x, aim.y - lift.position.y, aim.z - drop.z);
+      target.applyAxisAngle(base.up, -drop.yaw);
+      target.x -= lift.position.x;
       pivot.rotation.set(
         Math.atan2(target.y, Math.hypot(target.x, target.z)),
-        Math.atan2(-target.x, -target.z) - drop.yaw,
+        Math.atan2(-target.x, -target.z),
         0,
         "YXZ",
       );
