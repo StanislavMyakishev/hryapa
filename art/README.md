@@ -17,10 +17,16 @@ Check out the repository and keep the directory structure intact. Open an assemb
 - [Characters.blend](blender/Characters.blend) opens on Classic. Agrel, Stas and Dilyara each have a body, a rig, a face and separate details. Select the face to edit the Blink, Jaw and Puff shape keys. Switch the armature to Pose Position and play the timeline to inspect the walk. The second scene shows the fitted Winter costumes on the shared rigs. Edits to the bodies affect both scenes.
 - [Farm.blend](blender/Farm.blend) contains the yard, gate, road, barn exterior and workshop, pigsty and fair props. The placement meshes in Planting and Pigsty feed Geometry Nodes. Move points in Edit Mode or edit a single master in the hidden Plant and straw sources collection. Rotation, Scale and Tint are point attributes. Terrain has Growth and Contact masks.
 - [Vehicles.blend](blender/Vehicles.blend) contains the motorcycle, the car interior seen during arrival and the first-person handlebars in three scenes. The wheels have axle pivots. The car has only the parts visible from the back seat.
-- [Equipment.blend](blender/Equipment.blend) contains the revolver, bottle, basket, cigarette, lighter, hands, keepsake sequence and effect samples. Choose an item or its full pose with the hand. Injury controls the skin shape. Skeleton and tendon layers start hidden.
+- [Equipment.blend](blender/Equipment.blend) contains the revolver, bottle, basket, cigarette, lighter, seven [hand poses](#editing-hands), keepsake sequence and effect samples.
 - [Arcade.blend](blender/Arcade.blend) contains HOG SPIN, including the lever, reels, push button and token. The display images show one game state.
 
 In Blender preferences, add the [blender directory](blender/) under File Paths → Asset Libraries. In the Asset Browser, pick the library and drag a collection into a scene. Use Link for shared edits or Append for an independent variant. Commit catalog changes alongside the affected file. Review binary edits one file at a time and leave Blender backups and local exports out of Git.
+
+## Editing hands
+
+The seven poses in Equipment use the geometry, vertex colors and shape keys from [the in-game hands](../src/assets/models/classic-hands.glb). Choose a hand or its full pose in the Asset Browser. In the Keepsake scene, expand **Photograph** to select **Photo hand**. **Player outfit** preserves the original jacket, trousers and boots as a separate reference. The game uses the plaid shirt from the hand asset.
+
+Select the skin mesh (for example, `HandR`) and adjust its shape keys in Object Data Properties. The nails and any hidden skeleton and tendon layers follow the skin. Use the finger vertex groups to select individual fingers in Edit Mode.
 
 ## Check and reuse
 
