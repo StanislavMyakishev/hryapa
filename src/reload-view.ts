@@ -1,6 +1,5 @@
 import * as T from "three";
 import { loadingHand } from "./classic-hands";
-import { makeGrip, type HandPose } from "./grip";
 import { reloadTiming } from "./reload";
 import { chambers } from "./revolver";
 import { bake, cyl, group, orb } from "./shapes";
@@ -8,56 +7,6 @@ import type { Game } from "./sim";
 
 const { smoothstep: ease } = T.MathUtils;
 const sector = Math.PI / 3;
-
-// Damaged skin, exposed tendons and bone follow the same pinch and press.
-// Mirror the common hand rig and bring the thumb up under the cartridge.
-const cartridgeGrip: HandPose = {
-  fingers: [
-    [
-      [40, -91, 128],
-      [52, -77, 23],
-      [30, -55, -33],
-      [-14, -47, -58],
-      [-55, -56, -63],
-    ],
-    [
-      [48, -109, 132],
-      [55, -103, 20],
-      [23, -87, -27],
-      [-14, -89, 1],
-      [-12, -97, 44],
-    ],
-    [
-      [45, -125, 137],
-      [55, -132, 30],
-      [28, -121, -14],
-      [-7, -127, 10],
-      [2, -133, 49],
-    ],
-    [
-      [32, -141, 144],
-      [46, -164, 54],
-      [24, -152, 15],
-      [-1, -155, 35],
-      [6, -158, 65],
-    ],
-    [
-      [6, -103, 139],
-      [-34, -91, 91],
-      [-57, -99, 47],
-      [-65, -109, -21],
-      [-55, -112, -69],
-    ],
-  ],
-  flex(i, v) {
-    const tip = ease(-v.z, 0, 60);
-    if (i === 0) v.y -= 24 * tip;
-    if (i === 4) {
-      v.x += 16 * tip;
-      v.y -= 8 * tip;
-    }
-  },
-};
 
 // Local +Z points toward the player. The origin is the primer at the rear.
 function brass(live: boolean) {
@@ -90,11 +39,9 @@ export function makeLoader(pistol: T.Group) {
   const round = brass(true);
   round.name = "Fresh round";
   reach.add(round);
-  const palm = group(reach, 0, 0, 0.032);
-  const fallback = group(palm, -0.055, 0.084, 0.059);
-  fallback.scale.x = -1;
-  const fingers = makeGrip(fallback, cartridgeGrip);
-  let painted: T.Object3D | undefined;
+  const palm = group(reach);
+  const hand = loadingHand();
+  if (hand) palm.add(hand);
 
   return (g: Game, drum: T.Group, reduced: boolean) => {
     const load = g.loading;
@@ -145,33 +92,22 @@ export function makeLoader(pistol: T.Group) {
       drum.position.y - 0.204 * low * low,
       0.071 + slide * 0.104 + 0.018 * low,
     );
-    reach.rotation.set(0.18 * low, -0.91 * low, -0.12 * low);
-    if (!painted && g.p.hp >= 80) {
-      painted = loadingHand();
-      if (painted) palm.add(painted);
-    }
-    const scanned = !!painted && g.p.hp >= 80;
-    if (painted) painted.visible = scanned;
-    fallback.visible = !scanned;
+    // Lead with the fingertips so the cuff stays below the frame.
+    reach.rotation.set(0.18 * low, -0.91 * low, 0.1 * low);
+    hand?.pose(g.p.hp);
     // Release the rim as the cartridge slides in. Follow through with the
     // index pad, then pull the open grip clear before the next insertion.
     const press = returning ? 1 - ease(stroke, 0.04, 0.18) : 1 - slide;
-    if (scanned) {
-      palm.rotation.set(
-        -0.35 + 0.12 * press,
-        2.38 + 0.22 * press,
-        -0.85 - 0.15 * press,
-        "ZXY",
-      );
-      palm.position.set(
-        -0.004 - 0.02 * press,
-        0.001 - 0.013 * press,
-        -0.003 + 0.015 * press,
-      );
-    } else {
-      palm.rotation.set(-0.26, -0.1, -0.38);
-      palm.position.set(0, 0, 0.006 + 0.014 * press);
-      fingers(g.p.hp, press);
-    }
+    palm.rotation.set(
+      -0.35 + 0.12 * press,
+      2.38 + 0.22 * press,
+      -0.85 - 0.15 * press,
+      "ZXY",
+    );
+    palm.position.set(
+      -0.004 - 0.02 * press,
+      0.001 - 0.013 * press,
+      -0.003 + 0.015 * press,
+    );
   };
 }

@@ -58,7 +58,7 @@ function surface(roughness: number, inset: { value: number }) {
   return mat;
 }
 
-// Each prop has one action baked on the same scan, nail beds and inner bones.
+// Keep the scan, nail beds and inner bones on the same pose throughout each action.
 // The weapon is created before the GLB arrives, the other props on first use.
 class Hand extends T.Group {
   private weights: number[][] = [];
@@ -92,8 +92,11 @@ class Hand extends T.Group {
     this.pose(100);
   }
 
-  pose(hp: number, amount = 0) {
-    for (const weights of this.weights) weights[0] = amount;
+  pose(hp: number, amount = 0, arc = 0) {
+    for (const weights of this.weights) {
+      weights[0] = amount;
+      if (weights.length > 1) weights[1] = arc;
+    }
     const stage = hp >= 80 ? 0 : hp >= 60 ? 1 : hp >= 40 ? 2 : hp >= 20 ? 3 : 4;
     if (this.stage === stage) return;
     this.stage = stage;

@@ -59,8 +59,8 @@ export function makeLighter(parent: T.Group) {
   hand.scale.x = -1;
   const thumb = makeGrip(hand, strike);
   const painted = classicHand(prop, "LighterGrip");
-  painted.scale.x = -1;
-  painted.position.set(0.014, 0.048, -0.054);
+  const lighter = group(prop);
+  const target = new T.Vector3();
   const metal = baseMaterial.clone();
   metal.metalness = 0.34;
   metal.roughness = 0.48;
@@ -68,7 +68,7 @@ export function makeLighter(parent: T.Group) {
     edge = 0xffcf78,
     patina = 0x714027,
     steel = 0xada99f;
-  const body = group(prop, 0.014);
+  const body = group(lighter, 0.014);
   // Thin stepped rims catch the light along the seam and the bevel.
   function shell(g: T.Group, h: number) {
     box(g, brass, 0, 0, 0, 0.074, h, 0.043);
@@ -102,7 +102,7 @@ export function makeLighter(parent: T.Group) {
   for (const z of [-1, 1])
     cyl(body, patina, 0.019, -0.009, 0.013 * z, 0.006, 0.004).rotation.x =
       Math.PI / 2;
-  const wheel = group(prop, 0.033, -0.009);
+  const wheel = group(lighter, 0.033, -0.009);
   cyl(wheel, 0x443f38, 0, 0, 0, 0.014, 0.021).rotation.x = Math.PI / 2;
   for (let i = 0; i < 12; i++) {
     const a = (i * Math.PI) / 6;
@@ -117,29 +117,12 @@ export function makeLighter(parent: T.Group) {
       0.021,
     ).rotation.z = a;
   }
+  wheel.name = "Spark wheel";
   bake(wheel, metal);
   cyl(body, brass, -0.04, -0.035, 0, 0.006, 0.045).rotation.x = Math.PI / 2;
-  const lid = group(prop, -0.026, -0.035);
+  const lid = group(lighter, -0.026, -0.035);
   shell(group(lid, 0.04, 0.027), 0.052);
-  // Enamel snout on the outside of the lid.
-  for (const [z, r, c] of [
-    [0.024, 0.018, patina],
-    [0.025, 0.016, edge],
-  ]) {
-    const stamp = cyl(lid, c, 0.04, 0.027, z, r, 0.002, r * 0.7);
-    stamp.rotation.x = Math.PI / 2;
-  }
-  for (const s of [-1, 1])
-    cyl(
-      lid,
-      patina,
-      0.04 + s * 0.006,
-      0.027,
-      0.027,
-      0.003,
-      0.002,
-      0.005,
-    ).rotation.x = Math.PI / 2;
+  lid.name = "Lid";
   bake(lid, metal);
   bake(body, metal);
 
@@ -151,7 +134,7 @@ export function makeLighter(parent: T.Group) {
   tip(flame, 0xfff6b2, 0.002, 0.012, 0.008, 0.006, 0.025);
   cyl(flame, 0x9eb7ff, 0, 0.002, 0, 0.007, 0.006);
   bake(flame, hot);
-  const sparks = group(prop);
+  const sparks = group(lighter);
   for (let i = 0; i < 8; i++) {
     const a = (i - 4) * 0.33;
     box(
@@ -176,34 +159,74 @@ export function makeLighter(parent: T.Group) {
   ) => {
     prop.visible = age >= 0 && age < 1.81;
     if (!prop.visible) return;
-    const rise = ease(age, 0, 0.44);
-    const reach = ease(age, 0.67, smoking.light) * (1 - ease(age, 1.14, 1.41));
     const drop = ease(age, 1.38, 1.81);
-    const click = ease(age, smoking.strike - 0.05, smoking.strike + 0.1);
     const open =
       ease(age, smoking.open - 0.05, smoking.open + 0.12) -
       ease(age, smoking.close - 0.08, smoking.close + 0.05);
     painted.visible = classic;
     hand.visible = !classic;
-    if (classic) painted.pose(hp, click);
-    else thumb(hp, click);
-    lid.rotation.z = 2.49 * open;
-    wheel.rotation.z = -2.2 * click;
-    prop.position.set(
-      -0.262 - 0.12 * (1 - rise),
-      -0.49 + 0.4 * rise - 0.48 * drop,
-      -0.49 - 0.05 * rise,
-    );
-    prop.position.lerp(end, reach);
-    prop.position.x -= 0.011 * reach;
-    prop.position.y -= 0.032 * reach;
-    prop.position.z -= 0.016 * reach;
-    prop.rotation.set(
-      0.08,
-      -0.29 + 0.17 * reach,
-      0.12 - 0.18 * rise + 0.16 * reach - 0.32 * drop,
-    );
-    prop.scale.setScalar(0.91 - 0.17 * reach);
+    if (classic) {
+      // The narrow edge sits in the curled fingers. The wheel faces the
+      // thumb, with the hinge beyond the knuckles on the opposite side.
+      lighter.rotation.y = -Math.PI / 2;
+      const click = ease(age, smoking.strike - 0.06, smoking.strike + 0.09);
+      const cock = ease(age, smoking.open + 0.01, smoking.strike - 0.105);
+      const thumbRoll = 1 - cock + click;
+      // Quadratic arc over the teeth, shared by the nail and both damage layers.
+      painted.pose(hp, thumbRoll * thumbRoll, 2 * thumbRoll * (1 - thumbRoll));
+      lid.rotation.z = 2.06 * open;
+      wheel.rotation.z = -1.65 * ease(click, 0.04, 0.82);
+
+      const lift = ease(age, 0, 0.4);
+      const bring = ease(age, smoking.strike + 0.035, smoking.light);
+      const retreat = ease(age, 1.1, 1.49);
+      const touch = bring * (1 - retreat);
+      const snap = reduced ? 0 : Math.sin(open * Math.PI);
+      const scale = 0.84 - 0.23 * touch;
+      prop.scale.setScalar(scale);
+      prop.rotation.set(
+        0.19 + 0.18 * lift - 0.15 * snap + 0.06 * touch,
+        -0.2 - 0.21 * lift + 0.19 * touch + 0.16 * drop,
+        -0.26 + 0.09 * lift - 0.04 * click + 0.12 * touch - 0.1 * drop,
+        "ZXY",
+      );
+      prop.position.set(
+        -0.34 + 0.112 * lift - 0.012 * retreat - 0.07 * drop,
+        -0.49 + 0.394 * lift - 0.09 * retreat - 0.39 * drop,
+        -0.48 - 0.064 * lift + 0.093 * retreat,
+      );
+      // Meet the tip in 3D, allowing for the scale and tilt of the wrist.
+      target
+        .set(0, -0.035 * scale, 0)
+        .applyQuaternion(prop.quaternion)
+        .add(end);
+      prop.position.lerp(target, touch);
+    } else {
+      lighter.rotation.y = 0;
+      const rise = ease(age, 0, 0.44);
+      const reach =
+        ease(age, 0.67, smoking.light) * (1 - ease(age, 1.14, 1.41));
+      const click = ease(age, smoking.strike - 0.05, smoking.strike + 0.1);
+      thumb(hp, click);
+      lid.rotation.z = 2.49 * open;
+      wheel.rotation.z = -2.2 * click;
+      prop.position.set(
+        -0.262 - 0.12 * (1 - rise),
+        -0.49 + 0.4 * rise - 0.48 * drop,
+        -0.49 - 0.05 * rise,
+      );
+      prop.position.lerp(end, reach);
+      prop.position.x -= 0.011 * reach;
+      prop.position.y -= 0.032 * reach;
+      prop.position.z -= 0.016 * reach;
+      prop.rotation.set(
+        0.08,
+        -0.29 + 0.17 * reach,
+        0.12 - 0.18 * rise + 0.16 * reach - 0.32 * drop,
+        "XYZ",
+      );
+      prop.scale.setScalar(0.91 - 0.17 * reach);
+    }
     const fire = age - smoking.strike;
     sparks.visible = !reduced && fire >= 0 && fire < 0.135;
     sparks.scale.setScalar(0.38 + fire * 8);
@@ -213,5 +236,10 @@ export function makeLighter(parent: T.Group) {
       : 0.11 * Math.sin(74 * age) + 0.055 * Math.cos(103 * age);
     flame.scale.y = ease(fire, 0.04, 0.13) * (1 + flicker);
     flame.rotation.z = flicker;
+    if (classic && flame.visible)
+      return target
+        .set(0, 0.021 * prop.scale.y, 0)
+        .applyQuaternion(prop.quaternion)
+        .add(prop.position);
   };
 }

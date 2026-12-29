@@ -93,7 +93,7 @@ Run `npm run build` first for the offline and production tests. For checks marke
 | `node tests/check.mjs` | Preview | Capture `title.png` and `fight.png` for visual review. This is a capture tool. |
 | `node tests/christmas.mjs` | Preview | Check the seasonal title, stereo Winter master and first 16-second loop. Set `GAME_URL` to the standalone HTML file URL to check offline playback. |
 | `node tests/race.mjs` | Dev only | Classic motorcycle departure, Level 2 access, countdown, music, controls, recovery, two laps and restart in WebKit. |
-| `node tests/editions.mjs` | Dev only | Classic on desktop and touch. Check the car ride, subtitles, pause, fade to the farm, sleep animation and sound, cigarette and basket, first jet and combat music. Check the cabinet, rewards, stereo finale mixes, reaction snorts and a clean Winter restart. Inspect `/tmp/hryapa-*.png`. |
+| `node tests/editions.mjs` | Dev only | Classic on desktop and touch. Check the car ride, subtitles, pause, fade to the farm, sleep animation and sound, lighter grip, flame contact with the cigarette, apple basket, first jet and combat music. Check the cabinet, rewards, wounded reload grip, stereo finale mixes, reaction snorts, photo turn and pocket insertion, then a clean Winter restart. Inspect `/tmp/hryapa-*.png`. |
 | `node tests/wounds.mjs` | Dev only | Inspect `bleed39.png` and `smoke39.png`. Check jump, roll, persistence and cleanup. |
 | `MOBILE=1 node tests/liquid.mjs` | Dev only | Inspect the liquid captures in landscape with touch controls. |
 | `node tests/spin.mjs` | Dev only | Enter Classic via Skip Intro. Test the gold ring across pause without attack captions, all four legs, the Move Closer prompt after desktop knockback, reduced-motion touch retreat and recovery. |
