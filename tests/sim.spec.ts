@@ -1417,6 +1417,7 @@ test("wet cable shorts, a rolling pig hits the grinder and ice preserves momentu
     ...wire,
     kind: "ground",
     rear: false,
+    sweep: false,
     life: 1.3,
     seed: 1,
     time: g.t,
@@ -2051,7 +2052,9 @@ test("Only rear ground impacts linger through the first apple volley", () => {
   until(firstApple + 1);
   const marks = g.spray.contacts;
   expect(marks.length).toBeGreaterThan(0);
-  expect(marks.every((q) => q.rear && q.kind === "ground")).toBe(true);
+  expect(marks.every((q) => q.rear && q.sweep && q.kind === "ground")).toBe(
+    true,
+  );
   const first = marks[0];
   step(Math.round((first.time + 8 - g.t) * 60) - 1);
   expect(g.spray.contacts).toContain(first);

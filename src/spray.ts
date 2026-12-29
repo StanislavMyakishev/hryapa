@@ -44,8 +44,9 @@ export type Packet = Point & {
   distance: number;
   skim?: number;
 };
-type Contact = Point & {
+export type Contact = Point & {
   rear: boolean;
+  sweep: boolean;
   kind: "ground" | "barn" | "player";
   time: number;
   life: number;
@@ -279,6 +280,7 @@ export class Spray {
         this.contacts.push({
           kind,
           rear: q.rear,
+          sweep: q.skim !== undefined,
           life: linger ? droppingsLife : splashLife,
           x: q.x,
           y: q.y,

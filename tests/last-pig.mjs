@@ -81,6 +81,11 @@ try {
     };
     window.liquidVisible = () => scene.getObjectByName("Vomit").count > 0;
     window.floodVisible = () => scene.getObjectByName("Toxic flood").visible;
+    window.trailWidth = () => {
+      const trail = scene.getObjectByName("Rear runoff");
+      const m = trail.instanceMatrix.array;
+      return trail.count ? 2 * Math.hypot(m[0], m[2]) : 0;
+    };
     // Measure the posed hoof vertices in world space during the volley.
     const hog = scene.children.flatMap(
       (n) => n.getObjectByName("hog") || [],
@@ -126,6 +131,7 @@ try {
   });
   const step = (n) => page.evaluate((n) => window.advance(n), n);
   assert.equal(await page.evaluate(() => floodVisible()), false);
+  assert.equal(await page.evaluate(() => trailWidth()), 0);
   await step(3);
   assert(await page.evaluate(() => floodVisible()));
   for (let i = 0; i < 4; i++) {
@@ -135,6 +141,8 @@ try {
   }
   assert.equal(await page.locator("#hp").textContent(), "100");
   assert(await page.evaluate(() => floodVisible()));
+  // Neighbors on the 22 m arc are just over 1.2 m apart.
+  assert((await page.evaluate(() => trailWidth())) > 1.22);
   assert.equal(await page.evaluate(() => fight.p.ammo), 6);
   assert(await page.locator("#warning").isHidden());
   // The steep lob rises above a level camera. Look up before firing.

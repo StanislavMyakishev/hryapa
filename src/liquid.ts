@@ -4,7 +4,14 @@ import { finale, type Finale } from "./finale";
 import { depth, width } from "./yard";
 import { uploadInstances } from "./shapes";
 import * as T from "three";
-import { outlet, splashLife, spraying, sprayTime, sweeping } from "./spray";
+import {
+  type Contact,
+  outlet,
+  splashLife,
+  spraying,
+  sprayTime,
+  sweeping,
+} from "./spray";
 import type { Game } from "./sim";
 
 const mouth = {
@@ -159,6 +166,42 @@ function toxicPuddles(scene: T.Scene) {
   };
 }
 
+// The rotating rear jet hits the ground every 1.2 m at full reach. Spread each
+// impact along the tangent so the wet edges meet as the jet sweeps past.
+function rearRunoff(scene: T.Scene) {
+  const mesh = new T.InstancedMesh(
+    new T.CircleGeometry(1, 14).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({
+      color: new T.Color(rearJet.olive).multiplyScalar(dropTopTone),
+    }),
+    1024,
+  );
+  mesh.name = "Rear runoff";
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  scene.add(mesh);
+  const pose = new T.Object3D();
+  const lobe = new T.Matrix4();
+  function patch(side: number, inward: number, width: number, depth: number) {
+    lobe.makeScale(width, 1, depth).setPosition(side, 0, -inward);
+    mesh.setMatrixAt(mesh.count++, lobe.premultiply(pose.matrix));
+  }
+  function spread(q: Contact, r: number) {
+    if (mesh.count + 3 > mesh.instanceMatrix.count) return;
+    // Keep the entire footprint below the advancing toxic surface.
+    pose.position.set(q.x, 0.029, q.z);
+    pose.rotation.y = q.angle;
+    pose.scale.setScalar(r);
+    pose.updateMatrix();
+    const side = Math.sin(q.seed * 3.8);
+    const reach = 0.9 + 0.55 * Math.cos(q.seed * 2.7);
+    patch(0, 0.25, 2.25, 1.2 + 0.16 * side);
+    patch(side, reach, 0.94, 0.7);
+    patch(-side, reach + 1.16, 0.28, 0.22);
+  }
+  return { mesh, spread };
+}
+
 export function liquid(
   scene: T.Scene,
   stain: (x: number, z: number, color: string, size: number) => void,
@@ -174,6 +217,7 @@ export function liquid(
   scene.add(mesh);
   const drawPuddles = toxicPuddles(scene);
   const drawFlood = toxicFlood(scene);
+  const trail = rearRunoff(scene);
   const pose = new T.Object3D(),
     color = new T.Color(),
     direction = new T.Vector3();
@@ -208,6 +252,7 @@ export function liquid(
   ) => {
     drawFlood(g.finale);
     drawPuddles(g, low);
+    trail.mesh.count = 0;
     mesh.count = 0;
     for (const b of g.bs) {
       const both = sweeping(b);
@@ -313,12 +358,13 @@ export function liquid(
       if (q.kind === "player") continue;
       const wall = q.kind === "barn",
         base = q.angle + (wall ? Math.PI : 0);
+      const rearSweep = q.rear && q.sweep;
       if (paintGround && !painted.has(q) && !wall) {
         stain(
           q.x,
           q.z,
           q.rear ? "#522606df" : g.night ? "#807306cd" : "#73602694",
-          6 + q.r * 16,
+          rearSweep ? 9 + 2 * Math.sin(q.seed * 2.5) : 6 + q.r * 16,
         );
         painted.add(q);
       }
@@ -336,17 +382,14 @@ export function liquid(
         // Hold the original splash at its widest until the last 0.9 seconds.
         const spread = Math.min(0.4, age);
         const fade = Math.min(splashLife - spread, q.life - age) / splashLife;
-        // Let the brown drops settle below the toxic surface as the splash ends.
-        const h =
-          q.life > splashLife ? Math.max(0.016, 0.038 - age * 0.04) : 0.038;
-        drop(
-          q.x,
-          Math.min(0.034, h),
-          q.z,
-          q.r * (1 + spread * 3) * fade,
-          olive,
-          h,
-        );
+        const r = q.r * (1 + spread * 3) * fade;
+        if (rearSweep) trail.spread(q, r);
+        else {
+          // Let the brown drops settle below the toxic surface as the splash ends.
+          const h =
+            q.life > splashLife ? Math.max(0.016, 0.038 - age * 0.04) : 0.038;
+          drop(q.x, Math.min(0.034, h), q.z, r, olive, h);
+        }
       }
       if (age > 0.62) continue;
       for (let i = 0; i < (low ? 4 : 9); i++) {
@@ -374,6 +417,7 @@ export function liquid(
       }
     }
     runoff?.(g.t, drop);
+    uploadInstances(trail.mesh);
     uploadInstances(mesh);
   };
 }
