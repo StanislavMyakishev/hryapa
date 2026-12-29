@@ -28,7 +28,7 @@ no API keys or separate copy of Hryapa-2.
 | Classic arrival and feeding | `src/arrival.ts`, `src/arrival-view.ts`, `src/feeding.ts`, `src/sleep.ts`, `src/pigsty.ts`, `src/apples.ts` |
 | Winter rules and visuals | `src/night.ts`, `src/winter.ts`, `src/holiday.ts` |
 | Camera, environment and pig models | `src/view.ts`, `src/art.ts`, `src/retro.ts`, `src/rig.ts`, `src/shapes.ts` |
-| Weapons, hands and smoking | `src/weapon.ts`, `src/revolver.ts`, `src/grip.ts`, `src/cigarette.ts`, `src/smoking.ts` |
+| Weapons, hands and smoking | `src/weapon.ts`, `src/revolver.ts`, `src/classic-hands.ts`, `src/cigarette.ts`, `src/smoking.ts` |
 | Coins and HOG SPIN | `src/slots.ts`, `src/cabinet.ts`, `src/rewards.ts` |
 | Barn, keepsake, exit and stats | `src/barn.ts`, `src/keepsake.ts`, `src/departure.ts`, `src/cockpit.ts`, `src/stats.ts` |
 | Sound, music and transitions | `src/audio.ts`, `src/music.ts`, `src/feeding-audio.ts`, `src/ride-audio.ts` |

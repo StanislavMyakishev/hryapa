@@ -655,7 +655,7 @@ try {
       startEdition("start");
     });
     await wait(() => window.winterClip && songs.some((s) => s.loop));
-    assert.deepEqual(await page.evaluate(() => visibleHands()), ["Skin"]);
+    assert.deepEqual(await page.evaluate(() => visibleHands()), ["HandR"]);
     assert.equal(await page.evaluate(() => mornings.length), 1);
     assert.equal(await page.evaluate(() => rides.length), 1);
     assert.deepEqual(await page.evaluate(() => sleepFrames()), []);

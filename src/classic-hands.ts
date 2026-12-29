@@ -1,7 +1,7 @@
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { maps } from "./hand-texture";
+import { damageMaps } from "./hand-texture";
 import { grade } from "./retro";
 
 // Resting orientation of the scanned wrist, with local +Z along the filter.
@@ -25,6 +25,7 @@ const bone = grade(
 // Keep the same shader when the first hit replaces the neutral mask.
 const intact = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
 intact.needsUpdate = true;
+const maps = [intact, ...damageMaps];
 
 function surface(roughness: number, inset: { value: number }) {
   const mat = grade(
@@ -106,7 +107,7 @@ class Hand extends T.Group {
     for (const mesh of this.skin) {
       mesh.visible = stage < 4;
       const material = mesh.material as T.MeshStandardMaterial;
-      material.map = stage ? maps[Math.min(3, stage)] : intact;
+      material.map = maps[Math.min(3, stage)];
       material.color.setHex(
         [0xffffff, 0xffeee5, 0xe8c5c6, 0xc79991, 0xffffff][stage],
       );
@@ -126,12 +127,13 @@ const poses = {
 
 export const classicShirt = new T.Group();
 
-export async function loadClassicHands() {
-  const { scene } = await new GLTFLoader()
-    .setMeshoptDecoder(MeshoptDecoder)
-    .loadAsync(
-      new URL("./assets/models/classic-hands.glb", import.meta.url).href,
-    );
+export async function loadClassicHands(data?: ArrayBuffer) {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const { scene } = data
+    ? await loader.parseAsync(data, "")
+    : await loader.loadAsync(
+        new URL("./assets/models/classic-hands.glb", import.meta.url).href,
+      );
   for (const [name, hand] of Object.entries(poses)) {
     hand.install(scene.getObjectByName(name)!);
   }
