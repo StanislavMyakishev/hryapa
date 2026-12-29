@@ -85,7 +85,7 @@ Run `npm run build` first for the offline and production tests. For checks marke
 | --- | --- | --- |
 | `npm run typecheck` | TypeScript | Source types and module paths |
 | `npm test` | [Simulation](../tests/sim.spec.ts), [display](../tests/display.spec.ts), [slots](../tests/slots.spec.ts), [weapon](../tests/weapon.spec.ts) and [music](../tests/music.spec.ts) | Resolution recovery, distant head detail, feeding route, first attack and dodge, coin routes, payouts, hand stages, sight clearance, music transitions and cleanup. All six kill orders, armor, range, reload, ordinary play, defeat, reset, jumping, turning, suction, acid, cover and debris collisions |
-| `npm run test:e2e` | [Offline desktop and touch preview](../tests/browser.spec.ts) | Title, fullscreen by icon, mobile manifest and icons, start, move, fire, interrupt a Classic reload after one round, check for unwanted attack captions, zoom, pause, resume and return to menu |
+| `npm run test:e2e` | [Offline desktop and touch preview](../tests/browser.spec.ts) | Title, fullscreen by icon, mobile manifest and icons, start, move, fire, interrupt a Classic reload after one round, check for unwanted attack captions, zoom, pause, check stage-specific How to Play tips, resume and return to menu |
 | `node tests/sky.mjs` | Offline | Count black pixels in the sky near the fence. Inspect `sky.png` on failure. |
 | `node tests/webkit.mjs` | Preview | Loading with delayed pig models and Winter outfits, rapid taps, firing, viewport scale, canvas resizing and pause in mobile WebKit |
 | `node tests/shooting.mjs` | Preview | One click spends one round and plays the revolver sample. Review `shot.webm`, `shot.png`, `impact33.png` and `drip.png`. |

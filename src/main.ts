@@ -201,6 +201,50 @@ function clear() {
   mouse = false;
   $("stick").firstElementChild!.removeAttribute("style");
 }
+function pauseHelp() {
+  const walk = touch
+    ? "Left pad to walk · Drag right to look"
+    : "WASD to walk · Mouse or arrows to look";
+  if (g.feeding) {
+    const pickup = touch ? "Tap TAKE APPLES" : "Press E";
+    return `<p>${walk}</p><p><strong>FEED THE PIGS</strong> · Follow the arrow to the barn. ${pickup} by the crate, then carry the basket to the sleeping pigs.</p>`;
+  }
+  if (g.afterFight) {
+    if (g.ride)
+      return "<p>The ride out of the barn is automatic. Resume to continue.</p>";
+    const action = touch ? "Tap RIDE" : "Press E";
+    const vehicle = edition === "winter" ? "sleigh" : "motorcycle";
+    return `<p>${walk}</p><p><strong>LEAVE THE FARM</strong> · ${action} near the ${vehicle} to leave the farm.</p>`;
+  }
+  const guide = touch
+    ? "Left pad to move · Drag right to aim · Hold FIRE and drag to shoot"
+    : "WASD to move · Mouse, right drag or arrows to aim · Hold left click to fire<br>Space to jump · R to reload · Esc to pause · F for FPS";
+  const cigarette = touch ? "the cigarette button" : "C";
+  const switchWeapon = touch ? "Tap the weapon name" : "Press Q or 1–6";
+  return `<p><strong>CONTROLS</strong> · ${guide}</p>
+    <p><strong>CIGARETTE</strong> · ${touch ? "Tap" : "Press"} ${cigarette} to light up. Hold to inhale. Release to exhale. Moving burns it faster.</p>
+    ${
+      g.night
+        ? `<p><strong>VIOLENT NIGHT</strong> · ${switchWeapon} to switch. Collect meat after kills. Shoot presents, tanks and the tree trunk. ${touch ? "Tap the cigarette" : "Press C"} again to flick it into fuel early. Watch the barn after the third kill.</p>
+    <p><strong>Break the gold spots</strong> within ${range} m for extra damage. Hit the final red target to win.</p>
+    <p>Back away from rolls, jump waves and dodge rear blasts. The barn blocks lasers and spray. Acid can clear its roof.</p>`
+        : `<p><strong>Reload one round at a time.</strong> ${touch ? "Tap RELOAD" : "Press R"} to top up. ${touch ? "Tap FIRE" : "Click"} again to close after the current round. Hold to shoot when ready.</p>`
+    }
+    <p><strong>HOG SPIN</strong> · Collect ${slotRules.cost} coins. Jump for raised coins. Find the machine just left of the barn doors.
+    Face it and ${touch ? "tap SPIN" : "press E"} for a chance at +${slotRules.heal} HP or 2× damage for ${slotRules.boost}s.</p>`;
+}
+
+function showPauseHelp(open: boolean) {
+  $("panel-main").hidden = open;
+  $("pause-help").hidden = !open;
+  if (open) {
+    const text = $("help-text");
+    text.innerHTML = pauseHelp();
+    text.scrollTop = 0;
+    text.focus({ preventScroll: true });
+  } else $("how-to-play").focus();
+}
+
 function mode(s: Screen) {
   fps.reset();
   typing = undefined;
@@ -223,6 +267,9 @@ function mode(s: Screen) {
   clear();
   $("shade").style.boxShadow = "";
   $("panel").hidden = s === "menu" || s === "play";
+  $("panel-main").hidden = false;
+  $("pause-help").hidden = true;
+  $("how-to-play").hidden = s !== "pause";
   if (s === "play") return;
   if (document.pointerLockElement) document.exitPointerLock();
   locked = false;
@@ -231,31 +278,14 @@ function mode(s: Screen) {
     g = new Game(edition);
     return;
   }
-  $("panel").querySelector("h2")!.textContent = {
+  $("panel-title").textContent = {
     pause: "PAUSED",
     lost: "YOU DIED",
     complete: "LEVEL 1 STATS",
   }[s];
-  const guide = touch
-    ? "Left pad to move · Drag right to aim · Hold FIRE and drag to shoot"
-    : "WASD to move · Mouse, right drag or arrows to aim · Hold left click to fire<br>Space to jump · R to reload · Esc to pause · F for FPS";
-  const cigarette = touch ? "the cigarette button" : "C";
-  const help = `<p>${guide} · ${touch ? "Tap" : "Press"} ${cigarette} to light up. Hold to inhale. Release to exhale. Moving burns it faster.</p>
-    ${
-      g.night
-        ? `<p><strong>VIOLENT NIGHT</strong> · Q / 1–6 or tap the weapon to switch. Collect meat after kills. Shoot presents, tanks and the tree trunk. Tap C or the cigarette again to flick it into fuel early. Watch the barn after the third kill.</p>
-    <p><strong>Break the gold spots</strong> within ${range} m for extra damage. Hit the final red target to win.</p>
-    <p>Back away from rolls, jump waves and dodge rear blasts. The barn blocks lasers and spray. Acid can clear its roof.</p>`
-        : `<p><strong>Reload one round at a time.</strong> ${touch ? "Tap RELOAD" : "Press R"} to top up. ${touch ? "Tap FIRE" : "Click"} again to close after the current round. Hold to shoot when ready.</p>`
-    }
-    <p><strong>HOG SPIN</strong> · Collect ${slotRules.cost} coins. Jump for raised coins. Find the machine just left of the barn doors.
-    Face it and ${touch ? "tap SPIN" : "press E"} for a chance at +${slotRules.heal} HP or 2× damage for ${slotRules.boost}s.</p>`;
   const kills =
     g.bs.filter((b) => b.dead).length + Number(g.night?.stage === "santa");
   const score = `<p>${kills} / ${g.night ? 4 : 3} bosses down &nbsp; · &nbsp; ${Math.floor(g.t)} seconds</p>`;
-  const walk = touch
-    ? "Left pad to walk · Drag right to look"
-    : "WASD to walk · Mouse or arrows to look";
   const info = $("info");
   if (s === "complete") {
     typing = printStats(info, g.t, g.shotsFired, g.slots.collected, (index) => {
@@ -266,16 +296,9 @@ function mode(s: Screen) {
       photo.removeAttribute("id");
       info.prepend(photo);
     }
-  } else if (g.feeding) {
-    const pickup = touch ? "Tap TAKE APPLES" : "Press E";
-    info.innerHTML = `<p>${walk}</p><p>Follow the arrow to the barn. ${pickup} by the crate, then carry the basket to the sleeping pigs.</p>`;
-  } else if (g.afterFight) {
-    const action = touch ? "Tap RIDE" : "Press E";
-    info.innerHTML = g.ride
-      ? score
-      : score +
-        `<p>${walk}</p><p>${action} near the ${edition === "winter" ? "sleigh" : "motorcycle"} to leave the farm.</p>`;
-  } else info.innerHTML = s === "lost" ? score : help;
+  } else {
+    info.innerHTML = s === "lost" || g.afterFight ? score : "";
+  }
   $("ok").textContent =
     s === "pause"
       ? "RESUME"
@@ -411,6 +434,8 @@ $("ok").onclick = () => play();
 $("restart").onclick = () => play(true);
 $("back").onclick = () => mode("menu");
 $("pause").onclick = pause;
+$("how-to-play").onclick = () => showPauseHelp(true);
+$("help-back").onclick = () => showPauseHelp(false);
 $("skip-trip").onpointerdown = (e) => {
   if (state !== "play" || e.button !== 0) return;
   e.preventDefault();
@@ -571,6 +596,11 @@ names.forEach((name, i) => {
 
 document.onkeydown = (e) => {
   if (team.open) return;
+  if (e.code === "Escape" && !$("pause-help").hidden) {
+    e.preventDefault();
+    showPauseHelp(false);
+    return;
+  }
   if (e.code === "KeyF" && !e.metaKey && !e.ctrlKey && !e.altKey) {
     e.preventDefault();
     if (!e.repeat) fps.toggle();

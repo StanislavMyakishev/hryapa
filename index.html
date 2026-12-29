@@ -339,13 +339,19 @@
       <div id="screen-note" role="status" hidden></div>
     </div>
     <div id="panel" hidden>
-      <section>
-        <h2></h2>
+      <section id="panel-main">
+        <h2 id="panel-title"></h2>
         <div id="info"></div>
         <button class="primary" id="next-level" hidden>CONTINUE TO LEVEL 2</button>
         <button class="primary" id="ok"></button
         ><button id="restart" hidden>FIGHT AGAIN</button
+        ><button id="how-to-play" aria-controls="pause-help" hidden>HOW TO PLAY</button
         ><button id="back">MAIN MENU</button>
+      </section>
+      <section id="pause-help" aria-labelledby="help-title" hidden>
+        <h2 id="help-title">HOW TO PLAY</h2>
+        <div id="help-text" tabindex="0"></div>
+        <button id="help-back" aria-keyshortcuts="Escape">BACK</button>
       </section>
     </div>
     <div id="rotate">ROTATE TO LANDSCAPE</div>

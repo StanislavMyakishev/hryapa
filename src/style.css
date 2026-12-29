@@ -76,6 +76,7 @@ body:not([data-state="play"]) #hud,
 body:not([data-state="play"], [data-state="menu"]) #fps,
 body:not([data-state="menu"], [data-state="pause"]) #fps-toggle,
 [data-state="play"] #options,
+body:has(#pause-help:not([hidden])) #options,
 body:not([data-state="menu"], [data-state="pause"]) #fullscreen,
 body:not([data-state="menu"], [data-state="pause"]) #screen-note,
 #fullscreen[aria-pressed="false"] .shrink,
@@ -225,6 +226,7 @@ button:focus-visible {
 }
 #team form button,
 #back,
+#help-back,
 #info,
 #team-open,
 small {
@@ -676,7 +678,57 @@ h2 {
   line-height: 1.05;
   font-size: clamp(16px, 3vh, 25px);
 }
-#info strong {
+[data-state="pause"] #panel-main {
+  width: min(420px, 62vw);
+  display: grid;
+  justify-items: center;
+  gap: min(1.3vh, 12px);
+}
+[data-state="pause"] #panel-main #info:empty {
+  display: none;
+}
+[data-state="pause"] #panel-main button:not(.primary) {
+  margin: 0;
+  min-height: 40px;
+  font-size: clamp(19px, 3.5vh, 30px);
+  letter-spacing: 0.045em;
+  text-shadow: var(--cast);
+}
+[data-state="pause"] #ok {
+  margin: min(1.4vh, 12px) 0;
+}
+#pause-help {
+  display: flex;
+  flex-direction: column;
+  width: min(720px, 94vw);
+  max-height: 94dvh;
+  gap: 2vh;
+}
+#help-text {
+  min-height: 0;
+  padding-inline: 0.3em;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  text-align: left;
+  font-size: clamp(17px, 2.9vh, 24px);
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  scrollbar-color: #967a44 #160f09;
+}
+#help-text p {
+  margin: 0;
+}
+#help-text p + p {
+  margin-top: 1.25vh;
+  padding-top: 1.25vh;
+  border-top: 1px solid #73552f;
+}
+#help-back {
+  align-self: center;
+  min-height: 44px;
+}
+#help-text strong {
   color: var(--gold);
 }
 #info p {

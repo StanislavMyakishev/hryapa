@@ -6,6 +6,8 @@ Three pigs sleep together on a single bed of straw to the left of the barn. Walk
 
 Bring the apples back to the pigs. Face one as you approach. When it turns around, sidestep the jet. Your character draws the revolver automatically. The clock on the results screen starts when the fight begins.
 
+Pause with **Esc**, **P** or the pause icon on a touch screen. Open **How to Play** for controls and tips for the current stage. Choose **Back** or press **Esc** to return to the pause menu.
+
 Choose **Skip Intro** from the pause menu to skip both the drive and the feeding task and go straight to the first jet. Retrying after a defeat also starts there. **Winter Edition** starts in combat. To change editions, pause and select **Main Menu**.
 
 | Feature | Classic | Winter Edition |

@@ -67,6 +67,8 @@ All three can [roll and pull you closer](previews/roll.mp4). Back away when a pi
 | Pause | P or Esc | Pause button |
 | Show or hide FPS | F | **FPS** in the menu or on pause |
 
+While paused, open **How to Play** for controls and tips for your current stage. **Back** or **Esc** returns to the pause menu.
+
 Check the revolver cylinder for remaining rounds. In Classic, press **R** or tap **Reload** to top up one round at a time. An empty cylinder reloads automatically. A fresh press of **Fire** closes the cylinder after the current round. Keep that press held to fire when it locks. Holding fire continuously from before the reload fills all six chambers. Other Winter weapons keep their ammo display.
 
 A cigarette gives up to three draws. It burns down on its own and burns faster as you move. Your character flicks it away when it runs out.

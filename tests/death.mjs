@@ -214,6 +214,10 @@ try {
   await p.screenshot({ path: "/tmp/barn-interior.png" });
   await p.keyboard.press("p");
   assert(await p.locator("#restart").isVisible());
+  await p.evaluate(() => document.getElementById("how-to-play").click());
+  assert.match(await p.locator("#help-text").innerText(), /sleigh/);
+  await p.keyboard.press("Escape");
+  assert(await p.locator("#ok").isVisible());
   await p.evaluate(() => {
     document.querySelector("#ok").click();
     Object.assign(g.p, yard.world(yard.photoSpot.x, -3.12));
@@ -332,7 +336,8 @@ try {
   const souvenir = p.locator("#info img");
   await souvenir.evaluate((image) => image.decode());
   assert(await souvenir.isVisible());
-  assert.equal(await p.locator("#panel h2").innerText(), "LEVEL 1 STATS");
+  assert.equal(await p.locator("#panel-title").innerText(), "LEVEL 1 STATS");
+  assert(await p.locator("#how-to-play").isHidden());
   assert(await p.locator("#next-level").isHidden());
   await p.evaluate(() => document.getElementById("next-level").click());
   assert.equal(await p.locator("#cup").count(), 0);
