@@ -203,10 +203,13 @@ try {
   assert.equal(await page.evaluate(() => vestVisible()), false);
   assert.equal(await page.locator("#hp").textContent(), "100");
   await step(12);
+  // The damage ends first. The last footprint then dries in place.
+  assert(await page.evaluate(() => !fight.finale && floodVisible()));
+  await step(14);
   assert.equal(await page.evaluate(() => floodVisible()), false);
   assert.deepEqual(errors, []);
   console.log(
-    "Classic solo jumps, reload, pause, vest, 50 apple barrage, shadows and five returns passed",
+    "Classic solo jumps, reload, pause, vest, 50 apple barrage, five returns and flood fade passed",
   );
 } finally {
   await browser.close();

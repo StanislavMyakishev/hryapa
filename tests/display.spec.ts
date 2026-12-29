@@ -8,6 +8,7 @@ import { Reaction, reactionFrames } from "../src/reaction";
 import { fairPhase, fairLights } from "../src/fair-light";
 import { Game, feedingTiming } from "../src/sim";
 import { liquid } from "../src/liquid";
+import { Finale, spinEnd } from "../src/finale";
 import { grassCover } from "../src/meadow";
 import { barn, trough, world, width, depth } from "../src/yard";
 import { trees, thickets } from "../src/classic-grove";
@@ -65,6 +66,27 @@ test("Only the rear sweep marks the ground while the flood closes in", () => {
   const trail = scene.getObjectByName("Rear runoff") as InstancedMesh;
   expect(trail.count).toBeGreaterThan(0);
   expect(trail.geometry).toBeInstanceOf(PlaneGeometry);
+});
+
+test("Drying flood follows the combat clock and never carries over to another game", () => {
+  const scene = new Scene();
+  const draw = liquid(scene, () => {});
+  const flood = scene.getObjectByName("Toxic flood")!;
+  const g = new Game();
+  g.finale = new Finale(g, g.bs[1]);
+  g.t = g.bs[1].time = spinEnd;
+  draw(g, false);
+  expect(flood.visible).toBe(true);
+
+  // An early finishing target removes the hazard during the attack.
+  g.bs[0].dead = g.bs[2].dead = 1;
+  g.damage(g.bs[1], 160);
+  expect(g.finale).toBeUndefined();
+  g.t += 0.8;
+  for (let i = 0; i < 120; i++) draw(g, true);
+  expect(flood.visible).toBe(true);
+  draw(new Game("winter"), true);
+  expect(flood.visible).toBe(false);
 });
 
 test("FPS uses real intervals, including long frames and fast displays", () => {
