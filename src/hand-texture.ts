@@ -1,14 +1,5 @@
 import * as T from "three";
 
-// Row ranges on one small palette texture. U runs around a cross section,
-// V runs from the first joint to the last. Both hands use the same maps.
-export const rows = {
-  wrist: [0, 79],
-  palm: [80, 143],
-  finger: [144, 207],
-  nail: [208, 231],
-  bone: [232, 255],
-} as const;
 const width = 128,
   height = 256;
 
@@ -22,7 +13,7 @@ function paintHands() {
     4 + 12 * rand(),
     0.5 + 0.55 * rand(),
   ]);
-  const layers = [0, 1, 2, 3].map(() => new Uint8Array(width * height * 4));
+  const layers = [1, 2, 3].map(() => new Uint8Array(width * height * 4));
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const grit = rand();
@@ -73,18 +64,18 @@ function paintHands() {
             stain = Math.max(stain, (1 - (dx * dx + dy * dy) / (r * r)) * t);
         }
       stain += 0.09 * blotch + 0.12 * grit;
-      for (let stage = 0; stage < 4; stage++) {
-        const pixels = layers[stage];
+      for (let stage = 1; stage <= layers.length; stage++) {
+        const pixels = layers[stage - 1];
         const i = 4 * (y * width + x);
         if (stage >= 2 && stain > (stage === 2 ? 0.94 : 0.64)) continue;
         let r = value,
           g = value * green,
           b = value * blue;
-        if (stage && stain > 1.17 - 0.22 * stage) {
+        if (stain > 1.17 - 0.22 * stage) {
           r *= 0.48;
           g *= 0.19;
           b *= 0.24;
-        } else if (stage && stain > 0.93 - 0.17 * stage) {
+        } else if (stain > 0.93 - 0.17 * stage) {
           r *= 0.8;
           g *= 0.47;
           b *= 0.48;
@@ -107,4 +98,4 @@ function paintHands() {
     return map;
   });
 }
-export const maps = paintHands();
+export const damageMaps = paintHands();

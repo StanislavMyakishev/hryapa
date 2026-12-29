@@ -4,7 +4,6 @@ import { makeRevolver, showRounds } from "./revolver";
 import { armory } from "./holiday";
 import * as T from "three";
 import { group } from "./shapes";
-import { makeGrip } from "./grip";
 import { chargedBarrel, healingBottle } from "./rewards";
 import { clamp, feedingTiming, reloadTime, type Game } from "./sim";
 
@@ -12,9 +11,7 @@ export function revolver(cam: T.Camera) {
   const arm = group(cam);
   const { pistol, cylinder, cartridges, yoke, trigger } = makeRevolver(arm);
   const switchGun = armory(arm);
-  const grip = group(arm);
-  const updateGrip = makeGrip(grip);
-  const painted = classicHand(arm, "WristR");
+  const hand = classicHand(arm, "WristR");
   const charge = chargedBarrel(pistol, cylinder);
   const drink = healingBottle(cam);
   let loader: ReturnType<typeof makeLoader> | undefined;
@@ -31,9 +28,6 @@ export function revolver(cam: T.Camera) {
     const gun = g.night?.gun ?? 0;
     switchGun(gun);
     pistol.visible = !gun;
-    grip.position.y = pistol.visible ? -0.024 : 0;
-    painted.visible = !g.night && painted.children.length > 0;
-    grip.visible = !painted.visible;
     // Use the shot clock so returning the finger never depends on frame rate.
     const age = 0.31 - p.cd;
     const pull =
@@ -42,8 +36,7 @@ export function revolver(cam: T.Camera) {
           (1 - T.MathUtils.smoothstep(age, 0.085, 0.23))
         : 0;
     trigger.rotation.x = -0.49 * pull;
-    if (grip.visible) updateGrip(p.hp, pull);
-    else painted.pose(p.hp, pull);
+    hand.pose(p.hp, pull);
     const reload = g.night ? 1 - p.reload / reloadTime : 1;
     if (pistol.visible) {
       // Winter keeps its short reload animation. In Classic every visible
@@ -54,7 +47,7 @@ export function revolver(cam: T.Camera) {
       showRounds(cartridges, rounds);
       charge(slots.power, rounds, t, reduced);
     }
-    drink(slots.result, p.hp, reduced, !g.night);
+    drink(slots.result, p.hp, reduced);
     // Keep the reels in view, but immediately raise the gun when firing.
     const goal = Number(slots.focused(p) && p.cd < 0.1);
     lowered = reduced
