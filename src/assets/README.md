@@ -71,19 +71,19 @@ The [photograph](textures/piglets.png) on the workbench, the pickup and the keep
 
 Classic uses [vertex-painted hands](models/classic-hands.glb) with plaid sleeves throughout Level 1. Both hands use Dan Ulrich’s “Hand - Realistic” from Blender Studio’s [Human Base Meshes 1.4.1](https://download.blender.org/demo/asset-bundles/human-base-meshes/) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). The mesh was mirrored for the left hand, posed separately for each prop and painted in Blender. The plaid sleeves and matching shirt with its open breast pocket were modeled for Classic. The shirt is stored as a separate `ClassicShirt` mesh in the same file.
 
-The [loader](../classic-hands.ts) uses the Meshopt decoder bundled with Three.js. The GLB shares sleeve geometry and stores a single matching shape key on the skin, nail beds and internal meshes of each pose. Preserve these names, vertex colors, damage UVs and prop pivots when exporting.
+The [loader](../classic-hands.ts) uses the Meshopt decoder bundled with Three.js. The GLB shares sleeve geometry and stores matching shape keys on the skin, nail beds and internal meshes of each pose. Preserve these names, vertex colors, damage UVs and prop pivots when exporting.
 
 | Root | Shape key | Motion |
 | --- | --- | --- |
 | `WristR` | `Trigger` | Pull the trigger and return the index finger. |
 | `WristL` | `Spread` | Part the fingers to take or flick the cigarette. The pivot sits at the paper and filter seam with +Z toward the mouthpiece. |
-| `LighterGrip` | `Strike` | Roll the thumb over the spark wheel. |
+| `LighterGrip` | `Strike`, `WheelArc` | Pose the open left hand directly in lighter space, with the little finger supporting the base. Keep the left sleeve and the wick pivot. The thumb rolls over the wheel using both keys. |
 | `BasketGrip` | `Open` | Close the right hand around the center of the crossbar and release it during feeding. |
-| `BottleGrip` | `Squeeze` | Tighten the grip on each sip. |
-| `PhotoGrip` | `Release` | Lift the thumb as the print enters the pocket. |
+| `BottleGrip` | `Squeeze` | Wrap the open left hand around the tonic bottle, pivoting at the lip. Tighten the fingers on each sip. |
+| `PhotoGrip` | `Release` | Pinch the left edge, then draw the thumb clear while the index and middle fingers guide the back of the print. |
 | `TearGrip` | `Brush` | Brush the lower eyelid with the open right hand. |
 
-Below 80 HP, Classic applies the [damage masks](../hand-texture.ts) to the same posed mesh. The skeletal layer appears below 60 HP. Below 20 HP only the bones and sleeve remain. The basket is used before combat at full health. Winter retains its [procedural grips](../grip.ts), [stitched cuffs](../cuff.ts) and original photo poses.
+The Classic reload uses an independent copy of `WristL` curled around the cartridge rim at every health level. Below 80 HP, Classic applies the [damage masks](../hand-texture.ts) to the same posed mesh. The skeletal layer appears below 60 HP. Below 20 HP only the bones and sleeve remain. The basket is used before combat at full health. Winter retains its [procedural grips](../grip.ts), [stitched cuffs](../cuff.ts) and original photo poses.
 
 Classic and Winter share a [revolver](../revolver.ts) with a curved walnut grip, a blued steel backstrap and brass trim. A small procedural texture and vertex colors give it a worn finish. The trigger and index finger follow the same shot timer. The brass cartridge heads and their powered inlays follow the same firing order as the cylinder rotates. Winter also has [five extra weapons](../holiday.ts).
 

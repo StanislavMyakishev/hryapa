@@ -172,14 +172,26 @@ export function smokingHand(camera: T.Camera) {
       new T.Vector3(0, 0, 1).applyQuaternion(mouth),
     )
     .multiply(cigarettePose);
+  // Pitch the paper up from the lips to meet the lighter. Lifting the
+  // whole cigarette would expose the filter floating above the screen edge.
+  const lightingMouth = new T.Quaternion()
+    .setFromAxisAngle(new T.Vector3(1, 0, 0).applyQuaternion(mouth), 0.29)
+    .multiply(classicMouth);
   const rest = new T.Quaternion();
 
   return (g: Game, reduced: boolean) => {
     const c = g.cigarette;
     const wet = g.t - g.wetAt;
     const damp = wet < 0.6;
-    const heal = g.slots.result?.type === "heal";
-    root.visible = !!c && (g.phase === "fight" || !!g.feeding) && !heal;
+    // The bottle is below the frame for the last part of the Classic reward.
+    // Bring the cigarette back during that tail so the end of the timer is seamless.
+    const returnTime = 0.26;
+    const healing =
+      g.slots.result?.type === "heal" ? g.slots.result.left : undefined;
+    root.visible =
+      !!c &&
+      (g.phase === "fight" || !!g.feeding) &&
+      (healing === undefined || (!g.night && healing < returnTime));
     if (!c || !root.visible) return;
     const { phase, age } = c;
     const t = c.elapsed + (damp ? wet : 0);
@@ -213,11 +225,15 @@ export function smokingHand(camera: T.Camera) {
     roll.scale.setScalar(classic ? gripScale * 0.9 : 1);
     // From below the camera to the corner of the mouth. The hand goes away
     // with the lighter and meets the same filter again before drawing back.
+    const atLips = classic ? (start ? lightingMouth : classicMouth) : mouth;
     contact
       .set(0, 0, -filter * roll.scale.z)
-      .applyQuaternion(mouth)
+      .applyQuaternion(atLips)
       .add(lips);
-    if (start) contact.y -= 0.24 * (1 - ease(age, 0, 0.33));
+    if (start) {
+      contact.y -= 0.24 * (1 - ease(age, 0, 0.33));
+      if (classic) contact.y -= 0.018;
+    }
     roll.position.set(
       (classic ? -0.31 : -0.318) - 0.044 * wind + 0.041 * flick,
       (classic ? -0.23 : -0.184) + sway - 0.06 * wind + 0.085 * flick,
@@ -234,7 +250,7 @@ export function smokingHand(camera: T.Camera) {
         relaxed.set(0.57 + sway * 2, -0.23 - 0.24 * flick, 0, "YXZ"),
       );
     }
-    roll.quaternion.copy(rest).slerp(classic ? classicMouth : mouth, raised);
+    roll.quaternion.copy(rest).slerp(atLips, raised);
     wrist.visible = reach > 0 && withdraw < 1;
     wrist.position.copy(roll.position);
     wrist.position.x -= 0.21 * (1 - reach) + 0.12 * withdraw;
@@ -287,9 +303,15 @@ export function smokingHand(camera: T.Camera) {
       ? Number(age >= cue.lift + cue.minimum) - ease(intake, 0, cue.maximum)
       : (1 - ease(c.duration, 0, cue.maximum)) * (1 - ease(c.exhale, 0, 0.34));
     burn(c.spent - c.drawSize * pending, lit, heat);
-    lighter(start && !damp ? age : -1, g.p.hp, end, reduced, classic);
-    light.position.copy(end);
-    light.position.y -= 0.018;
+    const glow = lighter(
+      start && !damp ? age : -1,
+      g.p.hp,
+      end,
+      reduced,
+      classic,
+    );
+    light.position.copy(glow ?? end);
+    if (!glow) light.position.y -= 0.018;
     light.intensity =
       reduced || damp || !roll.visible
         ? 0
@@ -308,10 +330,12 @@ export function smokingHand(camera: T.Camera) {
       : g.slots.result
         ? ease(g.slots.result.left, slotRules.hold - 0.32, slotRules.hold)
         : 0;
+    const recovering = healing === undefined ? 0 : ease(healing, 0, returnTime);
     const loading = g.loading
       ? ease(g.loading.elapsed, 0, 0.34) * ease(g.loading.remaining, 0, 0.18)
       : 0;
     root.position.y =
-      -0.63 * Math.max(busy, loading, damp ? ease(wet, 0.14, 0.53) : 0);
+      -0.63 *
+      Math.max(busy, recovering, loading, damp ? ease(wet, 0.14, 0.53) : 0);
   };
 }

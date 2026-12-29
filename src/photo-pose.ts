@@ -4,6 +4,39 @@ import { trousers } from "./jacket";
 import { group, bake } from "./shapes";
 
 const { smoothstep: ease, lerp } = T.MathUtils;
+export const printSize = { width: 87, height: 66 };
+
+// Fine paper grain and two soft contact shadows on the reverse. The pocket
+// seam moves across the print while the hand slides off the trailing edge.
+function paperBack(grip: T.Vector3) {
+  const lip = { value: 0 };
+  const reverse = new T.Mesh(
+    new T.PlaneGeometry(printSize.width, printSize.height),
+    new T.ShaderMaterial({
+      side: T.BackSide,
+      uniforms: { lip, grip: { value: grip } },
+      vertexShader: `varying vec2 paper;
+        void main(){
+          paper=position.xy;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader: `varying vec2 paper;
+        uniform vec3 grip;
+        uniform float lip;
+        void main(){
+          vec2 cell=floor(paper*3.);
+          float grain=fract(52.982*fract(dot(cell,vec2(.06711,.00584))));
+          vec2 pad=(paper-grip.xy-vec2(12.,1.))/vec2(28.,24.);
+          float hand=exp(-dot(pad,pad))*smoothstep(-10.,0.,grip.z);
+          float seam=smoothstep(lip-12.,lip+3.,paper.x);
+          vec3 stock=vec3(.92,.849,.714)+.042*(grain-.5);
+          gl_FragColor=vec4(stock*(1.-.24*hand-.48*seam),1.);
+        }`,
+    }),
+  );
+  reverse.position.z = -0.24;
+  return { reverse, lip };
+}
 
 // The camera looks down past the collar. Local +Y points up the shirt,
 // +Z faces out from the chest and +X is the wearer's left.
@@ -19,11 +52,21 @@ export function photoPose(eye: T.Group, scene: T.Group, photo: T.Group) {
 
   // The left palm and print travel together until the fingers let go.
   const card = group(scene);
-  const pinch = group(card, -43.5, -16, 0);
+  const pinch = group(card);
+  const { reverse, lip } = paperBack(pinch.position);
+  card.add(reverse);
   const left = classicHand(pinch, "PhotoGrip");
-  left.scale.setScalar(206);
+  left.scale.setScalar(198);
   card.scale.setScalar(0.49);
+  const edge = printSize.width / 2;
+  const half = edge * card.scale.x;
+  const travel = half * 2 + 0.6;
   const pocket = new T.Vector3();
+  const turn = new T.Quaternion();
+  // Half a turn about the diagonal swaps the long and short edges.
+  const faceIn = new T.Quaternion(Math.SQRT1_2, Math.SQRT1_2, 0, 0);
+  const axis = new T.Vector3(1, 0, 0);
+
   const palm = group(scene);
   const right = classicHand(palm, "TearGrip");
   right.scale.setScalar(107);
@@ -74,53 +117,59 @@ export function photoPose(eye: T.Group, scene: T.Group, photo: T.Group) {
 
     const settle = ease(t, 0, 0.56);
     const lower = ease(t, 0.51, 1.23);
-    const align = ease(t, 1.59, 2.39);
-    const tip = ease(t, 2.08, 2.54);
-    const insert = ease(t, 2.63, 3.04);
-    const open = ease(t, 2.52, 2.715);
-    const withdraw = ease(t, 2.58, 3.035);
-    const still = 1 - align;
+    const roll = ease(t, 1.61, 2.24);
+    const align = ease(t, 1.76, 2.41);
+    const insert = ease(t, 2.41, 3.09);
+    const open = ease(t, 2.48, 2.74);
+    const withdraw = ease(t, 3.02, 3.37);
+    const still = 1 - roll;
     const tremor = reduced ? 0 : 0.13 * Math.sin(t * 15) * settle * still;
 
-    // Hold the print at a constant size. Bring the card to the eye, then
-    // extend the arm a little as the right hand comes up.
-    const distance = lerp(49 / Math.max(0.54, size), 59, settle) + 10 * lower;
+    const distance = lerp(49 / Math.max(0.54, size), 59, settle) + 6 * lower;
     card.position.set(
-      -2 * settle - 13 * lower + tremor,
-      3 * (1 - settle) - 12 * lower,
+      -2 * settle - 6 * lower + tremor,
+      3 * (1 - settle) - 9 * lower,
       100 - distance,
     );
 
-    // Guide the leading edge under the lip. The lower edge stays angled
-    // away from the shirt so the fingers can slide free behind the print.
-    const angle = 0.25 * (1 - ease(t, 2.6, 2.95));
+    // Roll the forearm about the left edge. The old right edge leads
+    // into the pocket and the emulsion faces the shirt.
+    const angle = 0.225 * (1 - ease(t, 2.25, 2.8));
     pocket.set(
       36,
-      16.5 - 35 * insert,
-      13 * (1 - tip) + 16 * Math.sin(angle) + 1.12 * (1 - insert),
+      half * Math.cos(angle) - travel * insert,
+      half * Math.sin(angle) - 0.58,
     );
     pocket
       .applyQuaternion(chest.quaternion)
       .add(chest.position)
       .add(eye.parent!.position);
     card.position.lerp(pocket, align);
+    card.position.z += 9 * Math.sin(align * Math.PI);
     card.rotation.set(
-      -0.11 * lower * still - (0.23 + (tilt + angle - 0.23) * tip) * align,
-      0.1 * lower * still,
-      (0.052 + 0.04 * settle + 0.08 * lower + tremor * 0.012) * still,
+      -0.11 * lower,
+      0.1 * lower,
+      0.052 + 0.04 * settle + 0.08 * lower + tremor * 0.012,
     );
-    photo.visible = t < 3.05;
+    turn.setFromAxisAngle(axis, -tilt - angle).multiply(faceIn);
+    card.quaternion.slerp(turn, roll);
+    lip.value = edge + 18 * (1 - align) - (travel * insert) / card.scale.x;
+    photo.visible = reverse.visible = insert < 1;
     photo.scale.copy(card.scale);
     photo.position.copy(card.position);
     photo.quaternion.copy(card.quaternion);
 
-    pinch.visible = t < 3.12;
+    // Draw the thumb clear first. The index and middle fingers continue
+    // pushing the paper, then lift over the seam before the arm retreats.
+    const push = ease(t, 2.72, 2.98);
+    const lift = ease(t, 2.9, 3.0);
+    pinch.visible = withdraw < 1;
     pinch.position.set(
-      -42 - 43 * withdraw,
-      -19 - 159 * withdraw,
-      10 * ease(t, 2.77, 2.98),
+      -edge - 11 * open - 17 * push - 160 * withdraw,
+      -10 - 74 * withdraw,
+      -11 * lift - 7 * withdraw,
     );
-    pinch.rotation.z = 0.32 - 0.15 * withdraw;
+    pinch.rotation.z = 0.125 - 0.43 * roll + 0.12 * withdraw;
     left.pose(hp, open);
   };
 }

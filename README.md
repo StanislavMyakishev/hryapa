@@ -4,7 +4,7 @@
 
 Bring apples to three sleeping pigs, dodge the ambush and steal away on a motorcycle. Beat them on the farm and they’ll challenge you to a race. For a shorter game, put on the **Level 5** tape straight from the menu.
 
-Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.11](package.json)
+Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.12](package.json)
 
 Contains graphic gore, crude humor, loud gunfire and animal screams.
 
@@ -47,7 +47,7 @@ All three can [roll and pull you closer](previews/roll.mp4). Back away when a pi
 
 **Try HOG SPIN.** Check your coin count beside the cigarette. Collect three coins and face the machine left of the barn doors. Jump for coins marked with blue arrows. Three hearts restore up to 40 HP, three bolts double damage for 10 seconds, and a mixed row pays nothing. Keep moving while the reels turn.
 
-**Leave through the barn.** After the fight, follow the arrow inside. The optional family photo is on the workbench behind the vehicle. Keep it to see it again alongside your fight time, shots fired and coins collected. Ride out on the motorcycle in Classic or the sleigh in Winter.
+**Leave through the barn.** After the fight, follow the arrow inside. The optional family photo is on the workbench behind the vehicle. Choose **Keep Photo** to see it alongside your fight time, shots fired and coins collected. In Classic, your character turns the photo face down and slips it into his left breast pocket. Ride out on the motorcycle in Classic or the sleigh in Winter.
 
 [Compare editions](docs/editions.md) · [Game concept](docs/concept.md)
 
@@ -147,7 +147,7 @@ The local runner builds the hosted and offline versions, runs the unit tests and
 | [race-main.ts](src/ride/race-main.ts), [race.ts](src/ride/race.ts) and [circuit.ts](src/ride/circuit.ts) | Hog Cup controls, race simulation and track layout |
 | [level5-records.ts](src/level5-records.ts) and [cream-shift.ts](src/cream-shift.ts) | Personal bests and timed cream orders |
 | [slots.ts](src/slots.ts), [cabinet.ts](src/cabinet.ts) and [slot-art.ts](src/slot-art.ts) | Coins, payouts, 3D cabinet, reel textures and symbols |
-| [weapon.ts](src/weapon.ts), [classic-hands.ts](src/classic-hands.ts), [smoking.ts](src/smoking.ts) and [grip.ts](src/grip.ts) | Revolver, Classic hand models, cigarette poses and visible wounds |
+| [weapon.ts](src/weapon.ts), [classic-hands.ts](src/classic-hands.ts), [smoking.ts](src/smoking.ts), [lighter.ts](src/lighter.ts) and [grip.ts](src/grip.ts) | Revolver, hand models, lighter, cigarette and visible wounds |
 | [reload.ts](src/reload.ts) and [reload-view.ts](src/reload-view.ts) | Classic cylinder timing, early closing, spent cases and cartridge placement |
 | [rewards.ts](src/rewards.ts) | Healing bottle and charged barrel effects |
 | [art.ts](src/art.ts), [retro.ts](src/retro.ts) and [rig.ts](src/rig.ts) | Farm, face meshes, rendering and skeletal poses |
