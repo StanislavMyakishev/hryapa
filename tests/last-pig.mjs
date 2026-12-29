@@ -55,6 +55,12 @@ try {
         }),
       );
     };
+    window.fire = () => {
+      for (const type of ["mousedown", "mouseup"])
+        render.domElement.dispatchEvent(
+          new MouseEvent(type, { bubbles: true, button: 0 }),
+        );
+    };
     window.shootApple = (index) => {
       const q = fruit[index].position,
         p = fight.p;
@@ -66,10 +72,7 @@ try {
       // Aim and click in the same simulated frame. As in shooting.mjs,
       // send both button events to the game canvas through the DOM.
       look(yaw, pitch);
-      for (const type of ["mousedown", "mouseup"])
-        render.domElement.dispatchEvent(
-          new MouseEvent(type, { bubbles: true, button: 0 }),
-        );
+      fire();
       const error = Math.hypot(p.yaw - yaw, p.pitch - pitch);
       advance(1);
       return {
@@ -81,6 +84,8 @@ try {
     };
     window.liquidVisible = () => scene.getObjectByName("Vomit").count > 0;
     window.floodVisible = () => scene.getObjectByName("Toxic flood").visible;
+    window.vestVisible = () =>
+      !!scene.getObjectByName("Bulletproof vest")?.visible;
     window.trailWidth = () => {
       const trail = scene.getObjectByName("Rear runoff");
       const m = trail.instanceMatrix.array;
@@ -132,6 +137,7 @@ try {
   const step = (n) => page.evaluate((n) => window.advance(n), n);
   assert.equal(await page.evaluate(() => floodVisible()), false);
   assert.equal(await page.evaluate(() => trailWidth()), 0);
+  assert.equal(await page.evaluate(() => vestVisible()), false);
   await step(3);
   assert(await page.evaluate(() => floodVisible()));
   for (let i = 0; i < 4; i++) {
@@ -145,9 +151,19 @@ try {
   assert((await page.evaluate(() => trailWidth())) > 1.22);
   assert.equal(await page.evaluate(() => fight.p.ammo), 6);
   assert(await page.locator("#warning").isHidden());
+  // Fire at the vest before the first apple can cross the shot.
+  await step(4);
+  assert(await page.evaluate(() => vestVisible()));
+  await page.evaluate(() => {
+    look(0, 0.35);
+    fire();
+    advance(1);
+  });
+  assert.equal(await page.evaluate(() => fight.p.ammo), 5);
+  assert.equal(await page.evaluate(() => fight.bs[1].hp), 160);
   // The steep lob rises above a level camera. Look up before firing.
   await page.evaluate(() => look(0, 0.93));
-  await step(8);
+  await step(3);
   const shadow = await page.evaluate(() => shadowSize(0));
   assert(shadow > 0);
   await step(1);
@@ -170,7 +186,7 @@ try {
     assert(shot.visible);
     assert(shot.projected < 1);
     assert(shot.error < 0.0024, `Aim error: ${shot.error} radians`);
-    assert.equal(shot.shots, i + 1);
+    assert.equal(shot.shots, i + 2);
     assert.equal(
       await page.evaluate((j) => fight.finale.apples[j].state, index),
       "returning",
@@ -184,12 +200,13 @@ try {
   await step(10);
   assert.equal(await page.evaluate(() => fight.finale.apples.length), 50);
   assert.equal(await page.evaluate(() => apples().length), 0);
+  assert.equal(await page.evaluate(() => vestVisible()), false);
   assert.equal(await page.locator("#hp").textContent(), "100");
   await step(12);
   assert.equal(await page.evaluate(() => floodVisible()), false);
   assert.deepEqual(errors, []);
   console.log(
-    "Classic solo jumps, reload, pause, 50 apple barrage, shadows and five returns passed",
+    "Classic solo jumps, reload, pause, vest, 50 apple barrage, shadows and five returns passed",
   );
 } finally {
   await browser.close();

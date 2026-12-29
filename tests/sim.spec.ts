@@ -2030,6 +2030,8 @@ test("The upright cannon turns five times and scatters 50 apples in 66-tick arcs
     expect(a.y).toBe(0);
     expect(dist(a, a.target)).toBeCloseTo(0);
   }
+  expect(rollPose(b).pitch).toBeCloseTo(Math.PI / 2);
+  step(36);
   expect(rollPose(b).pitch).toBe(0);
 });
 
@@ -2049,7 +2051,7 @@ test("Even against the fence, the first apple of each turn can be shot as it lea
 });
 
 test("Only rear ground impacts linger through the first apple volley", () => {
-  const { g, b, step, until } = lastPig();
+  const { g, step, until } = lastPig();
   step(36);
   until(firstApple + 1);
   const marks = g.spray.contacts;
@@ -2063,7 +2065,8 @@ test("Only rear ground impacts linger through the first apple volley", () => {
   step(1);
   expect(g.spray.contacts).not.toContain(first);
   expect(g.spray.contacts.length).toBeGreaterThan(0);
-  g.damage(b, 160);
+  until(lastImpact);
+  step(48);
   expect(g.spray.contacts).toHaveLength(0);
 });
 
@@ -2309,11 +2312,54 @@ test("Bombs vary between volleys and stay in the yard on the visible side of cov
   }
 });
 
+test("The vest stops bullets from the rise to the last impact, including boosted weak shots", () => {
+  const { g, b, step, until, events } = lastPig();
+  step(36);
+  until(spinEnd);
+  expect(g.bulletproof(b)).toBe(false);
+  g.damage(b, 10);
+  until(spinEnd + 0.1);
+  expect(g.bulletproof(b)).toBe(true);
+  g.damage(b, 160, true);
+  until(firstApple - 0.1);
+  g.p.pitch = Math.atan2(4, dist(g.p, b));
+  g.shot();
+  const q = zone(b);
+  g.p.yaw = Math.atan2(q.x - g.p.x, g.p.z - q.z);
+  g.p.pitch = Math.atan2(q.y - 1.85, dist(g.p, q));
+  g.slots.power = 2;
+  g.shot();
+  expect(events.filter((e) => e === "ricochet")).toHaveLength(2);
+  expect(g.powerShot?.hit).toBe(false);
+  expect(g.p.ammo).toBe(4);
+  expect(b.hp).toBe(150);
+  expect(b.armor).toBe(3);
+  until(lastImpact - 1 / 60);
+  expect(g.bulletproof(b)).toBe(true);
+  step(1);
+  expect(g.bulletproof(b)).toBe(false);
+  g.damage(b, 10);
+  expect(b.hp).toBe(140);
+});
+
+test("The vest waits for a late return even after the last scheduled explosion", () => {
+  const { g, b, step, until } = lastPig();
+  step(36);
+  until(lastImpact - 0.1);
+  const attack = g.finale!;
+  attack.reflect(g, attack.apples.at(-1)!);
+  until(lastImpact);
+  expect(g.bulletproof(b)).toBe(true);
+  step(20);
+  expect(b.hp).toBe(140);
+  expect(g.bulletproof(b)).toBe(false);
+});
+
 test("A returned apple can expose the finishing target without leaving live bombs", () => {
   const { g, b, step, until, shootApple, events } = lastPig();
   step(36);
-  until(firstApple + 0.2);
   g.damage(b, 145);
+  until(firstApple + 0.2);
   shootApple();
   step(26);
   expect(g.finale).toBeUndefined();

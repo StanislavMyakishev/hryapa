@@ -30,6 +30,7 @@ export const finale = {
 } as const;
 const spinDuration = finale.passes * finale.beat;
 export const spinEnd = finale.windup + spinDuration;
+const riseStart = spinEnd + 0.08;
 export const firstApple = spinEnd + finale.turn;
 export const lastApple = firstApple + (finale.count - 1) * finale.interval;
 export const lastImpact = lastApple + finale.flight;
@@ -52,8 +53,8 @@ function barrageTurn(t: number) {
 // Rotate the back legs down as the spine turns up. The hip joint is
 // 2.91 m behind the pivot and 0.17 m above it in the bind pose.
 export function cannonPose(t: number) {
-  const up = ramp((t - spinEnd - 0.08) / 0.43);
-  const down = ramp((t - lastApple - 0.45) / 0.58);
+  const up = ramp((t - riseStart) / 0.43);
+  const down = ramp((t - lastImpact) / 0.58);
   const pitch = (Math.PI / 2) * up * (1 - down);
   const shot = Math.min(
     finale.count - 1,
@@ -188,6 +189,16 @@ export class Finale {
   private exposure = 0;
   private burns = 0;
 
+  get bulletproof() {
+    return (
+      this.boss.time + eps >= riseStart &&
+      (this.apples.length < this.targets.length ||
+        this.apples.some(
+          (a) => a.state === "flying" || a.state === "returning",
+        ))
+    );
+  }
+
   // Keep the windup dry and close the circle as the jets stop.
   get floodProgress() {
     const elapsed = this.boss.time - finale.windup;
@@ -274,7 +285,7 @@ export class Finale {
       a.state = "splat";
       a.age = 0;
       g.event("apple smack", a.x, b.i, a.z);
-      g.damage(b, 20);
+      g.damage(b, 20, false, "apple");
     }
   }
 

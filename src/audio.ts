@@ -259,7 +259,9 @@ export function sound(
   ].includes(attack);
   const pan = c.createStereoPanner(),
     p = g.p;
-  const impact = ["hit", "crit", "gib", "far", "dust"].includes(type);
+  const impact = ["hit", "crit", "gib", "far", "dust", "ricochet"].includes(
+    type,
+  );
   const breath = type === "puff" || type === "exhale";
   // The key may be released, or the ember soaked, mid-draw.
   if (
@@ -585,6 +587,12 @@ export function sound(
   } else if (impact) {
     const delay = 0.028 + distance / 340,
       gain = 1 / (1 + distance * 0.062);
+    if (type === "ricochet") {
+      cue(noise, delay, 0.055, 0.45 * gain, 9200, 2200);
+      cue(null, delay, 0.19, 0.22 * gain, 2200, 1500);
+      cue(null, delay, 0.12, 0.09 * gain, 4200, 3600);
+      return;
+    }
     if (type === "dust") {
       if (distance < 37)
         cue(noise, delay, 0.21, 0.38 * gain, height > 0.05 ? 4600 : 2100, 380);

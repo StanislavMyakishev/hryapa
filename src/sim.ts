@@ -383,8 +383,17 @@ export class Game {
     this.event("mount");
     return true;
   }
-  damage(b: Boss, n: number, weak = false) {
+  bulletproof(b: Boss) {
+    return this.finale?.boss === b && this.finale.bulletproof;
+  }
+  damage(
+    b: Boss,
+    n: number,
+    weak = false,
+    source: "direct" | "apple" = "direct",
+  ) {
     if (b.dead || this.phase !== "fight") return;
+    if (source !== "apple" && this.bulletproof(b)) return;
     if (b.act === "Finish") {
       if (weak && b.time >= 0) {
         b.dead = 0.001;
@@ -570,6 +579,11 @@ export class Game {
       y = 1.85 + p.y + dy * near,
       z = p.z + dz * near;
     const charged = this.slots.power > 0;
+    if (victim && !far && this.bulletproof(victim)) {
+      this.powerShot = charged ? { x, y, z, hit: false } : null;
+      this.event("ricochet", x, y, z, victim.i);
+      return;
+    }
     this.powerShot = charged ? { x, y, z, hit: !!victim && !far } : null;
     if (!victim && near >= 80) return;
     this.event(
