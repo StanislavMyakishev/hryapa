@@ -388,9 +388,16 @@ test("the Classic lighter, smoke and bottle share the left hand while the gun ca
   expect(g.cigarette?.phase).toBe("hold");
   expect(smoke.visible).toBe(false);
   expect(mesh("Drink").visible).toBe(true);
-  run(96);
-  expect(mesh("Drink").visible).toBe(false);
+  // The hand starts below the screen and rises before the reward expires.
+  run(77);
   expect(smoke.visible).toBe(true);
+  expect(smoke.position.y).toBeLessThan(-0.6);
+  run(8);
+  expect(mesh("Drink").visible).toBe(false);
+  expect(smoke.position.y).toBeGreaterThan(-0.6);
+  expect(smoke.position.y).toBeLessThan(-0.1);
+  run(11);
+  expect(smoke.position.y).toBeCloseTo(0);
   expect(g.cigarette?.left).toBe(2);
   g.p.hp = 12;
   run(1);

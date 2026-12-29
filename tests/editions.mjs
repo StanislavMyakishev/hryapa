@@ -103,10 +103,10 @@ try {
           .find((e) => new URL(e.name).pathname === path).name;
       const { Game } = await import(loaded("/src/sim.ts"));
       const { scene, cam, render } = await import(loaded("/src/view.ts"));
-      window.visibleHands = () => {
+      window.visibleHands = (root = cam, camera = cam) => {
         const parts = [];
         const point = cam.position.clone();
-        cam.traverseVisible((o) => {
+        root.traverseVisible((o) => {
           if (o.isMesh && /^(Hand|Skeleton|Skin|Tendons)/.test(o.name))
             parts.push(o.name);
           if (!o.isMesh || !o.name.startsWith("Flannel")) return;
@@ -125,7 +125,7 @@ try {
               farthest - 0.03
             )
               continue;
-            point.applyMatrix4(o.matrixWorld).project(cam);
+            point.applyMatrix4(o.matrixWorld).project(camera);
             if (
               Math.max(
                 Math.abs(point.x),
@@ -170,6 +170,21 @@ try {
         }
         if (render.shadowMap.enabled) window.workshop = world;
         draw(world, camera);
+        if (window.game?.phase === "keep") {
+          const photo = world.getObjectByName("Family photo");
+          if (photo) {
+            const shirt = world.getObjectByName("ClassicShirt");
+            const printNormal = photo.getWorldDirection(cam.position.clone());
+            window.keepsake = {
+              hands: visibleHands(world, camera),
+              front: printNormal.z,
+              facing: printNormal.dot(
+                shirt.getWorldDirection(cam.position.clone()),
+              ),
+              visible: photo.visible,
+            };
+          }
+        }
       };
       const { world, barn } = await import(loaded("/src/yard.ts"));
       const { roadSide } = await import(loaded("/src/departure.ts"));
@@ -196,6 +211,28 @@ try {
       Game.prototype.step = function (dt) {
         window.game = this;
         return step.call(this, dt);
+      };
+      window.lighterFrame = (frames) => {
+        advance(frames);
+        const lighter = cam.getObjectByName("Lighter");
+        const hand = lighter.getObjectByName("HandLighter");
+        const flame = lighter.getObjectByName("Flame");
+        const coal = cam.getObjectByName("Ember").parent;
+        const tip = coal.localToWorld(cam.position.clone().set(0, 0, -0.009));
+        return {
+          hands: visibleHands(),
+          thumb: hand.morphTargetInfluences[hand.morphTargetDictionary.Strike],
+          arc: hand.morphTargetInfluences[hand.morphTargetDictionary.WheelArc],
+          lid: lighter.getObjectByName("Lid").rotation.z,
+          wheel: lighter.getObjectByName("Spark wheel").rotation.z,
+          burning: flame.visible,
+          tip: flame.visible ? flame.worldToLocal(tip).toArray() : null,
+        };
+      };
+      window.reloadHands = () => {
+        const reload = cam.getObjectByName("Reload");
+        if (!reload?.visible) throw new Error("Missing Classic reload");
+        return visibleHands(reload);
       };
       window.startEdition = (id) => {
         document.getElementById(id).click();
@@ -340,11 +377,21 @@ try {
     await capture("asleep");
     if (mobile) await page.locator("#smoke").tap();
     else await page.keyboard.press("c");
-    await page.evaluate(() => advance(7));
-    assert.deepEqual(await page.evaluate(() => visibleHands()), [
-      "HandLighter",
-    ]);
-    await page.evaluate(() => advance(25));
+    // Follow the same hand from the closed lid through the strike and first draw.
+    const closed = await page.evaluate(() => lighterFrame(2));
+    assert(closed.thumb > 0.95 && closed.lid === 0);
+    const open = await page.evaluate(() => lighterFrame(3));
+    assert(open.lid > 1.5 && open.thumb < 0.1 && open.wheel === 0);
+    const strike = await page.evaluate(() => lighterFrame(1));
+    assert(strike.arc > 0 && strike.wheel < 0);
+    const lit = await page.evaluate(() => lighterFrame(1));
+    assert.deepEqual(lit.hands, ["HandLighter"]);
+    assert(lit.burning && lit.thumb > 0.9);
+    const { tip } = await page.evaluate(() => lighterFrame(3));
+    const [x, y, z] = tip;
+    assert(Math.hypot(x, z) < 0.008 && y > 0.015 && y < 0.055);
+    await capture("lighter");
+    await page.evaluate(() => advance(22));
     assert.equal(await page.locator("#smoke").getAttribute("data-lit"), "true");
     await page.evaluate(() => {
       atApples();
@@ -495,6 +542,15 @@ try {
       "2× DMG · 10s",
     );
     await capture("power");
+    // Reload with the same wounded hand that held the bottle.
+    const reloading = await page.evaluate(() => {
+      game.p.ammo = 5;
+      game.input.reload = true;
+      advance(9);
+      return reloadHands();
+    });
+    assert.deepEqual(reloading, ["HandL", "SkeletonL", "TendonsL"]);
+    await page.evaluate(() => advance(6));
     await wait(() => !!window.snortClip);
     assert.equal(await page.evaluate(() => costumeProbes), 3);
     await page.evaluate(() => {
@@ -550,6 +606,30 @@ try {
       await request;
     };
     await openBarn("handlebars.png");
+    // Sample the real Classic cutscene with the two sides of the print visible
+    // in succession. The hand must stay with it through the turn.
+    const photoAt = (time) =>
+      page.evaluate((t) => {
+        window.keepsake = null;
+        game.phase = "keep";
+        game.keepTime = t - 0.1;
+        advance();
+        return window.keepsake;
+      }, time);
+    const looking = await photoAt(1.35);
+    assert(looking.visible && looking.front > 0.9);
+    assert(
+      looking.hands.includes("HandPhoto") && looking.hands.includes("HandTear"),
+    );
+    const pocket = await photoAt(2.65);
+    assert(pocket.visible && pocket.facing < -0.98);
+    assert(
+      pocket.hands.includes("HandPhoto") && !pocket.hands.includes("HandTear"),
+    );
+    await capture("photo-pocket");
+    const tucked = await photoAt(3.43);
+    assert(!tucked.visible);
+    assert.deepEqual(tucked.hands, []);
     assert(!images.has("sleigh.png"));
     await page.keyboard.press("p");
     await page.evaluate(() => {

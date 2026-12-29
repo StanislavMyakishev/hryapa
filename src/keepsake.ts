@@ -1,7 +1,7 @@
 import * as T from "three";
 import { group, bake, cyl, orb } from "./shapes";
 import { wipeHand } from "./wipe-hand";
-import { photoPose } from "./photo-pose";
+import { photoPose, printSize } from "./photo-pose";
 import { jacket } from "./jacket";
 import { keepDuration } from "./sim";
 
@@ -40,8 +40,9 @@ function hold(parent: T.Object3D) {
 
 function print(scene: T.Scene, map: T.Texture) {
   const paper = group(scene);
+  paper.name = "Family photo";
   const card = new T.Mesh(
-    new T.BoxGeometry(87, 66, 0.4),
+    new T.BoxGeometry(printSize.width, printSize.height, 0.4),
     new T.MeshBasicMaterial({ color: 0xfff1d2 }),
   );
   const image = new T.Mesh(
@@ -180,9 +181,9 @@ export function keepScene(map: T.Texture) {
     shade.material.opacity = (0.78 - 0.49 * dip) * (1 - lift);
     eyelids(t);
     const size = Math.min(
-      (0.84 * aspect * 100) / 87,
+      (0.84 * aspect * 100) / printSize.width,
       1,
-      105000 / innerHeight / 87,
+      105000 / innerHeight / printSize.width,
     );
     body.visible = arms.visible = isClassic;
     if (isClassic) {

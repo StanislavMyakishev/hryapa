@@ -17,9 +17,7 @@ export function healingBottle(camera: T.Camera) {
   drink.name = "Drink";
   const restore = makeGrip(left, bottlePose);
   const painted = classicHand(drink, "BottleGrip");
-  painted.scale.x = -1;
-  painted.rotation.y = -0.44;
-  painted.position.set(0, -0.054, -0.054).applyQuaternion(painted.quaternion);
+  painted.rotation.y = -0.65;
   const jar = group(drink);
   const ring = (y: number, r: number, h: number, c: number) =>
     cyl(jar, c, 0, y, 0, r, h);
