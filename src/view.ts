@@ -1607,13 +1607,7 @@ export function draw(
     render.shadowMap.enabled = false;
     if (g.phase === "keep") {
       memory ??= keepScene(snapshot);
-      const shot = memory(
-        g.keepTime,
-        cam.aspect,
-        reduced.matches,
-        !g.night,
-        g.p.hp,
-      );
+      const shot = memory(g.keepTime, cam.aspect, reduced.matches, g.p.hp);
       render.clearDepth();
       render.render(shot.scene, shot.camera);
     }

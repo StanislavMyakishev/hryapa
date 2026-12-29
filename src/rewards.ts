@@ -1,6 +1,5 @@
 import { classicHand } from "./classic-hands";
 import * as T from "three";
-import { bottlePose, makeGrip } from "./grip";
 import { chambers, showRounds } from "./revolver";
 import { bake, box, cyl, group } from "./shapes";
 import { slotRules, type HogSlots } from "./slots";
@@ -11,13 +10,10 @@ const mix = T.MathUtils.lerp;
 // Pivot about the bottle's lip. Pausing, healing and replaying use the same
 // simulation clock as the slot machine and never schedule browser timers.
 export function healingBottle(camera: T.Camera) {
-  const drink = group(camera),
-    left = group(drink, 0, -0.099, -0.035);
-  left.scale.x = -1;
+  const drink = group(camera);
   drink.name = "Drink";
-  const restore = makeGrip(left, bottlePose);
-  const painted = classicHand(drink, "BottleGrip");
-  painted.rotation.y = -0.65;
+  const hand = classicHand(drink, "BottleGrip");
+  hand.rotation.y = -0.65;
   const jar = group(drink);
   const ring = (y: number, r: number, h: number, c: number) =>
     cyl(jar, c, 0, y, 0, r, h);
@@ -72,19 +68,11 @@ export function healingBottle(camera: T.Camera) {
     flecks.push(cross);
   }
 
-  return (
-    win: HogSlots["result"],
-    hp: number,
-    reduced: boolean,
-    classic: boolean,
-  ) => {
+  return (win: HogSlots["result"], hp: number, reduced: boolean) => {
     const age = win?.type === "heal" ? slotRules.hold - win.left : -1;
     drink.visible = age >= 0 && age < 1.65;
     sparks.visible = drink.visible && age > 0.68 && age < 1.47;
     if (!drink.visible) return;
-    painted.visible = classic && painted.children.length > 0;
-    left.visible = !painted.visible;
-    if (left.visible) restore(hp);
     const up = smooth(age / 0.31) * (1 - smooth((age - 1.28) / 0.37));
     const tip = smooth((age - 0.37) / 0.38) * (1 - smooth((age - 1.13) / 0.37));
     const gulp =
@@ -93,7 +81,7 @@ export function healingBottle(camera: T.Camera) {
       smooth((age - 0.99) / 0.115) -
       smooth((age - 1.11) / 0.11);
     const bounce = reduced ? 0 : gulp;
-    if (painted.visible) painted.pose(hp, bounce);
+    hand.pose(hp, bounce);
     drink.position.set(
       mix(-0.27, -0.026, tip),
       mix(-0.56, -0.014, up) - 0.151 * tip + 0.006 * bounce,

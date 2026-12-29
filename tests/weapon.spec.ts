@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
 import * as T from "three";
+import { readFile } from "node:fs/promises";
+import { loadClassicHands } from "../src/classic-hands";
 import type { Edition } from "../src/edition";
 import { Game, reloadTime } from "../src/sim";
 import { slotRules } from "../src/slots";
@@ -12,6 +14,13 @@ import { woundHit } from "../src/wound-hit";
 
 const frame = 1 / 60;
 const insertTicks = 29;
+
+test.beforeAll(async () => {
+  const bytes = await readFile("src/assets/models/classic-hands.glb");
+  await loadClassicHands(
+    bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+  );
+});
 
 test("a wound query poses each shared vertex once and releases the pose immediately", () => {
   const plane = new T.PlaneGeometry(2, 2);
@@ -93,8 +102,10 @@ test("both editions share one revolver and Winter can swap in all five extra wea
   const { arm } = weapon;
   const pistol = arm.getObjectByName("Revolver")!;
   const cylinder = pistol.getObjectByName("Cylinder")!;
-  const skin = arm.getObjectByName("Skin")!;
-  const bone = arm.getObjectByName("Skeleton")!;
+  const skin = arm.getObjectByName("HandR") as T.Mesh;
+  const sleeve = arm.getObjectByName("FlannelR")!;
+  expect(skin.geometry.hasAttribute("color")).toBe(true);
+  const bone = arm.getObjectByName("SkeletonR")!;
   const chambers = cylinder.getObjectByName("Charged chambers")!;
   const arcs = pistol.getObjectByName("Lightning")!;
   const pose = (g: Game, equipped = true) => {
@@ -105,6 +116,7 @@ test("both editions share one revolver and Winter can swap in all five extra wea
     expect(visible.has(cylinder)).toBe(equipped);
     expect(visible.has(chambers)).toBe(equipped && g.slots.power > 0);
     expect(visible.has(arcs)).toBe(equipped && g.slots.power > 0);
+    expect(visible.has(sleeve)).toBe(true);
     expect(visible.has(skin)).toBe(g.p.hp >= 20);
     expect(visible.has(bone)).toBe(g.p.hp < 60);
     return visible;
@@ -129,15 +141,15 @@ test("both editions share one revolver and Winter can swap in all five extra wea
   for (const mesh of extras) expect(restored.has(mesh)).toBe(false);
   pose(classic);
   expect(arm.getObjectsByProperty("name", "Cylinder")).toHaveLength(1);
-  expect(arm.getObjectsByProperty("name", "Skin")).toHaveLength(1);
+  expect(arm.getObjectsByProperty("name", "HandR")).toHaveLength(1);
 });
 
 test("the trigger and index finger pull and release together on successive shots", () => {
   for (const edition of ["classic", "winter"] as const) {
     const { g, draw, mesh } = rig(edition);
     const trigger = mesh("Trigger");
-    const finger = mesh("Skin").morphTargetInfluences!;
-    const bone = mesh("Skeleton").morphTargetInfluences!;
+    const finger = mesh("HandR").morphTargetInfluences!;
+    const bone = mesh("SkeletonR").morphTargetInfluences!;
     expect(trigger.rotation.x).toBeCloseTo(0);
     g.input.fire = true;
     const pulls = new Set<number>();
@@ -401,37 +413,45 @@ test("the Classic lighter, smoke and bottle share the left hand while the gun ca
   expect(g.cigarette?.left).toBe(2);
   g.p.hp = 12;
   run(1);
-  expect(smoke.getObjectByName("Skin")!.visible).toBe(false);
-  expect(smoke.getObjectByName("Skeleton")!.visible).toBe(true);
+  expect(smoke.getObjectByName("HandL")!.visible).toBe(false);
+  expect(smoke.getObjectByName("SkeletonL")!.visible).toBe(true);
   pose(new Game("winter"), false);
   expect(smoke.visible).toBe(false);
 });
 
 test("the gun hand loses skin in stages and healing restores the original geometry", () => {
   const { g, draw, mesh } = rig();
-  const skin = mesh("Skin");
+  const skin = mesh("HandR");
   const positions = skin.geometry.attributes.position.array;
   const full = positions.slice();
   const maps = new Set();
-  let volumeChange = -1;
+  // The scanned hand recedes in the vertex shader without rewriting its geometry.
+  const material = skin.material as T.MeshStandardMaterial;
+  const shader = {
+    vertexShader: "#include <morphtarget_vertex>",
+    fragmentShader: "",
+    uniforms: {},
+  } as Parameters<typeof material.onBeforeCompile>[0];
+  material.onBeforeCompile(shader, {} as T.WebGLRenderer);
+  expect(shader.vertexShader).toContain("transformed -= inset");
+  let previousInset = -1;
   for (const hp of [80, 79, 59, 39, 19]) {
     g.p.hp = hp;
     draw();
     expect(skin.visible).toBe(hp >= 20);
-    expect(mesh("Skeleton").visible).toBe(hp < 60);
-    expect(mesh("Tendons").visible).toBe(hp < 80 && hp >= 20);
-    maps.add((skin.material as T.MeshStandardMaterial).map);
-    let delta = 0;
-    for (let i = 0; i < full.length; i++)
-      delta += (positions[i] - full[i]) ** 2;
-    expect(delta).toBeGreaterThan(volumeChange);
-    volumeChange = delta;
+    expect(mesh("SkeletonR").visible).toBe(hp < 60);
+    expect(mesh("TendonsR").visible).toBe(hp < 80 && hp >= 20);
+    maps.add(material.map);
+    const inset = shader.uniforms.inset.value;
+    expect(inset).toBeGreaterThan(previousInset);
+    previousInset = inset;
   }
   expect(maps.size).toBe(4);
   g.p.hp = 100;
   draw();
   expect(skin.visible).toBe(true);
-  expect(mesh("Skeleton").visible).toBe(false);
+  expect(mesh("SkeletonR").visible).toBe(false);
+  expect(shader.uniforms.inset.value).toBe(0);
   expect(positions).toEqual(full);
 });
 
@@ -439,7 +459,7 @@ test("healing leaves the revolver usable and both sips clear the sight", () => {
   const { g, camera, draw, mesh } = rig();
   const bottle = camera.getObjectByName("Drink")!;
   const tonic = mesh("Tonic");
-  const left = bottle.getObjectByName("Skin") as T.Mesh<
+  const left = bottle.getObjectByName("HandBottle") as T.Mesh<
     T.BufferGeometry,
     T.MeshStandardMaterial
   >;
@@ -452,9 +472,9 @@ test("healing leaves the revolver usable and both sips clear the sight", () => {
       g.p.hp = !reduced ? 100 : i < 48 ? 16 : 56;
       g.slots.result = { type: "heal", gained: 40, left: slotRules.hold - t };
       draw(t, reduced);
-      expect(left.visible).toBe(mesh("Skin").visible);
+      expect(left.visible).toBe(mesh("HandR").visible);
       expect(left.material.map).toBe(
-        (mesh("Skin").material as T.MeshStandardMaterial).map,
+        (mesh("HandR").material as T.MeshStandardMaterial).map,
       );
       camera.updateMatrixWorld();
       // One separating plane per mesh keeps entire triangles outside the crosshair.

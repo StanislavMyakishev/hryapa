@@ -75,7 +75,7 @@ The last hit stops the clock. Any spin, healing animation or reload in progress 
 
 Defeat all three pigs in Classic. In Winter Edition, the third kill brings out [Santa](violent-night.md), the fourth boss. Once you win, the camera shows the barn doors opening and then returns to your view. Enter the barn. Under the lamp you'll find a motorcycle in Classic or a sleigh in Winter Edition.
 
-There's a family photo on the workbench behind the vehicle. Walk up to it and press **E** or tap **TAKE PHOTO**. To keep it, press **E** again, choose **KEEP PHOTO** or tap the photo itself. Your character wipes away a tear, looks down and slips the photo into his breast pocket. In Classic, he turns the print face down and guides it into the left pocket with his fingertips. Control returns automatically. The photo appears on the results screen.
+There's a family photo on the workbench behind the vehicle. Walk up to it and press **E** or tap **TAKE PHOTO**. To keep it, press **E** again, choose **KEEP PHOTO** or tap the photo itself. Your character wipes away a tear, looks down, turns the photo face down and slips it into his left breast pocket. Control returns automatically. The photo appears on the results screen.
 
 You can leave without the photo. Walk up to the vehicle and press **E** or tap **RIDE**. Your character climbs aboard, rides out of the barn and heads through the opening gates on the road into the woods.
 

@@ -1,6 +1,6 @@
 import * as T from "three";
 import { classicHand, classicShirt } from "./classic-hands";
-import { trousers } from "./jacket";
+import { trousers } from "./trousers";
 import { group, bake } from "./shapes";
 
 const { smoothstep: ease, lerp } = T.MathUtils;
