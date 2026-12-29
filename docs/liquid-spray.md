@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Spray and triple spray | Three uneven heaves of yellow-green liquid with gaps between them | Dodge across the stream. A low glob can pass underneath a jump. |
 | Rear blast | A narrow brown jet at full pressure for 0.4 seconds, then a short sputtering tail | Sidestep early. The last drops land near the pig, but the first burst can still hit you farther out. |
-| Last Classic pig | Both outlets fire as the pig spins. The streams trail the turn and skim the ground. | Jump over the four passes or retreat beyond 14 m. |
+| Last Classic pig | Both outlets fire as the pig spins. The streams trail the turn and skim the ground. | Jump over the four passes or retreat beyond 22 m. |
 
 ## How it works
 

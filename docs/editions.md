@@ -28,7 +28,7 @@ The other pig starts tracking you as soon as the first launches. You have at lea
 
 The pigs wait for a clear sidestep and for spray and pools to clear. Other attacks pause during Corrida. Another pair of charges can start at least 14 seconds after the last pair began. Killing either survivor ends the move.
 
-After the second kill, the last Classic pig gets one chance to sweep the yard and launch apples. It waits for a clear view within 14 m and for the previous spray and pools to clear. During a one-second windup the pig turns sideways. It then spins twice in 3.8 seconds, firing mouth and rear jets in opposite directions. The low spray trails the turning pig. Jump four times, roughly 0.95 seconds apart, or retreat beyond 14 m. A hit costs 6 HP. You can reload throughout.
+After the second kill, the last Classic pig gets one chance to sweep the yard and launch apples. It waits for a clear view within 14 m and for the previous spray and pools to clear. During a one-second windup the pig turns sideways. It then spins twice in 3.8 seconds, firing mouth and rear jets in opposite directions. Both jets trail the turning pig and reach 22 m from its center. Jump four times, roughly 0.95 seconds apart. The farther away you are, the later you need to jump. To outrun the spray, start retreating during the windup. A hit costs 6 HP. You can reload throughout.
 
 As the spin ends, the pig picks three scattered points around your position. Moving away now can dodge the entire volley. The pig stands on its hind legs, stretches its front legs out into a T and points its snout straight up. It fires the first apple after 0.6 seconds and two more at 0.75-second intervals, sinking into its hind legs with each shot.
 

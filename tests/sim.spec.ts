@@ -1706,8 +1706,8 @@ function lastPig(id = 1, edition: Edition = "classic") {
   function step(n: number) {
     for (let i = 0; i < n; i++) g.step(1 / 60);
   }
-  function jumpFour() {
-    step((finale.windup + 0.15) * 60);
+  function jumpFour(delay = 0.15) {
+    until(finale.windup + delay);
     for (let i = 0; i < 4; i++) {
       g.input.jump = true;
       step(Math.round(finale.beat * 60));
@@ -1830,6 +1830,42 @@ test("Both outlets emit real liquid, which clears on the finishing target", () =
   expect(g.spray.packets).toHaveLength(0);
   expect(g.finale).toBeUndefined();
   expect(b.act).toBe("Finish");
+});
+
+test("The last pig waits for revolver range and catches a late retreat", () => {
+  const { g, b, step, until } = lastPig();
+  g.p.z = b.z + 18;
+  step(36);
+  expect(g.finale).toBeUndefined();
+  g.p.z = b.z + 12;
+  step(1);
+  expect(g.finale?.boss).toBe(b);
+  until(finale.windup);
+  g.input.z = -1;
+  until(firstApple);
+  expect(dist(g.p, b)).toBeGreaterThan(22);
+  expect(g.p.hp).toBe(94);
+});
+
+test("Both jets reach 22 m and can still be jumped or blocked by the barn", () => {
+  for (const [distance, jump, hp] of [
+    [21.9, false, 76],
+    [21.9, true, 100],
+    [22.1, false, 100],
+  ] as const) {
+    const { g, b, step, until, jumpFour } = lastPig();
+    step(36);
+    g.p.z = b.z + distance;
+    if (jump) jumpFour(0.4);
+    until(firstApple);
+    expect(g.p.hp).toBe(hp);
+  }
+  const { g, b, step, until } = lastPig();
+  step(36);
+  Object.assign(b, world(0, 11));
+  Object.assign(g.p, world(0, -9));
+  until(firstApple);
+  expect(g.p.hp).toBe(100);
 });
 
 test("Standing still takes four passes and only the blasts that cover the player", () => {

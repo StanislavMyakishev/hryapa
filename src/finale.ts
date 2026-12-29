@@ -6,7 +6,7 @@ export const finale = {
   windup: 1,
   beat: 0.95,
   passes: 4,
-  reach: 14,
+  reach: 22,
   turn: 0.6,
   interval: 0.75,
   count: 3,

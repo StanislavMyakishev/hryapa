@@ -872,7 +872,8 @@ export class Game {
       this.t >= this.nextFinale - 1e-8 &&
       clear &&
       live[0].act === "Idle" &&
-      dist(live[0], p) <= finale.reach &&
+      // Start within revolver range so the jets can catch a late retreat.
+      dist(live[0], p) <= range &&
       !blocked(live[0], p)
     ) {
       this.finale = new Finale(this, live[0]);
