@@ -130,8 +130,8 @@ try {
       const colors = new Set();
       for (let i = 0; i < color.count; i++) {
         if (color.getW(i) < 0.08) continue;
-        if (color.getG(i) < 0.3) colors.add("amber");
-        if (color.getG(i) > 0.78) colors.add("pale");
+        if (color.getY(i) < 0.3) colors.add("amber");
+        if (color.getY(i) > 0.78) colors.add("pale");
       }
       return [...colors].sort();
     };

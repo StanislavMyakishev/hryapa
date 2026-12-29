@@ -7,7 +7,7 @@ import { spin, spinPose } from "./spin";
 import { corrida, pawStroke } from "./corrida";
 import { appleKick } from "./finale";
 import { finaleView } from "./finale-view";
-import { suctionView } from "./suction";
+import { footStreams, suctionView, yardStreams } from "./suction";
 import { contacts, rollPose, blast } from "./roll";
 import { blastView } from "./blast-view";
 import { splodge } from "./pixels";
@@ -1058,15 +1058,7 @@ export function draw(
     }
   }
   cam.updateProjectionMatrix();
-  drawAir(
-    menu || snowy
-      ? undefined
-      : g.bs.find(
-          (b) =>
-            !b.dead && (b.act === "Roll" || (b.act === "Blast" && b.time < 0)),
-        ),
-    reduced.matches,
-  );
+  drawAir.wind.visible = false;
   if (g.night?.stage === "santa" && !g.bs[1].dead) exploded.delete(1);
   for (const b of g.bs) {
     const { root, head, mesh, rig, pivot, rear, wound } = actors[b.i],
@@ -1236,6 +1228,76 @@ export function draw(
       continue;
     }
     const warn = h < 0;
+    if (act === "Roll" || (act === "Blast" && warn)) {
+      const toward = Math.atan2(p.x - x, p.z - z);
+      const distance = Math.hypot(p.x - x, p.z - z);
+      const charging = act === "Blast";
+      const pullAge = charging ? blast.pullTime + blast.windup + h : h;
+      const heat = T.MathUtils.smoothstep(
+        pullAge,
+        blast.pullTime - 1,
+        blast.pullTime,
+      );
+      const collapse = charging ? 1 + h / blast.windup : 0;
+      const flowClock = snowy
+        ? t * (warn ? 0.57 : 1.15)
+        : 1 + pullAge * (pullAge < 0 ? 0.57 : 1.15);
+      const streams = snowy ? yardStreams : yardStreams + footStreams;
+      for (let j = 0; j < streams; j++) {
+        // Keep the original low sweep toward the pig. The extra lanes
+        // start just beside the player's feet, even at close range.
+        const feet = j >= yardStreams;
+        const u = (j * 0.618 + flowClock) % 1;
+        const radius = feet
+          ? 2 + (1 - u) * Math.max(2, Math.min(pullReach, distance) - 0.75)
+          : 3 + (1 - u) * (j % 2 ? pullReach - 3 : 11);
+        const r = radius * (1 - 0.8 * collapse);
+        const a =
+          toward +
+          (feet
+            ? (j % 2 ? 1 : -1) * (0.12 + 0.12 * Math.sin(j * 13)) + u * 0.11
+            : (j % 2 ? 0.69 * Math.sin(j * 32) : j * 2.4) + u * 0.43);
+        const y = feet
+          ? 0.09 + u * u * (0.6 + 0.4 * Math.cos(j))
+          : 0.14 + (1 + Math.sin(j * 3.1)) * 0.68 * u;
+        const start = streakStart.set(
+          x + r * Math.sin(a),
+          y,
+          z + r * Math.cos(a),
+        );
+        const length = snowy
+          ? 1.6
+          : (2.25 + 0.53 * Math.sin(j * 43)) * (1 - collapse);
+        const end = streakEnd.set(
+          x + (r + length) * Math.sin(a - 0.053),
+          y * (snowy ? 0.86 : 0.57),
+          z + (r + length) * Math.cos(a - 0.053),
+        );
+        const fade = Math.sin(Math.PI * u);
+        if (snowy) line(start, end, 0xe1d6b9, 0.027, fade * 0.64);
+        else
+          drawAir.streak(
+            j,
+            start,
+            end,
+            fade ** 0.6 * (1 - collapse) * (reduced.matches ? 0.48 : 1),
+            heat * (1 - T.MathUtils.smoothstep(r, 3.8, 8.5)),
+          );
+        if (!feet) {
+          const mud = obj(
+            pipe,
+            0x69462b,
+            start.x,
+            y,
+            start.z,
+            (0.108 + 0.053 * Math.sin(j)) *
+              (snowy ? 1 : (1 - collapse) * fade ** 0.35),
+          );
+          mud.rotation.z = t * 9 + j;
+          if (!snowy) mud.rotation.x = j + t * 6;
+        }
+      }
+    }
     if (act === "Spin") {
       spinDust(x, z, h, face);
     } else if (act === "Roll") {
@@ -1265,34 +1327,6 @@ export function draw(
           );
           puff.scale.y *= 0.54;
         }
-      }
-      const toward = Math.atan2(p.x - x, p.z - z);
-      for (let j = 0; j < 36; j++) {
-        const u = (j * 0.618 + t * (warn ? 0.57 : 1.15)) % 1;
-        const r = 3 + (1 - u) * (j % 2 ? pullReach - 3 : 11);
-        const a =
-          toward + (j % 2 ? 0.69 * Math.sin(j * 32) : j * 2.4) + u * 0.43;
-        const y = 0.14 + (1 + Math.sin(j * 3.1)) * 0.68 * u;
-        const start = streakStart.set(
-          x + r * Math.sin(a),
-          y,
-          z + r * Math.cos(a),
-        );
-        const end = streakEnd.set(
-          x + (r + 1.6) * Math.sin(a - 0.053),
-          y * 0.86,
-          z + (r + 1.6) * Math.cos(a - 0.053),
-        );
-        line(start, end, 0xe1d6b9, 0.027, Math.sin(Math.PI * u) * 0.64);
-        const mud = obj(
-          pipe,
-          0x69462b,
-          start.x,
-          y,
-          start.z,
-          0.108 + 0.053 * Math.sin(j),
-        );
-        mud.rotation.z = t * 9 + j;
       }
     } else if (act === "Blast") {
       if (warn) {
