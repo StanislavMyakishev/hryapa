@@ -20,7 +20,7 @@ Choose **Skip Intro** from the pause menu to skip both the drive and the feeding
 
 During the Classic farm fight, small turns move the weapon first. The camera follows when the wrist reaches 10° horizontally or 6° vertically. Raise the revolver or minigun with the right mouse button, Shift or the touch **Aim** button. Move back if a wall forces the barrel up. A blocked shot costs no ammo.
 
-On desktop, **Z** and **X** lean left and right, **H** toggles the full HUD and **B** switches between the body camera and a simpler free aim mode. In the Classic pause menu, turn **Fisheye** off to straighten the image and fill the corners. The camera motion, weapon handling and HUD stay the same. The browser remembers this setting when local storage is available.
+On desktop, **Z** and **X** lean left and right, **H** toggles the full HUD and **B** switches between the body camera and a simpler free aim mode. In the Classic pause menu, turn **Fisheye** off to restore Classic's 72° vertical field of view, straighten the image and fill the corners. The camera motion, weapon handling and HUD stay the same. The browser remembers this setting when local storage is available.
 
 Classic hides attack names. The first incoming round that reaches you in the duel has a dodge prompt. Watch the pigs and ground markings and listen for the windup. **Move Closer** appears when you aim at a pig beyond the revolver's 14 m range. Winter keeps its attack captions.
 

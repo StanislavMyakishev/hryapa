@@ -82,7 +82,7 @@ Before the Classic duel, press **Space** or tap **Skip** to skip the defeat scen
 
 The upper-right corner shows your current task while feeding the pigs and leaving the farm. Movement tips fade from the center after ten seconds of play.
 
-In the Classic pause menu, switch **Fisheye** off to straighten the image and fill the screen. Weapon movement, camera motion and HUD settings stay the same. The browser remembers the choice when storage is available.
+In the Classic pause menu, switch **Fisheye** off to return to Classic's 72° field of view with straight edges and a full screen. Weapon movement, camera motion and HUD settings stay the same. The browser remembers the choice when storage is available.
 
 While paused, open [**How to Play**](previews/classic-help.jpg) for controls and a hint for your current stage. **Back** or **Esc** returns to the pause menu.
 

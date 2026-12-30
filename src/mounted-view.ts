@@ -41,7 +41,10 @@ export function mountedPose(
   cam.position.x += m.dx;
   cam.position.y += m.dy;
   cam.position.z += m.dz;
-  cam.fov += (reduced ? 14 : 22) - (reduced ? 6 : 14) * u;
+  // The wide angle compensates for the lens enlarging the center of the image.
+  // Keep the base Classic field of view and the same sight zoom without it.
+  if (m.fisheye) cam.fov += reduced ? 14 : 22;
+  cam.fov -= (reduced ? 6 : 14) * u;
   cam.rotation.y += h.lead - m.pan;
   cam.rotation.x += m.pitch - h.lift;
   cam.rotation.z = m.roll;

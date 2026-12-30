@@ -42,7 +42,8 @@ try {
         performance
           .getEntriesByType("resource")
           .find((r) => new URL(r.name).pathname === path).name;
-      const { scene, render } = await import(loaded("/src/view.ts"));
+      const { scene, render, cam } = await import(loaded("/src/view.ts"));
+      window.fieldOfView = () => cam.fov;
       window.corner = () => {
         // Read in the same frame, before the browser clears the back buffer.
         const gl = render.getContext();
@@ -118,6 +119,7 @@ try {
       return corner();
     });
     assert(masked < 15, "Fisheye masks the corner");
+    assert.equal(await page.evaluate(() => fieldOfView()), mobile ? 86 : 94);
     assert.equal(await page.evaluate(() => plate()), false);
     const warning = page.locator("#warning");
     assert(await page.evaluate(() => spinRing()));
@@ -134,6 +136,7 @@ try {
       return corner();
     });
     assert(open > 30, "Disabling fisheye reveals the farm in the corners");
+    assert.equal(await page.evaluate(() => fieldOfView()), 72);
     assert.equal(await page.locator("#hud[data-mounted]").count(), 1);
     assert.equal(await hp(), before);
     assert(await page.evaluate(() => spinRing()));
