@@ -3,12 +3,12 @@
   "version": "0.0.24",
   "description": "Triple Trouble · Three Piglets, a single-player WebGL boss fight",
   "scripts": {
-    "test": "playwright test tests/sim.spec.ts tests/slots.spec.ts tests/weapon.spec.ts tests/movement.spec.ts tests/music.spec.ts tests/display.spec.ts tests/ride.spec.ts tests/race.spec.ts tests/level5.spec.ts",
+    "test": "playwright test tests/unit",
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build --base=./ && node package-game.mjs",
     "preview": "vite preview",
-    "test:e2e": "playwright test tests/browser.spec.ts",
+    "test:e2e": "playwright test tests/browser/browser.spec.ts",
     "test:all": "npm run build && npm test && node scripts/test-all.mjs"
   },
   "keywords": [],

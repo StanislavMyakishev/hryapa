@@ -1,0 +1,467 @@
+import {
+  world,
+  local,
+  barn,
+  inside,
+  blocked,
+  pigBeds,
+  trough,
+} from "../../src/farm/yard";
+import { farmExit, roadSide } from "../../src/farm/barn/departure";
+import type { Edition } from "../../src/farm/edition";
+import { test, expect } from "@playwright/test";
+import { keepDuration, Game, wall } from "../../src/farm/sim";
+import { winDuel, atTrough } from "./farm-fixtures";
+
+test("open yard and solid barn", () => {
+  const g = new Game(),
+    b = g.bs[1];
+  expect(wall({ x: 8, z: 15 }, 0, -1)).toBe(90);
+  Object.assign(g.p, world(0, 10));
+  Object.assign(b, world(0, -11));
+  b.face = barn.yaw;
+  expect(wall(g.p, -Math.sin(barn.yaw), -Math.cos(barn.yaw))).toBeCloseTo(
+    10 - barn.h,
+  );
+  g.p.yaw = -barn.yaw;
+  g.shot();
+  expect(b.hp).toBe(160);
+  g.start(b, "Laser eyes");
+  b.time = 0.85;
+  g.step(1 / 60);
+  expect(g.p.hp).toBe(100);
+  expect(blocked(world(7.1, 10), world(7.1, -10))).toBe(false);
+  expect(blocked(world(6.99, 10), world(6.99, -10))).toBe(true);
+});
+
+function winAtBarn(edition: Edition = "winter") {
+  const g = new Game(edition);
+  Object.assign(g.p, world(0, barn.h + 3), { yaw: -barn.yaw, pitch: -0.19 });
+  for (const boss of g.bs) g.damage(boss, boss.hp);
+  let last = g.bs[2];
+  if (edition === "winter") {
+    last.time = 0;
+    g.damage(last, 1, true);
+    expect(g.night?.stage).toBe("quiet");
+    for (let i = 0; i < 300 && g.night?.stage === "quiet"; i++) g.step(1 / 60);
+    expect(g.night?.stage).toBe("santa");
+    expect(g.gateOpening).toBe(0);
+    last = g.bs[1];
+    g.damage(last, last.hp);
+  }
+  if (edition === "classic") winDuel(g);
+  g.t = 42;
+  if (edition === "winter") {
+    last.time = 0;
+    g.damage(last, 1, true);
+  }
+  return g;
+}
+
+function waitForExplore(g: Game) {
+  const phases = [g.phase];
+  const pose = () => [g.p.x, g.p.y, g.p.z, g.p.yaw, g.p.pitch];
+  const original = pose();
+  for (let i = 0; i < 900 && g.phase !== "explore"; i++) {
+    g.step(1 / 60);
+    if (phases.at(-1) !== g.phase) phases.push(g.phase);
+    if (pose().some((v, j) => v !== original[j]))
+      throw Error(`Player moved during ${g.phase} on frame ${i}`);
+  }
+  expect(phases).toEqual(["won", "reveal", "explore"]);
+}
+
+test("the barn opens automatically without moving the player or restarting combat", () => {
+  const g = winAtBarn();
+  const { ammo } = g.p;
+  g.event = (name) => {
+    expect(name).not.toBe("shot");
+  };
+  Object.assign(g.input, { fire: true, z: 1, jump: true });
+  expect(g.gateOpening).toBe(0);
+  waitForExplore(g);
+  expect(g.gateOpening).toBe(1);
+  g.input.z = 0;
+  g.input.fire = true;
+  for (let i = 0; i < 120; i++) g.step(1 / 60);
+  expect(g.t).toBe(42);
+  expect(g.slots).toBeUndefined();
+  expect(g.p.ammo).toBe(ammo);
+});
+
+// Follow a barn-local route with the same forward input as a human player.
+function walkTo(g: Game, x: number, z: number) {
+  const target = world(x, z);
+  g.input.z = 1;
+  for (let i = 0; i < 240; i++) {
+    const dx = target.x - g.p.x,
+      dz = target.z - g.p.z;
+    if (Math.hypot(dx, dz) < 0.1) break;
+    g.p.yaw = Math.atan2(dx, -dz);
+    g.step(1 / 60);
+  }
+  g.input.z = 0;
+  return local(g.p);
+}
+
+function followRoute(g: Game, route: [number, number][]) {
+  for (const [x, z] of route) {
+    const p = walkTo(g, x, z);
+    expect(Math.hypot(p.x - x, p.z - z)).toBeLessThan(0.1);
+  }
+}
+
+function deliverApples() {
+  const g = new Game("classic");
+  g.beginFeeding();
+  const events: string[] = [];
+  g.event = (name) => events.push(name);
+  expect(g.gateOpening).toBe(1);
+  expect(g.afterFight).toBe(false);
+  expect(g.takeApples()).toBe(false);
+  followRoute(g, [
+    [0, 8.5],
+    [0, 5.85],
+  ]);
+  // The basket is in reach, but the player is still outside the doors.
+  expect(g.takeApples()).toBe(false);
+  followRoute(g, [[0, 5.05]]);
+  g.p.yaw = Math.PI - barn.yaw;
+  expect(g.takeApples()).toBe(false);
+  g.p.yaw = -barn.yaw;
+  expect(g.canTakeApples).toBe(true);
+  expect(g.takeApples()).toBe(true);
+  expect(g.takeApples()).toBe(false);
+  expect(g.feeding?.stage).toBe("carry");
+  followRoute(g, [[0, 6.7]]);
+  expect(g.feedTarget).toBe(-1);
+  const pig = g.bs[2];
+  g.p.yaw = Math.atan2(pig.x - g.p.x, g.p.z - pig.z);
+  g.input.z = 1;
+  for (let i = 0; i < 60 && g.feeding?.stage === "carry"; i++) g.step(1 / 60);
+  expect(g.feeding?.stage).toBe("wake");
+  expect(g.feeding?.target).toBe(pig.i);
+  expect(g.canMove).toBe(false);
+  g.input.z = 0;
+  expect(inside(g.p, 1)).toBe(false);
+  const { x, z } = g.p;
+  for (let i = 0; i < 45; i++) g.step(1 / 60);
+  expect(g.gateOpening).toBeCloseTo(0.5);
+  for (let i = 0; i < 45; i++) g.step(1 / 60);
+  expect(g.p).toMatchObject({ x, z, hp: 100, ammo: 6 });
+  expect(g.gateOpening).toBe(0);
+  expect(g.t).toBe(0);
+  expect(g.phase).toBe("fight");
+  expect(g.feeding).toBeUndefined();
+  expect(events).toContain("boot");
+  expect(events.filter((name) => name !== "boot")).toEqual([
+    "apples",
+    "wake",
+    "Rear blast",
+  ]);
+  expect(pig.act).toBe("Rear blast");
+  expect(g.drawTime).toBeLessThan(0);
+  return { g, events };
+}
+
+test("Only the Classic introduction moves the pigs onto the straw", () => {
+  const classic = new Game("classic");
+  const winter = new Game("winter");
+  const spawns = classic.bs.map(({ x, z }) => ({ x, z }));
+  classic.beginFeeding("car");
+  winter.beginFeeding("car");
+  expect(winter.bs).toMatchObject(spawns);
+  expect(classic.bs).toMatchObject(pigBeds);
+  for (const pig of classic.bs) expect(pig.x).toBeLessThan(spawns[pig.i].x);
+});
+
+test("Classic · no combat, casino drops or timer while the pigs sleep", () => {
+  const g = new Game();
+  g.beginFeeding();
+  const pig = g.bs[1];
+  g.damage(pig, 50);
+  g.hurt(25);
+  g.shot();
+  expect(g.trySpin()).toBe(false);
+  expect(g.takePhoto()).toBe(false);
+  expect(g.tryRide()).toBe(false);
+  g.p.yaw = Math.atan2(pig.x - g.p.x, g.p.z - pig.z);
+  Object.assign(g.input, { fire: true, z: 1 });
+  for (let i = 0; i < 600; i++) g.step(1 / 60);
+  expect(Math.hypot(g.p.x - pig.x, g.p.z - pig.z)).toBeGreaterThanOrEqual(4.8);
+  expect(g.feeding?.stage).toBe("fetch");
+  expect(g.t).toBe(0);
+  expect(g.p.hp).toBe(100);
+  expect(g.shotsFired).toBe(0);
+  expect(g.slots?.drop).toBeUndefined();
+  for (const b of g.bs)
+    expect(b).toMatchObject({ act: "Idle", hp: 160, time: 0 });
+});
+
+test("Classic · keep a cigarette through apple pickup until the opening jet puts it out", () => {
+  const g = new Game("classic");
+  g.beginFeeding();
+  const events: string[] = [];
+  g.event = (type) => events.push(type);
+  const advance = (n: number) => {
+    for (let i = 0; i < n; i++) g.step(1 / 60);
+  };
+  g.smoke();
+  advance(170);
+  const cigarette = g.cigarette;
+  expect(cigarette).toMatchObject({ phase: "hold", left: 3 });
+  Object.assign(g.p, world(0, 5.05), { yaw: -barn.yaw });
+  expect(g.takeApples()).toBe(true);
+  g.smoke();
+  g.input.smoke = true;
+  advance(50);
+  g.input.smoke = false;
+  advance(40);
+  expect(cigarette).toMatchObject({ phase: "hold", left: 2 });
+  expect(g.t).toBe(0);
+  Object.assign(g.p, { x: g.bs[1].x, z: g.bs[1].z + 8.9, yaw: 0 });
+  advance(1);
+  expect(g.feeding?.stage).toBe("wake");
+  g.smoke();
+  expect(cigarette?.phase).toBe("hold");
+  advance(90);
+  expect(g.phase).toBe("fight");
+  expect(g.cigarette).toBe(cigarette);
+  expect(cigarette?.left).toBe(2);
+  advance(100);
+  expect(events.filter((type) => type === "hiss")).toHaveLength(1);
+  expect(g.cigarette).toBeUndefined();
+});
+
+test("Classic · the first jet precedes the draw and hits a stationary player", () => {
+  const { g, events } = deliverApples();
+  g.input.fire = true;
+  for (let i = 0; i < 45; i++) g.step(1 / 60);
+  expect(events).toContain("release Rear blast");
+  expect(g.p.hp).toBe(85);
+  expect(g.shotsFired).toBe(0);
+  for (let i = 0; i < 20; i++) g.step(1 / 60);
+  expect(g.shotsFired).toBe(1);
+  expect(g.p.ammo).toBe(5);
+  expect(events).not.toContain("Slam");
+});
+
+test("Classic · sidestep the first jet during the windup", () => {
+  const { g, events } = deliverApples();
+  for (let i = 0; i < 15; i++) g.step(1 / 60);
+  g.input.x = 1;
+  for (let i = 0; i < 120; i++) g.step(1 / 60);
+  expect(events).toContain("release Rear blast");
+  expect(g.p.hp).toBe(100);
+});
+
+test("Classic retry skips the errand, Winter retains its original opening", () => {
+  const retry = new Game("classic");
+  retry.startAmbush();
+  expect(retry.phase).toBe("fight");
+  expect(retry.bs[1].act).toBe("Rear blast");
+  const winter = new Game("winter");
+  winter.beginFeeding();
+  winter.startAmbush();
+  expect(winter.drawTime).toBe(Infinity);
+  for (let i = 0; i < 60; i++) winter.step(1 / 60);
+  expect(winter.bs[1].act).toBe("Slam");
+});
+
+for (const edition of ["classic", "winter"] as const) {
+  test(`${edition} · walk around the vehicle, keep the photo and leave on foot`, () => {
+    const g = winAtBarn(edition);
+    waitForExplore(g);
+    expect(g.photoTaken).toBe(false);
+    expect(g.takePhoto()).toBe(false);
+    followRoute(g, [
+      [0, 2.85],
+      [-3.2, 2.85],
+      [-3.2, -2.85],
+      [-0.35, -3.1],
+    ]);
+    // Both the frame and vehicle are in reach when facing along the bench.
+    g.p.yaw = Math.PI / 2 - barn.yaw;
+    expect(g.canTakePhoto).toBe(true);
+    expect(g.canRide).toBe(false);
+    expect(g.tryRide()).toBe(false);
+    expect(g.takePhoto()).toBe(true);
+    expect(g.phase).toBe("photo");
+    const { x, y, z, yaw, pitch } = g.p;
+    g.input.z = 1;
+    for (let i = 0; i < 60; i++) g.step(1 / 60);
+    expect(g.p).toMatchObject({ x, z });
+    expect(g.takePhoto()).toBe(false);
+    g.keepPhoto();
+    expect(g.phase).toBe("keep");
+    expect(g.keepTime).toBe(0);
+    expect(g.canMove).toBe(false);
+    g.input.z = 1;
+    for (let i = 0; i < 60; i++) g.step(1 / 60);
+    g.keepPhoto();
+    expect(g.tryRide()).toBe(false);
+    expect(g.takePhoto()).toBe(false);
+    expect(g.keepTime).toBeCloseTo(1);
+    const lastFrame = Math.ceil(keepDuration * 60) - 1;
+    for (let i = 60; i < lastFrame; i++) g.step(1 / 60);
+    expect(g.keepTime).toBeCloseTo(lastFrame / 60);
+    expect(g.phase).toBe("keep");
+    expect(g.p).toMatchObject({ x, y, z, yaw, pitch });
+    expect(g.ride).toBeNull();
+    g.input.z = 0;
+    g.step(1 / 60);
+    expect(g.phase).toBe("explore");
+    expect(g.canMove).toBe(true);
+    expect(g.photoTaken).toBe(true);
+    expect(g.canTakePhoto).toBe(false);
+    expect(g.canRide).toBe(true);
+    g.p.yaw = -barn.yaw;
+    expect(g.canRide).toBe(false);
+    g.p.yaw += Math.PI;
+    expect(g.canRide).toBe(true);
+    followRoute(g, [
+      [3.2, -2.85],
+      [3.2, 2.85],
+      [0, 2.85],
+      [0, barn.h + 2],
+    ]);
+    expect(g.t).toBe(42);
+    expect(new Game(edition)).toMatchObject({ photoTaken: false, keepTime: 0 });
+  });
+
+  test(`${edition} · board from the ground and ride through the open farm gate`, () => {
+    const g = winAtBarn(edition);
+    waitForExplore(g);
+    expect(g.tryRide()).toBe(false);
+    followRoute(g, [[0, 2.85]]);
+    expect(g.canRide).toBe(true);
+    g.input.jump = true;
+    g.step(1 / 60);
+    expect(g.tryRide()).toBe(false);
+    for (let i = 0; i < 90 && g.p.y > 0; i++) g.step(1 / 60);
+
+    const events: string[] = [];
+    g.event = (name) => {
+      if (name === "mount" || name === "exit-gate") events.push(name);
+    };
+    const { x, z, ammo } = g.p;
+    expect(g.tryRide()).toBe(true);
+    expect(g.phase).toBe("ride");
+    expect(g.tryRide()).toBe(false);
+    const ride = g.ride!;
+    expect(ride.boarding).toBe(true);
+    expect(ride.opening).toBe(0);
+    g.step(1 / 60);
+    expect(g.p).toMatchObject({ x, z });
+
+    let opening = false,
+      crossed = false,
+      offRoad = 0;
+    Object.assign(g.input, { x: 1, fire: true });
+    for (let i = 0; i < 900 && g.phase === "ride"; i++) {
+      g.step(1 / 60);
+      if (ride.opening > 0 && ride.opening < 1) opening = true;
+      if (!crossed && g.p.z >= farmExit.z) {
+        expect(ride.opening).toBe(1);
+        expect(Math.abs(g.p.x - farmExit.x)).toBeLessThan(farmExit.halfWidth);
+        crossed = true;
+      }
+      if (crossed) offRoad = Math.max(offRoad, roadSide(g.p));
+    }
+    expect(opening).toBe(true);
+    expect(crossed).toBe(true);
+    expect(offRoad).toBeLessThan(0.1);
+    expect(g.p.z).toBeGreaterThan(farmExit.z + 10);
+    expect(events).toEqual(["mount", "exit-gate"]);
+    expect(g.phase).toBe("complete");
+    expect(g.t).toBe(42);
+    expect(g.p.ammo).toBe(ammo);
+    expect(new Game(edition).ride).toBeNull();
+  });
+}
+
+test("the motorcycle and walls stay solid and a new fight closes the barn", () => {
+  const g = winAtBarn("classic");
+  waitForExplore(g);
+  const front = walkTo(g, 0, 0);
+  expect(front.z).toBeLessThan(barn.h);
+  expect(front.z).toBeGreaterThan(0.5);
+  walkTo(g, 3.2, 2.4);
+  expect(walkTo(g, barn.w + 1, 2.4).x).toBeLessThan(barn.w);
+  walkTo(g, 3.2, -2.4);
+  expect(walkTo(g, 0, -barn.h - 1).z).toBeGreaterThan(-barn.h);
+  const replay = new Game();
+  expect(replay.phase).toBe("fight");
+  expect(replay.gateOpening).toBe(0);
+  Object.assign(replay.p, world(0, barn.h + 3));
+  expect(walkTo(replay, 0, 2.4).z).toBeGreaterThan(barn.h);
+});
+test("Classic trough blocks all four faces and lets diagonal motion slide", () => {
+  const g = new Game("classic");
+  const w = trough.length / 2 + 0.38,
+    d = trough.width / 2 + 0.38;
+  for (const [x, z] of [
+    [w, 0],
+    [-w, 0],
+    [0, d],
+    [0, -d],
+  ]) {
+    Object.assign(g.p, atTrough(x * 2, z * 2));
+    const goal = atTrough(-x * 2, -z * 2);
+    g.travel(g.p, goal.x - g.p.x, goal.z - g.p.z, 0.38, 0);
+    const hit = atTrough(x, z);
+    expect(g.p.x).toBeCloseTo(hit.x);
+    expect(g.p.z).toBeCloseTo(hit.z);
+  }
+  Object.assign(g.p, atTrough(0, d), { yaw: -trough.yaw });
+  Object.assign(g.input, { x: 1, z: 1 });
+  for (let i = 0; i < 15; i++) g.step(1 / 60);
+  const slide = atTrough(8.8 / Math.SQRT2 / 4, d);
+  expect(g.p.x).toBeCloseTo(slide.x);
+  expect(g.p.z).toBeCloseTo(slide.z);
+});
+
+test("Classic trough stays solid before and after combat and supports a jump", () => {
+  const feeding = new Game("classic"),
+    explore = winAtBarn("classic");
+  feeding.beginFeeding();
+  waitForExplore(explore);
+  for (const g of [feeding, explore]) {
+    Object.assign(g.p, atTrough(0, 2), { yaw: -trough.yaw });
+    g.input.z = 1;
+    for (let i = 0; i < 45; i++) g.step(1 / 60);
+    const edge = atTrough(0, trough.width / 2 + 0.38);
+    expect(g.p.x).toBeCloseTo(edge.x);
+    expect(g.p.z).toBeCloseTo(edge.z);
+    g.input.jump = true;
+    for (let i = 0; i < 15; i++) g.step(1 / 60);
+    g.input.z = 0;
+    for (let i = 0; i < 45; i++) g.step(1 / 60);
+    expect(g.p.y).toBeCloseTo(trough.height);
+    g.input.z = 1;
+    for (let i = 0; i < 35; i++) g.step(1 / 60);
+    expect(g.p.y).toBe(0);
+    expect(g.p.z).toBeLessThan(trough.z - 1);
+  }
+});
+
+test("Classic roll suction stops at the trough but Winter has no invisible obstacle", () => {
+  const g = new Game("classic");
+  Object.assign(g.p, atTrough(0, 2));
+  const pig = g.bs[1];
+  Object.assign(pig, atTrough(0, -7));
+  g.start(pig, "Roll");
+  pig.time = 0;
+  for (let i = 0; i < 20; i++) g.step(1 / 60);
+  const edge = atTrough(0, trough.width / 2 + 0.38);
+  expect(g.p.x).toBeCloseTo(edge.x);
+  expect(g.p.z).toBeCloseTo(edge.z);
+  const winter = new Game("winter");
+  // Cross lengthwise, clear of the Winter tank and the left pig.
+  Object.assign(winter.p, atTrough(-3, 0), { yaw: Math.PI / 2 - trough.yaw });
+  winter.input.z = 1;
+  for (let i = 0; i < 41; i++) winter.step(1 / 60);
+  const beyond = atTrough((41 * 8.8) / 60 - 3, 0);
+  expect(winter.p.x).toBeCloseTo(beyond.x);
+  expect(winter.p.z).toBeCloseTo(beyond.z);
+});

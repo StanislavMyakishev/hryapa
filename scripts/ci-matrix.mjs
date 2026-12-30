@@ -8,16 +8,29 @@ const filesOf = ({ preview = [], dev = [] }) => [...preview, ...dev];
 const entries = Object.values(suites).flatMap(filesOf);
 assert.deepEqual(
   entries.toSorted(),
-  readdirSync("tests")
-    .filter((file) => file.endsWith(".mjs") || file === "browser.spec.ts")
+  readdirSync("tests/browser")
+    .filter((file) => file.endsWith(".mjs") || file.endsWith(".spec.ts"))
     .sort(),
   "Assign every browser test to exactly one suite",
 );
 
+assert.deepEqual(
+  jobs
+    .filter((job) => job.dev?.includes("editions.mjs"))
+    .map((job) => job.variant)
+    .sort(),
+  ["desktop", "touch"],
+  "Exercise both devices in the editions suite",
+);
 const matrix = jobs.map((job) => {
   // A duplicate name or local alias could run the wrong files under this key.
   assert.deepEqual(selectSuites(job.name), [job]);
   const files = filesOf(job);
+  if (job.variant)
+    assert(
+      !job.preview && !job.shards && files.length === 1,
+      "A device variant targets a single dev-server test",
+    );
   if (job.shard)
     assert(
       !job.dev && files.every((file) => file.endsWith(".spec.ts")),
@@ -38,18 +51,8 @@ const matrix = jobs.map((job) => {
     ":!docs/*.md",
     ":!scripts/profile.mjs",
     ":!scripts/ci-reuse.test.mjs",
-    ...[
-      "sim",
-      "weapon",
-      "movement",
-      "display",
-      "music",
-      "slots",
-      "ride",
-      "race",
-      "level5",
-    ].map((spec) => `:!tests/${spec}.spec.ts`),
-    ...exclude.map((file) => ":!tests/" + file),
+    ":!tests/unit/**",
+    ...exclude.map((file) => ":!tests/browser/" + file),
   ]);
   return {
     name: job.name,
