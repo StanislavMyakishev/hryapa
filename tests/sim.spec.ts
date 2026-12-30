@@ -1,3 +1,4 @@
+import { finishDraw, incoming } from "./draw";
 import { rollPose, rollTime, contacts } from "../src/roll";
 import {
   bombTargets,
@@ -94,12 +95,7 @@ test("A wounded survivor draws even if the second kill leaves it behind the barn
 });
 const drawFrames = Math.round((5.4 + 16.4) * 60);
 function winDuel(g: Game) {
-  g.input.fire = true;
-  for (let i = 0; i < drawFrames + 5 * 60 && g.duel; i++) {
-    g.input.jump = !!g.duel.teaching;
-    g.step(1 / 60);
-  }
-  g.input.fire = false;
+  finishDraw(g);
   expect(g.phase).toBe("won");
   expect(g.victoryDuel).toBeDefined();
 }
@@ -117,109 +113,236 @@ function showdown(hp = 9) {
   step(1);
   return { g, b, step };
 }
-test("The first dodge and six surviving shots cannot return the player to ordinary combat", () => {
+test("The draw cancels a partial farm reload and deals six fresh rounds", () => {
+  const { g, b, step } = showdown(14);
+  g.p.ammo = 2;
+  g.input.reload = true;
+  step(10);
+  expect(g.loading).toBeDefined();
+  g.damage(b, 9);
+  expect(g.loading).toBeUndefined();
+  expect(g.p.reload).toBe(0);
+  expect(g.p.ammo).toBe(6);
+  expect(g.duel!.pigAmmo).toBe(6);
+  step(drawFrames + 1);
+  g.input.fire = true;
+  step(1);
+  g.input.fire = false;
+  g.input.reload = true;
+  step(5);
+  expect(g.loading).toBeUndefined();
+  expect(g.p.ammo).toBe(5);
+});
+
+test("The standoff freezes the farm, and opposing bullets shatter in the lane", () => {
   const { g, b, step } = showdown();
-  expect(g.duel!.time).toBeCloseTo(-5.4 + 1 / 60);
-  const start = [b.x, b.z];
+  const events: string[] = [];
+  g.event = (name) => events.push(name);
   const scoreTime = g.t;
   g.input.fire = true;
   g.input.z = 1;
-  step(5 * 60);
-  expect([b.x, b.z]).toEqual(start);
-  expect(g.duel!.time).toBeLessThan(0);
+  step(drawFrames - 12);
   expect(g.t).toBe(scoreTime);
-  step(drawFrames - 32 - 5 * 60);
-  expect(g.t).toBe(scoreTime);
-  expect(g.shotsFired).toBe(0);
   expect(g.p.z).toBe(10);
-  step(50);
-  expect(g.shotsFired).toBe(1);
-  expect(g.t).toBeGreaterThan(scoreTime);
-  expect(g.duel!.rounds.some((r) => r.enemy)).toBe(true);
-  expect(b.hp).toBe(9);
-  g.input.fire = false;
-  step(50);
-  expect(b.hp).toBe(9);
-  step(55);
-  expect(g.duel!.pigLean).toBeGreaterThan(0.6);
+  expect(g.shotsFired).toBe(0);
+  expect(events.filter((e) => e === "six bullets")).toHaveLength(1);
+  step(45);
+  expect(g.p.ammo).toBe(5);
+  expect(g.duel!.pigAmmo).toBe(5);
+  expect(g.duel!.rounds).toHaveLength(0);
+  expect(events).toContain("ricochet");
   expect(g.p.hp).toBe(100);
-  expect(g.duel!.teaching).toBe(true);
-  step(84);
   expect(b.hp).toBe(9);
-  expect(g.p.hp).toBe(88);
-  g.input.z = 0;
-  step(60 * 11);
-  expect(g.duel?.boss).toBe(b);
-  expect(g.phase).toBe("fight");
-  expect(g.p.hp).toBe(28);
-  step(2 * 60);
-  expect(g.p.hp).toBe(16);
-  expect(g.duel?.teaching).toBe(false);
+  expect(g.t).toBeGreaterThan(scoreTime);
 });
-test("A long duel keeps firing without a second intro or tutorial and can still be won", () => {
+
+test("The first unblocked hit kills even at full health with a shield", () => {
   const { g, step } = showdown();
+  step(drawFrames + 52);
+  expect(g.duel!.teaching).toBe(true);
+  g.slots.shield = 50;
+  step(150);
+  expect(g.phase).toBe("lost");
+  expect(g.p.hp).toBe(0);
+  expect(g.duel).toBeUndefined();
+  expect(g.victoryDuel).toBeUndefined();
+  expect(g.fallenRevolver).toBeUndefined();
+  const elapsed = g.defeat!.time;
+  g.defeat!.skip();
+  expect(g.defeat!.time).toBe(elapsed);
+  expect(g.defeat!.done).toBe(false);
+  step(300);
+  expect(g.defeat!.done).toBe(true);
+});
+
+test("Fire stays live in a backbend", () => {
+  const { g, step } = showdown();
+  step(drawFrames + 52);
+  g.input.jump = true;
+  step(18);
+  expect(g.duel!.lean).toBeGreaterThan(0.8);
+  expect(g.duel!.teaching).toBe(false);
+  g.input.fire = true;
+  step(1);
+  expect(g.duel!.rounds.find((r) => !r.enemy)?.fromLean).toBeGreaterThan(0.8);
+  g.input.fire = false;
+  winDuel(g);
+});
+
+test("Both rounds of the double shot miss during a single backbend", () => {
+  const { g, step } = showdown();
+  const shots: number[] = [];
+  let dodges = 0,
+    misses = 0;
+  g.event = (name) => {
+    if (name === "duel shot") shots.push(g.duel!.time);
+    if (name === "lean") dodges++;
+    if (name === "whistle past") misses++;
+  };
+  step(drawFrames);
+  for (let i = 0; i < 60 * 4; i++) {
+    g.input.jump = incoming(g);
+    step(1);
+  }
+  expect(shots).toHaveLength(3);
+  expect(shots[2] - shots[1]).toBeCloseTo(0.2);
+  expect(misses).toBe(3);
+  expect(dodges).toBe(2);
+});
+
+test("The empty pig panics and cannot reload, even after a long wait", () => {
+  const { g, b, step } = showdown();
   const events: string[] = [];
   g.event = (name) => events.push(name);
   step(drawFrames);
-  for (let i = 0; i < 45 * 60; i++) {
-    const d = g.duel!;
-    if (i > 2 * 60 && d.teaching) throw Error("repeated tutorial");
-    g.input.jump = d.rounds.some(
-      (r) => r.enemy && r.age >= 0.95 && r.age < 1.1,
-    );
+  for (let i = 0; i < 60 * 15; i++) {
+    g.input.jump = incoming(g);
     step(1);
   }
-  expect(g.p.hp).toBe(100);
-  expect(events.filter((e) => e === "duel shot").length).toBeGreaterThan(18);
-  expect(events.filter((e) => e === "draw revolver")).toHaveLength(1);
-  expect(g.duel!.rounds.length).toBeLessThan(4);
+  expect(g.duel!.pigAmmo).toBe(0);
+  expect(g.duel!.panic).toBe("pig");
+  expect(g.p.ammo).toBe(6);
+  expect(events.filter((e) => e === "duel shot")).toHaveLength(6);
+  expect(g.duel!.stage).toBe("shoot");
   winDuel(g);
-});
-test("Space bends under the bullet and a lethal return stops the duel", () => {
-  const { g, b, step } = showdown(9);
-  step(drawFrames + 1);
-  g.input.fire = true;
-  step(53);
-  expect(g.duel!.teaching).toBe(true);
-  g.input.jump = true;
-  step(18);
-  expect(g.duel!.teaching).toBe(false);
-  expect(g.duel!.lean).toBeGreaterThan(0.8);
-  step(55);
-  expect(g.p.hp).toBe(100);
-  expect(b.hp).toBe(0);
-  expect(g.phase).toBe("won");
-  expect(g.duel).toBeUndefined();
   expect(g.victoryDuel?.boss).toBe(b);
   const scoreTime = g.t;
-  step(3 * 60);
-  expect(g.phase).toBe("won");
-  expect(g.victoryDuel?.boss).toBe(b);
-  step(160);
-  expect(g.phase).toBe("won");
-  step(95);
+  step(428);
   expect(g.phase).toBe("reveal");
   expect(g.fallenRevolver).toEqual({ x: b.x, z: b.z });
   expect(g.victoryDuel).toBeUndefined();
   expect(g.t).toBe(scoreTime);
 });
-test("Reloading during a duel still allows a backbend and an early loss clears the scene", () => {
+
+test("The last live round can still kill with both guns empty", () => {
   const { g, step } = showdown();
-  g.p.hp = 12;
-  step(drawFrames + 4);
-  g.p.ammo = 0;
-  step(50);
-  expect(g.loading).toBeDefined();
-  g.input.jump = true;
-  step(36);
-  expect(g.p.hp).toBe(12);
-  expect(g.loading).toBeDefined();
-  step(150);
-  expect(g.phase).toBe("lost");
+  g.input.fire = true;
+  step(drawFrames + 60 * 10);
+  expect(g.p.ammo).toBe(0);
   expect(g.duel).toBeUndefined();
-  expect(g.victoryDuel).toBeUndefined();
-  expect(g.fallenRevolver).toBeUndefined();
+  expect(g.phase).toBe("lost");
 });
+
+function emptyBoth() {
+  const { g, step } = showdown();
+  g.input.fire = true;
+  step(drawFrames);
+  let panic = false;
+  for (let i = 0; i < 60 * 12 && g.duel?.stage === "shoot"; i++) {
+    g.input.jump = incoming(g);
+    if (g.duel.panic === "player") panic = true;
+    if (!g.p.ammo) g.input.reload = true;
+    step(1);
+  }
+  expect(panic).toBe(true);
+  expect(g.loading).toBeUndefined();
+  expect(g.p.ammo).toBe(0);
+  expect(g.shotsFired).toBe(6);
+  expect(g.duel?.stage).toBe("throw");
+  expect(g.duel?.rounds.some((r) => !r.missed)).toBe(false);
+  return { g, step };
+}
+
+test("A held trigger does not throw, and the last dodge matters", () => {
+  const { g, step } = emptyBoth();
+  step(130);
+  expect(g.duel!.canThrow).toBe(true);
+  step(120);
+  expect(g.phase).toBe("lost");
+});
+
+for (const early of [false, true])
+  test(
+    early
+      ? "Two missed throws summon the bartender"
+      : "A delayed throw hits after the pig straightens",
+    () => {
+      const { g, step } = emptyBoth();
+      g.input.fire = false;
+      const release = early ? 112 : 156;
+      step(release);
+      expect(g.duel!.rounds.some((r) => r.enemy)).toBe(true);
+      g.input.firePressed = true;
+      step(174 - release);
+      g.input.jump = true;
+      step(92);
+      if (early) {
+        expect(g.duel?.stage).toBe("bar");
+        const start = g.t;
+        step(300);
+        expect(g.t).toBe(start);
+      }
+      expect(g.phase).toBe("won");
+      expect(g.victoryDuel?.stage).toBe(early ? "bar" : "throw");
+    },
+  );
+test("Only living Classic pigs inspect the fallen player and the score is frozen", () => {
+  const g = new Game();
+  g.damage(g.bs[1], 160);
+  const cues: string[] = [];
+  g.event = (name) => cues.push(name);
+  g.hurt(100);
+  expect(g.phase).toBe("lost");
+  expect(g.defeat?.cast.slice().sort()).toEqual([0, 2]);
+  expect(g.defeat?.armed).toBe(true);
+  const score = g.t;
+  for (let i = 0; i < 300; i++) g.step(1 / 60);
+  expect(g.t).toBe(score);
+  expect(g.defeat?.done).toBe(true);
+  expect(cues.filter((v) => v === "fallen gun")).toHaveLength(1);
+  expect(cues.filter((v) => v === "inspect")).toHaveLength(1);
+  const winter = new Game("winter");
+  winter.hurt(100);
+  expect(winter.defeat).toBeUndefined();
+});
+
+test("The farm defeat can still be skipped with one pig left before the duel", () => {
+  const { g } = showdown(40);
+  g.hurt(100);
+  expect(g.defeat!.done).toBe(false);
+  g.defeat!.skip();
+  expect(g.defeat!.done).toBe(true);
+});
+
+test("An already thrown revolver never falls out of the farmer's hand again", () => {
+  const { g, step } = emptyBoth();
+  const cues: string[] = [];
+  g.event = (name) => cues.push(name);
+  g.input.fire = false;
+  step(116);
+  g.input.firePressed = true;
+  step(205);
+  expect(g.phase).toBe("lost");
+  expect(g.defeat?.cast).toEqual([1]);
+  expect(g.defeat?.armed).toBe(false);
+  expect(cues).not.toContain("fallen gun");
+  g.defeat!.skip();
+  expect(g.defeat!.done).toBe(false);
+  step(300);
+  expect(cues).toContain("inspect");
+  expect(g.defeat!.done).toBe(true);
+});
+
 test("Only a surviving Classic pig within one body shot draws", () => {
   expect(showdown(10).g.duel).toBeUndefined();
   expect(showdown(9).g.duel).toBeDefined();
@@ -717,10 +840,14 @@ test("taking damage, defeat and reset", () => {
   expect(g.phase).toBe("lost");
   expect(new Game().p.hp).toBe(100);
 });
-test("combat can be won with ordinary aimed fire", () => {
+test("ordinary aimed fire reaches the mandatory showdown", () => {
   const g = new Game();
   g.input.fire = true;
   for (let i = 0; i < 60 * 90 && g.phase === "fight"; i++) {
+    if (g.duel) {
+      winDuel(g);
+      break;
+    }
     const b = g.bs
         .filter((b) => !b.dead)
         .sort(

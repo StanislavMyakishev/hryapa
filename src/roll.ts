@@ -43,7 +43,7 @@ function rotation(t: number, turns: number) {
   const u = (ramp(t, launch) - ramp(t - blast.pullTime + brake, brake)) / span;
   return tau * turns * u * (0.68 + 0.32 * u);
 }
-const neutral = {
+export const neutral = {
   pitch: 0,
   recoil: 0,
   angle: 0,

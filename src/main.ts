@@ -178,6 +178,11 @@ function event(name: string, x = 0, y = 0, z = 0, id = -1) {
     burst(x, y, z, name, g.p);
   }
   if (name === "return apple") hit = g.t + 0.14;
+  if (name === "lose" && g.defeat) {
+    endAudio(false);
+    clear();
+    smear.getAnimations().forEach((a) => a.cancel());
+  }
   if (name === "barn") {
     endAudio(false);
     smear.getAnimations().forEach((a) => a.cancel());
@@ -446,6 +451,12 @@ $("back").onclick = () => mode("menu");
 $("pause").onclick = pause;
 $("how-to-play").onclick = () => showPauseHelp(true);
 $("help-back").onclick = () => showPauseHelp(false);
+$("skip-fall").onpointerdown = (e) => {
+  if (state !== "play" || e.button !== 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  g.defeat?.skip();
+};
 $("skip-trip").onpointerdown = (e) => {
   if (state !== "play" || e.button !== 0) return;
   e.preventDefault();
@@ -622,6 +633,10 @@ document.onkeydown = (e) => {
   }
   if (state !== "play") return;
   e.preventDefault();
+  if (g.defeat) {
+    if (!e.repeat && e.code === "Space") g.defeat.skip();
+    return;
+  }
   if (g.feeding?.arrival) {
     if (!e.repeat && e.code === "Space") g.feeding.arrival.skip();
     return;
@@ -761,8 +776,11 @@ function frame(now: number) {
     if (g.feeding) updateFeedingAudio(g);
     if (g.phase === "ride") updateRideAudio(g, mute);
     hud(g, touch, hit, notice);
-    if (!g.afterFight) drawSmoke(g);
-    if (g.phase === "lost") mode("lost");
+    if (!g.afterFight && !g.defeat) drawSmoke(g);
+    if (g.phase === "lost" && (!g.defeat || g.defeat.done)) {
+      if (g.defeat) stopEffects();
+      mode("lost");
+    }
     if (g.phase === "complete") mode("complete");
   } else if (state === "menu") g.t += dt;
   else if (typing && !document.hidden && typing(dt)) typing = undefined;

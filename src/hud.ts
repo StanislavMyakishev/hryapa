@@ -1,4 +1,4 @@
-import { glareTime } from "./duel";
+import { craneStart, glareTime, hogThrow } from "./duel";
 import { guns } from "./night";
 import {
   type Game,
@@ -223,6 +223,22 @@ function barnHud(g: Game, touch: boolean) {
     $("ride-fade").style.opacity = String(blackout);
   }
 }
+function cylinder(id: string) {
+  const panel = $(id);
+  const rounds = Array.from({ length: 6 }, () =>
+    panel.appendChild(document.createElement("i")),
+  );
+  return (count: number, panic: boolean) => {
+    panel.classList.toggle("empty", panic);
+    rounds.forEach((pip, i) => pip.classList.toggle("spent", i >= count));
+    const text = count + " rounds";
+    if (panel.getAttribute("aria-label") !== text)
+      panel.setAttribute("aria-label", text);
+  };
+}
+const yourGun = cylinder("your-gun"),
+  theirGun = cylinder("their-gun");
+
 export function hud(g: Game, touch: boolean, hit: number, notice: number) {
   const panel = $("hud");
   panel.toggleAttribute("data-duel", !!g.duel || !!g.victoryDuel);
@@ -236,17 +252,52 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
   );
   panel.toggleAttribute("data-lean-ready", !!g.duel?.canDodge);
   label("jump", g.duel ? "DODGE" : "JUMP");
-  const teaching = !!g.duel?.teaching;
-  panel.toggleAttribute("data-teaching", teaching);
-  $("duel-key").hidden = !teaching;
-  if (teaching) {
+  const d = g.duel;
+  const throwing = d?.stage === "throw";
+  label("fire", throwing ? "THROW" : "FIRE");
+  panel.toggleAttribute(
+    "data-no-shot",
+    !!d && (throwing ? !d.canThrow : !g.p.ammo),
+  );
+  $("duel-line").hidden =
+    !d || d.time < craneStart || d.aiming || d.stage === "bar";
+  $("duel-ammo").hidden = !d?.aiming || d.stage !== "shoot";
+  if (d) {
+    const name = names[d.boss.i].toUpperCase();
+    label("duel-name", name);
+    label("duel-speaker", name);
+    yourGun(g.p.ammo, d.panic === "player");
+    theirGun(d.pigAmmo, d.panic === "pig");
+  }
+  const dodge =
+    d?.teaching ||
+    (throwing &&
+      d.canDodge &&
+      d.age >= hogThrow + 0.74 &&
+      d.age < hogThrow + 1.38);
+  panel.toggleAttribute("data-teaching", !!dodge);
+  $("duel-key").hidden = !dodge && !d?.canThrow;
+  if (dodge || d?.canThrow) {
     label("duel-action", touch ? "TAP" : "PRESS");
-    label("duel-control", touch ? "DODGE" : "SPACE");
+    label(
+      "duel-control",
+      dodge ? (touch ? "DODGE" : "SPACE") : touch ? "THROW" : "LMB",
+    );
+    label("duel-hint", dodge ? " TO DODGE" : " TO THROW");
     $("duel-hint").hidden = touch;
   }
   const trip = g.feeding?.arrival;
   const phase = trip ? "arrival" : g.phase;
   if (panel.dataset.phase !== phase) panel.dataset.phase = phase;
+  $("skip-fall").hidden = !g.defeat || g.defeat.fromDuel;
+  if (g.defeat) {
+    const t = g.defeat.time;
+    const dark = Math.max(0, Math.min(1, (t - 4) / 0.6));
+    const red = Math.max(0, 0.68 - t * 1.1);
+    $("shade").style.boxShadow = "inset 0 0 17vh rgba(160,0,0," + red + ")";
+    panel.style.setProperty("--fade-out", String(dark * 0.86));
+    return;
+  }
   panel.toggleAttribute(
     "data-drawing",
     !g.feeding && g.drawTime < feedingTiming.draw,

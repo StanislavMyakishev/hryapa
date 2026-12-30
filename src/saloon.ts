@@ -1,4 +1,6 @@
 import * as T from "three";
+import { barShot, barrelY, gunCut, hipX } from "./duel";
+import { makeRevolver } from "./revolver";
 import { farmExit } from "./departure";
 import { bake, box, cyl, group, orb, ring } from "./shapes";
 
@@ -91,7 +93,7 @@ function barkeep(prop: T.Group) {
   return { head, eyes };
 }
 
-function glassware(prop: T.Group) {
+function glassware(prop: T.Group, target: T.Vector3) {
   const hold = group(prop);
   const glass = group(hold);
   glass.name = "Tumbler";
@@ -177,7 +179,14 @@ function glassware(prop: T.Group) {
         end.clone().sub(start).normalize(),
       );
     }
-    return () => {
+    const rest = hand.position.clone();
+    return (reach = 0, to = rest) => {
+      hand.position.copy(rest);
+      if (reach)
+        hand.position.lerp(
+          parent.worldToLocal(prop.localToWorld(to.clone())),
+          reach,
+        );
       const wrist = prop.worldToLocal(hand.getWorldPosition(new V()));
       const elbow = new V(s * 0.796, 1.66 + 0.16 * (wrist.y - 1.8), 0.456);
       link(upper, shoulder, elbow);
@@ -186,20 +195,64 @@ function glassware(prop: T.Group) {
   }
   const steady = arm(1, hold, 0.201, -0.16);
   const polish = arm(-1, rag, -0.35, 0.245);
-  return (t: number, look: number) => {
-    const rub =
-      t * 10 * (1 - smoothstep(t, 1.39, 1.91)) + 16 * smoothstep(t, 1.39, 1.91);
+  const grip = group(prop);
+  grip.name = "Barkeep's revolver";
+  const { pistol, yoke } = makeRevolver(grip);
+  yoke.visible = false;
+  pistol.scale.setScalar(1.75);
+  pistol.position.set(0, 0.245, -0.1015);
+  const flare = group(grip, 0, 0.26, -0.78);
+  const flash = new T.MeshBasicMaterial({ color: 0xffe6a3 });
+  for (let i = 0; i < 8; i++) {
+    const ray = new T.Mesh(new T.ConeGeometry(0.12, 0.72, 5), flash);
+    ray.rotation.z = (Math.PI * i) / 4;
+    flare.add(ray);
+  }
+  return (t: number, look: number, ending = false, outro = 0) => {
+    const rub = ending
+      ? Math.min(t, 2.25) * 10 + 10 * Math.max(0, outro - gunCut - 1.42)
+      : t * 10 * (1 - smoothstep(t, 1.39, 1.91)) +
+        16 * smoothstep(t, 1.39, 1.91);
+    const stow = outro - gunCut;
+    const reach = ending
+      ? smoothstep(t, 2.52, 3.04) * (1 - smoothstep(stow, 0.87, 1.43))
+      : 0;
+    const draw = smoothstep(t, 3.1, 3.89) * (1 - smoothstep(stow, 0.25, 0.84));
+    const sinceShot = t - barShot + outro;
+    const kick =
+      sinceShot > 0
+        ? Math.sin(Math.PI * Math.min(1, sinceShot / 0.43)) *
+          Math.exp(-5 * sinceShot)
+        : 0;
+    grip.visible = ending && t >= 3 && stow < 0.89;
+    flare.visible = sinceShot >= 0 && sinceShot < 0.18;
+    flare.scale.setScalar(Math.max(0, 1 - sinceShot / 0.18));
+    grip.position.set(
+      -0.67 - 0.21 * draw,
+      lerp(1.34, 2.28, draw) + 0.13 * kick,
+      lerp(0.28, 1.14, draw) - 0.25 * kick,
+    );
+    const aim = target.clone().sub(grip.position);
+    grip.rotation.set(
+      -1.16 * (1 - draw) +
+        0.64 * kick +
+        draw * Math.atan2(aim.y - 0.26, Math.hypot(aim.x, aim.z)),
+      Math.atan2(-aim.x, -aim.z),
+      0,
+      "YXZ",
+    );
     hold.position.set(
       0.03 + 0.043 * Math.sin(rub),
       2.099 + 0.045 * Math.cos(rub) - 0.032 * look,
       0.919,
     );
+    hold.position.x += 0.31 * reach;
     hold.rotation.z = 0.31 + 0.089 * Math.cos(rub);
     glass.rotation.y = 0.85 * Math.sin(rub);
     rag.rotation.y = -0.29 * Math.sin(rub);
     rag.position.y = 0.044 * Math.sin(rub);
     steady();
-    polish();
+    polish(reach, grip.position);
   };
 }
 
@@ -216,7 +269,35 @@ export function saloon(stage: T.Group) {
   prop.name = "Duel saloon";
   counter(prop);
   const { head, eyes } = barkeep(prop);
-  const wipe = glassware(prop);
+  const wipe = glassware(
+    prop,
+    prop.worldToLocal(new V(hipX - 0.95, barrelY, stage.position.z)),
+  );
+  function ending(
+    cam: T.PerspectiveCamera,
+    t: number,
+    outro: number,
+    reduced: boolean,
+  ) {
+    const pan = reduced ? Number(t > 1.2) : smoothstep(t, 0.48, 1.86);
+    const sigh = smoothstep(t, 1.86, 2.3) * (1 - smoothstep(t, 2.35, 2.99));
+    head.rotation.set(0.24 + 0.18 * sigh, -0.07, 0.035);
+    eyes.position.set(0, 0.39 * sigh, 0);
+    eyes.scale.y = 1 - 0.85 * sigh;
+    wipe(t, sigh, true, outro);
+    if (!pan) return;
+    const start = cam.quaternion.clone();
+    const slide = reduced ? 1 : smoothstep(t, 1.6, barShot);
+    cam.position.lerp(
+      prop.localToWorld(
+        new V(lerp(1.9, 1.26, slide), 2.18, lerp(6.32, 5.25, slide)),
+      ),
+      pan,
+    );
+    cam.lookAt(prop.localToWorld(new V(-0.23, 2.36, 0.57)));
+    cam.quaternion.slerp(start, 1 - pan);
+    cam.fov = lerp(cam.fov, 38, pan);
+  }
   function shot(cam: T.PerspectiveCamera, t: number) {
     const look = smoothstep(t, 1.39, 1.86);
     const push = smoothstep(t, 0, 2.6);
@@ -245,5 +326,5 @@ export function saloon(stage: T.Group) {
       ),
     );
   }
-  return { prop, shot };
+  return { prop, shot, ending };
 }
