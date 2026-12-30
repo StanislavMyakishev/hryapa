@@ -151,7 +151,10 @@ export function galleryView(scene: T.Scene, gun: T.Group) {
   root.add(chips);
   let latest: Gallery["holes"][number] | undefined;
   function draw(gallery: Gallery, time: number, reduced: boolean) {
-    pistol.visible = !gallery.session || gallery.session.drawTime < 0;
+    pistol.visible =
+      !gallery.session ||
+      gallery.session.drawTime < 0 ||
+      gallery.session.fade > 0.85;
     const hit = gallery.holes.at(-1);
     if (hit !== latest) {
       latest = hit;

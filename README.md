@@ -31,7 +31,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 **Sweep the barn (optional).** Face the broom by the hay bales on the left and press **E** or tap **Sweep**. Hold the left mouse button and push the straw toward the striped dustpan. Release to lift the broom. The pan changes sides as you work your way down the aisle.
 
-**Fix the motorcycle.** Approach from the right and press **E** or tap **Fix Bike**. Hold each brass screw until it comes loose. Pull the burnt fuse up. Read the rating above the empty slot and drag in the matching fuse. Connect the red and blue plugs and slide the dial sideways until the needle settles in the green band. Press the lightning button three times, once on each pass through green. The headlight comes on and the bike stays parked to charge overnight.
+**Fix the motorcycle.** Approach from the right and press **E** or tap **Fix Bike**. Hold each brass screw until it comes loose. Drag the blue hose to the round fitting and the orange hose to the square one. Release each when its ring turns green. Slide the dial sideways until the needle settles in the green band. Press the lightning button three times, once on each pass through green. The headlight comes on and the bike stays parked to charge overnight.
 
 Try the jobs in any order. Press **E** or tap **Leave** to put the tools down. You can pick up where you left off during the same visit.
 

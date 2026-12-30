@@ -18,7 +18,7 @@ const opticsShader = `
   uniform vec2 size, principal;
   uniform vec3 drift;
   uniform vec3 flare;
-  uniform float tick;
+  uniform float tick, strength;
   uniform float still;
   uniform bool fisheye;
   varying vec2 coord;
@@ -40,8 +40,9 @@ const opticsShader = `
     // field curvature and colour fringes follow the same optical centre.
     float boundary=fisheye ? length(radial*vec2(1.,clamp(ratio.y,.515,.66))) : 0.;
     float iris=1.-smoothstep(.995,1.078,boundary);
-    if(iris<.001){gl_FragColor=vec4(.008,.009,.012,1.);return;}
+    if(iris<.001 && strength==1.){gl_FragColor=vec4(.008,.009,.012,1.);return;}
     vec2 q=fisheye ? ${lensScale}*(principal+radial/(1.-${lensCurve}*rr)) : p;
+    q=mix(p,q,strength);
     vec2 sweep=drift.xy+vec2(q.y/ aspect,-q.x*aspect)*drift.z;
     vec2 center=vec2(.5)+q*.5+.32*p.y*sweep;
     // Reconstruct foreground distance after clearing the world depth.
@@ -84,6 +85,7 @@ const opticsShader = `
     float seed=floor(tick*38.)*(1.-still);
     float grain=noise(gl_FragCoord.xy+vec2(seed,seed*.194))-.5;
     c+=grain*(.018+.016*(1.-l))*iris;
+    if(strength<1.) c=mix(textureLod(frame,center,0.).rgb,c,strength);
     gl_FragColor=vec4(max(c,vec3(.008)),1.);
   }`;
 
@@ -102,6 +104,7 @@ export function chestOptics() {
   const lens = {
     frame: { value: target.texture },
     depth: { value: target.depthTexture },
+    strength: { value: 1 },
     tick: { value: 0 },
     still: { value: 0 },
     fisheye: { value: true },
@@ -163,6 +166,7 @@ export function chestOptics() {
         angles.copy(cam.rotation);
       }
       prevTime = t;
+      lens.strength.value = 1 - (g.practice?.fade ?? 0);
       lens.tick.value = t;
       lens.still.value = +h.reduced;
       lens.fisheye.value = h.mount.fisheye;

@@ -71,17 +71,24 @@ and the headlamp flickers. The camera moves in to the cover under the seat.
 
 1. Hold each brass screw for about three quarters of a second. The screwdriver
    turns in the player's hand and the cover swings open on its hinge.
-2. Pull the damaged fuse up. The slot calls for 5A, 10A or 15A. Drag the
-   matching part into it and the fuse tray slides down to reveal the charger.
-3. Drag both plugs to their sockets. A wrong connection slips back.
-4. Slide the dial sideways. The analog needle lags, overshoots a quick turn
+2. Pull each hose up to the fitting that matches its color and shape.
+   The ring turns green when the hose is close enough. A mismatch slips
+   back. Once both lamps are green the charger gauge lights up.
+3. Slide the dial sideways. The analog needle lags, overshoots a quick turn
    and settles. Keep it in the green band for 1.15 seconds.
-5. The dial becomes a lightning button. Press on green once per cycle as the
+4. The dial becomes a lightning button. Press on green once per cycle as the
    needle moves faster. Three lit lamps finish the test. The cover closes and
    the headlight lights up the barn floor. A miss keeps completed tests.
 
 Both jobs can be interrupted with **E** or **Leave** and resumed on the same
 visit. The motorcycle stays in the barn for the ride after the fight.
+
+### Revolver practice
+
+Behind the barn, a wooden table faces two plywood silhouettes and a round
+target. The farmer clips on a body camera before drawing the gun for the
+first time. A hit checks off the activity. There is no timer, and walking
+away leaves the bullet holes in place for the rest of the day.
 
 ### Catch a ride home
 
@@ -90,8 +97,9 @@ a line across it and a soft fade. Once feeding and repair are complete, the
 gate opens, the friend pulls up and honks twice. The HUD points to the gate
 and shows the remaining distance. The player can still finish sweeping.
 **Get In** at the gate cuts to the back seat for the ride home. Dialogue on
-this trip is planned for later. The next morning currently starts on foot
-with a new basket and the previous visit's barn work intact.
+this trip is planned for later. The friend drives back through fog the next morning
+and recalls a news story about a neighboring farmer and his apples.
+A fresh basket awaits in the barn. The previous visit's work stays intact.
 
 ## Day 2 · The foggy return
 

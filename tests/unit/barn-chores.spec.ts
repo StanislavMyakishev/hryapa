@@ -101,42 +101,32 @@ test("Motorcycle · screws persist, wrong socket rejects, meter must settle", ()
   }
   wait(1);
   expect(b.bolts).toEqual([1, 1]);
-  expect(b.stage).toBe("fuse");
-  const drag = (x: number, y: number, u: number, v: number) => {
-    jobs.point(x, y);
+  expect(b.stage).toBe("hoses");
+  const connect = (from: number, to: number) => {
+    jobs.point(0.3 * from, 0.665);
     jobs.press();
-    jobs.point(u, v);
+    jobs.point(to * 0.355, 0.37);
+    expect(b.aligned).toBe(from === to);
     jobs.release(g);
   };
-  drag(0, 0.39, 0, 0.32);
-  expect(b.removed).toBe(false);
-  drag(0, 0.39, 0, 0.16);
-  expect(b.removed).toBe(true);
-  const correct = panel.fuses.findIndex((f) => f.amps === b.rating);
-  drag(0.27 * (((correct + 1) % 3) - 1), 0.66, 0, 0.39);
+  connect(1, -1);
   expect(b.rejected).toBe(true);
-  expect(b.inserted).toBe(0);
-  interact();
-  interact();
-  expect(b.removed).toBe(true);
-  drag(0.27 * (correct - 1), 0.66, 0, 0.39);
-  wait(0.7);
-  expect(b.stage).toBe("wires");
-  const plug = (from: number, to: number) => {
-    jobs.point(0.195 * from, 0.726);
-    jobs.press();
-    jobs.point(to * 0.343, 0.414);
-    jobs.release(g);
-    wait(0.5);
-  };
-  plug(1, -1);
-  expect(b.wires[1].connected).toBe(false);
-  plug(1, 1);
+  expect(b.hoses[1].connected).toBe(false);
+  wait(0.55);
+  expect(b.hoses[1].x).toBeCloseTo(b.hoses[1].homeX);
+  connect(1, 1);
+  expect(b.live).toBe(false);
+  expect(b.rejected).toBe(false);
+  wait(0.5);
+  jobs.point(-0.3, 0.665);
+  jobs.press();
+  jobs.point(-0.3, 0.46);
   interact();
   expect(g.canMove).toBe(true);
-  expect(b.wires[1].connected).toBe(true);
+  expect(b.hoses[1].connected).toBe(true);
+  expect(b.hoses[0].connected).toBe(false);
   interact();
-  plug(-1, -1);
+  connect(-1, -1);
   expect(b.stage).toBe("dial");
   const turn = (amount: number) => {
     jobs.point(0, 0.63);
@@ -175,7 +165,8 @@ test("Motorcycle · screws persist, wrong socket rejects, meter must settle", ()
   expect(b.lid).toBe(0);
   expect(jobs.active).toBeUndefined();
   expect(jobs.nearby(g)).toBeUndefined();
-  expect(events.filter((n) => n === "plug")).toHaveLength(2 + panel.tests);
+  expect(events.filter((n) => n === "hose")).toHaveLength(2);
+  expect(events.filter((n) => n === "plug")).toHaveLength(panel.tests);
   expect(events.filter((n) => n === "ignition")).toHaveLength(1);
   at(0, 5.1, 0);
   expect(g.takeApples()).toBe(true);
@@ -218,7 +209,13 @@ test("Day one · friend arrives once after the main jobs and waits for boarding"
   expect(g.canMove).toBe(false);
   expect(g.feeding!.arrival?.returning).toBe(true);
   expect(fairPhase(g)).toBe(1);
-  wait(9);
+  wait(2);
+  expect(g.feeding!.arrival?.dialogue?.line).toContain("ate their owner");
+  wait(3);
+  expect(g.feeding!.arrival?.dialogue?.line).toContain("apples");
+  wait(2.5);
+  expect(g.feeding!.arrival?.dialogue?.line).toContain("GMO");
+  wait(1.5);
   expect(g.feeding!.arrival?.dialogue?.line).toContain("Be careful");
   wait(2);
   expect(g.feeding!.arrival?.dialogue).toMatchObject({

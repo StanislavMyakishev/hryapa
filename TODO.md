@@ -6,7 +6,7 @@ See the [two-day plan](docs/classic-farm-days.md) for the proposed interactions 
 
 - [x] Day 1 — let the player roam from morning through night and feed all three pigs without starting combat. One basket brings all three running to the same trough.
 - [x] Sweep loose straw down the barn aisle with the broom and dustpan.
-- [x] Open the motorcycle's side cover, replace the fuse, seat the plugs, tune the charger and test it under load.
+- [x] Open the motorcycle's side cover, connect both hoses, tune the charger and test it under load.
 - [x] Add an optional revolver table, two plywood silhouettes and a round target behind the barn. Clip on the body camera before the first practice shot.
 - [x] Cross off Day 1 tasks and show the way to the friend's car. Keep sweeping optional.
 - [x] Have the friend drive up and honk at the gate. Let the player board and watch the farm recede through the side window.

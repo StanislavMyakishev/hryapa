@@ -166,24 +166,35 @@ export class Game {
   toggleRange() {
     const gallery = this.feeding?.day?.gallery;
     if (!gallery) return false;
-    if (gallery.session) {
-      gallery.session = undefined;
-      // Recoil and hand springs use the practice clock. Keep user preferences.
-      const { enabled, minimal, fisheye } = this.hand.mount;
-      const reduced = this.hand.reduced;
-      this.hand = new Handheld();
-      Object.assign(this.hand.mount, { enabled, minimal, fisheye });
-      this.hand.reduced = reduced;
-    } else {
+    if (gallery.session && !gallery.session.mounting) {
+      gallery.session.leave();
+      this.hand.cancel();
+      this.input = controls();
+      return true;
+    }
+    if (gallery.session) this.putAwayRevolver();
+    else {
       if (!this.canPractice) return false;
       gallery.start(this.p);
+      this.input = controls();
     }
+    return true;
+  }
+  private putAwayRevolver() {
+    const gallery = this.feeding?.day?.gallery;
+    if (!gallery) return;
+    gallery.session = undefined;
+    // Recoil and hand springs use the practice clock. Keep user preferences.
+    const { enabled, minimal, fisheye } = this.hand.mount;
+    const reduced = this.hand.reduced;
+    this.hand = new Handheld();
+    Object.assign(this.hand.mount, { enabled, minimal, fisheye });
+    this.hand.reduced = reduced;
     this.firing = false;
     this.input = controls();
     this.loading = undefined;
     Object.assign(this.p, { cd: 0, ammo: 6, reload: 0 });
     this.lastHit.time = -Infinity;
-    return true;
   }
   get drawTime() {
     if (this.practice) return this.practice.drawTime;
@@ -796,7 +807,12 @@ export class Game {
       this.advanceCigarette(dt, 0);
       this.runner.advance(this, dt, 0);
       this.gait.tick(this, dt, 0, 0);
-      if (session.drawTime >= 0) {
+      if (session.leaving) {
+        this.p.cd -= dt;
+        this.hand.held = this.hand.latched = false;
+        this.hand.stepAim(this, dt);
+        if (session.fade >= 1) this.putAwayRevolver();
+      } else if (session.drawTime >= 0) {
         const { pressed, reloading } = this.stepTrigger(dt);
         this.hand.stepAim(this, dt);
         this.advanceWeapon(pressed, reloading);

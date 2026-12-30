@@ -76,6 +76,18 @@ export class Practice {
   time = 0;
   private readonly start;
   readonly fitting: boolean;
+  private leftAt?: number;
+  leave() {
+    this.leftAt ??= this.time;
+  }
+  get leaving() {
+    return this.leftAt !== undefined;
+  }
+  get fade() {
+    return this.leftAt === undefined
+      ? 0
+      : smoothStep((this.time - this.leftAt) / 0.6);
+  }
   get mounting() {
     return this.fitting && this.time < strap.lens;
   }

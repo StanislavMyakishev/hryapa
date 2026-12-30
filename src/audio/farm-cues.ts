@@ -72,7 +72,11 @@ export function farmCue({
     cue(noise, 0, 0.036, 0.103, 7000, 1950);
     cue(null, 0, 0.032, 0.032, 840, 630);
     if (type === "unbolt") cue(null, 0.055, 0.21, 0.044, 1340, 1190);
-  } else if (type === "plug" || type === "fuse" || type === "ignition") {
+  } else if (type === "hose") {
+    cue(noise, 0, 0.12, 0.13, 4350, 750);
+    cue(null, 0.055, 0.083, 0.12, 290, 135);
+    cue(noise, 0.11, 0.052, 0.18, 5800, 1750);
+  } else if (type === "plug" || type === "ignition") {
     cue(noise, 0, 0.06, 0.26, 5300, 870);
     cue(null, 0.016, 0.113, 0.088, 292, 138);
     if (type === "ignition") {

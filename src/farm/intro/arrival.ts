@@ -43,25 +43,31 @@ const subtitles = [
 
 const warning = [
   {
-    start: 0.62,
-    end: 3.92,
+    start: 0.48,
+    end: 2.45,
     speaker: "Friend",
-    line: "They showed this farm on the news last night.",
+    line: "Saw it on the news last night.",
   },
   {
-    start: 4.12,
-    end: 6.44,
+    start: 2.55,
+    end: 5.45,
     speaker: "Friend",
-    line: "Guy whistles for his pigs.",
+    line: "The pigs at the next farm over\nate their owner.",
   },
   {
-    start: 6.98,
-    end: 9.24,
+    start: 5.65,
+    end: 8.19,
     speaker: "Friend",
-    line: "Something in the fog whistles back.",
+    line: "They’re blaming the apples he fed ’em.",
   },
-  { start: 9.95, end: 11.55, speaker: "Friend", line: "Be careful out there." },
-  { start: 12.06, end: 13.42, speaker: "You", line: "Sure" },
+  { start: 8.55, end: 9.95, speaker: "Friend", line: "GMO or something." },
+  {
+    start: 10.25,
+    end: 11.98,
+    speaker: "Friend",
+    line: "Be careful out there, okay?",
+  },
+  { start: 12.35, end: 13.65, speaker: "You", line: "Sure" },
 ];
 
 // Both rides end at the same door slam in the car ambience.

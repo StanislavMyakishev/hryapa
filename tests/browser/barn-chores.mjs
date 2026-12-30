@@ -53,7 +53,15 @@ export async function checkChores(page, mobile, drag, capture) {
   else await page.keyboard.press("r");
   await wait(0.61);
   assert(await page.evaluate(() => !!game.loading));
-  await interact();
+  if (mobile) await button.tap();
+  else await page.keyboard.press("e");
+  await wait(0.3);
+  assert(
+    await page.evaluate(
+      () => game.practice?.fade > 0.42 && game.practice?.fade < 0.58,
+    ),
+  );
+  await wait(0.5);
   assert(
     await page.evaluate(
       () =>
@@ -95,26 +103,19 @@ export async function checkChores(page, mobile, drag, capture) {
     await lift();
   }
   await wait(1);
-  assert.equal(await page.evaluate(() => jobs.repair.stage), "fuse");
-  await capture("bike-burnt");
-  await move(0, 0.39, true);
-  await move(0, 0.16);
-  await lift();
-  await wait(0.24);
-  assert(await page.evaluate(() => jobs.repair.removed));
-  await capture("bike-fuses");
-  const which = await page.evaluate(() => jobs.repair.rating / 5 - 2);
-  await move(which * 0.27, 0.66, true);
-  await move(0, 0.39);
-  await lift();
-  await wait(0.72);
-  assert.equal(await page.evaluate(() => jobs.repair.stage), "wires");
+  assert.equal(await page.evaluate(() => jobs.repair.stage), "hoses");
+  await capture("bike-hoses");
   for (const side of [-1, 1]) {
-    await move(0.195 * side, 0.726, true);
-    await move(0.276 * side, 0.565);
+    await move(0.3 * side, 0.665, true);
+    await move(0.32 * side, 0.52);
     await wait(0.12);
-    if (side === 1) await capture("bike-cable");
-    await move(0.343 * side, 0.414);
+    if (side === 1) await capture("bike-coupling");
+    await move(0.355 * side, 0.37);
+    await wait(0.1);
+    assert.match(
+      await page.locator("#objective-step").textContent(),
+      /Release to lock/,
+    );
     await lift();
     await wait(0.5);
   }
@@ -180,6 +181,8 @@ export async function checkChores(page, mobile, drag, capture) {
     ),
   );
   assert.equal(await page.evaluate(() => rides.length), 2);
+  await page.evaluate(() => watchUntil(9.15));
+  assert.match(await page.locator("#dialogue").textContent(), /GMO/);
   await page.evaluate(() => watchUntil(10.7));
   assert.match(await page.locator("#dialogue").textContent(), /Be careful/);
   await page.evaluate(() => watchUntil(12.55));

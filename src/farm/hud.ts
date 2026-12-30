@@ -155,7 +155,7 @@ function objective(g: Game, touch: boolean) {
   const panel = $("objective");
   if (g.practice) {
     panel.hidden = true;
-    $("interact").hidden = false;
+    $("interact").hidden = g.practice.leaving;
     label("interact", touch ? "LEAVE" : "[E] LEAVE");
     return;
   }

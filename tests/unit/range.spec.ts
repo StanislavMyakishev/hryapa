@@ -56,6 +56,12 @@ test("Fit the bodycam before drawing, reload normally and return the basket on e
   wait(0.6);
   expect(g.loading).toBeDefined();
   expect(g.toggleRange()).toBe(true);
+  expect(g.practice?.leaving).toBe(true);
+  wait(0.3);
+  expect(g.practice?.fade).toBeCloseTo(0.5);
+  g.input.fire = true;
+  wait(0.35);
+  expect(g.practice).toBeUndefined();
   expect(g.loading).toBeUndefined();
   expect(g.p.reload).toBe(0);
   expect(g.p.ammo).toBe(6);

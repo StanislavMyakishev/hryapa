@@ -59,7 +59,7 @@ function pauseHelp(g: Game, touch: boolean) {
         "<p>" +
         (day.chores.active === "sweep"
           ? "Sweep in short rows toward the striped pan. It switches sides as you advance. Lift the broom to reposition it."
-          : "Hold each screw to remove it. Pull the burnt fuse up. Match the rating on the holder and drag the replacement in. Connect the plugs and tune the dial to green. Press the lightning button on green three times.") +
+          : "Hold each screw to remove it. Drag each hose to the matching fitting above it. Release when the ring turns green. Tune the dial to green. Press the lightning button on green three times.") +
         "</p><p>" +
         leave +
         " to put the tools down. Your work stays here.</p>"

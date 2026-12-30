@@ -543,6 +543,19 @@ function poseCamera({
     }
     weapon.pose(g, t, dt, kick, reduced.matches);
     handheldPose(g, cam, weapon.arm, kick, reduced.matches);
+    if (g.practice?.leaving) {
+      // Return the chest camera to eye height as the gun clears the frame.
+      const fade = g.practice.fade;
+      cam.fov += (72 - cam.fov) * fade;
+      cam.position.x += (p.x - cam.position.x) * fade;
+      cam.position.y += (p.y + 1.85 - cam.position.y) * fade;
+      cam.position.z += (p.z - cam.position.z) * fade;
+      cam.rotation.x += (p.pitch - cam.rotation.x) * fade;
+      cam.rotation.y += (-p.yaw - cam.rotation.y) * fade;
+      cam.rotation.z *= 1 - fade;
+      weapon.arm.position.y -= fade * 0.88;
+      weapon.arm.rotateX(-fade * 0.68);
+    }
     if (g.practice?.mounting) strap?.draw(g.practice.time, reduced.matches);
     if (feeding?.day?.chores.active)
       choreCamera(cam, feeding.day.chores, reduced.matches);

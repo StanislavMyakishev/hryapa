@@ -114,14 +114,14 @@ export class Chores {
     switch (bike.stage) {
       case "cover":
         return bike.opened ? "Opening cover" : "Hold each brass screw";
-      case "fuse":
-        if (bike.inserted) return "Fuse seated";
-        if (!bike.removed) return "Pull the burnt fuse up";
+      case "hoses":
+        if (bike.grabbed >= 0)
+          return bike.aligned ? "Release to lock" : "Match the fitting above";
+        if (bike.rejected) return "Match the color and shape";
         return (
-          (bike.rejected ? "Try again · " : "") +
-          "Fit the " +
-          bike.rating +
-          "A fuse"
+          "Drag each hose up · " +
+          bike.hoses.filter((h) => h.connected).length +
+          "/2"
         );
       case "test":
         return (
@@ -131,8 +131,6 @@ export class Chores {
           "/" +
           panel.tests
         );
-      case "wires":
-        return "Drag plugs to matching sockets";
       case "dial":
         return bike.inBand
           ? "Hold steady"

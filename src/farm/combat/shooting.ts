@@ -52,7 +52,12 @@ export function fireShot(g: Game, preview: boolean) {
       g.p.cd > 1e-8)
   )
     return false;
-  if (g.drawTime < feedingTiming.draw || (!preview && g.loading)) return false;
+  if (
+    g.practice?.leaving ||
+    g.drawTime < feedingTiming.draw ||
+    (!preview && g.loading)
+  )
+    return false;
   const m = g.hand.mount;
   const p =
     m.active(g) && !g.slots?.spin
