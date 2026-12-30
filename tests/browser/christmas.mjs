@@ -27,6 +27,12 @@ try {
   });
   await page.locator("#start").waitFor({ state: "visible", timeout: 90000 });
   await page.screenshot({ path: "/tmp/holiday-title.png", timeout: 90000 });
+  // Share the same navigation and audio context with the desktop captures.
+  await page.setViewportSize({ width: 1080, height: 670 });
+  await page
+    .locator("#farm-loading")
+    .waitFor({ state: "detached", timeout: 90000 });
+  await page.screenshot({ path: "/tmp/title.png", timeout: 90000 });
   const music = page.url().startsWith("file:")
     ? null
     : page.waitForResponse((r) => r.url().includes("pig-bells") && r.ok(), {
@@ -44,6 +50,10 @@ try {
   assert(Math.abs(duration - 70.2) < 0.1);
   assert.equal(channels, 2);
   assert.deepEqual([start, end], [0, 16]);
+  await page
+    .locator('#hud[data-phase="fight"]')
+    .waitFor({ state: "attached", timeout: 90000 });
+  await page.screenshot({ path: "/tmp/fight.png", timeout: 90000 });
   assert.deepEqual(errors, []);
   console.log("Christmas soundtrack loaded and looped", loops);
 } finally {
