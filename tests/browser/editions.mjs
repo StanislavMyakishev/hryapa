@@ -181,7 +181,7 @@ try {
           }
         }
       };
-      const { world, barn, feedStack } = await import(
+      const { world, barn, feedStack, dayTrough } = await import(
         loaded("/src/farm/yard.ts")
       );
       window.barnCover = () => {
@@ -274,6 +274,16 @@ try {
       };
       window.atApples = () =>
         Object.assign(game.p, world(0, 5.35), { yaw: -barn.yaw, pitch: -0.3 });
+      window.atTrough = () => {
+        const tub = dayTrough;
+        Object.assign(game.p, {
+          x: tub.x,
+          z: tub.z + 2.7,
+          yaw: 0,
+          pitch: -0.15,
+        });
+        advance();
+      };
       window.atMachine = () => {
         game.slots.drop = { x: -23, z: 0, yaw: 0, tilt: 0.17, age: 1 };
         Object.assign(game.p, {
@@ -444,13 +454,12 @@ try {
     ]);
     assert.equal(await page.locator("#smoke").getAttribute("data-left"), "3");
     assert(await apples.isHidden());
-    assert.equal((await objective.textContent()).trim(), "Feed the pigs");
+    assert.match(await objective.textContent(), /Fill the trough/);
     await capture("carry");
     await page.keyboard.press("p");
     await page.evaluate(() => document.getElementById("how-to-play").click());
     const help = await page.locator("#help-text").innerText();
-    assert.match(help, /Follow the snores\./);
-    assert.doesNotMatch(help, /apples|basket|barn/i);
+    assert.match(help, /the long wooden trough/);
     await page.keyboard.press("Escape");
     await page.evaluate(() => document.getElementById("ok").click());
     // Neither the drive nor picking up the basket resets the ten-second hint.
@@ -461,6 +470,46 @@ try {
     await page.evaluate(() => advance(8));
     assert(await controls.isHidden());
     assert(await objective.isVisible());
+    await page.evaluate(() => atTrough());
+    assert(await apples.isVisible());
+    assert.match(await apples.textContent(), /FEED PIGS/);
+    if (mobile) await apples.tap();
+    else await page.keyboard.press("e");
+    await page.evaluate(() => advance(7));
+    assert(await apples.isHidden());
+    assert.equal(await page.evaluate(() => sleepFrames().length), 2);
+    assert((await page.evaluate(() => visibleHands())).includes("HandBasket"));
+    await capture("pour");
+    await page.keyboard.press("p");
+    const pausedAt = await page.evaluate(() => game.feeding.farmTime);
+    await page.evaluate(() => advance(5));
+    assert.equal(await page.evaluate(() => game.feeding.farmTime), pausedAt);
+    await page.evaluate(() => document.getElementById("ok").click());
+    await page.evaluate(() => advance(15));
+    assert(await apples.isHidden());
+    assert.equal(await page.evaluate(() => sleepFrames().length), 0);
+    await page.evaluate(() => advance(12));
+    await capture("shared-trough");
+    assert.equal((await objective.textContent()).trim(), "Pigs fed");
+    assert(!(await page.evaluate(() => visibleHands())).includes("HandBasket"));
+    await page.evaluate(() => {
+      for (let i = 0; i < 12 * 60; i++) game.step(1 / 60);
+      advance();
+    });
+    assert.equal(await page.evaluate(() => sleepFrames().length), 3);
+    assert.equal(await page.evaluate(() => game.t), 0);
+    assert.equal(await page.evaluate(() => game.feeding.stage), "fed");
+    assert(await objective.isHidden());
+    assert.equal(await page.evaluate(() => songs.length), 0);
+    // Exercise the original ambush separately until the second drive exists.
+    await page.evaluate(() => {
+      game.phase = "fight";
+      game.beginFeeding("farm");
+      atApples();
+      if (!game.takeApples()) throw Error("Missing ambush basket");
+      Object.assign(game.p, { x: game.bs[1].x, z: 15, yaw: 0, pitch: 0 });
+      advance(5);
+    });
     // Keep a thumb on the stick across the wake-up, then dodge without a retap.
     const cdp = mobile ? await page.context().newCDPSession(page) : null;
     const stick = await page.locator("#stick").boundingBox();

@@ -222,8 +222,10 @@ function harvestGlass() {
 export function workshopGlass(mesh: T.Mesh) {
   const winter = mesh.material;
   let glass: T.MeshBasicMaterial | undefined;
-  return (classic: boolean, morning = true) => {
+  const night = new T.Color(0x244979);
+  return (classic: boolean, daylight = 1) => {
     mesh.material = classic ? (glass ??= harvestGlass()) : winter;
-    if (classic && glass) glass.color.setHex(morning ? 0xeedebc : 0x244979);
+    if (classic && glass)
+      glass.color.setHex(0xeedebc).lerp(night, 1 - daylight);
   };
 }

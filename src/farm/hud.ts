@@ -133,8 +133,12 @@ $("bosses").innerHTML = names
 
 function feedingHud(g: Game, touch: boolean) {
   const take = g.canTakeApples;
-  $("interact").hidden = !take;
-  if (take) label("interact", touch ? "TAKE APPLES" : "[E] TAKE APPLES");
+  const feed = g.canFeedPigs;
+  $("interact").hidden = !take && !feed;
+  if (take || feed) {
+    const action = take ? "TAKE APPLES" : "FEED PIGS";
+    label("interact", (touch ? "" : "[E] ") + action);
+  }
   $("spin-btn").hidden = true;
   $("distance").hidden = true;
   label("warning", "");
@@ -145,8 +149,17 @@ function objective(g: Game) {
   panel.hidden = !g.canMove || (g.phase !== "feeding" && g.phase !== "explore");
   if (panel.hidden) return;
   if (g.feeding) {
-    label("objective-title", "Feed the pigs");
-    label("objective-step", "");
+    const { day, stage, age } = g.feeding;
+    panel.hidden = stage === "fed" && age > 5;
+    label("objective-title", stage === "fed" ? "Pigs fed" : "Feed the pigs");
+    label(
+      "objective-step",
+      day && stage === "carry"
+        ? day.behindRail(g.p)
+          ? "Come around to the front"
+          : "Fill the trough"
+        : "",
+    );
   } else {
     label("objective-title", "Leave the farm");
     label(
@@ -165,6 +178,7 @@ function controlTip(g: Game, touch: boolean) {
   const remaining = tipDuration - elapsed;
   tip.hidden =
     remaining <= 1e-8 ||
+    g.feeding?.stage === "fed" ||
     !g.canMove ||
     !(g.feeding || (g.night && g.phase === "fight"));
   if (tip.hidden) return;

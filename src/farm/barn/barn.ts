@@ -318,9 +318,12 @@ export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
     while (batches.length) prepareStep(g.edition);
     const classic = g.edition === "classic";
     finishes.classic(classic);
-    windows(classic, !!g.feeding);
-    ambient.intensity = classic ? (g.feeding ? 1.44 : 0.95) : 0.72;
-    fill.intensity = classic ? (g.feeding ? 1.37 : 0.81) : 0.78;
+    const daylight = g.feeding
+      ? 1 - T.MathUtils.smoothstep(g.feeding.daylight ?? 0, 0.18, 0.9)
+      : 0;
+    windows(classic, daylight);
+    ambient.intensity = classic ? 0.95 + 0.49 * daylight : 0.72;
+    fill.intensity = classic ? 0.81 + 0.56 * daylight : 0.78;
     apples.crate.visible = !!g.feeding;
     apples.pickup.visible = g.feeding?.stage === "fetch";
     const next =

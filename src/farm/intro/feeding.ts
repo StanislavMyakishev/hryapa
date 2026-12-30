@@ -1,6 +1,7 @@
 import { smoothStep } from "../../shared/math";
 import type { Game } from "../sim";
 import { Arrival } from "./arrival";
+import { DayOne, farmLight } from "./day-one";
 import {
   appleSpot,
   barn,
@@ -23,18 +24,26 @@ function facing(p: Game["p"], q: Pt) {
   return (q.x - p.x) * Math.sin(p.yaw) - (q.z - p.z) * Math.cos(p.yaw);
 }
 
+export type FeedingStart = "car" | "farm" | "day-one";
+
 export class Feeding {
   arrival?: Arrival;
-  constructor(start: "car" | "farm") {
-    if (start === "car") this.arrival = new Arrival();
+  readonly day?: DayOne;
+  constructor(start: FeedingStart) {
+    if (start !== "farm") this.arrival = new Arrival();
+    if (start === "day-one") this.day = new DayOne();
   }
-  stage: "fetch" | "carry" | "wake" = "fetch";
+  stage: "fetch" | "carry" | "fed" | "wake" = "fetch";
   age = 0;
   time = 0;
   farmTime = 0; // Excludes the drive and continues across the basket pickup.
   target = -1;
   private yaw = 0;
   private pitch = 0;
+
+  get daylight() {
+    return this.day ? farmLight(this.farmTime) : undefined;
+  }
 
   get gateOpening() {
     return this.stage === "wake"
@@ -61,6 +70,7 @@ export class Feeding {
   }
 
   nearest({ p, bs }: Game) {
+    if (this.day) return -1;
     // Leave room to shut the doors without trapping the player at the sill.
     if (this.stage !== "carry" || p.y || inside(p, 2)) return -1;
     let target = -1,
@@ -86,6 +96,18 @@ export class Feeding {
     }
     this.farmTime += dt;
     this.age += dt;
+    if (this.day) {
+      this.day.step(game, dt);
+      if (
+        this.stage === "carry" &&
+        this.day.elapsed >= 0 &&
+        !this.day.pouring
+      ) {
+        this.stage = "fed";
+        this.age = 0;
+      }
+      return;
+    }
     const { p, bs } = game;
     if (this.stage !== "wake") {
       this.target = this.nearest(game);

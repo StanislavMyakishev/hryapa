@@ -9,6 +9,7 @@ import {
 } from "three";
 import type { pig } from "../art";
 import { feedingTiming, sleepCycle } from "./feeding";
+import { meal, type bitePose } from "./day-one";
 import type { RollPose } from "../combat/roll";
 import type { Game } from "../sim";
 
@@ -75,7 +76,8 @@ export function sleepMarks(actors: ReturnType<typeof pig>[]) {
   return (feeding: Feeding | undefined, camera: Vector3, reduced: boolean) => {
     for (let id = 0; id < marks.length; id++) {
       const { mark, map } = marks[id];
-      mark.visible = !!feeding && feeding.stage !== "wake";
+      mark.visible =
+        !!feeding && feeding.stage !== "wake" && !feeding.day?.awake(id);
       if (!mark.visible || !feeding) continue;
       const phase = reduced ? 0.13 : sleepCycle(id, feeding.time);
       map.offset.y = 1 - (Math.floor(phase * frames) + 1) / frames;
@@ -91,6 +93,10 @@ const left = [0, -0.13, -0.21, -0.16, 0, 0.32, 0.68, 0.98, 1, 1.04, 1.1];
 const right = [0, -0.27, -0.35, -0.3, -0.11, 0.16, 0.45, 0.69, 0.96, 1, 1.03];
 
 function riseProgress(id: number, feeding: Feeding) {
+  if (feeding.day) {
+    const t = feeding.day.ages[id];
+    return Math.min((t - 0.54) / 0.78, (meal.settle - t) / 1.16);
+  }
   if (feeding.stage !== "wake") return 0;
   // The pig nearest the apples startles the other two.
   const delay = id === feeding.target ? 0 : 0.05 * (id + 1);
@@ -129,6 +135,7 @@ export function restingFace(
   id: number,
   feeding: Feeding,
   reduced: boolean,
+  bite?: ReturnType<typeof bitePose>,
 ) {
   const wake = riseProgress(id, feeding);
   const asleep = 1 - smoothstep(wake, 0.09, 0.85);
@@ -144,4 +151,33 @@ export function restingFace(
   morph[0] = 1 - smoothstep(wake, 0, 0.14);
   morph[1] = lerp(morph[1], 0.74 - 0.22 * breath, asleep);
   morph[2] = 0.29 * (1 + breath) * asleep;
+  if (!feeding.day || asleep === 1) return;
+
+  const age = feeding.day.ages[id];
+  const sniff = smoothstep(age, 1, 1.53) - smoothstep(age, 2.3, 3.08);
+  const bump = Math.sin(Math.PI * smoothstep(age, 2.37, 2.97));
+  head.rotation.z += (id === 1 ? -0.19 : (id - 1) * 0.24) * bump;
+  head.rotation.x -= bump * 0.18;
+  const satisfied = smoothstep(age, 7.5, 7.92) - smoothstep(age, 8.38, 9.02);
+  head.rotation.x -= 0.25 * satisfied;
+  head.rotation.z += (id - 1) * (0.18 * sniff - 0.14 * satisfied);
+  if (!reduced) head.position.z += 0.1 * sniff * Math.sin(age * 14);
+  morph[0] = Math.max(morph[0], satisfied * 0.93);
+  const closed = 0.84;
+  morph[1] = lerp(closed - 0.2 * sniff + 0.15 * satisfied, morph[1], asleep);
+  if (!bite) return;
+
+  // Follow each apple across the trough, closing the jaw as it disappears.
+  const { dip, side, chew, t } = bite;
+  head.position.y -= (id === 1 ? 0.48 : 0.62) * dip;
+  head.position.z += 0.22 * dip;
+  head.rotation.x += 0.53 * dip;
+  head.rotation.y = side * 0.25 * dip;
+  head.rotation.z += side * 0.09 * dip;
+  morph[0] = 0.75 * chew;
+  morph[1] =
+    closed -
+    0.82 * dip * (1 - smoothstep(t, -0.04, 0.11)) -
+    0.32 * chew * (1 - Math.cos(24 * t));
+  morph[2] = chew * 0.78;
 }

@@ -202,7 +202,7 @@ function play(fresh = state !== "pause") {
     g = new Game(edition);
     if (edition === "classic") {
       if (state === "lost" || state === "pause") g.startAmbush();
-      else g.beginFeeding("car");
+      else g.beginFeeding("day-one");
     }
     updateLens();
     g.event = event;

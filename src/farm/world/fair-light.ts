@@ -46,8 +46,7 @@ const keys = [
   [0xffc099, 0.74, 0xc0cafa, 1.16, 0xc7abff, 2.9, 0x947297, 0x785353],
 ];
 
-// KEEP for future Classic cutscenes. Do not remove the day/night cycle or
-// drive it from combat HP. The optional timeline leaves gameplay unchanged.
+// The farm clock and scripted shots share a timeline independent of combat HP.
 // Round the changes in palette slope around sunset and blue hour. The
 // coefficients still sum to one and preserve the linear time of day.
 function ramp(x: number) {
@@ -96,6 +95,14 @@ export function fairLights(
       weights.set(1 - t + evening, 0, dusk);
       twilight.set(t - 2 * evening + dusk, evening - 2 * dusk);
       fairSky(t, orbit);
+      if (cutsceneDay < 0) {
+        // A low eastern sun warms the yard before it reaches the noon arc.
+        const dawn = Math.min(1, -cutsceneDay);
+        orbit.x += 1.07 * dawn;
+        orbit.y -= 0.32 * dawn * dawn;
+        twilight.x = 0.53 * dawn;
+        weights.x = 1 - twilight.x;
+      }
       moon = T.MathUtils.smoothstep(t, 1.18, 2.03);
     }
     const cloud = weights.y;

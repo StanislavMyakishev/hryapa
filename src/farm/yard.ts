@@ -18,31 +18,45 @@ export const trough = {
   width: 1.15,
   height: 0.82,
 };
-const tc = Math.cos(trough.yaw),
-  ts = Math.sin(trough.yaw);
+export const dayTrough = {
+  ...trough,
+  x: pigstyX,
+  z: 10.45,
+  yaw: 0,
+  length: 8.6,
+};
 const contactEpsilon = 1e-8;
-function troughLocal(x: number, z: number) {
-  x -= trough.x;
-  z -= trough.z;
+function troughLocal(x: number, z: number, site: typeof trough) {
+  x -= site.x;
+  z -= site.z;
+  if (!site.yaw) return { x, z };
+  const tc = Math.cos(site.yaw),
+    ts = Math.sin(site.yaw);
   return { x: x * tc - z * ts, z: x * ts + z * tc };
 }
-export function overTrough(p: Pt, r: number) {
-  const q = troughLocal(p.x, p.z);
+export function overTrough(p: Pt, r: number, site: typeof trough = trough) {
+  const q = troughLocal(p.x, p.z, site);
   return (
-    Math.abs(q.x) < trough.length / 2 + r - contactEpsilon &&
-    Math.abs(q.z) < trough.width / 2 + r - contactEpsilon
+    Math.abs(q.x) < site.length / 2 + r - contactEpsilon &&
+    Math.abs(q.z) < site.width / 2 + r - contactEpsilon
   );
 }
 
 // Sweep the whole player step, including a boss shove, in the trough's frame.
 // Remove only the component through the first face and keep the tangential slide.
-export function slideTrough(x: number, z: number, end: Pt, r: number) {
-  const a = troughLocal(x, z),
-    b = troughLocal(end.x, end.z);
+export function slideTrough(
+  x: number,
+  z: number,
+  end: Pt,
+  r: number,
+  site: typeof trough = trough,
+) {
+  const a = troughLocal(x, z, site),
+    b = troughLocal(end.x, end.z, site);
   const dx = b.x - a.x,
     dz = b.z - a.z;
-  const w = trough.length / 2 + r,
-    d = trough.width / 2 + r;
+  const w = site.length / 2 + r,
+    d = site.width / 2 + r;
   const edgeX = dx > 0 ? -w : w,
     edgeZ = dz > 0 ? -d : d;
   const tx = dx ? (edgeX - a.x) / dx : Infinity;
@@ -60,8 +74,10 @@ export function slideTrough(x: number, z: number, end: Pt, r: number) {
   )
     b.z = edgeZ;
   else return false;
-  end.x = trough.x + b.x * tc + b.z * ts;
-  end.z = trough.z - b.x * ts + b.z * tc;
+  const tc = Math.cos(site.yaw),
+    ts = Math.sin(site.yaw);
+  end.x = site.x + b.x * tc + b.z * ts;
+  end.z = site.z - b.x * ts + b.z * tc;
   return true;
 }
 export const barn = {

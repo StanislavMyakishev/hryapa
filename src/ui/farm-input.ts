@@ -86,8 +86,9 @@ export function setupFarmInput(
   function interact() {
     const g = host.game;
     if (!host.playing || host.reacting) return;
-    if (g.feeding) g.takeApples();
-    else if (g.phase === "fight") g.trySpin();
+    if (g.feeding) {
+      if (!g.takeApples()) g.feedPigs();
+    } else if (g.phase === "fight") g.trySpin();
     else if (g.phase === "photo") g.keepPhoto();
     else if (g.takePhoto() || g.tryRide()) clear();
   }

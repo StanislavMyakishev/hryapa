@@ -92,6 +92,22 @@ export function farmCue({
     cue(noise, 0, 0.32, 0.28, 1800, 420);
     cue(null, 0.06, 0.14, 0.12, 340, 128);
     cue(null, 0.16, 0.09, 0.085, 510, 210);
+  } else if (type === "trot") {
+    cue(null, 0, 0.14, 0.14, 93, 34);
+    cue(noise, 0.014, 0.13, 0.13, 970, 124);
+    cue(noise, 0.086, 0.07, 0.095, 2300, 680, 0.3);
+  } else if (type === "apple plop") {
+    cue(null, 0, 0.12, 0.09, 220, 76);
+    cue(noise, 0, 0.09, 0.18, 2400, 370);
+    cue(null, 0.09, 0.08, 0.04, 360, 170);
+  } else if (type === "crunch") {
+    cue(noise, 0, 0.12, 0.24, 7700, 1350);
+    cue(noise, 0.056, 0.16, 0.19, 3600, 410, 0.2);
+    cue(null, 0.04, 0.15, 0.09, 158, 80);
+    for (const t of [0.26, 0.52]) {
+      cue(noise, t, 0.1, 0.11, 2800, 700, t);
+      cue(null, t + 0.04, 0.09, 0.058, 240, 108);
+    }
   } else if (type === "wake") {
     squeal(1.47, 1.05, 0.86, 0.78);
     cue(noise, 0.12, 0.64, 0.38, 720, 140);

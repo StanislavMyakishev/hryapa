@@ -70,6 +70,7 @@ export function feedingAudio(ctx: AudioContext, output: AudioNode, game: Game) {
       if (!breath || !feeding || feeding.time - last < 2.45) return;
       // One audible snore at a time, starting as a pig draws breath.
       for (const pig of bs) {
+        if (feeding.day?.awake(pig.i)) continue;
         if (sleepCycle(pig.i, feeding.time) > 0.07) continue;
         const distance = Math.hypot(pig.x - p.x, pig.z - p.z);
         const sound = source(breath, 0.95 / (1 + distance / 21));

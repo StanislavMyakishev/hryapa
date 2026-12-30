@@ -151,6 +151,7 @@ export function mount(pivot: T.Group, id: number) {
       spread = 0,
       paw = 0,
       drawArm = 0,
+      crouch = 0,
     ) => {
       const air = clamp(lift / 4, 0, 1);
       const bend = jump
@@ -166,7 +167,7 @@ export function mount(pivot: T.Group, id: number) {
           : h >= 0
             ? Math.sin(Math.PI * Math.sqrt(clamp(h / 0.47, 0, 1)))
             : 0
-        : 0;
+        : crouch;
       pose(stride, air, bend, t, roll, spread, paw, drawArm);
       return bend;
     },

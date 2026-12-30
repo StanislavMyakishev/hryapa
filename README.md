@@ -14,7 +14,7 @@ Contains graphic gore, crude humor, loud gunfire and animal screams.
 
 | Choose | What happens |
 | --- | --- |
-| **Classic** | Start Level 1 in a friend’s car. Feed the pigs, win the fight and ride out of the barn to reach **Hog Cup**. |
+| **Classic** | Spend a day feeding the pigs. Choose **Skip Intro** in the pause menu to start the fight. Win and ride out of the barn to reach **Hog Cup**. |
 | **Winter Edition** | Start in combat with six weapons, ice, explosive presents and a fourth boss. The run ends with a sleigh ride. [Winter guide](docs/violent-night.md) |
 | **Level 5** | Play **Pie Shift** or **Cream Pie Counter**. Both bonus games are available on your first visit. |
 | **[Our Team](previews/our-team.jpg)** | Drag a pig to turn it. Tap near Nastya’s or Stas’s head for a spray or near the tail for a rear blast. Dilyara shakes her head either way. |
@@ -27,7 +27,9 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 ## Level 1 · The farm
 
-**Bring the apples.** In Classic, press **Space** or tap **Skip** to leave the car. Take the basket just inside the barn doors and approach a sleeping pig. When it turns around, sidestep the jet. Your character draws the revolver automatically. To skip both the drive and the errand, pause and choose **Skip Intro**. A retry after defeat starts at the ambush.
+**Bring the apples.** In Classic, press **Space** or tap **Skip** to leave the car. Take the basket just inside the barn doors. Walk around to the front of the long trough, face it and press **E** or tap **Feed Pigs**. All three rush in for the same basket. The sun sets and the moon rises over about two minutes. You can stay and finish feeding after dark.
+
+**Start the fight.** In this Day 1 preview, pause and choose **Skip Intro** to enter combat. Sidestep the first jet as the revolver comes up. A retry after defeat starts at the ambush.
 
 **Sprint between attacks.** Hold **Shift** while moving or push the thumb pad farther out. Listen for heavier breathing. After 2.5 seconds at full effort you slow to a walk, so save a burst for dodging. Aiming, firing and reloading bring the gun back up. A quick click during a sprint fires once the grip is ready.
 
@@ -73,7 +75,7 @@ Before the Classic duel, press **Space** or tap **Skip** to skip the defeat scen
 | Toggle full HUD / body camera | H / B | — |
 | Shoot | Click or hold the left mouse button | Hold **Fire** and drag to aim |
 | Jump / reload | Space / R | **Jump** / **Reload** |
-| Interact | E | **Take Apples** or **Spin** in Classic, **Take Photo**, **Keep Photo** or **Ride** in either edition |
+| Interact | E | **Take Apples**, **Feed Pigs** or **Spin** in Classic, **Take Photo**, **Keep Photo** or **Ride** in either edition |
 | Switch weapon in Winter | Q or 1–6 | Tap the weapon name |
 | Light a cigarette | C | Cigarette beside the health bar |
 | Take a draw / exhale | Hold / release C | Hold / release the cigarette |

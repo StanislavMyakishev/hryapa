@@ -14,7 +14,7 @@ import { type Finale, finale } from "./combat/finale";
 import { spin } from "./combat/spin";
 import { Night } from "./winter/night";
 import { Cigarette } from "../player/smoking/cigarette";
-import { Feeding, feedingTiming } from "./intro/feeding";
+import { Feeding, feedingTiming, type FeedingStart } from "./intro/feeding";
 import { blast } from "./combat/roll";
 import { Spray, type Packet } from "./combat/spray";
 import { HogSlots, type SlotEmitter } from "./hog-spin/slots";
@@ -27,6 +27,7 @@ import {
   local,
   barn,
   pigBeds,
+  dayTrough,
   trough,
   slideTrough,
   overTrough,
@@ -142,7 +143,7 @@ export class Game {
   get drawTime() {
     return this.feeding ? -Infinity : this.t - this.drawAt;
   }
-  beginFeeding(start: "car" | "farm" = "farm") {
+  beginFeeding(start: FeedingStart = "farm") {
     if (this.night || this.phase !== "fight" || this.t > 0) return;
     this.phase = "feeding";
     this.feeding = new Feeding(start);
@@ -161,6 +162,17 @@ export class Game {
   }
   get feedTarget() {
     return this.feeding?.nearest(this) ?? -1;
+  }
+  get canFeedPigs() {
+    return (
+      this.feeding?.stage === "carry" && !!this.feeding.day?.canServe(this.p)
+    );
+  }
+  feedPigs() {
+    if (!this.feeding?.day || !this.canFeedPigs) return false;
+    this.input.jump = false;
+    this.feeding.day.serve(this.p);
+    return true;
   }
   startAmbush() {
     if (
@@ -196,6 +208,7 @@ export class Game {
       this.phase === "explore" ||
       (this.phase === "feeding" &&
         !this.feeding?.arrival &&
+        !this.feeding?.day?.pouring &&
         this.feeding?.stage !== "wake")
     );
   }
@@ -445,7 +458,13 @@ export class Game {
       );
     } else move(o, x, z, r);
     if (o !== this.p || this.night || this.p.y >= trough.height) return;
-    const slid = slideTrough(fromX, fromZ, o, r);
+    const slid = slideTrough(
+      fromX,
+      fromZ,
+      o,
+      r,
+      intro?.day ? dayTrough : trough,
+    );
     if (slid && intro?.blocks(o, this.bs)) {
       o.x = fromX;
       o.z = fromZ;
@@ -494,9 +513,10 @@ export class Game {
       speed *= u * u;
       if (u >= 1) this.shove = undefined;
     }
+    const site = this.feeding?.day ? dayTrough : trough;
     const grounded =
       p.y === 0 ||
-      (!this.night && p.y === trough.height && overTrough(p, 0.38));
+      (!this.night && p.y === trough.height && overTrough(p, 0.38, site));
     const moveX = f * c.x + s * c.z,
       moveZ = s * c.x - f * c.z;
     const requested = this.runner.speed(
@@ -522,7 +542,7 @@ export class Game {
       Math.max(1e-8, stride * Math.hypot(c.x, c.z));
     this.runner.advance(this, dt, progress);
     const floor =
-      !this.night && p.y >= trough.height && overTrough(p, 0.38)
+      !this.night && p.y >= trough.height && overTrough(p, 0.38, site)
         ? trough.height
         : 0;
     if (c.jump && p.y === floor) p.vy = 9;

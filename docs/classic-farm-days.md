@@ -36,6 +36,10 @@ Keep combat, the revolver, HOG SPIN and the score clock off throughout Day 1.
 
 ### The same basket, two outcomes
 
+The [first playable pass](editions.md) uses one long trough with room for
+three faces. The nearest pig gets a head start. The next two wake 0.21 seconds
+apart and crowd in from the sides. One basket provides nine apples.
+
 Use the same barn entrance, pickup and approach to a pig on both days. On Day 1
 the nearest pig wakes gently and leads the others to the trough. One delivery
 feeds all three. Give them different reactions using their existing faces.

@@ -6,12 +6,15 @@ import {
   inside,
   blocked,
   pigBeds,
+  dayTrough,
+  overTrough,
   trough,
 } from "../../src/farm/yard";
 import { farmExit, roadSide } from "../../src/farm/barn/departure";
 import type { Edition } from "../../src/farm/edition";
 import { test, expect } from "@playwright/test";
 import { keepDuration, Game } from "../../src/farm/sim";
+import { farmLight } from "../../src/farm/intro/day-one";
 import { winDuel, atTrough } from "./farm-fixtures";
 
 test("open yard and solid barn", () => {
@@ -111,6 +114,145 @@ function followRoute(g: Game, route: [number, number][]) {
     expect(Math.hypot(p.x - x, p.z - z)).toBeLessThan(0.1);
   }
 }
+
+function firstMorning() {
+  const game = new Game("classic");
+  game.beginFeeding("day-one");
+  const feeding = game.feeding!;
+  const wait = (seconds: number) => {
+    for (let i = 0; i < Math.round(seconds * 60); i++) game.step(1 / 60);
+  };
+  wait(5);
+  expect(feeding.farmTime).toBe(0);
+  feeding.arrival!.skip();
+  wait(1.2);
+  expect(game.canMove).toBe(true);
+  return { game, feeding, day: feeding.day!, wait };
+}
+
+test("Classic day one · one basket at the shared trough wakes all three without an ambush", () => {
+  const { game: g, feeding, day, wait } = firstMorning();
+  const events: string[] = [];
+  g.event = (name) => events.push(name);
+  expect(g.feedPigs()).toBe(false);
+  followRoute(g, [
+    [0, 8.5],
+    [0, 5.05],
+  ]);
+  g.p.yaw = -barn.yaw;
+  expect(g.takeApples()).toBe(true);
+  followRoute(g, [[0, 8.5]]);
+  const corner = local({ x: dayTrough.x + 7, z: dayTrough.z + 2.7 });
+  const spot = local({ x: dayTrough.x + 3, z: dayTrough.z + 2.7 });
+  followRoute(g, [
+    [corner.x, corner.z],
+    [spot.x, spot.z],
+  ]);
+  g.p.yaw = Math.PI;
+  expect(g.feedPigs()).toBe(false);
+  g.p.yaw = 0;
+  expect(g.feedPigs()).toBe(true);
+  expect(g.feedPigs()).toBe(false);
+  expect(g.canMove).toBe(false);
+  wait(0.65);
+  expect(day.awake(2)).toBe(true);
+  expect(day.awake(0)).toBe(false);
+  wait(0.5);
+  expect(g.bs.every((b) => day.awake(b.i))).toBe(true);
+  wait(0.9);
+  expect(g.canMove).toBe(true);
+  expect(g.feedPigs()).toBe(false);
+  expect(feeding.stage).toBe("fed");
+  expect(g.takeApples()).toBe(false);
+  for (let frame = 0; frame < 100; frame++) {
+    g.step(1 / 60);
+    for (let i = 1; i < 3; i++) {
+      const dx = g.bs[i].x - g.bs[i - 1].x;
+      if (dx < 4.6) throw Error("Pigs crossed paths at the rail");
+    }
+  }
+  for (const b of g.bs) {
+    expect(b.z).toBeGreaterThan(pigBeds[b.i].z + 4);
+    expect(b.z + Math.cos(b.face) * 3.7).toBeCloseTo(dayTrough.z);
+    expect(Math.abs(b.x + Math.sin(b.face) * 3.7 - dayTrough.x)).toBeLessThan(
+      dayTrough.length / 2,
+    );
+  }
+  wait(12);
+  expect(events.filter((name) => name === "apple plop")).toHaveLength(9);
+  expect(events.filter((name) => name === "crunch")).toHaveLength(9);
+  expect(events).not.toContain("wake");
+  expect(g.bs).toMatchObject(pigBeds);
+  expect(g.bs.every((b) => !day.awake(b.i) && b.face === 0)).toBe(true);
+  expect(g.gateOpening).toBe(1);
+  expect(g.phase).toBe("feeding");
+  expect(g.t).toBe(0);
+});
+
+test("Classic day one · sunset never closes the barn or starts a fight", () => {
+  const { game, feeding, wait } = firstMorning();
+  expect(feeding.daylight).toBeCloseTo(-1);
+  wait(32);
+  expect(feeding.daylight).toBe(0);
+  wait(38);
+  expect(feeding.daylight).toBeCloseTo(1 / 3, 1);
+  wait(65);
+  expect(feeding.daylight).toBe(1);
+  expect(farmLight(900)).toBe(1);
+  Object.assign(game.p, world(0, 5.05), { yaw: -barn.yaw });
+  expect(game.takeApples()).toBe(true);
+  Object.assign(game.p, { x: dayTrough.x, z: dayTrough.z + 2.9, yaw: 0 });
+  game.input.z = 1;
+  wait(1);
+  expect(overTrough(game.p, 0.38, dayTrough)).toBe(false);
+  expect(game.p.z).toBeGreaterThan(dayTrough.z);
+  expect(game.p.z).toBeLessThan(dayTrough.z + 1.1);
+  game.input.jump = true;
+  wait(0.2);
+  expect(game.feedPigs()).toBe(false);
+  game.input.z = 0;
+  wait(1);
+  expect(game.p.y).toBeCloseTo(trough.height);
+  expect(game.feedPigs()).toBe(false);
+  game.input.z = -1;
+  wait(0.32);
+  game.input.z = 0;
+  wait(0.4);
+  expect(game.p.y).toBe(0);
+  game.hand.reduced = true;
+  game.p.pitch = -0.22;
+  expect(game.feedPigs()).toBe(true);
+  wait(4);
+  expect(game.p.pitch).toBe(-0.22);
+  expect(game.p.z).toBeGreaterThan(dayTrough.z + 2.4);
+  expect(game.phase).toBe("feeding");
+  expect(game.slots?.drop).toBeUndefined();
+  expect(game.t).toBe(0);
+  expect(game.p.hp).toBe(100);
+});
+
+test("Classic day one · clear the rail from both ends or right next to the board", () => {
+  for (const side of [-1, 0, 1]) {
+    const { game, wait } = firstMorning();
+    Object.assign(game.p, world(0, 5.05), { yaw: -barn.yaw });
+    expect(game.takeApples()).toBe(true);
+    Object.assign(game.p, {
+      x: dayTrough.x + side * 4.95,
+      z: dayTrough.z + (side ? -2.35 : 1),
+      yaw: -side * 1.65,
+    });
+    expect(game.feedPigs()).toBe(true);
+    for (let frame = 0; frame < 120; frame++) {
+      game.step(1 / 60);
+      if (overTrough(game.p, 0.38, dayTrough))
+        throw Error("Walked through a trough");
+    }
+    expect(game.p.z).toBeGreaterThan(dayTrough.z + 5.5);
+    if (!side) game.input.z = 1;
+    wait(3);
+    expect(game.p.z).toBeGreaterThan(dayTrough.z + 2.5);
+  }
+});
 
 function deliverApples() {
   const g = new Game("classic");

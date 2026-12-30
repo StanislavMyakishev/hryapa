@@ -46,6 +46,7 @@ import { smokingHand } from "../player/smoking/smoking";
 import { carryApples } from "./intro/apples";
 import { restingBody, restingFace, sleepMarks } from "./intro/sleep";
 import { pigsty } from "./intro/pigsty";
+import { bitePose } from "./intro/day-one";
 import { arrivalView } from "./intro/arrival-view";
 import { landingKick, waveSpeed, waveLags, zone } from "./actors";
 import type { Game } from "./sim";
@@ -360,7 +361,7 @@ function stageFrame(g: Game, menu: boolean, dt: number, cutsceneDay?: number) {
         : duel || defeat?.fromDuel
           ? 0.14 +
             0.86 * T.MathUtils.smootherstep(g.outro, splitTime, duelOutro)
-          : cutsceneDay,
+          : (cutsceneDay ?? feeding?.daylight),
     )
   )
     matchLight();
@@ -397,7 +398,6 @@ function stageFrame(g: Game, menu: boolean, dt: number, cutsceneDay?: number) {
   earth(g, menu || !!defeat);
   cabinet.update(g, menu || !!duel || !!defeat);
   if (!menu && g.edition === "classic") updatePigsty ??= pigsty(scene);
-  updatePigsty?.(g, menu, reduced.matches);
   cover.visible = !menu;
   rotor.rotation.z = t * 0.2;
 
@@ -611,6 +611,7 @@ function posePigs(
     pivot.position.set(motion.side, 3.37 - motion.drop, 0);
     const contactX = x + motion.side * Math.cos(b.face),
       contactZ = z - motion.side * Math.sin(b.face);
+    const bite = feeding?.day ? bitePose(feeding.day.ages[i]) : undefined;
     const bend = rig.animate(
       b.stride,
       b.lift,
@@ -620,6 +621,8 @@ function posePigs(
       motion,
       act === "Spin" ? spinPose(h).spread : 0,
       act === "Charge" ? pawStroke(h) : 0,
+      0,
+      0.85 * (bite?.dip ?? 0),
     );
     if (snowy) outfits[i]?.pose(bend, motion.brace, motion.impact);
     head.position.y = -0.38 * bend + 0.045 * Math.sin(t * 3 + i);
@@ -687,7 +690,7 @@ function posePigs(
     if (!snowy && !menu && !feeding && alive && !duel && b !== protectedPig)
       throats[i].draw(b, g.t, reduced.matches);
     else throats[i].hide();
-    if (feeding) restingFace(actors[i], i, feeding, reduced.matches);
+    if (feeding) restingFace(actors[i], i, feeding, reduced.matches, bite);
     const glow = snowy ? (b.level ? 0x4d0800 : 0) : 0;
     const hit = snowy ? 0x380304 : 0x303030;
     mesh.material.emissive.setHex(b.flash > 0 ? hit : glow);
@@ -764,6 +767,7 @@ function drawEffects(
   }
   drawFinale(menu ? undefined : g.finale, reduced.matches);
   updateSleepMarks(feeding, cam.position, reduced.matches);
+  updatePigsty?.(g, menu, reduced.matches, cam);
   dress(g, snowy, t, reduced.matches);
 
   impacts.draw(
