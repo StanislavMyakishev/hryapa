@@ -89,11 +89,8 @@ try {
         [0, 1, 2, 3].map(
           (i) => hog.skeleton.getBoneByName("upper" + i).rotation.z,
         );
-      advance(2);
-      document.getElementById("classic").click();
-      advance(1);
-      document.getElementById("pause").click();
-      // Browsers can refuse recapture immediately after Escape.
+      // Reject from the first request. A native lock during the intro can
+      // otherwise finish asynchronously after the simulated Skip Intro.
       if (!matchMedia("(pointer:coarse)").matches) {
         window.lockRequests = 0;
         render.domElement.requestPointerLock = () => {
@@ -101,11 +98,15 @@ try {
           return Promise.reject(new DOMException("Lock unavailable"));
         };
       }
+      advance(2);
+      document.getElementById("classic").click();
+      advance(1);
+      document.getElementById("pause").click();
       document.getElementById("restart").click();
       advance(1);
     });
     if (!mobile)
-      assert.equal(await page.evaluate(() => window.lockRequests), 1);
+      assert.equal(await page.evaluate(() => window.lockRequests), 2);
     const touch = mobile ? await page.context().newCDPSession(page) : null;
     const move = async (direction) => {
       if (!touch) {
@@ -133,7 +134,7 @@ try {
     };
     await move(1);
     if (!mobile)
-      assert.equal(await page.evaluate(() => window.lockRequests), 2);
+      assert.equal(await page.evaluate(() => window.lockRequests), 3);
     await page.evaluate(() => advance(26));
     await move(0);
     const [masked, previews] = await page.evaluate(() => {
