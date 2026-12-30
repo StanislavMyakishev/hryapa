@@ -9,6 +9,9 @@ export const metal =
 
 export const launchOptions = {
   args: [
+    // A muted hardware sink can freeze the Web Audio clock on a headless Mac.
+    // Use Chromium's silent sink so playback and ended events still advance.
+    "--disable-audio-output",
     "--mute-audio",
     ...(metal
       ? ["--enable-gpu", "--use-angle=metal"]

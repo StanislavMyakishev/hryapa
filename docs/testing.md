@@ -60,7 +60,7 @@ For a fresh browser run, **Prepare Playwright** installs the locked npm packages
 
 The `devices` job pulls the official Playwright image matching the version installed by `npm ci`. **Run browser suite** starts Vite and runs the tests inside that image using its Chromium, WebKit and Linux libraries. The container shares the checkout, npm packages and game build with the runner. A reused result skips the image pull and test run.
 
-Local browser checks run silently. Playwright mutes headless Chromium. In WebKit, [the test page](../scripts/silent-audio.mjs) routes live Web Audio through a final zero-gain node and mutes media elements. Audio tests still observe decoding, scheduling, looping and stopping. The game's own sound preference is unaffected.
+Local browser checks run silently. Headless Chromium uses a silent output device so its audio clock keeps advancing even when the host device stalls. In WebKit, [the test page](../scripts/silent-audio.mjs) routes live Web Audio through a final zero-gain node and mutes media elements. Audio tests still observe decoding, scheduling, looping and stopping. The game's own sound preference is unaffected.
 
 Use `node scripts/test-all.mjs <name>` with a job name to reproduce one CI job or with a local group to run the related checks together. Run `npm run build` first for jobs that use the preview or standalone HTML. The dev-only jobs start Vite from source and skip the artifact download.
 
