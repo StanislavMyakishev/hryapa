@@ -1,4 +1,5 @@
 import { sleepCycle } from "../farm/intro/feeding";
+import type { Arrival } from "../farm/intro/arrival";
 import type { Game } from "../farm/sim";
 
 const morning = new URL("../assets/audio/feeding.mp3", import.meta.url);
@@ -14,7 +15,11 @@ export function feedingAudio(ctx: AudioContext, output: AudioNode, game: Game) {
   let last = -Infinity;
   let theme: AudioBuffer | undefined;
   let road: AudioBufferSourceNode | undefined;
-  const trip = game.feeding?.arrival;
+  let interior: AudioBuffer | undefined;
+  let driving: Arrival | undefined;
+  const farm = ctx.createGain();
+  farm.connect(mix);
+  let muted = false;
 
   async function load(url: URL, ready: (data: AudioBuffer) => void) {
     try {
@@ -27,12 +32,12 @@ export function feedingAudio(ctx: AudioContext, output: AudioNode, game: Game) {
     }
   }
 
-  function source(buffer: AudioBuffer, gain: number) {
+  function source(buffer: AudioBuffer, gain: number, bus: AudioNode = farm) {
     const node = ctx.createBufferSource();
     node.buffer = buffer;
     const level = ctx.createGain();
     level.gain.value = gain;
-    node.connect(level).connect(mix);
+    node.connect(level).connect(bus);
     playing.add(node);
     node.onended = () => {
       if (road === node) road = undefined;
@@ -44,19 +49,34 @@ export function feedingAudio(ctx: AudioContext, output: AudioNode, game: Game) {
     return node;
   }
 
-  if (trip)
+  function startCar(trip?: Arrival) {
+    if (!trip?.inCar || !interior || trip === driving) return;
+    driving = trip;
+    road = source(interior, 1, mix);
+    road.start(0, trip.audioOffset + trip.time);
+  }
+  if (game.feeding?.arrival)
     void load(drive, (clip) => {
-      if (!trip.inCar) return;
-      road = source(clip, 1);
-      road.start(0, trip.time);
+      interior = clip;
+      startCar(game.feeding?.arrival);
     });
   void load(morning, (clip) => (theme = clip));
   void load(snore, (clip) => (breath = clip));
 
   return {
-    update({ feeding, bs, p }: Game) {
-      if (trip?.inCar) return;
-      if (road && trip?.skipped) {
+    update({ feeding, bs, p, overnight }: Game) {
+      const trip = feeding?.arrival;
+      const inCar = !!trip?.inCar;
+      const quiet = inCar || overnight !== undefined;
+      if (quiet !== muted) {
+        muted = quiet;
+        farm.gain.setTargetAtTime(quiet ? 0 : 1, ctx.currentTime, 0.12);
+      }
+      if (inCar) {
+        startCar(trip);
+        return;
+      }
+      if (road && driving?.skipped) {
         road.stop();
         road = undefined;
       }
@@ -66,7 +86,7 @@ export function feedingAudio(ctx: AudioContext, output: AudioNode, game: Game) {
         music.start();
         theme = undefined;
       }
-      if (feeding?.arrival) return;
+      if (trip || overnight !== undefined) return;
       if (!breath || !feeding || feeding.time - last < 2.45) return;
       // One audible snore at a time, starting as a pig draws breath.
       for (const pig of bs) {

@@ -31,7 +31,7 @@ export class Handheld {
     return (
       (!g.night || this.mount.enabled) &&
       !g.duel &&
-      g.phase === "fight" &&
+      g.handlingGun &&
       !g.slots?.spin &&
       (this.mount.enabled ||
         (g.slots?.prize !== "minigun" && !g.slots?.burst)) &&
@@ -62,7 +62,7 @@ export class Handheld {
       const free = 1 - this.focus * 0.94;
       this.lead = cap(this.lead + 0.68 * dx, 0.108 * free);
       this.lift = cap(this.lift + 0.65 * dy, 0.065 * free);
-      this.lastTurn = g.t;
+      this.lastTurn = g.weaponTime;
     }
   }
   stepAim(g: Game, dt: number) {
@@ -99,7 +99,8 @@ export class Handheld {
       this.shoulder.reset();
     } else {
       this.shoulder.reset();
-      const follow = (g.t - this.lastTurn > 0.04 ? 12 : 6) + focus * 24;
+      const follow =
+        (g.weaponTime - this.lastTurn > 0.04 ? 12 : 6) + focus * 24;
       this.lead *= Math.exp(-follow * dt);
       this.lift *= Math.exp(-follow * dt);
     }
@@ -108,7 +109,7 @@ export class Handheld {
     if (m.active(g)) m.tick(g, this, dt);
     const s = g.gait.phase,
       w = g.gait.effort,
-      t = g.t;
+      t = g.weaponTime;
     const yawStep = m.enabled
       ? 0.022 * g.gait.swingArm + 0.06 * m.spine.p
       : w * (0.026 * Math.sin(s) + 0.006 * Math.sin(2 * s + 1));
@@ -140,20 +141,21 @@ export class Handheld {
   fired(g: Game) {
     const gun = g.night?.gun ?? 0;
     const manual = gun === 1 || gun >= 4;
-    if (!manual) this.mount.firedAt = g.t;
+    if (!manual) this.mount.firedAt = g.weaponTime;
     this.markX = this.lead + this.x;
     this.markY = this.lift + this.y;
     this.markPitch = g.p.pitch + this.y;
     this.markYaw = g.p.yaw + this.x;
-    this.markTime = g.t;
+    this.markTime = g.weaponTime;
     if (manual) return;
     this.chain =
       1 +
       Math.min(
         0.85,
-        this.chain * Math.max(0, (0.58 - (g.t - this.lastShot)) / 0.52),
+        this.chain *
+          Math.max(0, (0.58 - (g.weaponTime - this.lastShot)) / 0.52),
       );
-    this.lastShot = g.t;
+    this.lastShot = g.weaponTime;
     const heavy = g.slots?.prize === "minigun";
     this.side = [0.84, -0.63, 0.37, -0.92, 0.56, -0.39][
       (heavy ? g.shotsFired : g.p.ammo) % 6

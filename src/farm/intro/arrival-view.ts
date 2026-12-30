@@ -154,10 +154,11 @@ export function arrivalView(scene: T.Scene) {
     const jitter =
       motion * (Math.sin(t * 82) * 0.005 + Math.sin(t * 147) * 0.0026);
     // Lean closer to the window as the driver points out the faces.
-    const lean = reduced
-      ? 0
-      : T.MathUtils.smoothstep(trip.time, 13.5, 17) *
-        (1 - T.MathUtils.smoothstep(trip.time, 20.5, 24.5));
+    const lean =
+      reduced || trip.returning
+        ? 0
+        : T.MathUtils.smoothstep(trip.time, 13.5, 17) *
+          (1 - T.MathUtils.smoothstep(trip.time, 20.5, 24.5));
     camera.fov = 64 - 4 * lean;
     camera.position
       .set(

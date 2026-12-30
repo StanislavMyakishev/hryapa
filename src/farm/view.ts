@@ -49,6 +49,8 @@ import { restingBody, restingFace, sleepMarks } from "./intro/sleep";
 import { pigsty } from "./intro/pigsty";
 import { bitePose } from "./intro/day-one";
 import { arrivalView } from "./intro/arrival-view";
+import { galleryView } from "./range/gallery-view";
+import { strapView } from "./range/strap-view";
 import { friendCar } from "./intro/friend-car";
 import { pickupTiming } from "./intro/day-one";
 import { overnightTiming } from "./intro/feeding";
@@ -145,6 +147,8 @@ let basket: ReturnType<typeof carryApples> | undefined;
 let updatePigsty: ReturnType<typeof pigsty> | undefined;
 let arrival: ReturnType<typeof arrivalView> | undefined;
 let friend: ReturnType<typeof friendCar> | undefined;
+let range: ReturnType<typeof galleryView> | undefined;
+let strap: ReturnType<typeof strapView> | undefined;
 const snow = snowfall(snowCover);
 const cabinet = makeHogCabinet(scene);
 let menuFrames = 0;
@@ -386,6 +390,13 @@ function stageFrame(g: Game, menu: boolean, dt: number, cutsceneDay?: number) {
   updateViewport(dt, menu);
   if (trip?.inCar || home) arrival ??= arrivalView(scene);
   if (arrival) arrival.car.visible = !!trip?.inCar || home;
+  if (feeding?.day && !trip?.inCar) {
+    range ??= galleryView(scene, weapon.pistol);
+    range.root.visible = true;
+    range.draw(feeding.day.gallery, feeding.farmTime, reduced.matches);
+  } else if (range) range.root.visible = false;
+  if (g.practice?.mounting) strap ??= strapView(cam);
+  if (strap) strap.shot.visible = !menu && !!g.practice?.mounting;
   if (pickup > 0) friend ??= friendCar(scene);
   if (friend) {
     friend.car.visible = pickup > 0 && !home;
@@ -532,6 +543,7 @@ function poseCamera({
     }
     weapon.pose(g, t, dt, kick, reduced.matches);
     handheldPose(g, cam, weapon.arm, kick, reduced.matches);
+    if (g.practice?.mounting) strap?.draw(g.practice.time, reduced.matches);
     if (feeding?.day?.chores.active)
       choreCamera(cam, feeding.day.chores, reduced.matches);
     if (feeding?.stage === "carry") basket ??= carryApples(cam);
@@ -879,7 +891,7 @@ function renderFrame({ g, menu, feeding, trip, duel, defeat, mounted }: Frame) {
     !g.afterFight &&
     !feeding?.day?.showingCar &&
     g.overnight === undefined &&
-    (!feeding || feeding.stage !== "fetch" || g.cigarette)
+    (!feeding || feeding.stage !== "fetch" || g.cigarette || g.practice)
   ) {
     render.autoClear = false;
     render.clearDepth();

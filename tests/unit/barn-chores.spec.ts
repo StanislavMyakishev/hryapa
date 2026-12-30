@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { fairPhase } from "../../src/farm/world/fair-light";
 import { Game } from "../../src/farm/sim";
 import { world, barn } from "../../src/farm/yard";
 import { farmExit } from "../../src/farm/barn/departure";
@@ -214,6 +215,19 @@ test("Day one · friend arrives once after the main jobs and waits for boarding"
   expect(g.feeding!.day).toBeUndefined();
   expect(g.feeding!.stage).toBe("fetch");
   expect(g.feeding!.previousWork).toBe(jobs);
+  expect(g.canMove).toBe(false);
+  expect(g.feeding!.arrival?.returning).toBe(true);
+  expect(fairPhase(g)).toBe(1);
+  wait(9);
+  expect(g.feeding!.arrival?.dialogue?.line).toContain("Be careful");
+  wait(2);
+  expect(g.feeding!.arrival?.dialogue).toMatchObject({
+    speaker: "You",
+    line: "Sure",
+  });
+  wait(4);
+  expect(g.feeding!.arrival).toBeUndefined();
+  expect(fairPhase(g)).toBe(1);
   expect(g.canGetIn).toBe(false);
   expect(g.canMove).toBe(true);
   expect(g.t).toBe(0);

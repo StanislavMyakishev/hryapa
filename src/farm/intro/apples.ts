@@ -260,6 +260,7 @@ export function carryApples(cam: T.PerspectiveCamera) {
     const f = g.feeding;
     load.visible =
       !!f &&
+      !g.practice &&
       !f.day?.chores.active &&
       (f.stage === "carry" ||
         (f.stage === "wake" && f.age < feedingTiming.rise));

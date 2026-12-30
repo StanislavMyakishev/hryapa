@@ -13,7 +13,14 @@ export function farmCue({
   cue,
   squeal,
 }: Effect): boolean {
-  if (type === "car horn") {
+  if (type === "camera clip") {
+    cue(noise, 0, 0.07, 0.24, 2850, 530);
+    cue(noise, 0.07, 0.055, 0.16, 1950, 480);
+    cue(null, 0.18, 0.11, 0.062, 1120, 1120);
+  } else if (type === "wood hit") {
+    cue(noise, 0.026, 0.095, 0.18, 1750, 620);
+    cue(null, 0.03, 0.12, 0.14, 280, 112);
+  } else if (type === "car horn") {
     // Two short blasts from a pair of detuned diaphragm horns.
     for (const [at, d] of [
       [0, 0.17],

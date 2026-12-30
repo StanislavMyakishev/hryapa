@@ -55,7 +55,7 @@ export function handheldPose(
     cam.position.y += 0.022 * bounce * Math.sin(2 * step);
   }
   if (!settle) return;
-  const t = g.t;
+  const t = g.weaponTime;
 
   const pivot = reduced ? 0 : Math.sin(t * 3.3) * 0.002;
   base.set(

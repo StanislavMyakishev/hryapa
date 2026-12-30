@@ -348,7 +348,8 @@ for (const touch of [false, true])
       await expect(page.locator("#ammo")).toBeHidden();
       const tasks = page.locator("#day-list");
       await expect(tasks).toBeVisible();
-      await expect(tasks.locator("li")).toHaveCount(3);
+      await expect(tasks.locator("li")).toHaveCount(4);
+      await expect(tasks).toContainText("Shooting range");
       await expect(tasks).toContainText("Feed the pigs");
       await expect(tasks).toContainText("Fix the bike");
       await expect(tasks).toContainText("Sweep the barn");

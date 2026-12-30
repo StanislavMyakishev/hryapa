@@ -33,7 +33,7 @@ export function mountedPose(
     u = h.focus,
     v = 1 - u;
   const steady = h.active(g),
-    t = g.t;
+    t = g.weaponTime;
   const load =
     g.loading ??
     (g.night?.gun === 2 && g.p.reload > 0
@@ -286,7 +286,7 @@ export function mountedPose(
 const ray = new T.Vector3();
 export function projectMark(g: Game, cam: T.PerspectiveCamera) {
   const h = g.hand;
-  if (g.lastHit.time !== h.markTime || g.t - h.markTime > 0.26) return;
+  if (g.lastHit.time !== h.markTime || g.weaponTime - h.markTime > 0.26) return;
   const yaw = h.markYaw,
     pitch = h.markPitch;
   ray

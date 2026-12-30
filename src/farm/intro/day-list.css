@@ -37,7 +37,7 @@
   height: calc(1.29em * (1 - var(--collapse)));
   opacity: calc(1 - var(--collapse));
 }
-#day-list :is(#day-feed, #day-sweep) {
+#day-list :is(#day-feed, #day-sweep, #day-range) {
   height: calc(2.08em * (1 - var(--collapse)));
 }
 #day-list li::before {

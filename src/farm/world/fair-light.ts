@@ -4,10 +4,11 @@ import type { Game } from "../sim";
 import { skyRules } from "../hog-spin/sky-spin";
 
 // 0: clear farm, 1: overcast arena, 2: the moonlit epilogue.
-// The same wake clock that closes the doors brings in the fog. A retry or
-// Skip Intro starts directly at 1, regardless of HP and the reaction camera.
+// Day two starts in the same fog as combat. Standalone feeding scenes
+// still transition as the pigs wake.
 export function fairPhase(g: Game) {
   if (g.edition !== "classic") return 0;
+  if (g.feeding?.previousWork) return 1;
   if (g.feeding)
     return g.feeding.stage === "wake"
       ? T.MathUtils.smootherstep(g.feeding.age, 0, feedingTiming.wake)

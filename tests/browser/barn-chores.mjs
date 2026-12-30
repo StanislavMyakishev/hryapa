@@ -28,6 +28,42 @@ export async function checkChores(page, mobile, drag, capture) {
     if (mobile) await drag("touchEnd");
     else await page.mouse.up();
   };
+  await page.evaluate(() => atTable());
+  assert(await page.evaluate(() => galleryVisible()));
+  assert.match(await button.textContent(), /TAKE REVOLVER/);
+  await interact();
+  assert.match(await page.locator("#dialogue").textContent(), /shootout/);
+  assert(
+    await page.evaluate(() => game.drawTime < 0 && !game.hand.active(game)),
+  );
+  await wait(1.86);
+  await capture("clip-camera");
+  await wait(2.6);
+  assert(await page.evaluate(() => game.practice && game.hand.active(game)));
+  assert(await page.locator("#objective").isHidden());
+  await capture("range");
+  if (mobile) await page.locator("#fire").tap();
+  else {
+    await page.mouse.down();
+    await page.mouse.up();
+  }
+  await wait(0.18);
+  assert.equal(await page.evaluate(() => game.p.ammo), 5);
+  if (mobile) await page.locator("#reload").tap();
+  else await page.keyboard.press("r");
+  await wait(0.61);
+  assert(await page.evaluate(() => !!game.loading));
+  await interact();
+  assert(
+    await page.evaluate(
+      () =>
+        !game.practice &&
+        !game.loading &&
+        game.t === 0 &&
+        game.shotsFired === 0 &&
+        game.p.ammo === 6,
+    ),
+  );
   await page.evaluate(() => atJob("sweep"));
   assert.match(await button.textContent(), /SWEEP/);
   await interact();
@@ -137,6 +173,21 @@ export async function checkChores(page, mobile, drag, capture) {
   await wait(4.53);
   await capture("tomorrow");
   await wait(1.5);
+  assert(
+    await page.evaluate(
+      () =>
+        !game.canMove && game.feeding.arrival.returning && !galleryVisible(),
+    ),
+  );
+  assert.equal(await page.evaluate(() => rides.length), 2);
+  await page.evaluate(() => watchUntil(10.7));
+  assert.match(await page.locator("#dialogue").textContent(), /Be careful/);
+  await page.evaluate(() => watchUntil(12.55));
+  assert.equal(await page.locator("#dialogue").textContent(), "Sure");
+  await capture("return-fog");
+  if (mobile) await page.locator("#skip-trip").tap();
+  else await page.keyboard.press("Space");
+  await wait(1.4);
   assert(
     await page.evaluate(
       () =>

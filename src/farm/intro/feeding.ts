@@ -1,5 +1,6 @@
 import { smoothStep } from "../../shared/math";
 import type { Game } from "../sim";
+import { blocksLane } from "../range/gallery";
 import { Arrival } from "./arrival";
 import type { Chores } from "../barn/chores/chores";
 import { DayOne, farmLight } from "./day-one";
@@ -31,9 +32,7 @@ export const overnightTiming = {
   drive: 1.1,
   fade: 4.65,
   dark: 5.3,
-  morning: 5.75,
-  reveal: 6.42,
-  end: 7.15,
+  morning: 6.42,
 };
 
 export type FeedingStart = "car" | "farm" | "day-one";
@@ -45,7 +44,7 @@ export class Feeding {
     start: FeedingStart,
     readonly previousWork?: Chores,
   ) {
-    if (start !== "farm") this.arrival = new Arrival();
+    if (start !== "farm") this.arrival = new Arrival(!!previousWork);
     if (start === "day-one") this.day = new DayOne();
   }
   stage: "fetch" | "carry" | "fed" | "wake" = "fetch";
@@ -84,6 +83,7 @@ export class Feeding {
 
   blocks(point: Pt, pigs: Pt[]) {
     return (
+      (!!this.day && blocksLane(point)) ||
       distance(point, appleSpot) < 0.95 ||
       pigs.some((pig) => distance(point, pig) < 4.8)
     );

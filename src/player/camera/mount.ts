@@ -49,11 +49,11 @@ export class Mount {
   dz = 0;
   dy = 0;
   active(g: Game) {
-    return this.enabled && g.phase === "fight" && !g.duel;
+    return this.enabled && g.handlingGun && !g.duel;
   }
   tick(g: Game, h: Handheld, dt: number) {
     const p = g.p,
-      t = g.t;
+      t = g.weaponTime;
     const reduced = h.reduced,
       free = h.active(g);
     this.u = free ? h.focus : 0;

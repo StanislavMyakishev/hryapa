@@ -41,16 +41,49 @@ const subtitles = [
   },
 ];
 
-// Switch to the player's view under black when the door shuts in arrival.mp3.
-const doorSlam = 25.1;
-const reveal = doorSlam + 0.32;
-const end = doorSlam + 1.45;
+const warning = [
+  {
+    start: 0.62,
+    end: 3.92,
+    speaker: "Friend",
+    line: "They showed this farm on the news last night.",
+  },
+  {
+    start: 4.12,
+    end: 6.44,
+    speaker: "Friend",
+    line: "Guy whistles for his pigs.",
+  },
+  {
+    start: 6.98,
+    end: 9.24,
+    speaker: "Friend",
+    line: "Something in the fog whistles back.",
+  },
+  { start: 9.95, end: 11.55, speaker: "Friend", line: "Be careful out there." },
+  { start: 12.06, end: 13.42, speaker: "You", line: "Sure" },
+];
 
+// Both rides end at the same door slam in the car ambience.
+const doorSlam = 25.1;
 export class Arrival {
+  readonly audioOffset: number;
+  constructor(readonly returning = false) {
+    this.audioOffset = returning ? doorSlam - 14.45 : 0;
+  }
+  private get door() {
+    return doorSlam - this.audioOffset;
+  }
+  private get reveal() {
+    return this.door + 0.32;
+  }
+  private get end() {
+    return this.door + 1.45;
+  }
   time = 0;
   skipped = false;
   get inCar() {
-    return this.time < doorSlam;
+    return this.time < this.door;
   }
   get progress() {
     return Math.min(1, this.time / 12.5);
@@ -59,22 +92,22 @@ export class Arrival {
     return this.inCar
       ? Math.max(
           1 - smoothStep(this.time / 0.45),
-          smoothStep((this.time - doorSlam + 0.75) / 0.65),
+          smoothStep((this.time - this.door + 0.75) / 0.65),
         )
-      : 1 - smoothStep((this.time - reveal) / (end - reveal));
+      : 1 - smoothStep((this.time - this.reveal) / (this.end - this.reveal));
   }
   get dialogue() {
-    return subtitles.find(
+    return (this.returning ? warning : subtitles).find(
       ({ start, end }) => this.time >= start && this.time < end,
     );
   }
   skip() {
     if (!this.inCar) return;
     this.skipped = true;
-    this.time = reveal;
+    this.time = this.reveal;
   }
   step(dt: number) {
     this.time += dt;
-    return this.time >= end;
+    return this.time >= this.end;
   }
 }

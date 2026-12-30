@@ -15,11 +15,13 @@ Two jobs are available in the barn at any time on Day 1. Face the broom by the h
 - **Broom.** Hold the left mouse button or swipe to push straw into the striped pan. Release to reposition the broom. The last few pieces slide in together. The pan switches sides between the four sections of the aisle.
 - **Motorcycle.** Hold each brass screw to loosen it. Pull the burnt fuse up and match the number above the slot with a 5A, 10A or 15A replacement. Connect both plugs to their matching sockets and slide the dial until the needle settles in green. The lightning button lights up. Press it when the needle reaches green on three separate cycles. Each success lights a lamp and speeds up the next cycle. Misses preserve the lit lamps. The cover shuts and the headlight comes on.
 
-The three tasks on the right get a check mark and a line through them before they fade out. Feeding the pigs and repairing the bike bring your friend back to the front gate. Sweeping is optional. After two short honks, follow the arrow to the car. Press **E** or tap **GET IN** to ride home. The friend waits for you, even if you stop to finish sweeping.
+On Day 1, walk around the right side of the barn to practice with the revolver. Stand on the barn side of the table facing the two wooden silhouettes and the round target. Press **E** or tap **TAKE REVOLVER**. The farmer clips a camera to the chest harness on the first visit. The gun uses the same sights, recoil and six-round reload as combat. A single hit checks off the activity. Keep practicing as long as you like. Press **E** or tap **LEAVE** to set the gun down, even during a reload. The last 36 holes stay in the wood until you leave the farm. Practice shots never hurt the pigs or count toward combat statistics.
+
+The four tasks on the right get a check mark and a line through them before they fade out. Feeding the pigs and repairing the bike bring your friend back to the front gate. Sweeping and target practice are optional. After two short honks, follow the arrow to the car. Press **E** or tap **GET IN** to ride home. The friend waits for you, even if you stop to finish sweeping.
 
 The first morning starts when you leave the car. Daylight peaks after 26 seconds. Sunset follows around 70 seconds and the farm reaches full moonlight after 118 seconds. Pause freezes this clock. Stay as long as you like after dark. The car can also take you home before sunset.
 
-On Day 2 you start by the gate. The bike and the swept sections of the aisle stay as you left them. Pick up the fresh basket in the barn and approach a pig to start the ambush.
+Day 2 starts in the car. The fog is already visible as your friend warns you about a local news story. Press **Space** or tap **Skip** to go straight to the gate. The fog persists through the ambush. The bike and the swept sections of the aisle stay as you left them. Pick up the fresh basket in the barn and approach a pig to start the ambush.
 
 Pause with **Esc**, **P** or the pause icon on a touch screen. Open **How to Play** for controls and tips for the current stage. Choose **Back** or press **Esc** to return to the pause menu.
 

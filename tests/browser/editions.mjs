@@ -206,6 +206,13 @@ try {
         loaded("/src/farm/yard.ts")
       );
       const { farmExit } = await import(loaded("/src/farm/barn/departure.ts"));
+      const { lane } = await import(loaded("/src/farm/range/gallery.ts"));
+      window.atTable = () => {
+        Object.assign(game.p, { x: lane.x, z: lane.line, yaw: 0, pitch: 0 });
+        advance();
+      };
+      window.galleryVisible = () =>
+        scene.getObjectByName("Shooting range")?.visible;
       window.atCar = () => {
         Object.assign(game.p, {
           x: farmExit.x,
@@ -968,7 +975,7 @@ try {
     if (mobile) await page.locator("#sights").tap();
     else await page.mouse.up({ button: "right" });
     assert.equal(await page.evaluate(() => mornings.length), 1);
-    assert.equal(await page.evaluate(() => rides.length), 1);
+    assert.equal(await page.evaluate(() => rides.length), 2);
     assert.deepEqual(await page.evaluate(() => sleepFrames()), []);
     assert.equal(await page.evaluate(() => pigsty()), false);
     assert.equal(await page.evaluate(() => snowVisible()), true);

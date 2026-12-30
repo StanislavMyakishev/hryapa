@@ -142,7 +142,7 @@ export function chestOptics() {
       arm: T.Group,
     ) {
       const h = g.hand,
-        t = g.t,
+        t = g.weaponTime,
         dt = t - prevTime;
       const snap = prevTime < 0 || dt < 0 || dt > 0.14;
       // A 120 Hz display can render the same physics sample twice. Keep

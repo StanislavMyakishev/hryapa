@@ -75,7 +75,7 @@ export function fireShot(g: Game, preview: boolean) {
   if (!preview) {
     if (g.night) g.night.lastGun = 0;
     if (!rapid) g.p.ammo--;
-    g.shotsFired++;
+    if (!g.practice) g.shotsFired++;
     g.p.cd = rapid ? skyRules.shot : 0.31;
     g.event("shot");
     if (g.duel) {
@@ -83,6 +83,10 @@ export function fireShot(g: Game, preview: boolean) {
       g.duel.shoot();
       return;
     }
+  }
+  if (g.practice) {
+    if (!preview) g.practice.shoot(g, aim);
+    return false;
   }
   const dx = Math.sin(yaw),
     dz = -Math.cos(yaw),

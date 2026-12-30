@@ -45,6 +45,14 @@ function pauseHelp(g: Game, touch: boolean) {
     : "WASD to walk · Hold Shift to sprint · Mouse or arrows to look";
   if (g.feeding) {
     const { stage, day } = g.feeding;
+    if (g.practice)
+      return (
+        "<p><strong>SHOOTING RANGE</strong> · " +
+        (touch
+          ? "AIM to steady the revolver. Drag FIRE to shoot. Tap RELOAD or LEAVE."
+          : "Hold right click to aim. Left click shoots. R reloads. E leaves the range.") +
+        "</p><p>Practice as long as you like. You can see where your shots landed on the boards.</p>"
+      );
     if (day?.chores.active) {
       const leave = touch ? "Tap LEAVE" : "Press E";
       return (
@@ -78,7 +86,7 @@ function pauseHelp(g: Game, touch: boolean) {
           : "Follow the snores.";
     return `<p>${walk}${touch ? "" : " · E to interact"}</p>
       <p><strong>FEED THE PIGS</strong> · ${hint}</p>
-      ${day ? "<p>Feed the pigs and fix the bike to call your friend. Sweeping the barn is optional.</p>" : ""}`;
+      ${day ? "<p>Feed the pigs and fix the bike to call your friend. Sweeping and the shooting range behind the barn are optional.</p>" : ""}`;
   }
   if (g.afterFight) {
     if (g.ride)

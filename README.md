@@ -14,7 +14,7 @@ Contains graphic gore, crude humor, loud gunfire and animal screams.
 
 | Choose | What happens |
 | --- | --- |
-| **Classic** | Feed the pigs, fix the motorcycle and catch a ride home. Sweeping the barn is optional. Bring the pigs a second basket the next morning. Win and ride out of the barn to reach **Hog Cup**. |
+| **Classic** | Feed the pigs, fix the motorcycle and catch a ride home. Sweeping the barn and practicing with the revolver are optional. Bring the pigs a second basket the next morning. Win and ride out of the barn to reach **Hog Cup**. |
 | **Winter Edition** | Start in combat with six weapons, ice, explosive presents and a fourth boss. The run ends with a sleigh ride. [Winter guide](docs/violent-night.md) |
 | **Level 5** | Play **Pie Shift** or **Cream Pie Counter**. Both bonus games are available on your first visit. |
 | **[Our Team](previews/our-team.jpg)** | Drag a pig to turn it. Tap near Nastya’s or Stas’s head for a spray or near the tail for a rear blast. Dilyara shakes her head either way. |
@@ -35,9 +35,11 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 Try the jobs in any order. Press **E** or tap **Leave** to put the tools down. You can pick up where you left off during the same visit.
 
+**Practice with the revolver (optional).** Walk around the right side of the barn. Face the table by the two wooden silhouettes and the round target. Press **E** or tap **Take Revolver**. The first time, the farmer clips on a body camera before picking up the gun. Hold right click to aim, left click to fire and press **R** to reload. On touch, use **Aim**, **Fire** and **Reload**. Press **E** or tap **Leave** to set down the gun and inspect the holes.
+
 **Catch a ride home.** The list on the right crosses off each completed task. Once the pigs are fed and the bike is fixed, your friend pulls up at the front gate and honks twice. Follow the arrow and press **E** or tap **Get In** to end Day 1. You can leave before dark or stay and finish sweeping.
 
-**Start the fight.** On Day 2, take the fresh basket from the barn and walk toward a pig. To jump straight to combat, pause and choose **Skip Intro**. Sidestep the first jet as the revolver comes up. A retry after defeat starts at the ambush.
+**Start the fight.** Your friend drives you back through the fog on Day 2. Read the warning or press **Space** or tap **Skip** to leave the car. Take the fresh basket from the barn and walk toward a pig. To jump straight to combat, pause and choose **Skip Intro**. Sidestep the first jet as the revolver comes up. A retry after defeat starts at the ambush.
 
 **Sprint between attacks.** Hold **Shift** while moving or push the thumb pad farther out. Listen for heavier breathing. After 2.5 seconds at full effort you slow to a walk, so save a burst for dodging. Aiming, firing and reloading bring the gun back up. A quick click during a sprint fires once the grip is ready.
 
@@ -184,6 +186,7 @@ The runner builds both hosted and offline versions, runs the unit tests and play
 | [barn.ts](src/farm/barn/barn.ts) and [photo.ts](src/farm/barn/photo.ts) | Door reveal, vehicle lighting and the family photo |
 | [apple-placement.ts](src/farm/intro/apple-placement.ts) and [apples.ts](src/farm/intro/apples.ts) | Day 1 feeding controls, hand poses and apples in the shared trough |
 | [Day list](src/farm/intro/day-list.ts) and [friend's car](src/farm/intro/friend-car.ts) | Checklist, pickup at the gate and the ride home |
+| [Shooting range](src/farm/range/) | Day 1 practice, body camera close-up, target geometry and bullet holes |
 | [Barn jobs](src/farm/barn/chores/) | Day 1 broom strokes, dustpan, motorcycle panel, charger and close-up cameras |
 | [keepsake.ts](src/farm/barn/keepsake.ts) and [photo-pose.ts](src/farm/barn/photo-pose.ts) | First-person family photo scene |
 | [departure.ts](src/farm/barn/departure.ts), [road.ts](src/farm/world/road.ts) and [cockpit.ts](src/farm/barn/cockpit.ts) | Farm exit, route and pixel-art riding view |

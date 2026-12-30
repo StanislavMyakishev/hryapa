@@ -1,6 +1,7 @@
 import { clamp, smoothStep, wrapAngle } from "../../shared/math";
 import type { Game } from "../sim";
 import { dayTrough as tub, distance, pigBeds } from "../yard";
+import { Gallery } from "../range/gallery";
 import { Chores } from "../barn/chores/chores";
 import { ApplePlacement } from "./apple-placement";
 
@@ -49,6 +50,7 @@ export const pickupTiming = { cut: 2, stop: 5.55, horn: 5.72, back: 6.95 };
 
 export class DayOne {
   pickup = 0;
+  readonly gallery = new Gallery();
 
   get showingCar() {
     return this.pickup >= pickupTiming.cut && this.pickup < pickupTiming.back;
@@ -63,7 +65,7 @@ export class DayOne {
     if (
       !this.showingCar &&
       !this.waiting &&
-      (this.busy || this.elapsed < 7 || game.p.y > 0)
+      (this.busy || this.gallery.session || this.elapsed < 7 || game.p.y > 0)
     )
       return;
     const before = this.pickup;

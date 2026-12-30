@@ -8,7 +8,8 @@ import { overnightTiming as ride } from "./feeding";
 const root = $("day-list");
 const feed = $("day-feed"),
   bike = $("day-bike"),
-  sweep = $("day-sweep");
+  sweep = $("day-sweep"),
+  range = $("day-range");
 const lift = $("day-lift");
 const arrow = lift.querySelector("svg")!;
 let current: DayOne | undefined;
@@ -49,7 +50,7 @@ export function dayList(g: Game, onFoot: boolean, reduced: boolean) {
   if (current !== day) {
     current = day;
     crossed.clear();
-    for (const el of [feed, bike, sweep]) {
+    for (const el of [feed, bike, sweep, range]) {
       el.hidden = false;
       el.classList.remove("done");
       el.removeAttribute("style");
@@ -59,6 +60,7 @@ export function dayList(g: Game, onFoot: boolean, reduced: boolean) {
   row(feed, visit.stage === "fed", t, reduced);
   row(bike, day.chores.repair.done, t, reduced);
   row(sweep, day.chores.sweep.done, t, reduced);
+  row(range, day.gallery.holes.length > 0, t, reduced);
   text(
     $("feed-hint"),
     visit.stage === "fetch"
@@ -101,9 +103,7 @@ export function rideHome(time?: number) {
   }
   fade.hidden = false;
   const door = 1 - smoothStep(Math.abs(time - ride.seat) / 0.36);
-  const dark =
-    smoothStep((time - ride.fade) / (ride.dark - ride.fade)) -
-    smoothStep((time - ride.reveal) / (ride.end - ride.reveal));
+  const dark = smoothStep((time - ride.fade) / (ride.dark - ride.fade));
   fade.style.opacity = String(Math.max(door, dark));
   fade.style.setProperty(
     "--title",

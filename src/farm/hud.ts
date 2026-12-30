@@ -1,3 +1,4 @@
+import { strap } from "./range/gallery";
 import { feedingTiming } from "./intro/feeding";
 import { dayList, rideHome } from "./intro/day-list";
 import { craneStart, glareTime, hogThrow } from "./duel/duel";
@@ -133,26 +134,18 @@ $("bosses").innerHTML = names
   .join("");
 
 function feedingHud(g: Game, touch: boolean) {
-  const take = g.canTakeApples;
-  const feed = g.canFeedPigs;
   const jobs = g.feeding?.day?.chores;
   const job = jobs?.nearby(g);
-  const board = g.canGetIn;
-  $("interact").hidden = !take && !feed && !job && !jobs?.active && !board;
-  if (take || feed || job || jobs?.active || board) {
-    const action = board
-      ? "GET IN"
-      : jobs?.active
-        ? "LEAVE"
-        : job === "sweep"
-          ? "SWEEP"
-          : job === "repair"
-            ? "FIX BIKE"
-            : take
-              ? "TAKE APPLES"
-              : "FEED PIGS";
-    label("interact", (touch ? "" : "[E] ") + action);
-  }
+  let action = "";
+  if (g.canPractice) action = "TAKE REVOLVER";
+  else if (g.canGetIn) action = "GET IN";
+  else if (jobs?.active) action = "LEAVE";
+  else if (job === "sweep") action = "SWEEP";
+  else if (job === "repair") action = "FIX BIKE";
+  else if (g.canTakeApples) action = "TAKE APPLES";
+  else if (g.canFeedPigs) action = "FEED PIGS";
+  $("interact").hidden = !action;
+  if (action) label("interact", (touch ? "" : "[E] ") + action);
   $("spin-btn").hidden = true;
   $("distance").hidden = true;
   label("warning", "");
@@ -160,6 +153,12 @@ function feedingHud(g: Game, touch: boolean) {
 }
 function objective(g: Game, touch: boolean) {
   const panel = $("objective");
+  if (g.practice) {
+    panel.hidden = true;
+    $("interact").hidden = false;
+    label("interact", touch ? "LEAVE" : "[E] LEAVE");
+    return;
+  }
   const jobs = g.feeding?.day?.chores;
   if (jobs?.active) {
     panel.hidden = false;
@@ -227,6 +226,7 @@ function controlTip(g: Game, touch: boolean) {
   const remaining = tipDuration - elapsed;
   tip.hidden =
     remaining <= 1e-8 ||
+    g.canPractice ||
     g.feeding?.stage === "fed" ||
     g.feeding?.day?.placement.active === true ||
     !g.canMove ||
@@ -348,16 +348,21 @@ export function hud(g: Game, touch: boolean, notice: number) {
     $("duel-hint").hidden = touch;
   }
   const trip = g.feeding?.arrival;
-  const phase = trip
-    ? "arrival"
-    : g.overnight !== undefined
-      ? "overnight"
-      : g.feeding?.day?.showingCar
-        ? "pickup"
-        : g.phase;
+  const practice = g.practice;
+  const phase =
+    trip || practice?.mounting
+      ? "arrival"
+      : g.overnight !== undefined
+        ? "overnight"
+        : g.feeding?.day?.showingCar
+          ? "pickup"
+          : practice
+            ? "range"
+            : g.phase;
   dayList(g, phase === "feeding", reduced.matches);
   rideHome(g.overnight);
   if (panel.dataset.phase !== phase) panel.dataset.phase = phase;
+  panel.toggleAttribute("data-at-range", g.canPractice);
   panel.toggleAttribute("data-working", !!g.feeding?.day?.chores.active);
   panel.toggleAttribute("data-placing", !!g.feeding?.day?.placement.active);
   $("skip-fall").hidden = !g.defeat || g.defeat.fromDuel;
@@ -374,6 +379,22 @@ export function hud(g: Game, touch: boolean, notice: number) {
     !g.feeding && g.drawTime < feedingTiming.draw,
   );
   if (phase === "pickup" || phase === "overnight") return;
+  if (practice?.mounting) {
+    const t = practice.time;
+    const speaking = t > 0.29 && t < strap.lens - 0.18;
+    label("speaker", speaking ? "You" : "");
+    label(
+      "dialogue",
+      speaking
+        ? "One day I’m gonna catch one hell of a shootout on this thing."
+        : "",
+    );
+    $("trip-fade").style.opacity = String(
+      Math.max(0, 1 - t * 6, 1 - (strap.lens - t) * 7),
+    );
+    $("skip-trip").hidden = true;
+    return;
+  }
   if (trip) {
     const line = trip.dialogue;
     label("speaker", line?.speaker ?? "");
@@ -384,15 +405,17 @@ export function hud(g: Game, touch: boolean, notice: number) {
   }
   objective(g, touch);
   controlTip(g, touch);
-  if (g.feeding) return feedingHud(g, touch);
+  if (g.feeding && !practice) return feedingHud(g, touch);
   if (g.afterFight) return barnHud(g, touch);
-  $("interact").hidden = true;
-  meters(g);
+  if (!practice) {
+    $("interact").hidden = true;
+    meters(g);
+  }
   const n = g.night,
     santa = n?.stage === "santa";
   $("arsenal").hidden = !n;
   if (n) label("arsenal", guns[n.gun].toUpperCase() + " ›");
-  slotHud(g, touch);
+  if (!practice) slotHud(g, touch);
   const p = g.p;
   $("shade").style.boxShadow =
     p.ifr > 0 ? "inset 0 0 15vh rgba(255,0,0," + p.ifr + ")" : "";
@@ -405,7 +428,11 @@ export function hud(g: Game, touch: boolean, notice: number) {
   const outOfRange = !!g.shot(true);
   $("distance").hidden = !outOfRange;
   setSightRange(outOfRange);
-  if (free && h.markTime === g.lastHit.time && g.t - h.markTime < 0.26) {
+  if (
+    free &&
+    h.markTime === g.lastHit.time &&
+    g.weaponTime - h.markTime < 0.26
+  ) {
     const focus = h.focus;
     const fov = h.reduced ? 72 - 10 * focus : 77 - 17 * focus;
     const focal = (innerHeight * 0.5) / Math.tan((fov * Math.PI) / 360);
@@ -415,8 +442,9 @@ export function hud(g: Game, touch: boolean, notice: number) {
   } else {
     marker.style.left = marker.style.top = "";
   }
-  const now = g.t + g.outro;
+  const now = g.weaponTime + g.outro;
   hitMarker(g, now);
+  if (practice) return;
   if (now > notice) label("notice", "");
   let danger = "";
   for (const b of g.bs) {

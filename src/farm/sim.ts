@@ -1,4 +1,5 @@
 import { smoothStep } from "../shared/math";
+import { atTable } from "./range/gallery";
 import { Gait } from "../player/gait";
 import { Handheld } from "../player/camera/handheld";
 import { Runner, walkSpeed } from "../player/runner";
@@ -146,7 +147,46 @@ export class Game {
     }
   }
 
+  get practice() {
+    return this.feeding?.day?.gallery.session;
+  }
+  get handlingGun() {
+    return (
+      this.phase === "fight" || (!!this.practice && !this.practice.mounting)
+    );
+  }
+  get weaponTime() {
+    return this.practice?.time ?? this.t;
+  }
+  get canPractice() {
+    return (
+      !!this.feeding?.day && this.canMove && !this.practice && atTable(this.p)
+    );
+  }
+  toggleRange() {
+    const gallery = this.feeding?.day?.gallery;
+    if (!gallery) return false;
+    if (gallery.session) {
+      gallery.session = undefined;
+      // Recoil and hand springs use the practice clock. Keep user preferences.
+      const { enabled, minimal, fisheye } = this.hand.mount;
+      const reduced = this.hand.reduced;
+      this.hand = new Handheld();
+      Object.assign(this.hand.mount, { enabled, minimal, fisheye });
+      this.hand.reduced = reduced;
+    } else {
+      if (!this.canPractice) return false;
+      gallery.start(this.p);
+    }
+    this.firing = false;
+    this.input = controls();
+    this.loading = undefined;
+    Object.assign(this.p, { cd: 0, ammo: 6, reload: 0 });
+    this.lastHit.time = -Infinity;
+    return true;
+  }
   get drawTime() {
+    if (this.practice) return this.practice.drawTime;
     return this.feeding ? -Infinity : this.t - this.drawAt;
   }
   beginFeeding(start: FeedingStart = "farm") {
@@ -186,7 +226,7 @@ export class Game {
     this.overnight += dt;
     const visit = this.feeding;
     if (visit?.day && this.overnight >= overnightTiming.morning) {
-      const morning = new Feeding("farm", visit.day.chores);
+      const morning = new Feeding("car", visit.day.chores);
       // Snoring and the feeding music share a continuous audio clock.
       morning.time = visit.time;
       this.cigarette = undefined;
@@ -195,8 +235,8 @@ export class Game {
       this.gait = new Gait();
       Object.assign(this.p, player());
       this.arrive(morning);
+      this.overnight = undefined;
     }
-    if (this.overnight >= overnightTiming.end) this.overnight = undefined;
   }
   get canTakeApples() {
     return this.overnight === undefined && !!this.feeding?.canTake(this.p);
@@ -358,8 +398,9 @@ export class Game {
   }
   confirmHit(damage: number) {
     // One blast can catch several pigs on the same tick.
-    if (this.lastHit.time === this.t && this.lastHit.damage >= damage) return;
-    this.lastHit.time = this.t;
+    if (this.lastHit.time === this.weaponTime && this.lastHit.damage >= damage)
+      return;
+    this.lastHit.time = this.weaponTime;
     this.lastHit.damage = damage;
   }
   damage(
@@ -451,7 +492,8 @@ export class Game {
   }
 
   smoke() {
-    if (this.duel || this.feeding?.day?.placement.active) return;
+    if (this.duel || this.practice || this.feeding?.day?.placement.active)
+      return;
     const available = this.feeding
       ? this.canMove
       : this.phase === "fight" && this.drawTime >= feedingTiming.draw;
@@ -476,7 +518,11 @@ export class Game {
     // At full walking speed the ember burns twice as fast. A blocked
     // step or a turn in place adds no airflow.
     cigarette.smoulder(dt + Math.min(dt, distance / walkSpeed));
-    const done = cigarette.tick(dt, this.input.smoke, this.event);
+    const done = cigarette.tick(
+      dt,
+      !this.practice && this.input.smoke,
+      this.event,
+    );
     if (cigarette.released && Number.isFinite(this.litAt)) {
       this.litAt = -Infinity;
       this.night?.flick(this);
@@ -650,7 +696,7 @@ export class Game {
       if (!p.reload && this.night) this.night.barrels = 2;
     }
     const slots = this.slots;
-    if (!slots) return;
+    if (!slots || this.practice) return;
     const rapid = slots.prize === "minigun";
     slots.tick(
       dt,
@@ -744,6 +790,24 @@ export class Game {
       return;
     }
     if (this.overnight !== undefined) return this.stepOvernight(dt);
+    if (this.feeding && this.practice) {
+      const session = this.practice;
+      session.step(this, dt);
+      this.advanceCigarette(dt, 0);
+      this.runner.advance(this, dt, 0);
+      this.gait.tick(this, dt, 0, 0);
+      if (session.drawTime >= 0) {
+        const { pressed, reloading } = this.stepTrigger(dt);
+        this.hand.stepAim(this, dt);
+        this.advanceWeapon(pressed, reloading);
+      } else {
+        this.input.reload = false;
+        this.firing = this.input.fire;
+        this.input.firePressed = false;
+      }
+      this.feeding.step(this, dt);
+      return;
+    }
     if (this.feeding) {
       const distance = this.canMove ? this.walk(dt) : 0;
       this.advanceCigarette(dt, distance);
@@ -775,13 +839,8 @@ export class Game {
       if (last) this.beginDuel(last);
     }
     const distance = this.duel ? 0 : this.walk(dt);
-    const p = this.p,
-      c = this.input;
-    const reloading = p.reload > 0;
-    const pressed = c.firePressed || (c.fire && !this.firing);
-    this.firing = c.fire;
-    c.firePressed = false;
-    this.advanceTimers(dt, c.reload ? "reload" : pressed ? "fire" : undefined);
+    const c = this.input;
+    const { pressed, reloading } = this.stepTrigger(dt);
     if (this.phase !== "fight") return; // A jackpot shot can end combat.
     this.advanceCigarette(dt, distance);
     this.hand.stepAim(this, dt);
@@ -797,6 +856,16 @@ export class Game {
     this.advanceWeapon(pressed, reloading);
     if (this.phase !== "fight" || this.duel) return;
     this.advanceBosses(dt);
+  }
+
+  private stepTrigger(dt: number) {
+    const { p, input: c } = this;
+    const reloading = p.reload > 0;
+    const pressed = c.firePressed || (c.fire && !this.firing);
+    this.firing = c.fire;
+    c.firePressed = false;
+    this.advanceTimers(dt, c.reload ? "reload" : pressed ? "fire" : undefined);
+    return { pressed, reloading };
   }
 
   private advanceWeapon(pressed: boolean, reloading: boolean) {

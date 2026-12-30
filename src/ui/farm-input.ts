@@ -90,6 +90,7 @@ export function setupFarmInput(
     if (!host.playing || host.reacting) return;
     if (g.feeding) {
       if (
+        g.toggleRange() ||
         g.getInCar() ||
         g.feeding.day?.chores.begin(g) ||
         (!g.takeApples() && g.feedPigs())
@@ -131,6 +132,7 @@ export function setupFarmInput(
     // for the basket. Keep the whole serving sequence in the same frame.
     if (
       !g.canMove ||
+      g.practice?.mounting ||
       g.feeding?.day?.placement.active ||
       g.duel ||
       host.reacting
@@ -198,7 +200,8 @@ export function setupFarmInput(
     )
       lock.captureMouse();
     if (!e.repeat && e.code === "KeyE") {
-      if (g.canFeedPigs && lock.retryOnInput) lock.captureMouse(true);
+      if ((g.canFeedPigs || g.canPractice) && lock.retryOnInput)
+        lock.captureMouse(true);
       return interact();
     }
     if (!g.canMove && !g.feeding) return;
