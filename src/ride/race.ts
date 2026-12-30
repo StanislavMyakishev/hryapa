@@ -1,4 +1,5 @@
-import { Cigarette } from "../cigarette";
+import { clamp } from "../shared/math";
+import { Cigarette } from "../player/smoking/cigarette";
 import { Ride, step, type Controls } from "./course";
 import { Pursuer, recovery } from "./brawl";
 import { RunRandom } from "./random";
@@ -12,7 +13,6 @@ import {
   finish,
   jump,
   wrap,
-  clamp,
   smooth,
 } from "./circuit";
 

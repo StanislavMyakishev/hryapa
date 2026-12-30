@@ -8,7 +8,7 @@ npx playwright install chromium webkit
 npm run test:all
 ```
 
-On Linux machines missing browser libraries, use `npx playwright install --with-deps chromium webkit`. The full runner needs WebGL 2, local loopback ports and a writable `/tmp`. It builds the game, runs the simulation, starts a Vite preview for the production tests and finally starts a dev server for the instrumented sequences. It closes the servers when the tests finish. Screenshots and recordings go to `/tmp` and can be overwritten by the next run.
+On Linux machines missing browser libraries, use `npx playwright install --with-deps chromium webkit`. The full runner needs WebGL 2, local loopback ports and a writable `/tmp`. It builds the game, runs the simulation, starts a Vite preview for the production tests and a dev server for the instrumented sequences. It closes the servers when the tests finish. Screenshots and recordings go to `/tmp` and can be overwritten by the next run.
 
 ## Hog Cup motorcycle circuit
 
@@ -36,16 +36,25 @@ results offer no way to continue to the race.
 - Cross the timing line twice after the start. Check places, times for
   finishers and remaining metres for riders still on course. R resets the
   whole grid. Check the touch controls in landscape and reduced motion.
-- Run the simulation in `tests/race.spec.ts` with `npm test`. The controls
-  suite runs `tests/race.mjs` for the new entry point in WebKit.
+- Run the simulation in `tests/unit/race.spec.ts` with `npm test`. The controls
+  suite runs `tests/browser/race.mjs` for the new entry point in WebKit.
 
 ## Profiling
 
 Run `node scripts/profile.mjs` to compare nine fixed views and the cost of a close-range hit in mobile WebKit. See the [performance baseline](performance.md) for the setup, findings and limits of the measurements.
 
+## Focused checks
+
+- `npx playwright test tests/unit/duel.spec.ts` runs the duel simulation. The runner discovers all specs in [tests/unit](../tests/unit/) automatically.
+- `node scripts/test-all.mjs finale` follows the solo pig through the winning duel. `node scripts/test-all.mjs endings` covers the throw, defeat, retry, bartender and cabinet outcomes.
+- `node scripts/test-all.mjs editions-touch` runs just the touch path. The local `campaign` group runs both devices.
+- The [shared frame clock](../tests/support/frames.mjs) advances only the callbacks queued for the current frame. The audio and game code still run. The HTML rehearsal URLs below remain stable.
+
+On macOS the [headless Chromium launcher](../tests/support/chromium.mjs) enables Metal. Up to two isolated browser processes share the local servers. The longer real-time factory checks start first. Use `HRYAPA_SOFTWARE=1 npm run test:all` to force serial software rendering. Other platforms and CI keep the serial software path within each job. A failed scenario still fails the run, and the runner waits for the other active browser to close before shutting down the servers.
+
 ## Continuous integration
 
-The build job runs the cache and rollback tests, `npm run build` and `npm test` every time. Eight parallel browser jobs follow. The final `test` check requires the build and every browser job to succeed. A new push to the same PR cancels the previous run.
+The build job runs the cache and rollback tests, `npm run build` and `npm test` every time. Twelve parallel browser jobs follow. The final `test` check requires the build and every browser job to succeed. A new push to the same PR cancels the previous run.
 
 For a fresh browser run, **Prepare Playwright** installs the locked npm packages. Chromium-only jobs try the headless shell with the runner's installed libraries and install missing Linux dependencies if launch fails.
 
@@ -60,10 +69,13 @@ Use `node scripts/test-all.mjs <name>` with a job name to reproduce one CI job o
 | `controls` | `input-1`, `input-2` | Two Playwright shards covering offline desktop and touch preview |
 | `controls` | `devices` | Offline sky, mobile WebKit and the motorcycle race |
 | `controls` | `factory` | Level 5 menus, both mini-games, Pie Shift music and effect levels, playback and records |
-| `combat` | `weapons` | Shooting, menu captures, winter audio, wounds, windowed mouse look after Skip Intro, roll, spin, Corrida and last pig |
+| `combat` | `weapons` | Shooting, menu captures, Winter audio, wounds and roll |
+| `combat` | `attacks` | Windowed mouse look after Skip Intro, spin and Corrida |
+| `combat` | `finale` | Solo pig, apple returns, duel, impact and sky transition |
 | `combat` | `poses` | Desktop and touch jump, impact, roll and shockwave cues |
 | `campaign` | `story` | Liquid attacks, death and barn exit (dev only) |
-| `campaign` | `editions` | Desktop and touch transitions through Classic and Winter, Winter HUD and crates, the Classic HOG SPIN reel shot, disco and jackpot (dev only) |
+| `campaign` | `endings` | Tiebreaker, defeat, retry, bartender, Classic HOG SPIN, disco and jackpot |
+| `campaign` | `editions-desktop`, `editions-touch` | Classic and Winter transitions, camera settings, Winter HUD and crates on each device |
 
 Running `node scripts/test-all.mjs` without a name runs the complete browser suite once. Use `node scripts/ci-matrix.mjs` to validate the assignment and print the CI matrix.
 
@@ -71,7 +83,7 @@ Running `node scripts/test-all.mjs` without a name runs the complete browser sui
 
 Each job summary shows whether the suite ran, reused its exact success marker or matched a passing PR run. Each key covers the suite inputs, hosted files, standalone HTML, runner OS, architecture, image, Node and npm versions. Each cache entry holds just a success marker.
 
-- A change to `tests/shooting.mjs` invalidates only `weapons`. A change to `tests/browser.spec.ts` invalidates both input shards. Each shard has its own cache key.
+- A change to `tests/browser/shooting.mjs` invalidates only `weapons`. A change to `tests/browser/browser.spec.ts` invalidates both input shards. Each shard has its own cache key.
 - Documentation, previews, the profiler and standalone unit test edits can reuse browser results. All unit tests still run.
 - Changes to game code, assets, the workflow, dependencies, shared test helpers or an unrecognized input invalidate all jobs. Assign each new browser script to exactly one suite in [browser-suites.mjs](../scripts/browser-suites.mjs).
 
@@ -88,27 +100,27 @@ Run `npm run build` first for the offline and production tests. For checks marke
 | Command | Target | What to check |
 | --- | --- | --- |
 | `npm run typecheck` | TypeScript | Source types and module paths |
-| `npm test` | [Simulation](../tests/sim.spec.ts), [display](../tests/display.spec.ts), [slots](../tests/slots.spec.ts), [weapon](../tests/weapon.spec.ts), [movement](../tests/movement.spec.ts) and [music](../tests/music.spec.ts) | Resolution recovery, distant head detail, feeding route, first attack and dodge, Classic drops and payouts, Winter barn cover, hand stages, wrist limits, barrel clearance, sprint stamina, planted feet, trigger timing, lens projection, music transitions and cleanup. All six kill orders, Classic throat timing and damage, Winter armor, range, reload, ordinary play, defeat, reset, jumping, turning, suction, acid, cover and debris collisions |
-| `npm run test:e2e` | [Offline desktop and touch preview](../tests/browser.spec.ts) | Title, fullscreen by icon, mobile manifest and icons, start, move, fire, interrupt a Classic reload after one round, check for unwanted attack captions, zoom, toggle the Classic HUD and switch Fisheye across editions, check stage-specific How to Play tips, resume and return to menu |
-| `node tests/sky.mjs` | Offline | Count black pixels in the sky near the fence. Inspect `sky.png` on failure. |
-| `node tests/webkit.mjs` | Preview | Loading with delayed pig models and Winter outfits, rapid taps, firing, viewport scale, canvas resizing and pause in mobile WebKit |
-| `node tests/shooting.mjs` | Preview | One click spends one round and plays the revolver sample. Review `shot.webm`, `shot.png`, `impact33.png` and `drip.png`. |
-| `node tests/poses.mjs` | Preview | Jump, landing, roll and shockwave cues. Inspect `jump.png`, `impact.png`, `roll.png`, `wave.png` and their mobile counterparts. |
-| `node tests/check.mjs` | Preview | Capture `title.png` and `fight.png` for visual review. This is a capture tool. |
-| `node tests/christmas.mjs` | Preview | Check the seasonal title, stereo Winter master and first 16-second loop. Set `GAME_URL` to the standalone HTML file URL to check offline playback. |
-| `node tests/race.mjs` | Dev only | Classic motorcycle departure, Level 2 access, countdown, music, controls, recovery, two laps and restart in WebKit. |
-| `node tests/editions.mjs` | Dev only | Classic on desktop and touch. Check the car ride, subtitles, pause, fade to the farm, sleep animation and sound, lighter grip, flame contact with the cigarette, apple basket, first jet and combat music. Check the cabinet, rewards, wounded reload grip, stereo finale mixes, reaction snorts, photo turn and pocket insertion, then a clean Winter restart. Test Shift, both stick thresholds, right-click aiming and all six Winter weapons. Inspect `/tmp/hryapa-*.png`. |
-| `node tests/hog-spin.mjs` | Dev only | Check the diagonal flight, buried cabinet and countdown alignment with the boss bars. Shoot the tilted right reel. Pause and resume the disco track, then start a fresh run and check the jackpot turret and cabinet breakup. |
-| `node tests/wounds.mjs` | Dev only | Inspect `bleed39.png` and `smoke39.png`. Check jump, roll, persistence and cleanup. |
-| `MOBILE=1 node tests/liquid.mjs` | Dev only | Inspect the liquid captures in landscape with touch controls. |
-| `node tests/spin.mjs` | Dev only | Enter Classic via Skip Intro. Test the gold ring and Fisheye field of view and corner pixels across pause without attack captions, all four legs, the brief throat target, the Move Closer prompt after desktop knockback, reduced-motion touch retreat and recovery. |
-| `node tests/corrida.mjs` | Dev only | Check the first death reaction, two locked paths, pause, two keyboard dodges, collision stars and recovery. Repeat with one dodge and check that a hit prevents the stun. |
-| `node tests/last-pig.mjs` | Dev only | Check liquid during four jumps, reload, fire at the vest, pause and return one apple per turn. Measure the spinning T-pose, count all 50 apples and verify that each return removes only its own shadow. Check the vest disappears, follow the run from the combat position to the gun rack, the trigger hand, tumbleweed and bartender at the gate, check the barn clock and synchronized draw, then verify the dodge prompt, X-ray, single explosion, revolver bounce and remains in the yard. Sample the sky throughout the victory fade. |
-| `node tests/roll.mjs` | Dev only | Measure Winter hoof and body clearance, knee movement and reset. Inspect front and side captures in `/tmp/roll37-*.png`. In Classic, check the low air trails, orange tips, blast radius, hidden attack captions and health with and without retreating. |
-| `node tests/liquid.mjs` | Dev only | Capture triple spray and compare rear jet speed at full pressure and cutoff. Check that Classic droppings linger without hurting the player and that toxic puddles deal damage until they dry. Inspect `spray-front.png`, `spray-side.png`, `spray-floor.png`, `rear-pressure.png`, `rear-tail.png`, `rear-runoff.png`, `rear-ground.png` and `toxic-puddle.png`. |
-| `node tests/death.mjs` | Dev only | Three cries, four music loops, a single blackout cue, Santa fight, victory sting, 144 pieces with shadows and ground stains through the exit, automatic door opening, camera return, walk inside, photo pickup, pause during the wipe and sleigh ride, open farm gate, typed stats with one grunt per character and clean replay with one music loop. Inspect `burst34.png`, `settled34.png`, `santa40.png`, `death34.webm`, `barn-*.png` and `sleigh-*.png`. |
+| `npm test` | [Simulation](../tests/unit/sim.spec.ts), [route](../tests/unit/farm-route.spec.ts), [duel](../tests/unit/duel.spec.ts), [finale](../tests/unit/finale.spec.ts), [spin and Corrida](../tests/unit/spin-corrida.spec.ts), [Winter](../tests/unit/winter.spec.ts), [display](../tests/unit/display.spec.ts), [slots](../tests/unit/slots.spec.ts), [weapon](../tests/unit/weapon.spec.ts), [movement](../tests/unit/movement.spec.ts) and [music](../tests/unit/music.spec.ts) | Resolution recovery, distant head detail, feeding route, first attack and dodge, Classic drops and payouts, Winter barn cover, hand stages, wrist limits, barrel clearance, sprint stamina, planted feet, trigger timing, lens projection, music transitions and cleanup. All six kill orders, Classic throat timing and damage, Winter armor, range, reload, ordinary play, defeat, reset, jumping, turning, suction, acid, cover and debris collisions |
+| `npm run test:e2e` | [Offline desktop and touch preview](../tests/browser/browser.spec.ts) | Title, fullscreen by icon, mobile manifest and icons, start, move, fire, interrupt a Classic reload after one round, check for unwanted attack captions, zoom, toggle the Classic HUD and switch Fisheye across editions, check stage-specific How to Play tips, resume and return to menu |
+| `node tests/browser/sky.mjs` | Offline | Count black pixels in the sky near the fence. Inspect `sky.png` on failure. |
+| `node tests/browser/webkit.mjs` | Preview | Loading with delayed pig models and Winter outfits, rapid taps, firing, viewport scale, canvas resizing and pause in mobile WebKit |
+| `node tests/browser/shooting.mjs` | Preview | One click spends one round and plays the revolver sample. Review `shot.webm`, `shot.png`, `impact33.png` and `drip.png`. |
+| `node tests/browser/poses.mjs` | Preview | Jump, landing, roll and shockwave cues. Inspect `jump.png`, `impact.png`, `roll.png`, `wave.png` and their mobile counterparts. |
+| `node tests/browser/christmas.mjs` | Preview | Capture `title.png` and `fight.png` in the same visit. Check the seasonal title, stereo Winter master and first 16-second loop. Set `GAME_URL` to the standalone HTML file URL to check offline playback. |
+| `node tests/browser/race.mjs` | Dev only | Classic motorcycle departure, Level 2 access, countdown, music, controls, recovery, two laps and restart in WebKit. |
+| `node tests/browser/editions.mjs` | Dev only | Classic on desktop and touch. Check the car ride, subtitles, pause, fade to the farm, sleep animation and sound, lighter grip, flame contact with the cigarette, apple basket, first jet and combat music. Check the cabinet, rewards, wounded reload grip, stereo finale mixes, reaction snorts, photo turn and pocket insertion, then a clean Winter restart. Test Shift, both stick thresholds, right-click aiming and all six Winter weapons. Inspect `/tmp/hryapa-*.png`. |
+| `node tests/browser/hog-spin.mjs` | Dev only | Check the diagonal flight, buried cabinet and countdown alignment with the boss bars. Shoot the tilted right reel. Pause and resume the disco track, then start a fresh run and check the jackpot turret and cabinet breakup. |
+| `node tests/browser/wounds.mjs` | Dev only | Inspect `bleed39.png` and `smoke39.png`. Check jump, roll, persistence and cleanup. |
+| `MOBILE=1 node tests/browser/liquid.mjs` | Dev only | Inspect the liquid captures in landscape with touch controls. |
+| `node tests/browser/spin.mjs` | Dev only | Enter Classic via Skip Intro. Test the gold ring and Fisheye field of view and corner pixels across pause without attack captions, all four legs, the brief throat target, the Move Closer prompt after desktop knockback, reduced-motion touch retreat and recovery. |
+| `node tests/browser/corrida.mjs` | Dev only | Check the first death reaction, two locked paths, pause, two keyboard dodges, collision stars and recovery. Repeat with one dodge and check that a hit prevents the stun. |
+| `node tests/browser/last-pig.mjs` | Dev only | Check liquid during four jumps, reload, fire at the vest, pause and return one apple per turn. Measure the spinning T-pose, count all 50 apples and verify that each return removes only its own shadow. Check the vest disappears, follow the run from the combat position to the gun rack, the trigger hand, tumbleweed and bartender at the gate, check the barn clock and synchronized draw, then verify the dodge prompt, X-ray, single explosion, revolver bounce and remains in the yard. Sample the sky throughout the victory fade. |
+| `node tests/browser/tiebreaker.mjs` | Dev only | Miss the dodge after throwing, wait through defeat, retry with both revolvers in flight and reach the bartender ending. |
+| `node tests/browser/roll.mjs` | Dev only | Measure Winter hoof and body clearance, knee movement and reset. Inspect front and side captures in `/tmp/roll37-*.png`. In Classic, check the low air trails, orange tips, blast radius, hidden attack captions and health with and without retreating. |
+| `node tests/browser/liquid.mjs` | Dev only | Capture triple spray and compare rear jet speed at full pressure and cutoff. Check that Classic droppings linger without hurting the player and that toxic puddles deal damage until they dry. Inspect `spray-front.png`, `spray-side.png`, `spray-floor.png`, `rear-pressure.png`, `rear-tail.png`, `rear-runoff.png`, `rear-ground.png` and `toxic-puddle.png`. |
+| `node tests/browser/death.mjs` | Dev only | Three cries, four music loops, a single blackout cue, Santa fight, victory sting, 144 pieces with shadows and ground stains through the exit, automatic door opening, camera return, walk inside, photo pickup, pause during the wipe and sleigh ride, open farm gate, typed stats with one grunt per character and clean replay with one music loop. Inspect `burst34.png`, `settled34.png`, `santa40.png`, `death34.webm`, `barn-*.png` and `sleigh-*.png`. |
 
-For a deployed site, use the [production checks](../README.md#deploy). Setting `GAME_URL` on an individual browser test overrides its default target. The editions, death, roll, spin, Corrida and liquid tests import development modules and need the dev server.
+For a deployed site, use the [production checks](../README.md#deploy). Setting `GAME_URL` on an individual browser test overrides its default target. The scripts marked Dev only need the development server and its unbundled modules.
 
 To rehearse the roll on the dev server, open [the roll test](http://127.0.0.1:5181/tests/roll.html) and select Classic. Stand still. Health should stay at 100 through all eight turns and drop to 84 at the explosion. Refresh, select Classic again and hold S or pull the stick back as soon as the dust at your feet starts moving toward the pig. Look for uninterrupted rotation with all four legs tucked in until the pig braces. The streaks should turn orange near the pig and stay pale near the player. They should disappear at the explosion. Keep backing away through the flash. Check that you keep all 100 HP. Use `?pig=0` for Nastya or `?pig=2` for Dilyara.
 
@@ -150,7 +162,7 @@ Emulated browser tests do not establish physical-device performance. The source 
 
 ## Level 5
 
-The controls group runs `tests/factory.mjs` in Chromium. Check that the timecode sits on one line. Answer **No** to the first question, then use **Back** to return without ejecting the tape. Try the same from the second question. **Back to Menu** stays centred.
+The controls group runs `tests/browser/factory.mjs` in Chromium. Check that the timecode sits on one line. Answer **No** to the first question, then use **Back** to return without ejecting the tape. Try the same from the second question. **Back to Menu** stays centred.
 
 - Choose **Yes** twice to open Pie Shift. Wait before moving. The track should stay silent and the hint should remain until the first move or pour. Try arrows and Space, then tap a lane to move and pour. Hold a long pie until the trailing ring arrives. Releasing early or switching lanes breaks the streak. Verify pause, replay, Escape and return to menu.
 - Choose **Yes**, then **No** to open Cream Pie Counter. Space and taps during the intro should have no effect. The controls disappear and the 45-second timer starts on the first pour. Release slightly before the line. Check that the last drops settle, that glass shapes change, and that replay resets the timer and tips.

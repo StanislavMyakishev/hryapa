@@ -69,7 +69,7 @@ During the first 0.55 seconds, extra clicks leave the reload running. Once inser
 Classic starts in sunshine. While the pigs wake and the barn doors close, the sky clouds over and fog rolls across the farm. Regular combat keeps the same light and fog regardless of health, deaths or elapsed time. The clock, hazards and controls wait during each 1.5-second reaction. Skipping the introduction or retrying starts directly in the fog. HOG SPIN disco temporarily brings out the moon. The duel starts at high noon and fades to night after the final explosion.
 
 **Keep the full day/night cycle for future Classic cutscenes. Do not remove it.**
-Pass the cutscene's progress as the fifth argument to `draw` in `src/view.ts`. It runs from morning (0) through sunset and blue hour to moonlight (1). Omit the argument to restore the current gameplay weather. Keep this timeline independent of pig health.
+Pass the cutscene's progress as the fifth argument to `draw` in `src/farm/view.ts`. It runs from morning (0) through sunset and blue hour to moonlight (1). Omit the argument to restore the current gameplay weather. Keep this timeline independent of pig health.
 
 The cigarette sits beside the health bar. Press **C** on desktop or tap the cigarette on touch screens. Hold to inhale and release to exhale. Watch the paper shorten as the ember moves toward the filter. Once in hand, an untouched cigarette lasts 45 seconds standing still or about 22.5 seconds at full walking speed. Turning in place or pushing against a fence adds no extra burn. A spent cigarette is thrown automatically.
 

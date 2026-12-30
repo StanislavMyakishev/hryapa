@@ -1,6 +1,6 @@
 import * as T from "three";
-import { bake, group, box, cyl, orb, ring, shape } from "../src/shapes";
-import { grade } from "../src/retro";
+import { bake, group, box, cyl, orb, ring, shape } from "../src/render/shapes";
+import { grade } from "../src/render/retro";
 
 const steel = 0xb7b8b2,
   chrome = 0xe9efe9,

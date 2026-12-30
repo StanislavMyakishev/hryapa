@@ -1,5 +1,5 @@
 import * as T from "three";
-import { bake, box, cyl, group, orb, shape } from "../src/shapes";
+import { bake, box, cyl, group, orb, shape } from "../src/render/shapes";
 
 type Station = [x: number, y: number, z: number, width: number, depth: number];
 const lateral = new T.Vector3(1, 0, 0);

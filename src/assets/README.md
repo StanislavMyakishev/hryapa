@@ -15,7 +15,7 @@ Vite resolves these assets at build time. The hosted build emits hashed filename
 | [textures/fair-foliage.webp](textures/classic/fair-foliage.webp) | Classic tree crowns and shrubs. A single transparent autumn bough generated with OpenAI ImageGen for this project and encoded as WebP. Colour, placement and motion are set in the grove shader. |
 | [textures/winter/mud.jpg](textures/winter/mud.jpg) | Winter ground surface from [Poly Haven Brown Mud 02](https://polyhaven.com/a/brown_mud_02), CC0. |
 | [textures/winter/planks.jpg](textures/winter/planks.jpg) | Winter barn siding from [Poly Haven Weathered Planks](https://polyhaven.com/a/weathered_planks), CC0. |
-| [textures/classic/handlebars.png](textures/classic/handlebars.png) and [textures/winter/sleigh.png](textures/winter/sleigh.png) | Two 720 × 216 views per vehicle, lit inside the barn and outdoors. The [cockpit](../cockpit.ts) blends them during the ride. |
+| [textures/classic/handlebars.png](textures/classic/handlebars.png) and [textures/winter/sleigh.png](textures/winter/sleigh.png) | Two 720 × 216 views per vehicle, lit inside the barn and outdoors. The [cockpit](../farm/barn/cockpit.ts) blends them during the ride. |
 | [audio/hryap-it.mp3](audio/hryap-it.mp3) | Hog Cup edit of the first song (“Pump It”) in the user-supplied compilation. The mix uses the supplied recording and edited calls from hog.mp3 and outrage.wav. The original recording and composition remain subject to third-party rights. Confirm clearance before distributing the game. |
 | [audio/hog.mp3](audio/hog.mp3) | Pig vocalizations sampled at different offsets and pitches for attacks, hits and the letters on the results screen. |
 | [audio/hog-disco.mp3](audio/hog-disco.mp3) | Original eight-second instrumental disco-funk recording made with OpenAI Sound for the Classic three-pig prize. |
@@ -34,15 +34,15 @@ Vite resolves these assets at build time. The hosted build emits hashed filename
 | `audio/chase-{jungle,dub,rave}.mp3` | Full stereo mixes for two pigs remaining, with heavier percussion and bass. |
 | `audio/finale-{jungle,dub,rave}.mp3` | Full stereo mixes for the last pig, with brass, strings and synth leads. |
 
-The Winter master runs at 120 BPM. [BattleMusic](../music.ts) loops 16 seconds from each of 0, 16, 32 and 52.2 seconds. Keep the first three arrangements on the same beat grid. The blackout (48–52.2 seconds, including the laugh and honk) and victory (68.2–70.2 seconds) play once.
+The Winter master runs at 120 BPM. [BattleMusic](../audio/music.ts) loops 16 seconds from each of 0, 16, 32 and 52.2 seconds. Keep the first three arrangements on the same beat grid. The blackout (48–52.2 seconds, including the laugh and honk) and victory (68.2–70.2 seconds) play once.
 
-Each Classic remix combines the supplied Hryapa-2 music and rhythmic hog samples with new instrumental parts generated with OpenAI Sound. All three mixes of a song start on the same downbeat and run for 128 beats. Keep them sample-aligned when exporting replacements. [BattleMusic](../music.ts) crossfades between them and preloads the finale on the first kill.
+Each Classic remix combines the supplied Hryapa-2 music and rhythmic hog samples with new instrumental parts generated with OpenAI Sound. All three mixes of a song start on the same downbeat and run for 128 beats. Keep them sample-aligned when exporting replacements. [BattleMusic](../audio/music.ts) crossfades between them and preloads the finale on the first kill.
 
-The original Triple Trouble recordings and music use OpenAI Sound. [Web Audio](../audio.ts) adds the mechanical, impact and movement layers. [Third-party notices](../../public/NOTICE.txt) ship with both builds. The typography uses Jersey 10. License terms for individual dependencies and media are separate.
+The original Triple Trouble recordings and music use OpenAI Sound. [Web Audio](../audio/audio.ts) adds the mechanical, impact and movement layers. [Third-party notices](../../public/NOTICE.txt) ship with both builds. The typography uses Jersey 10. License terms for individual dependencies and media are separate.
 
 ## Classic autumn fair
 
-The [Classic folder](textures/classic/) owns the six yard images and the motorcycle dashboard. [Source IDs](textures/classic/index.ts) resolve to the original files. The [sampler profiles](../classic-textures.ts) own wrapping, filtering and colour interpretation. Keep one image per source, even when two consumers need different samplers. The Classic menu decodes five yard images alongside the shared pig model. The field uses geometry in place of the old corn billboard. The dashboard stays lazy. Shared faces, the body and the family photograph stay in their shared locations.
+The [Classic folder](textures/classic/) owns the six yard images and the motorcycle dashboard. [Source IDs](textures/classic/index.ts) resolve to the original files. The [sampler profiles](../farm/world/classic-textures.ts) own wrapping, filtering and colour interpretation. Keep one image per source, even when two consumers need different samplers. The Classic menu decodes five yard images alongside the shared pig model. The field uses geometry in place of the old corn billboard. The dashboard stays lazy. Shared faces, the body and the family photograph stay in their shared locations.
 
 | File | Dimensions | Contract |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ To reuse an existing texture, bind a profile such as `classicTexture("turf")` as
 
 For an art revision, export once from the highest-quality available source. Keep the file name, layout, alpha and profile unless the corresponding shader also changes. The current WebPs are the available masters. Avoid repeated lossy conversion. For new yard art, register one literal URL, add its sampler, document provenance here and update the asset contract test. Keep generated builds and benchmark captures out of Git. Run `npm test`, `npm run build` and the [Classic comparison](../../docs/performance.md#classic-comparison) before publishing.
 
-[The yard](../classic-yard.ts) blends the WebP soil and grass textures on the wave mesh. [The meadow](../meadow.ts) uses the same coverage for the ground and the clumps of grass, keeping the route out of the barn clear. [The grove](../classic-grove.ts) groups the trees and shrubs beyond the rails. Only the interior lamp illuminates the inside of the barn. The panorama supplies the tree line that clips the sun and moon. The sky, ground and vegetation share three lighting weights for sunshine, overcast fog and moonlight. The storm layer uses the existing seeded weather texture projected onto the sky dome. All textures ship with the game and work offline.
+[The yard](../farm/world/classic-yard.ts) blends the WebP soil and grass textures on the wave mesh. [The meadow](../farm/world/meadow.ts) uses the same coverage for the ground and the clumps of grass, keeping the route out of the barn clear. [The grove](../farm/world/classic-grove.ts) groups the trees and shrubs beyond the rails. Only the interior lamp illuminates the inside of the barn. The panorama supplies the tree line that clips the sun and moon. The sky, ground and vegetation share three lighting weights for sunshine, overcast fog and moonlight. The storm layer uses the existing seeded weather texture projected onto the sky dome. All textures ship with the game and work offline.
 
 ## Winter farm
 
@@ -74,7 +74,7 @@ The [photograph](textures/piglets.png) on the workbench, the pickup and the keep
 
 Classic and Winter share [vertex-painted hands](models/classic-hands.glb) with plaid sleeves. Both hands use Dan Ulrich’s “Hand - Realistic” from Blender Studio’s [Human Base Meshes 1.4.1](https://download.blender.org/demo/asset-bundles/human-base-meshes/) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). The mesh was mirrored for the left hand, posed separately for each prop and painted in Blender. The plaid sleeves and matching shirt with its open breast pocket were modeled for Classic. The shirt is stored as a separate `ClassicShirt` mesh in the same file.
 
-The [loader](../classic-hands.ts) uses the Meshopt decoder bundled with Three.js. The GLB shares sleeve geometry and stores matching shape keys on the skin, nail beds and internal meshes of each pose. Preserve these names, vertex colors, damage UVs and prop pivots when exporting.
+The [loader](../player/classic-hands.ts) uses the Meshopt decoder bundled with Three.js. The GLB shares sleeve geometry and stores matching shape keys on the skin, nail beds and internal meshes of each pose. Preserve these names, vertex colors, damage UVs and prop pivots when exporting.
 
 | Root | Shape key | Motion |
 | --- | --- | --- |
@@ -86,9 +86,9 @@ The [loader](../classic-hands.ts) uses the Meshopt decoder bundled with Three.js
 | `PhotoGrip` | `Release` | Pinch the left edge, then draw the thumb clear while the index and middle fingers guide the back of the print. |
 | `TearGrip` | `Brush` | Brush the lower eyelid with the open right hand. |
 
-The revolver reload in both editions uses an independent copy of `WristL` curled around the cartridge rim at every health level. Below 80 HP, both editions apply the [damage masks](../hand-texture.ts) to the same posed mesh. The skeletal layer appears below 60 HP. Below 20 HP only the bones and sleeve remain. The basket is used before combat at full health. All six Winter weapons use the same right hand. Both editions share the lighter, cigarette, bottle and photo poses.
+The revolver reload in both editions uses an independent copy of `WristL` curled around the cartridge rim at every health level. Below 80 HP, both editions apply the [damage masks](../player/hand-texture.ts) to the same posed mesh. The skeletal layer appears below 60 HP. Below 20 HP only the bones and sleeve remain. The basket is used before combat at full health. All six Winter weapons use the same right hand. Both editions share the lighter, cigarette, bottle and photo poses.
 
-Classic and Winter share a [revolver](../revolver.ts) with a curved walnut grip, a blued steel backstrap and brass trim. A small procedural texture and vertex colors give it a worn finish. The trigger and index finger follow the same shot timer. The brass cartridge heads and their powered inlays follow the same firing order as the cylinder rotates. Winter also has [five extra weapons](../holiday.ts).
+Classic and Winter share a [revolver](../player/weapon/revolver.ts) with a curved walnut grip, a blued steel backstrap and brass trim. A small procedural texture and vertex colors give it a worn finish. The trigger and index finger follow the same shot timer. The brass cartridge heads and their powered inlays follow the same firing order as the cylinder rotates. Winter also has [five extra weapons](../farm/winter/holiday.ts).
 
 ## Optional asset rebuilds
 
@@ -99,7 +99,7 @@ Run these commands from the repository root only if changing those assets. They 
 - Install NumPy and supply the light GLB from the Grab3D listing to `python3 scripts/rig.py path/to/pig-light.glb`. This exporter expects that specific mesh and buffer layout.
 - After `npm ci`, supply the original concept to `node scripts/skin.cjs path/to/concept.png`. The crop coordinates depend on the layout and dimensions of that image. The raw clipboard image and personal desktop screenshots are excluded from the public source tree. Use the checked-in color data for ordinary builds.
 
-The [farm](../art.ts), [revolver](../revolver.ts), [face geometry and palette](../retro.ts), [terrain deformation](../view.ts) and [debris mesh](../remains.ts) are generated in code. The [previews](../../previews/) directory contains gameplay captures and a QR code for the public deployment.
+The [farm](../farm/art.ts), [revolver](../player/weapon/revolver.ts), [face geometry and palette](../render/retro.ts), [terrain deformation](../farm/view.ts) and [debris mesh](../farm/combat/remains.ts) are generated in code. The [previews](../../previews/) directory contains gameplay captures and a QR code for the public deployment.
 
 - `pie-shift.wav` is a Level 5 edit of the user-provided recording “Болоньезе для сеньора кабаньезе” by Так себе чел and Шизазавр, with two choruses and the intervening verse. The vocal was isolated with Demucs. The backing revoices the supplied keyboard, bass and drum stems and layers pitched pig sounds generated with Sound.
 

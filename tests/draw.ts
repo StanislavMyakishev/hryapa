@@ -1,5 +1,5 @@
 import { Raycaster, Vector3, type Mesh, type Scene } from "three";
-import type { Game } from "../src/sim";
+import type { Game } from "../src/farm/sim";
 
 // Measure the rendered tip against the live, morphed face and the frontal
 // plate. Start behind the tip so a projectile already inside reads negative.

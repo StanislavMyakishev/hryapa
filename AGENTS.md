@@ -21,17 +21,19 @@ no API keys or separate copy of Hryapa-2.
 
 ## Find the right module
 
+See [architecture](docs/architecture.md) for the frame loop and ownership boundaries.
+
 | Area | Start here |
 | --- | --- |
-| Menus, pause, input and frame loop | `src/main.ts`, `index.html`, `src/hud.ts`, `src/style.css`, `src/meters.css` |
-| Game state, damage, movement and collisions | `src/sim.ts`, `src/yard.ts`, `src/roll.ts`, `src/spray.ts` |
-| Classic arrival and feeding | `src/arrival.ts`, `src/arrival-view.ts`, `src/feeding.ts`, `src/sleep.ts`, `src/pigsty.ts`, `src/apples.ts` |
-| Winter rules and visuals | `src/night.ts`, `src/winter.ts`, `src/holiday.ts` |
-| Camera, environment and pig models | `src/view.ts`, `src/art.ts`, `src/retro.ts`, `src/rig.ts`, `src/shapes.ts` |
-| Weapons, hands and smoking | `src/weapon.ts`, `src/revolver.ts`, `src/classic-hands.ts`, `src/cigarette.ts`, `src/smoking.ts` |
-| Coins and HOG SPIN | `src/slots.ts`, `src/cabinet.ts`, `src/rewards.ts` |
-| Barn, keepsake, exit and stats | `src/barn.ts`, `src/keepsake.ts`, `src/departure.ts`, `src/cockpit.ts`, `src/stats.ts` |
-| Sound, music and transitions | `src/audio.ts`, `src/music.ts`, `src/feeding-audio.ts`, `src/ride-audio.ts` |
+| Menus, pause, input and frame loop | `src/main.ts`, `src/ui/farm-input.ts`, `src/ui/pointer-lock.ts`, `src/ui/pause.ts`, `index.html`, `src/farm/hud.ts`, `src/style.css`, `src/farm/meters.css` |
+| Game state, damage, movement and collisions | `src/farm/sim.ts`, `src/farm/actors.ts`, `src/farm/yard.ts`, `src/farm/combat/` |
+| Classic arrival and feeding | `src/farm/intro/arrival.ts`, `src/farm/intro/arrival-view.ts`, `src/farm/intro/feeding.ts`, `src/farm/intro/sleep.ts`, `src/farm/intro/pigsty.ts`, `src/farm/intro/apples.ts` |
+| Winter rules and visuals | `src/farm/winter/night.ts`, `src/farm/winter/winter.ts`, `src/farm/winter/holiday.ts` |
+| Camera, environment and pig models | `src/farm/view.ts`, `src/farm/art.ts`, `src/render/retro.ts`, `src/farm/rig.ts`, `src/render/shapes.ts` |
+| Weapons, hands and smoking | `src/player/weapon/weapon.ts`, `src/player/weapon/revolver.ts`, `src/player/classic-hands.ts`, `src/player/smoking/cigarette.ts`, `src/player/smoking/smoking.ts` |
+| Classic HOG SPIN | `src/farm/hog-spin/slots.ts`, `src/farm/hog-spin/cabinet.ts`, `src/farm/hog-spin/rewards.ts` |
+| Barn, keepsake, exit and stats | `src/farm/barn/barn.ts`, `src/farm/barn/keepsake.ts`, `src/farm/barn/departure.ts`, `src/farm/barn/cockpit.ts`, `src/ui/stats.ts` |
+| Sound, music and transitions | `src/audio/audio.ts`, `src/audio/music.ts`, `src/audio/feeding-audio.ts`, `src/audio/ride-audio.ts` |
 
 ## Adding a feature
 
@@ -80,8 +82,8 @@ gameplay and rendering, run the full suite before reporting results.
 | `npm run typecheck` | TypeScript |
 | `npm test` | Simulation, slots, weapons, music and display |
 | `node scripts/test-all.mjs controls` | Desktop, touch, offline sky and mobile WebKit |
-| `node scripts/test-all.mjs combat` | Shots, poses, menu, winter audio, wounds and rolls |
-| `node scripts/test-all.mjs campaign` | Spray, death, barn exit and edition transitions |
+| `node scripts/test-all.mjs combat` | Shots, poses, Winter audio, wounds, rolls, charges and solo finale |
+| `node scripts/test-all.mjs campaign` | Spray, death, barn exit, duel tiebreaker, HOG SPIN and edition transitions |
 | `npm run test:all` | Fresh build, unit tests and all browser groups |
 
 Install browsers with `npx playwright install chromium webkit`. Build before
@@ -89,7 +91,7 @@ running an individual browser group. The runners manage their own servers.
 See [testing](docs/testing.md) for individual scripts and manual device checks.
 
 For a late-game scene, arrange state in a test using the dev-server module
-imports in `tests/editions.mjs` or `tests/death.mjs`. Keep forced kills,
+imports in `tests/browser/editions.mjs` or `tests/browser/death.mjs`. Keep forced kills,
 teleports and time controls in tests. Verify the real menu path separately.
 Register new browser scenarios in `scripts/browser-suites.mjs` and update
 the test guide. Report browser emulation and physical-device results separately.

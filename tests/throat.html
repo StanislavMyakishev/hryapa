@@ -12,7 +12,7 @@
   <body>
     <script type="module">
       // Start just outside the knockback radius with all six rounds loaded.
-      import { Game } from "/src/sim.ts";
+      import { Game } from "/src/farm/sim.ts";
       const html = await (await fetch("/")).text();
       const page = new DOMParser().parseFromString(html, "text/html");
       page.body.querySelectorAll("script").forEach((s) => s.remove());

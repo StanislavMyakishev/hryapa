@@ -1,9 +1,9 @@
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { motorcycle } from "../motorcycle";
-import { group, box, cyl, orb, bake } from "../shapes";
-import { grade } from "../retro";
-import { smoking } from "../cigarette";
+import { motorcycle } from "../farm/barn/motorcycle";
+import { group, box, cyl, orb, bake } from "../render/shapes";
+import { grade } from "../render/retro";
+import { smoking } from "../player/smoking/cigarette";
 import { makeWreck, type Remount } from "./wreck";
 import { makeClub } from "./club";
 import type { Ride } from "./course";

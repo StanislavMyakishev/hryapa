@@ -1,5 +1,5 @@
 import * as T from "three";
-import { group, bake, cyl, box } from "../shapes";
+import { group, bake, cyl, box } from "../render/shapes";
 import { type Pursuer } from "./brawl";
 import type { Ride } from "./course";
 

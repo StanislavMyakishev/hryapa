@@ -1,7 +1,7 @@
 import * as T from "three";
-import { pig } from "../art";
-import { headDetail } from "../retro";
-import { group, box, bake, tip } from "../shapes";
+import { pig } from "../farm/art";
+import { headDetail } from "../render/retro";
+import { group, box, bake, tip } from "../render/shapes";
 import { section, type Ride } from "./course";
 import { makeAmbusher } from "./highway";
 import { type Rival, type Pursuer } from "./brawl";
@@ -380,28 +380,4 @@ export async function mountRival(
     return root;
   }
   return { root, pose };
-}
-export async function makeTraffic(scene: T.Scene) {
-  const bike = scene.getObjectByName("Motorcycle") as T.Group;
-  const riders = await Promise.all(
-    [0, 1, 2].map((i) => mountRival(scene, bike, i)),
-  );
-  const chasers = await Promise.all(
-    [0, 1, 2].map((i) => mountRival(scene, bike, i, true)),
-  );
-  const burst = sparks(scene, scene.getObjectByName("Club")!);
-  return (r: Ride, motion: number) => {
-    for (const slot of riders) slot.root.visible = false;
-    for (const slot of chasers) slot.root.visible = false;
-    const pursuit = r.brawl.pursuer;
-    if (pursuit.active) {
-      const obj = chasers[pursuit.face].pose(r, pursuit, motion);
-      if (r.brawl.struck === pursuit) burst(r.brawl.impact, obj, motion);
-    }
-    for (const p of r.brawl.rivals) {
-      if (p.gap >= 150 || p.gap <= -9) continue;
-      const obj = riders[p.face].pose(r, p, motion);
-      if (p === r.brawl.struck) burst(r.brawl.impact, obj, motion);
-    }
-  };
 }

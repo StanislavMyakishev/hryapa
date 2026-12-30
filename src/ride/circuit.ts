@@ -1,7 +1,7 @@
+import { clamp } from "../shared/math";
 // The same arc-length coordinate drives the road mesh, tyres, pace notes,
 // racing lines and timing loop. Distances are in metres, headings clockwise.
 const { sin, cos, atan2, abs, hypot, min, max, tan } = Math;
-export const clamp = (x: number, lo = 0, hi = 1) => max(lo, min(x, hi));
 export const smooth = (x: number) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 const vertices = [
   [0, -188, 63],
