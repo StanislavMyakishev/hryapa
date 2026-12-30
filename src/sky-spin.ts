@@ -172,6 +172,6 @@ export class Jackpot {
     this.cooldown = 0.1;
     this.target = { x: victim.x, y: 3.37 + victim.lift, z: victim.z };
     game.slotSound("turret");
-    game.damage(victim, skyRules.turretDamage);
+    game.damage(victim, skyRules.turretDamage, false, "indirect");
   }
 }

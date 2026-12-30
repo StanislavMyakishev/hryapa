@@ -3,7 +3,7 @@ import * as T from "three";
 import { readFile } from "node:fs/promises";
 import { loadClassicHands } from "../src/classic-hands";
 import type { Edition } from "../src/edition";
-import { Game, reloadTime } from "../src/sim";
+import { Game } from "../src/sim";
 import { slotRules } from "../src/slots";
 import { revolver } from "../src/weapon";
 import { smokingHand } from "../src/smoking";
@@ -20,6 +20,85 @@ test.beforeAll(async () => {
   await loadClassicHands(
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
   );
+});
+
+test("Classic keeps a small wrist turn until the torso reaches its stops", () => {
+  for (const heavy of [false, true]) {
+    const g = new Game();
+    if (heavy) g.slots.prize = "minigun";
+    const h = g.hand;
+    const turn = (yaw: number, pitch: number) => {
+      h.turn(g, yaw, pitch);
+      g.p.yaw += yaw;
+      g.p.pitch += pitch;
+    };
+    turn(0.1, 0.05);
+    for (let i = 0; i < 120; i++) h.stepAim(g, frame, 0);
+    expect(h.lead).toBeCloseTo(0.1);
+    expect(h.lift).toBeCloseTo(0.05);
+    h.mount.fisheye = false;
+    h.held = true;
+    for (let i = 0; i < 30; i++) h.stepAim(g, frame, 0);
+    expect(h.focus).toBe(1);
+    expect(h.lead).toBeCloseTo(0.1);
+    turn(0.2, -0.3);
+    expect(h.lead).toBeCloseTo(Math.PI / 18);
+    expect(h.lift).toBeCloseTo(-Math.PI / 30);
+    const heading = g.p.yaw - h.lead;
+    turn(-0.02, 0);
+    expect(g.p.yaw - h.lead).toBeCloseTo(heading);
+  }
+});
+
+test("all six winter weapons track the wrist and keep their original cooldowns", () => {
+  for (let gun = 0; gun < 6; gun++) {
+    const g = new Game("winter");
+    const hand = g.hand;
+    const night = g.night!;
+    night.meat = 1;
+    night.cycle(g, gun);
+    hand.turn(g, 0.1, 0.05);
+    Object.assign(g.p, { yaw: 0.1, pitch: 0.05 });
+    hand.held = true;
+    for (let i = 0; i < 30; i++) hand.stepAim(g, frame, 0);
+    expect(hand.mount.active(g)).toBe(true);
+    expect(hand.focus).toBe(1);
+    expect(hand.lead).toBeCloseTo(0.1);
+    expect(hand.lift).toBeCloseTo(0.05);
+    g.shot();
+    expect(g.p.cd).toBeCloseTo([0.31, 0.47, 0.54, 0.42, 1.23, 0.86][gun]);
+    expect(g.p.ammo).toBe(gun ? 6 : 5);
+    if (gun >= 3) {
+      const shot = night.shots[0];
+      expect(Math.atan2(shot.vx, -shot.vz)).toBeCloseTo(hand.markYaw, 6);
+      expect(shot.y).toBeCloseTo(g.p.y + hand.mount.dy + 1.72);
+    }
+    if (gun === 1 || gun >= 4) expect(hand.mount.firedAt).toBeLessThan(0);
+  }
+});
+
+test("the winter launcher needs meat and does not recoil on an empty trigger", () => {
+  const g = new Game("winter");
+  g.night!.cycle(g, 3);
+  g.shot();
+  expect(g.hand.mount.firedAt).toBeLessThan(0);
+  expect(g.shotsFired).toBe(0);
+  expect(g.night!.shots).toHaveLength(0);
+});
+
+test("folding the barrel at the barn wall blocks a shot without spending it", () => {
+  const g = new Game();
+  Object.assign(g.p, world(1.3, barn.h + 0.5), { yaw: -barn.yaw, pitch: 0 });
+  g.hand.stepAim(g, frame, 0);
+  expect(g.hand.mount.body.fold).toBeGreaterThan(0.01);
+  g.shot();
+  expect(g.shotsFired).toBe(0);
+  expect(g.p.ammo).toBe(6);
+  Object.assign(g.p, world(1.3, barn.h + 3));
+  for (let i = 0; i < 30; i++) g.hand.stepAim(g, frame, 0);
+  g.shot();
+  expect(g.shotsFired).toBe(1);
+  expect(g.p.ammo).toBe(5);
 });
 
 test("a wound query poses each shared vertex once and releases the pose immediately", () => {
@@ -222,10 +301,7 @@ for (const edition of ["classic", "winter"] as const)
           g.input.reload = true;
           step(1);
         }
-        const duration =
-          edition === "classic"
-            ? 0.9 + spent * insertTicks * frame
-            : reloadTime;
+        const duration = 0.9 + spent * insertTicks * frame;
         expect(g.p.reload).toBeCloseTo(duration);
         const shots = g.shotsFired;
         g.input.fire = true;
@@ -233,20 +309,16 @@ for (const edition of ["classic", "winter"] as const)
         // must not spend any of them until the reload finishes.
         let elapsed = 0;
         for (let loaded = 0; loaded <= spent; loaded++) {
-          const progress = T.MathUtils.lerp(0.38, 0.69, loaded / spent);
-          const target =
-            edition === "classic"
-              ? 33 + loaded * insertTicks
-              : Math.round((progress * reloadTime) / frame);
+          const target = 33 + loaded * insertTicks;
           step(target - elapsed);
           elapsed = target;
           expect(cylinder.position.x).toBeLessThan(-0.1);
           check(6 - spent + loaded);
-          if (edition === "classic") expect(g.p.ammo).toBe(6 - spent + loaded);
+          expect(g.p.ammo).toBe(6 - spent + loaded);
         }
         const lastFrame = Math.ceil(duration / frame - 1e-8) - 1;
         step(lastFrame - elapsed);
-        expect(g.p.ammo).toBe(edition === "classic" ? 6 : 6 - spent);
+        expect(g.p.ammo).toBe(6);
         expect(g.p.reload).toBeCloseTo(duration - lastFrame * frame);
         step(1);
         expect(g.shotsFired).toBe(shots);
@@ -530,6 +602,50 @@ test("charged chambers follow ammo, and reduced motion stops the pulse and arcs"
   draw();
   expect(arcs.visible).toBe(false);
   expect(mesh("Charged chambers").parent!.visible).toBe(false);
+});
+
+test("Winter lowers the revolver, supports an early close and reloads the Nutcracker separately", () => {
+  const { g, draw, mesh, weapon } = rig("winter");
+  const night = g.night!;
+  g.p.ammo = 2;
+  g.input.reload = true;
+  g.step(frame);
+  expect(g.p.reload).toBeCloseTo(0.9 + 4 * insertTicks * frame);
+  for (let i = 0; i < 50; i++) g.step(frame);
+  draw();
+  expect(weapon.arm.rotation.x).toBeLessThan(-0.3);
+  expect(weapon.arm.position.y).toBeLessThan(-0.2);
+  expect(mesh("Fresh round").parent!.visible).toBe(true);
+  night.cycle(g, 2);
+  expect(night.gun).toBe(0);
+  g.input.firePressed = true;
+  for (let i = 50; i < 83; i++) g.step(frame);
+  draw();
+  expect(g.p.ammo).toBe(3);
+  expect(g.p.reload).toBe(0);
+  expect(mesh("Reload").visible).toBe(false);
+  night.cycle(g, 2);
+  night.barrels = 1;
+  g.input.reload = true;
+  g.step(frame);
+  expect(g.p.reload).toBeCloseTo(1.28);
+  expect(g.loading).toBeUndefined();
+  for (let i = 0; i < 77; i++) g.step(frame);
+  expect(night.barrels).toBe(2);
+  expect(g.p.ammo).toBe(3);
+});
+
+test("a Winter ammo gift can fill the open cylinder without losing rounds on the next tick", () => {
+  const g = new Game("winter");
+  const night = g.night!;
+  g.p.ammo = 2;
+  g.input.reload = true;
+  g.step(frame);
+  night.break(g, night.props.find((o, i) => o.kind === "gift" && i % 3 === 2)!);
+  g.step(frame);
+  expect(g.p.ammo).toBe(6);
+  expect(g.p.reload).toBe(0);
+  expect(g.loading).toBeUndefined();
 });
 
 test("Classic reload opens, seats each missing round and snaps shut on the exact ticks", () => {

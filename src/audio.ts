@@ -370,6 +370,8 @@ export function sound(
     "clash",
     "skid",
     "spin land",
+    "gasp",
+    "gulp",
     "Roll",
     "Blast",
     "hoof",
@@ -792,6 +794,29 @@ export function sound(
     else
       for (const at of [0.21, 0.66, 1.1])
         cue(noise, at, 0.26, 0.17, 2700, 320, 0, 0.9, 0.06);
+  } else if (type === "gasp") {
+    const level = 1 / (1 + distance * 0.09);
+    cue(noise, 0, 0.39, 0.61 * level, 480, 2500, 0, 1, 0.135);
+    cue(noise, 0.25, 0.29, 0.26 * level, 1650, 420, 0, 1, 0.055);
+    if (hog)
+      cue(
+        hog,
+        0,
+        0.51,
+        0.51 * level,
+        1300,
+        3600,
+        3.47,
+        [0.58, 0.68, 0.78][id],
+        0.09,
+      );
+  } else if (type === "gulp") {
+    const level = 1 / (1 + distance * 0.12);
+    const pitch = 0.88 + id * 0.1;
+    cue(noise, 0, 0.13, 0.43 * level, 1200, 270, 0, 1, 0.026);
+    cue(null, 0, 0.16, 0.28 * level, 178 * pitch, 86 * pitch, 0, 1, 0.036);
+    cue(null, 0.082, 0.14, 0.19 * level, 92 * pitch, 226 * pitch, 0, 1, 0.046);
+    cue(noise, 0.13, 0.16, 0.33 * level, 690, 170, 0, 1, 0.032);
   } else if (type === "angry snort") {
     squeal(1.47, 0.72, 0.62, 0.89);
     cue(noise, 0.07, 0.33, 0.21, 850, 150);
@@ -809,6 +834,14 @@ export function sound(
       0.1,
     );
     if (pass) cue(null, 0, 0.23, 0.064, 1580, 260);
+  } else if (type === "boot" || type === "land boot") {
+    const land = type === "land boot";
+    pan.pan.value = land ? 0 : id ? 0.13 : -0.13;
+    const r = 0.87 + Math.random() * 0.22;
+    cue(noise, 0, 0.142, land ? 0.23 : 0.105, 810, 89, 0.06, r, 0.008);
+    cue(null, 0, 0.085, land ? 0.16 : 0.055, 112 * r, 44 * r);
+    cue(noise, 0.025, 0.21, land ? 0.085 : 0.037, 2150, 265, 0.17, r, 0.032);
+    cue(noise, 0.1, 0.133, 0.024, 5900, 900, 0.28, r, 0.025);
   } else if (type === "shot" || type === "duel shot") {
     if (g.duel) pan.pan.value = type === "duel shot" ? 0.6 : -0.6;
     if (g.slots.prize === "minigun") {
@@ -836,6 +869,10 @@ export function sound(
       shot.onended = () => active.delete(shot);
       shot.start();
     } else cue(noise, 0, 0.49, 0.87, 11000, 260);
+    if (g.hand.mount.active(g)) {
+      cue(noise, 0.042, 0.32, 0.124, 2950, 250, 0.1, 0.74, 0.003);
+      cue(noise, 0.117, 0.53, 0.065, 1660, 240, 0.12, 0.97, 0.014);
+    }
     cue(null, 0, 0.23, 0.49, 142, 36);
     cue(noise, 0.16, 0.069, 0.17, 7800, 1200);
     cue(null, 0.17, 0.047, 0.061, 1610, 1080);
@@ -875,7 +912,7 @@ export function sound(
         0.056,
       );
     }
-  } else if (type === "load" && !g.night) {
+  } else if (type === "load" && g.loading) {
     // The latch, then the spent brass. Only schedule sounds for this stage.
     cue(noise, 0, 0.12, 0.37, 7600, 720);
     cue(null, 0.04, 0.1, 0.17, 510, 146);

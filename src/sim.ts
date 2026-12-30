@@ -1,5 +1,6 @@
+import { Handheld } from "./handheld";
 import { Defeat } from "./defeat";
-import { CylinderReload, type ReloadRequest } from "./reload";
+import { CylinderReload, nutcrackerReload, type ReloadRequest } from "./reload";
 import { Corrida, corrida } from "./corrida";
 import { classicRevolverDamage, Duel, duelOutro } from "./duel";
 import { cannonMouth, Finale, finale, spinEnd, type Apple } from "./finale";
@@ -41,7 +42,6 @@ export const reveal = { start: 0.4, open: 2.65, end: 4.3 };
 export const keepDuration = 3.8;
 const gravity = 22;
 const photo = world(photoSpot.x, photoSpot.z);
-export const reloadTime = 1.28;
 const walkSpeed = 8.8;
 const attackWindup = 1.18;
 const slam = { radius: 7, leap: 9 };
@@ -108,12 +108,14 @@ export type Action =
   | "Acid rain"
   | "Finish";
 export const bossHealth = 160;
-export function boss(i: number) {
+export function boss(i: number, edition: Edition = "classic") {
   return {
     i,
     ...bossSpawns[i],
     hp: bossHealth,
-    armor: 3,
+    armor: edition === "winter" ? 3 : 0,
+    gaspAt: -Infinity,
+    chokeAt: -Infinity,
     face: 0,
     act: "Idle" as Action,
     time: 0,
@@ -142,6 +144,42 @@ export function boss(i: number) {
   };
 }
 export type Boss = ReturnType<typeof boss>;
+export const throatDuration = 1;
+export const throatDamage = 30;
+export const throatRadius = 0.49;
+function catchingBreath(b: Boss, t: number) {
+  return t >= b.gaspAt && t - b.gaspAt < throatDuration - 1e-8;
+}
+export function throatOpen(b: Boss, t: number) {
+  return !b.dead && b.chokeAt < b.gaspAt && catchingBreath(b, t);
+}
+
+// The snout sphere covers ordinary hits too. Only a front-facing shot
+// through the plate earns a critical, with a little room for jaw travel.
+function hitsThroat(
+  face: number,
+  mouth: Pt & { y: number },
+  p: ReturnType<typeof player>,
+  dx: number,
+  dy: number,
+  dz: number,
+) {
+  const s = Math.sin(face),
+    c = Math.cos(face);
+  const facing = -dx * s - dz * c;
+  if (facing <= 0.32) return false;
+  const depth = ((p.x - mouth.x) * s + (p.z - mouth.z) * c) / facing;
+  const side =
+    (p.x + dx * depth - mouth.x) * c - (p.z + dz * depth - mouth.z) * s;
+  const height = 1.85 + p.y + dy * depth - mouth.y;
+  return (
+    depth > 0 &&
+    (side / (throatRadius + 0.08)) ** 2 +
+      (height / (throatRadius + 0.11)) ** 2 <=
+      1
+  );
+}
+
 export const zone = (b: Boss) => {
   if (b.act === "Finale" && b.time >= spinEnd - 1e-8) return cannonMouth(b);
   const finish = b.act === "Finish",
@@ -192,12 +230,18 @@ export function beam(b: Boss, side: number) {
   return { o, a, len, end: offset(o, a, len) };
 }
 export class Game {
+  hand = new Handheld();
   night?: Night;
   spray: Spray;
   constructor(readonly edition: Edition = "classic") {
     this.slots = new HogSlots(Math.random, edition === "classic");
     this.spray = new Spray(edition);
-    if (edition === "winter") this.night = new Night();
+    this.bs = [0, 1, 2].map((i) => boss(i, edition));
+    if (edition === "winter") {
+      this.night = new Night();
+      // Keep weapon ammo, coin progress and winter health visible by default.
+      this.hand.mount.minimal = false;
+    }
   }
   travel(o: Pt, x: number, z: number, r: number, dt: number) {
     const intro = this.feeding;
@@ -231,7 +275,7 @@ export class Game {
   slotSound: SlotEmitter = () => {};
   powerShot: (Pt & { y: number; hit: boolean }) | null = null;
   p = player();
-  bs = [0, 1, 2].map(boss);
+  bs: Boss[];
   input = controls();
   shotsFired = 0;
   loading?: CylinderReload;
@@ -307,7 +351,13 @@ export class Game {
   next = 0;
   pools: Pool[] = [];
   private nextBurn = 0;
-  event = (name: string, x = 0, y = 0, z = 0, id = -1) => {};
+  event: (
+    name: string,
+    x?: number,
+    y?: number,
+    z?: number,
+    id?: number,
+  ) => void = () => {};
   feeding?: Feeding;
   private drawAt = -Infinity;
   get drawTime() {
@@ -417,7 +467,13 @@ export class Game {
   bulletproof(b: Boss) {
     return this.finale?.boss === b && this.finale.bulletproof;
   }
+  gasp(b: Boss) {
+    if (this.night || b.dead) return;
+    b.gaspAt = this.t;
+    this.event("gasp", b.x, b.i, b.z);
+  }
   private beginDuel(b: Boss) {
+    b.gaspAt = b.chokeAt = -Infinity;
     // Even an overkill triggers the draw. Only a landed duel round can
     // remove the last point, including when a prize or an apple did the hit.
     b.hp = Math.max(1, b.hp);
@@ -456,11 +512,18 @@ export class Game {
     if (surprise) this.night!.finale(this);
     else this.event("win");
   }
+  lastHit = { time: -Infinity, damage: 0 };
+  confirmHit(damage: number) {
+    // One blast can catch several pigs on the same tick.
+    if (this.lastHit.time === this.t && this.lastHit.damage >= damage) return;
+    this.lastHit.time = this.t;
+    this.lastHit.damage = damage;
+  }
   damage(
     b: Boss,
     n: number,
     weak = false,
-    source: "direct" | "apple" = "direct",
+    source: "direct" | "apple" | "indirect" = "direct",
   ) {
     if (b.dead || this.phase !== "fight" || this.duel) return;
     if (source !== "apple" && this.bulletproof(b)) return;
@@ -468,10 +531,17 @@ export class Game {
       if (weak && b.time >= 0) this.defeatLast(b);
       return;
     }
-    if (weak) {
+    if (!this.night && weak && source === "direct" && throatOpen(b, this.t)) {
+      b.chokeAt = this.t;
+      n *=
+        this.slots.prize === "minigun"
+          ? 2
+          : throatDamage / classicRevolverDamage;
+    } else if (this.night && weak) {
       if (!b.armor) n *= 2;
       else if (!--b.armor) this.event("break");
     }
+    if (source === "direct" && n > 0) this.confirmHit(n);
     b.hp = Math.max(0, b.hp - n);
     b.flash = 0.1;
     if (b.hp > classicRevolverDamage) return;
@@ -502,6 +572,7 @@ export class Game {
     this.night?.drops.push({ x: b.x, z: b.z });
     b.act = "Idle";
     for (const v of rest) {
+      v.gaspAt = v.chokeAt = -Infinity;
       v.level = 3 - rest.length;
       v.act = "Idle";
       v.closeTime = 0;
@@ -523,25 +594,41 @@ export class Game {
       return false;
     if (this.drawTime < feedingTiming.draw || (!preview && this.loading))
       return false;
-    const p = this.p;
+    const m = this.hand.mount;
+    const p =
+      m.active(this) && !this.slots.spin
+        ? {
+            ...this.p,
+            x: this.p.x + m.dx,
+            y: this.p.y + m.dy,
+            z: this.p.z + m.dz,
+          }
+        : this.p;
     const rapid = this.slots.prize === "minigun";
-    if (this.night?.gun) return preview ? false : this.night.fire(this);
+    const hand = this.hand.active(this) ? this.hand : undefined;
+    // Keep the round in the cylinder while the muzzle is folded up against cover.
+    if (hand && m.active(this) && m.body.fold > 0.01) return false;
+    const yaw = p.yaw + (hand?.x ?? 0),
+      pitch = p.pitch + (hand?.y ?? 0);
+    const aim = hand ? { ...p, yaw, pitch } : p;
+    if (this.night?.gun) return preview ? false : this.night.fire(this, aim);
+    if (!preview) hand?.fired(this);
     if (!preview) {
       if (this.night) this.night.lastGun = 0;
-      if (!rapid) p.ammo--;
+      if (!rapid) this.p.ammo--;
       this.shotsFired++;
-      p.cd = rapid ? skyRules.shot : 0.31;
+      this.p.cd = rapid ? skyRules.shot : 0.31;
       this.event("shot");
       if (this.duel) {
-        p.cd = 0.78;
+        this.p.cd = 0.78;
         this.duel.shoot();
         return;
       }
     }
-    const dx = Math.sin(p.yaw),
-      dz = -Math.cos(p.yaw),
-      dy = Math.tan(p.pitch);
-    const cabinet = this.slots.hit(p);
+    const dx = Math.sin(yaw),
+      dz = -Math.cos(yaw),
+      dy = Math.tan(pitch);
+    const cabinet = this.slots.hit(aim);
     let near = Math.min(
         wall(p, dx, dz),
         dy < 0 ? -(1.85 + p.y) / dy : 80,
@@ -621,15 +708,21 @@ export class Game {
           this.night?.stage === "santa"
             ? Math.min(bodyHit(), cheek(-1), cheek(1))
             : bodyHit(),
-        spot = test(zone(b), b.act === "Finish" ? 0.95 : 0.76);
-      // The weak-point marker can overlap a steep shot from right below
-      // the snout. Only the physical body and cover can hide a flying apple.
+        mouth = zone(b),
+        spot = test(mouth, b.act === "Finish" ? 0.95 : 0.76);
+      // A steep shot at an apple may cross the snout sphere. Only the
+      // physical body and cover can hide a flying apple.
       if (body > 0) solid = Math.min(solid, body);
       const hit = Math.min(body, spot);
       if (hit > 0 && hit < near) {
         near = hit;
         victim = b;
-        weak = spot <= body + 0.05 && isFinite(spot);
+        weak =
+          spot <= body + 0.05 &&
+          isFinite(spot) &&
+          (!!this.night ||
+            (throatOpen(b, this.t) &&
+              hitsThroat(b.face, mouth, p, dx, dy, dz)));
       }
     }
     if (this.finale) {
@@ -643,7 +736,7 @@ export class Game {
         }
       }
       if (apple) {
-        const far = dist(p, apple) > range;
+        const far = dist(this.p, apple) > range;
         if (preview) return far;
         this.powerShot =
           this.slots.power > 0
@@ -658,12 +751,12 @@ export class Game {
       if (!preview) this.slots.stopReel(p, this.slotSound);
       return false;
     }
-    const prop = this.night?.target(this, near);
+    const prop = this.night?.target(aim, near);
     if (prop) {
       if (!preview) this.night!.break(this, prop);
       return false;
     }
-    const far = victim && dist(p, victim) > range;
+    const far = victim && dist(this.p, victim) > range;
     if (preview) return far;
     const x = p.x + dx * near,
       y = 1.85 + p.y + dy * near,
@@ -711,6 +804,8 @@ export class Game {
     }
   }
   start(b: Boss, act: Action, leap = false) {
+    // Let a finished gulp settle through the next windup.
+    if (catchingBreath(b, this.t)) b.gaspAt = b.chokeAt = -Infinity;
     b.act = act;
     if (act === "Spin") {
       b.crushed = false;
@@ -884,10 +979,7 @@ export class Game {
       }
     } else if (p.reload > 0) {
       p.reload = Math.max(0, p.reload - dt);
-      if (!p.reload) {
-        p.ammo = 6;
-        if (this.night) this.night.barrels = 2;
-      }
+      if (!p.reload && this.night) this.night.barrels = 2;
     }
     const slots = this.slots;
     const rapid = slots.prize === "minigun";
@@ -925,11 +1017,13 @@ export class Game {
     if (slots.turret && slots.drop && slots.remaining <= skyRules.jackpot - 0.5)
       slots.turret.tick(this, slots.drop, dt);
   }
+  private strideDistance = 0;
   private walk(dt: number) {
     const p = this.p,
       c = this.input,
-      s = Math.sin(p.yaw),
-      f = Math.cos(p.yaw);
+      facing = p.yaw - (this.hand.mount.active(this) ? this.hand.lead : 0),
+      s = Math.sin(facing),
+      f = Math.cos(facing);
     const { x, y, z } = p;
     let speed = this.phase === "fight" && this.night?.freeze ? 4 : walkSpeed;
     if (this.phase !== "fight") {
@@ -958,6 +1052,7 @@ export class Game {
     p.vy -= gravity * dt;
     p.y = Math.max(floor, p.y + p.vy * dt);
     if (floor && p.y === floor) p.vy = 0;
+    this.strideDistance = Math.hypot(p.x - x, p.z - z);
     return this.cigarette ? Math.hypot(p.x - x, p.y - y, p.z - z) : 0;
   }
   // Keep the explosion, reload and any paid spin moving after the last hit.
@@ -1053,6 +1148,7 @@ export class Game {
     this.advanceTimers(dt, c.reload ? "reload" : pressed ? "fire" : undefined);
     if (this.phase !== "fight") return; // A jackpot shot can end combat.
     this.advanceCigarette(dt, distance);
+    this.hand.stepAim(this, dt, this.strideDistance);
     const duel = this.duel;
     if (duel) {
       c.reload = false;
@@ -1074,8 +1170,12 @@ export class Game {
             (c.reload || (!p.ammo && p.cd <= 0)) &&
             p.ammo < 6
       ) {
-        if (!this.night) this.loading = new CylinderReload(p.ammo);
-        p.reload = this.loading?.duration ?? reloadTime;
+        if (this.night?.gun === 2) {
+          p.reload = nutcrackerReload;
+        } else {
+          this.loading = new CylinderReload(p.ammo);
+          p.reload = this.loading.duration;
+        }
         this.event("load");
       } else if (c.fire && p.cd <= 0 && (p.ammo || this.night?.gun))
         this.shot();
@@ -1084,6 +1184,10 @@ export class Game {
     if (this.phase !== "fight") return;
     if (this.duel) return;
     const live = this.bs.filter((b) => !b.dead);
+    for (const b of live) {
+      if (throatOpen(b, this.t - dt) && !throatOpen(b, this.t))
+        this.event("gulp", b.x, b.i, b.z);
+    }
     if (
       this.opening &&
       this.t >= 0.85 &&
@@ -1093,6 +1197,8 @@ export class Game {
       this.opening = false;
       this.start(this.bs[1], "Slam");
     }
+    // Do not steal the recovery after spraying for a scheduled move.
+    const ready = (b: Boss) => b.act === "Idle" && !catchingBreath(b, this.t);
     const due = live.length === 2 && this.t >= this.nextCorrida - 1e-8;
     // A distant patch can outlast the opening for the next phase.
     const clear =
@@ -1106,7 +1212,7 @@ export class Game {
       live.length === 1 &&
       this.t >= this.nextFinale - 1e-8 &&
       clear &&
-      live[0].act === "Idle" &&
+      ready(live[0]) &&
       // Start within revolver range so the jets can catch a late retreat.
       dist(live[0], p) <= range &&
       !blocked(live[0], p)
@@ -1115,7 +1221,7 @@ export class Game {
       this.nextFinale = Infinity;
     } else if (this.corrida) {
       if (this.corrida.step(this, dt)) this.corrida = undefined;
-    } else if (due && clear && live.every((b) => b.act === "Idle")) {
+    } else if (due && clear && live.every(ready)) {
       this.corrida = Corrida.begin(this, live);
       if (this.corrida) this.nextCorrida = this.t + corrida.cooldown;
     }
@@ -1135,9 +1241,7 @@ export class Game {
     const pendingSpin =
       !this.night && !reserved && closeSpinner(this, live, dt);
     const spinner =
-      pendingSpin &&
-      !this.spray.packets.length &&
-      live.every((b) => b.act === "Idle")
+      pendingSpin && !this.spray.packets.length && live.every(ready)
         ? pendingSpin
         : undefined;
     if (spinner) this.start(spinner, "Spin");
@@ -1151,7 +1255,7 @@ export class Game {
       !pendingSpin &&
       live.length === 3 &&
       this.trio <= 0 &&
-      live.every((b) => b.act === "Idle")
+      live.every(ready)
     ) {
       for (const b of live) this.start(b, "Triple spray");
       this.trio = 17;
@@ -1173,15 +1277,14 @@ export class Game {
             )
             .sort((a, b) => a.rolls - b.rolls || dist(a, p) - dist(b, p))[0]
         : undefined;
-    if (roller && live.every((o) => o.act === "Idle"))
-      this.start(roller, "Roll");
+    if (roller && live.every(ready)) this.start(roller, "Roll");
     // Reserve a clear takeoff and landing for the least recent jumper.
     const jumper =
       !reserved &&
       !pendingSpin &&
       this.t >= this.nextJump &&
       (this.trio > 0 || live.length !== 3) &&
-      live.every((o) => o.act === "Idle")
+      live.every(ready)
         ? live
             .filter((o) => !blocked(o, p))
             .sort((a, b) => a.jumpDelay - b.jumpDelay)[0]
@@ -1265,6 +1368,8 @@ export class Game {
       b.jumpDelay -= dt;
       if (b.act === "Idle") {
         b.wait -= dt;
+        // Hold the feet still after spraying, while turning to face the player.
+        if (catchingBreath(b, this.t)) continue;
         const old = { x: b.x, z: b.z };
         // Leave the player room to back away from a spin or a blast.
         if (clearing) {
@@ -1411,6 +1516,7 @@ export class Game {
         if (prev < spin.active && t >= spin.active) {
           this.impact = { time: this.t, distance: d };
           this.event("spin land", b.x, b.i, b.z);
+          this.gasp(b);
         }
         if (t > end) b.face = b.from;
       } else if (b.act === "Roll") {
@@ -1434,6 +1540,7 @@ export class Game {
         }
       } else if (b.act === "Blast") {
         end = blast.settle;
+        if (prev < 0.12 && t >= 0.12) this.gasp(b);
         if (prev < 0 && d < blast.radius && !hidden) this.hurt(blast.damage);
       } else if (spraying(b)) {
         if (prev < 0) b.aim = { x: p.x, z: p.z };
@@ -1483,8 +1590,9 @@ export class Game {
         }
       }
       if (t > end) {
-        b.act = "Idle";
         b.wait = (b.level === 2 ? 0.55 : 1.45) + b.i * 0.23;
+        if (b.act === "Spray" || b.act === "Triple spray") this.gasp(b);
+        b.act = "Idle";
       }
     }
     if (this.phase === "fight")

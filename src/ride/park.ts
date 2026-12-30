@@ -12,7 +12,6 @@ import {
   gorge,
   bridge,
   jump,
-  clamp,
   smooth,
 } from "./circuit";
 import { RunRandom } from "./random";

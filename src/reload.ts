@@ -1,4 +1,6 @@
-// The Classic revolver uses the combat clock, including pauses between kills.
+export const nutcrackerReload = 1.28;
+
+// Both revolvers use the combat clock, including pauses between kills.
 export const reloadTiming = {
   open: 0.55,
   insert: 29 / 60,

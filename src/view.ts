@@ -22,6 +22,7 @@ import { holiday } from "./holiday";
 import { snowfall } from "./winter";
 import { blood, droplets, remains } from "./remains";
 import { barn, flight, width, depth } from "./yard";
+import { throatView } from "./throat-view";
 import { headDetail, surface } from "./retro";
 import { Graphics, raster, worldSamples } from "./graphics";
 import * as T from "three";
@@ -37,6 +38,10 @@ import { barnInterior, revealBarn, rideCamera } from "./barn";
 import { keepScene, lookDown } from "./keepsake";
 import { photoTexture, preparePhoto } from "./photo";
 import { Vector3 as V } from "three";
+import { handheldPose } from "./handheld-view";
+import { chestOptics } from "./optics";
+import { projectMark } from "./mounted-view";
+import { muzzleFX, muzzlePoint } from "./muzzle";
 import { revolver } from "./weapon";
 import { smokingHand } from "./smoking";
 import { carryApples } from "./apples";
@@ -52,7 +57,6 @@ import {
   type Boss,
   beam,
   zone,
-  offset,
   clamp,
 } from "./sim";
 export const scene = new T.Scene(),
@@ -135,6 +139,8 @@ function matchLight() {
   }
 }
 const weapon = revolver(cam);
+const report = muzzleFX(scene, weapon.arm);
+let optics: ReturnType<typeof chestOptics> | undefined;
 let smoke: ReturnType<typeof smokingHand> | undefined;
 let basket: ReturnType<typeof carryApples> | undefined;
 let updatePigsty: ReturnType<typeof pigsty> | undefined;
@@ -412,6 +418,7 @@ function spinDust(x: number, z: number, h: number, face: number) {
 }
 
 const actors = [0, 1, 2].map((i) => pig(scene, i));
+const throats = actors.map(throatView);
 let lastLook: ReturnType<typeof defeatView> | undefined;
 let showdown: ReturnType<typeof showdownView> | undefined;
 const vest = bulletproofVest();
@@ -916,6 +923,9 @@ export function draw(
     t = feeding?.time ?? g.t + g.outro + g.barnTime;
   const duel = menu ? undefined : (g.duel ?? g.victoryDuel);
   const defeat = menu ? undefined : g.defeat;
+  if (duel || defeat) for (const throat of throats) throat.hide();
+  const mounted = !menu && !duel && !defeat && g.hand.mount.active(g);
+  report(g, cam, false);
   if (defeat) lastLook ??= defeatView(scene);
   if (lastLook) lastLook.stage.visible = !!defeat;
   if (duel) showdown ??= showdownView(scene);
@@ -1077,6 +1087,7 @@ export function draw(
       cam.rotation.x = T.MathUtils.lerp(p.pitch, -1.53, lookDown(g.keepTime));
     }
     weapon.pose(g, t, dt, kick, reduced.matches);
+    handheldPose(g, cam, weapon.arm, kick, reduced.matches);
     if (feeding?.stage === "carry") basket ??= carryApples(cam);
     basket?.(g, reduced.matches);
     if (g.cigarette) smoke ??= smokingHand(cam);
@@ -1085,8 +1096,20 @@ export function draw(
     const flash =
       (!gun || gun === 2) && shotAge < 0.066 ? 1 - shotAge / 0.067 : 0;
     flare.color.setHex(g.powerShot ? 0x4eedff : 0xffac59);
-    flare.intensity = reduced.matches ? 0 : flash * 1.9;
-    if (p.cd > 0 && shotAge < 0.31 && (!gun || gun === 2)) {
+    flare.intensity = reduced.matches ? 0 : flash * (mounted ? 1.38 : 1.9);
+    const rotary = mounted && g.slots.prize === "minigun";
+    muzzlePoint(flare.position, g, 0.04);
+    if (rotary && !reduced.matches)
+      flare.intensity = 0.78 * Math.exp(-42 * (g.t - g.hand.mount.firedAt));
+    report(g, cam, mounted && !reduced.matches && g.hand.active(g));
+    if (mounted && !gun && p.cd > 0 && g.powerShot)
+      chargedTrace(
+        arm.localToWorld(muzzlePoint(new V(), g)),
+        g.powerShot,
+        shotAge,
+        p.ammo,
+      );
+    if (!mounted && p.cd > 0 && shotAge < 0.31 && (!gun || gun === 2)) {
       const f = arm.localToWorld(new V(0, 0.011, -0.37));
       if (!gun && g.powerShot) chargedTrace(f, g.powerShot, shotAge, p.ammo);
       if (flash > 0) {
@@ -1222,7 +1245,7 @@ export function draw(
       morph[1] = Math.max(0, morph[1] - 0.59 * motion.tuck);
       morph[2] = motion.brace * 0.78 + motion.impact * 0.18;
     }
-    wound.visible = !b.armor && !menu && b !== protectedPig;
+    wound.visible = snowy && !b.armor && !menu;
     wound.position.set(0, i === 1 ? -1 : -0.78, 2.96);
     head.rotation.x = menu
       ? 0.037 * Math.sin(t * 2 + i)
@@ -1241,6 +1264,9 @@ export function draw(
     }
     head.rotation.z = menu ? 0.052 * Math.sin(t * 1.8 + i) : motion.lag;
     if (!menu) head.rotation.x -= Math.max(0, b.flash) * 1.12;
+    if (!snowy && !menu && !feeding && alive && !duel && b !== protectedPig)
+      throats[i].draw(b, g.t, reduced.matches);
+    else throats[i].hide();
     if (feeding) restingFace(actors[i], i, feeding, reduced.matches);
     const glow = snowy ? (b.level ? 0x4d0800 : 0) : 0;
     const hit = snowy ? 0x380304 : 0x303030;
@@ -1277,27 +1303,29 @@ export function draw(
       (0.34 + 0.23 * motion.tuck) / (1 + b.lift),
     );
     if (menu || feeding || !alive || b === protectedPig) continue;
-    const q = zone(b);
-    if (finish && h < 0) continue;
-    const marker = obj(
-      sphere,
-      finish ? 0xff2138 : b.armor ? 0xffc124 : 0xff4031,
-      q.x,
-      q.y,
-      q.z,
-      finish ? 0.65 : b.armor ? 0.14 : 0.24,
-      finish ? 0.96 : 0.63,
-    );
-    marker.scale.multiplyScalar(1 + 0.12 * Math.sin(t * 9));
-    const halo = obj(
-      ring,
-      finish ? 0xffffff : b.armor ? 0xffdf55 : 0xffefdf,
-      q.x,
-      q.y,
-      q.z,
-      finish ? 0.93 : 0.45,
-    );
-    halo.lookAt(cam.position);
+    if (snowy) {
+      const q = zone(b);
+      if (finish && h < 0) continue;
+      const marker = obj(
+        sphere,
+        finish ? 0xff2138 : b.armor ? 0xffc124 : 0xff4031,
+        q.x,
+        q.y,
+        q.z,
+        finish ? 0.65 : b.armor ? 0.14 : 0.24,
+        finish ? 0.96 : 0.63,
+      );
+      marker.scale.multiplyScalar(1 + 0.12 * Math.sin(t * 9));
+      const halo = obj(
+        ring,
+        finish ? 0xffffff : b.armor ? 0xffdf55 : 0xffefdf,
+        q.x,
+        q.y,
+        q.z,
+        finish ? 0.93 : 0.45,
+      );
+      halo.lookAt(cam.position);
+    }
     if (finish || act === "Idle" || act === "Watch" || act === "Finale")
       continue;
     if (act === "Charge" || act === "Brake" || act === "Dazed") {
@@ -1610,7 +1638,7 @@ export function draw(
   cam.updateWorldMatrix(true, false);
   const view = updateVisibility(cam, graphics.current.groundRange);
   const samples =
-    g.phase === "keep"
+    mounted || g.phase === "keep"
       ? undefined
       : worldSamples(maxSamples, nativeSamples, graphics.current.smooth);
   if (msaa && msaa.samples !== samples) {
@@ -1619,6 +1647,8 @@ export function draw(
   }
   const resolve =
     samples === undefined ? undefined : (msaa ??= worldTarget(cam, samples));
+  if (mounted) (optics ??= chestOptics()).begin(render);
+  else optics?.reset();
   resolve?.begin(render);
   render.render(scene, cam);
   // Prepare the lighting variants after the menu and team models are ready.
@@ -1676,6 +1706,10 @@ export function draw(
     render.clearDepth();
     render.render(foreground, cam);
     render.autoClear = true;
+  }
+  if (mounted && optics) {
+    optics.finish(render, cam, g, weapon.arm);
+    projectMark(g, cam);
   }
 }
 const paintedFX = new WeakSet<object>();

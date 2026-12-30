@@ -2,7 +2,8 @@
 #slot-hud {
   position: absolute;
   top: var(--hud-top);
-  right: max(2.4vw, env(safe-area-inset-right));
+  --slot-right: max(2.4vw, env(safe-area-inset-right));
+  right: var(--slot-right);
   display: grid;
   justify-items: end;
   font:
@@ -11,6 +12,36 @@
   color: #fff1cf;
   text-shadow: var(--cast);
   gap: 4px;
+}
+/* Match the boss name baseline and rail without shifting their positions. */
+#spin-ready {
+  /* The three health bars leave at least 21vw on each side. Allow for
+     both diamond caps and the safe area along the right edge. */
+  font-size: min(
+    var(--hud-title-size),
+    (21vw - var(--slot-right) - 18px) / 5.2
+  );
+  line-height: var(--hud-title-size);
+  width: 5.2em;
+  color: var(--cream);
+  letter-spacing: 0.04em;
+  text-align: center;
+  white-space: nowrap;
+}
+#spin-seconds {
+  display: inline-block;
+  width: 1.05em;
+  color: #ffcd56;
+}
+#spin-ready .bar i {
+  width: var(--time);
+  background: linear-gradient(#ffe69a 20%, #f9ad30 20%, #c76b14);
+}
+#spin-ready.ending #spin-seconds {
+  color: #ff9865;
+}
+#spin-ready.ending .bar i {
+  background: linear-gradient(#ffbd7d 20%, #fe6a30 20%, #b92714);
 }
 #slot-hud canvas {
   image-rendering: pixelated;
@@ -113,8 +144,16 @@
 }
 
 @media (max-width: 620px), (max-aspect-ratio: 5/4) {
-  #slot-hud {
+  #slot-hud:has(#spin-ready[hidden]) {
     top: max(42px, 9vh, env(safe-area-inset-top));
+  }
+}
+@media (max-width: 479px) {
+  #slot-hud {
+    top: calc(var(--hud-top) + 40px);
+  }
+  #spin-ready {
+    font-size: 16px;
   }
 }
 @media (max-height: 280px) {

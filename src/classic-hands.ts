@@ -154,7 +154,10 @@ export function copyTriggerHand(parent: T.Group) {
   const model = poses.WristR.children[0];
   if (!model) return;
   const hand = new Hand();
-  hand.install(model.clone());
+  const copy = model.clone();
+  const cuff = copy.getObjectByName("FlannelR");
+  if (cuff) cuff.visible = true;
+  hand.install(copy);
   parent.add(hand);
   return hand;
 }

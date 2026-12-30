@@ -42,7 +42,9 @@ function turkey(g: T.Group) {
 export function armory(arm: T.Group) {
   const set = Array.from({ length: 5 }, (_, i) => {
     const g = group(arm, 0, 0.025, -0.09);
+    g.name = "Winter weapon " + (i + 1);
     if (i === 0) {
+      g.position.set(0, -0.023, -0.035);
       for (let j = 0; j < 16; j++)
         cyl(
           g,
@@ -68,7 +70,8 @@ export function armory(arm: T.Group) {
       for (const s of [-1, 1]) {
         cyl(g, 0x34363b, s * 0.045, 0.016, -0.3, 0.047, 0.72).rotation.x =
           Math.PI / 2;
-        ring(g, gold, s * 0.045, 0.016, 0.048, 0.037, 0.006);
+        ring(g, gold, s * 0.045, 0.016, 0.061, 0.037, 0.005);
+        orb(g, 0x998770, s * 0.045, 0.016, 0.061, 0.012);
       }
       box(g, steel, 0, 0, 0, 0.19, 0.12, 0.11);
       box(g, red, 0, 0.067, -0.62, 0.01, 0.017, 0.02);
@@ -76,22 +79,48 @@ export function armory(arm: T.Group) {
       cyl(g, steel, 0, 0, -0.18, 0.106, 0.65).rotation.x = Math.PI / 2;
       for (let j = 0; j < 5; j++)
         ring(g, 0xad8060, 0, 0, -j * 0.105, 0.11, 0.012);
-      cyl(g, steel, 0, 0.115, -0.24, 0.088, 0.14);
+      ring(g, 0xb67844, 0, 0, 0.145, 0.093, 0.008);
+      for (let j = 0; j < 6; j++)
+        orb(
+          g,
+          gold,
+          0.073 * Math.cos((j * Math.PI) / 3),
+          0.073 * Math.sin((j * Math.PI) / 3),
+          0.145,
+          0.007,
+        );
+      // Offset the feed hopper so the top of the barrel stays visible.
+      cyl(g, steel, -0.119, 0.094, -0.24, 0.088, 0.14);
+      box(g, gold, 0, 0.126, -0.478, 0.012, 0.038, 0.02);
       for (let j = 0; j < 9; j++)
         orb(
           g,
           j % 2 ? gore : 0xa95247,
-          0.049 * Math.sin(j * 3),
-          0.19 + 0.017 * Math.cos(j),
+          -0.119 + 0.049 * Math.sin(j * 3),
+          0.169 + 0.017 * Math.cos(j),
           -0.24 + 0.05 * Math.cos(j * 2),
           0.034,
         );
     } else if (i === 3) {
+      g.position.set(-0.007, -0.166, -0.058);
+      g.scale.setScalar(0.74);
       orb(g, red, 0, 0.067, 0, 0.112);
       ring(g, gold, 0, 0.206, 0, 0.03, 0.01);
       box(g, gold, 0, 0.08, 0.113, 0.021, 0.12, 0.011);
       box(g, gold, 0, 0.098, 0.113, 0.078, 0.018, 0.011);
-    } else turkey(g);
+    } else {
+      g.position.set(-0.004, -0.092, -0.071);
+      g.scale.setScalar(0.72);
+      g.rotation.y = -0.82;
+      turkey(g);
+    }
+    if (i === 1 || i === 2) {
+      const rail = i === 1 ? 0.063 : 0.122;
+      for (const side of [-1, 1])
+        box(g, steel, 0.021 * side, rail, 0.01, 0.014, 0.026, 0.032);
+      cyl(g, 0x603322, 0, -0.15, -0.233, 0.032, 0.18);
+      cyl(g, steel, 0, -0.098, 0.063, 0.033, 0.18);
+    }
     bake(g);
     g.visible = false;
     return g;

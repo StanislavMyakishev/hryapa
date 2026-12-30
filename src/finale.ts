@@ -25,6 +25,7 @@ export const finale = {
   flight: 1.1,
   peak: 22,
   returnTime: 0.42,
+  returnDamage: 20,
   radius: 0.74,
   blast: 3,
 } as const;
@@ -250,6 +251,8 @@ export class Finale {
     a.state = "returning";
     a.age = 0;
     a.origin = { x: a.x, y: a.y, z: a.z };
+    // Confirm the shot immediately. The guaranteed return deals damage later.
+    g.confirmHit(finale.returnDamage);
     g.event("return apple", a.x, this.boss.i, a.z);
   }
 
@@ -285,7 +288,7 @@ export class Finale {
       a.state = "splat";
       a.age = 0;
       g.event("apple smack", a.x, b.i, a.z);
-      g.damage(b, 20, false, "apple");
+      g.damage(b, finale.returnDamage, false, "apple");
     }
   }
 

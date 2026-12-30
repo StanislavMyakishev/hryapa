@@ -26,7 +26,15 @@ import {
 import { farmExit, roadSide } from "../src/departure";
 import type { Edition } from "../src/edition";
 import { test, expect } from "@playwright/test";
-import { keepDuration, landingKick, Game, zone, wall, dist } from "../src/sim";
+import {
+  keepDuration,
+  landingKick,
+  Game,
+  zone,
+  wall,
+  dist,
+  throatOpen,
+} from "../src/sim";
 for (const order of ["012", "021", "102", "120", "201", "210"])
   test("boss order " + order, () => {
     const g = new Game();
@@ -56,20 +64,20 @@ for (const order of ["012", "021", "102", "120", "201", "210"])
     }
   });
 test("A body shot starts the duel as soon as one more would be lethal", () => {
-  const { g, b, step } = showdown(18);
+  const { g, b, step } = showdown(24);
   Object.assign(b, { face: Math.PI });
   Object.assign(g.p, { z: 10, yaw: 0, pitch: 0.1 });
   expect(g.duel).toBeUndefined();
   g.input.fire = true;
   step(60);
   expect(g.duel?.boss).toBe(b);
-  expect(b.hp).toBe(9);
+  expect(b.hp).toBe(12);
   expect(g.shotsFired).toBe(1);
   expect(g.phase).toBe("fight");
 });
-test("A lethal jump shot from inside the weak spot cannot skip the duel", () => {
-  const { g, b } = showdown(12);
-  b.armor = 0;
+test("A lethal jump shot from inside the open mouth cannot skip the duel", () => {
+  const { g, b } = showdown(24);
+  g.gasp(b);
   Object.assign(g.p, { z: 4.8, yaw: 0, y: 0.5, pitch: 0.365 });
   g.shot();
   expect(b.hp).toBe(1);
@@ -344,8 +352,8 @@ test("An already thrown revolver never falls out of the farmer's hand again", ()
 });
 
 test("Only a surviving Classic pig within one body shot draws", () => {
-  expect(showdown(10).g.duel).toBeUndefined();
-  expect(showdown(9).g.duel).toBeDefined();
+  expect(showdown(13).g.duel).toBeUndefined();
+  expect(showdown(12).g.duel).toBeDefined();
   expect(showdown(1).g.duel).toBeDefined();
   expect(showdown(0).g.duel).toBeDefined();
   const winter = lastPig(1, "winter");
@@ -813,7 +821,20 @@ test("only fired rounds count towards the level total", () => {
   expect(g.shotsFired).toBe(1);
   expect(new Game().shotsFired).toBe(0);
 });
-test("weak spot and reload", () => {
+test("Winter still breaks the gold spot on hit three and doubles hit four", () => {
+  const { g, b, step } = spinFixture("winter");
+  g.p.z = 8;
+  g.start(b, "Spray");
+  step(140);
+  expect(throatOpen(b, g.t)).toBe(false);
+  g.p.pitch = 0.16;
+  for (let i = 1; i <= 4; i++) {
+    g.shot();
+    expect(b.armor).toBe(Math.max(0, 3 - i));
+    expect(b.hp).toBe(i === 4 ? 110 : 160 - 10 * i);
+  }
+});
+test("A closed mouth takes body damage on every shot before reloading", () => {
   const g = new Game(),
     b = g.bs[1];
   g.p.z = 8;
@@ -822,7 +843,7 @@ test("weak spot and reload", () => {
     g.shot();
   }
   expect(b.armor).toBe(0);
-  expect(b.hp).toBe(115);
+  expect(b.hp).toBe(112);
   g.p.ammo = 0;
   // Recover from the shot, open the cylinder, then seat two rounds.
   for (let j = 0; j < 19 + 33 + 2 * 29; j++) g.step(1 / 60);
@@ -927,21 +948,23 @@ test("jump clears a traveling wave", () => {
     expect(g.p.hp).toBe(y ? 100 : 87);
   }
 });
-test("14 m range applies to aim feedback, damage, armor and the last Classic shot", () => {
+test("14 m range applies to aim feedback, throat damage and the last Classic shot", () => {
   for (const z of [13.99, 14, 14.01]) {
     const g = new Game(),
       b = g.bs[1];
     g.p.z = z;
     expect(g.p.pitch).toBe(0.178);
     g.p.pitch = 0.055;
+    g.gasp(b);
     expect(g.shot(true)).toBe(z > 14);
     g.shot();
-    expect(b.hp).toBe(z <= 14 ? 151 : 160);
-    expect(b.armor).toBe(z <= 14 ? 2 : 3);
+    expect(b.hp).toBe(z <= 14 ? 130 : 160);
+    expect(g.lastHit.damage).toBe(z > 14 ? 0 : 30);
+    expect(throatOpen(b, g.t)).toBe(z > 14);
     expect(g.p.ammo).toBe(5);
     g.damage(g.bs[0], 160);
     g.damage(g.bs[2], 160);
-    b.hp = 18;
+    b.hp = 24;
     g.shot();
     expect(!!g.duel).toBe(z <= 14);
   }
@@ -1411,7 +1434,8 @@ test("mouth remains hittable throughout Classic rotation and all four Winter con
       g.p.yaw = Math.atan2(x, -z);
       g.p.pitch = Math.atan2(q.y - 1.85, Math.hypot(x, z));
       g.shot();
-      expect(b.armor).toBe(2);
+      expect(b.hp).toBe(edition === "classic" ? 148 : 150);
+      expect(b.armor).toBe(edition === "classic" ? 0 : 2);
     }
   }
 });
@@ -1593,6 +1617,7 @@ test("Winter requires a fourth kill outside the barn", () => {
   expect(n.stage).toBe("santa");
   const santa = g.bs[1];
   expect(inside(santa, 4.6)).toBe(false);
+  expect(santa.armor).toBe(3);
   g.damage(santa, 320);
   step(40);
   g.damage(santa, 1, true);
@@ -1847,6 +1872,76 @@ function spinFixture(edition: Edition = "classic") {
   return { g, b, step };
 }
 
+test("Landing, a blast and both mouth sprays give exactly 60 ticks to shoot", () => {
+  for (const act of ["Spin", "Blast", "Spray", "Triple spray"] as const) {
+    const { g, b, step } = spinFixture();
+    g.p.z = 10;
+    const calls: string[] = [];
+    g.event = (name) => calls.push(name);
+    g.start(b, act);
+    const start = act === "Spin" ? 1 : act === "Blast" ? 0.12 : 1.05;
+    b.time = start - 0.025;
+    step(1);
+    expect(throatOpen(b, g.t), act).toBe(false);
+    step(1);
+    expect(throatOpen(b, g.t), act).toBe(true);
+    step(59);
+    expect(throatOpen(b, g.t), act).toBe(true);
+    step(1);
+    expect(throatOpen(b, g.t), act).toBe(false);
+    step(20);
+    expect(calls.filter((name) => name === "gasp")).toHaveLength(1);
+    expect(calls.filter((name) => name === "gulp")).toHaveLength(1);
+  }
+});
+
+test("The first accurate shot closes the throat, previews and cheek shots leave it open", () => {
+  const { g, b, step } = spinFixture();
+  Object.assign(g.p, { z: 10, pitch: 0.13 });
+  const calls: string[] = [];
+  g.event = (name) => calls.push(name);
+  g.start(b, "Spin");
+  step(102);
+  expect(throatOpen(b, g.t)).toBe(true);
+  expect(g.shot(true)).toBe(false);
+  expect(g.lastHit.damage).toBe(0);
+  g.p.pitch = 0.31;
+  g.shot();
+  expect(b.hp).toBe(148);
+  expect(g.lastHit).toEqual({ time: g.t, damage: 12 });
+  expect(throatOpen(b, g.t)).toBe(true);
+  step(19);
+  // Follow the snout as the pig wobbles on landing.
+  const q = zone(b);
+  g.p.yaw = Math.atan2(q.x - g.p.x, g.p.z - q.z);
+  g.p.pitch = Math.atan2(q.y - 1.85, dist(g.p, q));
+  g.shot();
+  expect(b.hp).toBe(118);
+  expect(g.lastHit).toEqual({ time: g.t, damage: 30 });
+  expect(throatOpen(b, g.t)).toBe(false);
+  step(19);
+  g.p.pitch = 0.13;
+  g.shot();
+  expect(b.hp).toBe(106);
+  expect(g.lastHit.damage).toBe(12);
+  step(40);
+  expect(calls).not.toContain("gulp");
+});
+
+test("A shot from the side or behind cannot use the opening", () => {
+  for (const face of [Math.PI / 2, Math.PI]) {
+    const { g, b } = spinFixture();
+    g.gasp(b);
+    b.face = face;
+    const q = zone(b);
+    g.p.yaw = Math.atan2(q.x, g.p.z - q.z);
+    g.p.pitch = Math.atan2(q.y - 1.85, dist(g.p, q));
+    g.shot();
+    expect(b.hp).toBe(148);
+    expect(throatOpen(b, g.t)).toBe(true);
+  }
+});
+
 test("Classic spin waits for a close player and gives 42 frames to escape", () => {
   const { g, b, step } = spinFixture();
   step(29);
@@ -1922,7 +2017,13 @@ test("A late approach to Stas during triple spray gets the next safe spin", () =
     expect(stas.nextSpin).toBe(0);
   }
   expect(g.spray.packets).toHaveLength(0);
-  g.step(1 / 60);
+  expect(g.bs.every((b) => throatOpen(b, g.t))).toBe(true);
+  const gaspAt = stas.gaspAt;
+  for (let i = 0; i < 60 && throatOpen(stas, g.t); i++) {
+    expect(stas.act).toBe("Idle");
+    g.step(1 / 60);
+  }
+  expect(g.t - gaspAt).toBeCloseTo(1);
   expect(stas.act).toBe("Spin");
   expect(stas.time).toBeCloseTo(-0.7);
   expect(g.bs.every((b) => b === stas || b.act === "Idle")).toBe(true);
@@ -2106,7 +2207,10 @@ test("Any Classic pair takes the first safe turn and locks two straight charges"
     expect([first.act, second.act]).toEqual(["Dazed", "Dazed"]);
     expect(g.p.hp).toBe(100);
     g.p.ammo = 0;
-    step(228);
+    step(30);
+    expect([first, second].every((b) => throatOpen(b, g.t))).toBe(true);
+    step(198);
+    expect([first, second].some((b) => throatOpen(b, g.t))).toBe(false);
     expect(g.p.reload).toBeCloseTo(1 / 60);
     step(1);
     expect(g.p.ammo).toBe(6);
@@ -2132,6 +2236,7 @@ test("Standing still costs 14 HP once, slides off the shoulder and gives only a 
   expect(g.p.z).toBeLessThan(first.z);
   for (let i = 0; i < 200 && second.act !== "Brake"; i++) step(1);
   expect(second.act).toBe("Brake");
+  expect([first.gaspAt, second.gaspAt]).toEqual([-Infinity, -Infinity]);
   expect(g.p.hp).toBe(86);
   expect(hits).toBe(1);
   step(95);
@@ -2270,12 +2375,13 @@ test("Any last Classic pig sweeps four times and accepts a return on each revolu
       until(firstApple + index * finale.interval + 0.2);
       expect(g.finale!.apples[index].y).toBeGreaterThan(18);
       shootApple(index);
+      expect(g.lastHit.damage).toBe(20);
       expect(b.hp).toBe(160 - i * 20);
       step(26);
       expect(b.hp).toBe(140 - i * 20);
     }
     until(lastImpact);
-    expect(b.armor).toBe(3);
+    expect(b.gaspAt).toBe(-Infinity);
     expect(g.p.hp).toBe(100);
     expect(g.p.ammo).toBe(1);
     expect(events.filter((n) => n === "apple burst")).toHaveLength(45);
@@ -2608,12 +2714,13 @@ test("Bombs vary between volleys and stay in the yard on the visible side of cov
   }
 });
 
-test("The vest stops bullets from the rise to the last impact, including boosted weak shots", () => {
+test("The vest stops bullets from the rise to the last impact, including boosted mouth shots", () => {
   const { g, b, step, until, events } = lastPig();
   step(36);
   until(spinEnd);
   expect(g.bulletproof(b)).toBe(false);
   g.damage(b, 10);
+  const previousHit = { ...g.lastHit };
   until(spinEnd + 0.1);
   expect(g.bulletproof(b)).toBe(true);
   g.damage(b, 160, true);
@@ -2627,9 +2734,10 @@ test("The vest stops bullets from the rise to the last impact, including boosted
   g.shot();
   expect(events.filter((e) => e === "ricochet")).toHaveLength(2);
   expect(g.powerShot?.hit).toBe(false);
+  expect(g.lastHit).toEqual(previousHit);
   expect(g.p.ammo).toBe(4);
   expect(b.hp).toBe(150);
-  expect(b.armor).toBe(3);
+  expect(b.gaspAt).toBe(-Infinity);
   until(lastImpact - 1 / 60);
   expect(g.bulletproof(b)).toBe(true);
   step(1);

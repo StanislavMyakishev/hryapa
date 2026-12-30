@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { Game, player, reloadTime } from "../src/sim";
+import { Game, player } from "../src/sim";
 import { HogSlots, slotRules, type SlotEmitter } from "../src/slots";
 import { landing, skyRules } from "../src/sky-spin";
 import {
@@ -169,6 +169,7 @@ test("a paid Winter boost doubles real shots for ten seconds and respects the 14
   expect(fire(14.01)).toBe(150);
   expect(g.powerShot?.hit).toBe(false);
   expect(fire(14)).toBe(130);
+  expect(g.lastHit.damage).toBe(20);
   expect(g.powerShot?.hit).toBe(true);
   advance(q, g.p, 599);
   expect(q.power).toBeGreaterThan(0);
@@ -182,7 +183,9 @@ test("Winter victory freezes score and pickups while the paid spin, drink and re
     q = (g.slots = new HogSlots(() => 0.1));
   g.p = atMachine();
   g.p.ammo = 2;
-  g.p.reload = reloadTime;
+  g.input.reload = true;
+  g.step(dt);
+  expect(g.loading?.initial).toBe(2);
   const { x, z } = g.p;
   q.wallet = 3;
   g.t = 32;
@@ -439,17 +442,21 @@ test("the minigun fires at 15 Hz, explodes once, then restores the loaded rounds
   expect(g.p.ammo).toBe(1);
 });
 
-test("a full Classic minigun burst deals 105 body damage or 210 on an exposed spot", () => {
+test("Only one bullet in a Classic minigun burst gets the throat bonus", () => {
   for (const exposed of [false, true]) {
     const g = freeSpin(0.4);
     advance(g.slots, g.p, 305);
     const pig = g.bs[1];
-    Object.assign(pig, { x: -18, z: 8, armor: 0, hp: 320 });
+    Object.assign(pig, { x: -18, z: 8, hp: 320 });
+    if (exposed) g.gasp(pig);
     Object.assign(g.p, { x: -18, z: 16, pitch: exposed ? 0.18 : -0.02 });
     g.input.fire = true;
-    for (let i = 0; i < 420; i++) g.step(dt);
+    g.step(dt);
+    expect(g.lastHit.damage).toBe(exposed ? 2 : 1);
+    for (let i = 1; i < 420; i++) g.step(dt);
+    expect(g.lastHit.damage).toBe(1);
     expect(g.shotsFired).toBe(105);
-    expect(pig.hp).toBe(exposed ? 110 : 215);
+    expect(pig.hp).toBe(exposed ? 214 : 215);
   }
 });
 
@@ -460,6 +467,7 @@ test("a full jackpot leaves a fresh pig alive even with uninterrupted sight", ()
   for (let i = 0; i < 480; i++) g.step(dt);
   expect(g.slots.turret).toBeUndefined();
   expect(g.bs[1].hp).toBe(10);
+  expect(g.lastHit.damage).toBe(0);
 });
 
 test("jackpot retargets living pigs and respects the barn", () => {
@@ -492,10 +500,10 @@ test("A jackpot shot triggers the duel before another held shot can fire", () =>
   advance(g.slots, g.p, 335);
   g.damage(g.bs[0], 160);
   g.damage(g.bs[2], 160);
-  Object.assign(g.bs[1], { x: 0, z: 13, hp: 11 });
+  Object.assign(g.bs[1], { x: 0, z: 13, hp: 14 });
   g.input.fire = true;
   g.step(dt);
-  expect(g.bs[1].hp).toBe(9);
+  expect(g.bs[1].hp).toBe(12);
   expect(g.duel?.boss).toBe(g.bs[1]);
   expect(g.phase).toBe("fight");
   expect(g.shotsFired).toBe(0);

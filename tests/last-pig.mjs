@@ -285,6 +285,11 @@ try {
   });
   assert.equal(await page.evaluate(() => fight.p.ammo), 5);
   assert.equal(await page.evaluate(() => fight.bs[1].hp), 160);
+  const marker = page.locator("#hit-mark");
+  const aim = page.locator("#cross span");
+  assert(await marker.isHidden());
+  assert.equal(await page.locator("#cross.free-aim").count(), 1);
+  assert(await aim.isHidden());
   // The steep lob rises above a level camera. Look up before firing.
   await page.evaluate(() => look(0, 0.93));
   await step(3);
@@ -311,6 +316,8 @@ try {
     assert(shot.projected < 1);
     assert(shot.error < 0.0024, `Aim error: ${shot.error} radians`);
     assert.equal(shot.shots, i + 2);
+    assert(await marker.isVisible());
+    assert(await aim.isHidden());
     assert.equal(
       await page.evaluate((j) => fight.finale.apples[j].state, index),
       "returning",
@@ -320,6 +327,8 @@ try {
     // One turn takes 70 simulation ticks. The shot already advanced six.
     await page.evaluate(() => advance(16, 1000 / 15));
     assert.equal(await page.evaluate(() => fight.bs[1].hp), 140 - i * 20);
+    assert(await marker.isHidden());
+    assert(await aim.isHidden());
   }
   await step(10);
   assert.equal(await page.evaluate(() => fight.finale.apples.length), 50);
@@ -333,9 +342,9 @@ try {
   assert.equal(await page.evaluate(() => floodVisible()), false);
   await page.evaluate(() => {
     const b = fight.bs[1];
-    Object.assign(b, { hp: 10, x: 0, z: 5, lift: 0 });
+    Object.assign(b, { hp: 24, x: 0, z: 5, lift: 0 });
     Object.assign(fight.p, { x: 0, z: 17 });
-    fight.damage(b, 9);
+    fight.damage(b, 12);
     advance(5);
   });
   assert(await page.evaluate(() => showdownVisible()));

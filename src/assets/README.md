@@ -85,7 +85,7 @@ The [loader](../classic-hands.ts) uses the Meshopt decoder bundled with Three.js
 | `PhotoGrip` | `Release` | Pinch the left edge, then draw the thumb clear while the index and middle fingers guide the back of the print. |
 | `TearGrip` | `Brush` | Brush the lower eyelid with the open right hand. |
 
-The Classic reload uses an independent copy of `WristL` curled around the cartridge rim at every health level. Below 80 HP, both editions apply the [damage masks](../hand-texture.ts) to the same posed mesh. The skeletal layer appears below 60 HP. Below 20 HP only the bones and sleeve remain. The basket is used before combat at full health. All six Winter weapons use the same right hand. Both editions share the lighter, cigarette, bottle and photo poses.
+The revolver reload in both editions uses an independent copy of `WristL` curled around the cartridge rim at every health level. Below 80 HP, both editions apply the [damage masks](../hand-texture.ts) to the same posed mesh. The skeletal layer appears below 60 HP. Below 20 HP only the bones and sleeve remain. The basket is used before combat at full health. All six Winter weapons use the same right hand. Both editions share the lighter, cigarette, bottle and photo poses.
 
 Classic and Winter share a [revolver](../revolver.ts) with a curved walnut grip, a blued steel backstrap and brass trim. A small procedural texture and vertex colors give it a worn finish. The trigger and index finger follow the same shot timer. The brass cartridge heads and their powered inlays follow the same firing order as the cylinder rotates. Winter also has [five extra weapons](../holiday.ts).
 

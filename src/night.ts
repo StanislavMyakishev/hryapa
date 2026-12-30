@@ -8,7 +8,9 @@ import {
   offset,
   clamp,
 } from "./sim";
+import { nutcrackerReload } from "./reload";
 import { type Pt, world, blocked, inside, wall } from "./yard";
+type Aim = Pick<Game["p"], "x" | "y" | "z" | "yaw" | "pitch">;
 export const guns = [
   "Revolver",
   "Candy crowbar",
@@ -113,6 +115,7 @@ export class Night {
       g.bs.some((b) => !b.dead && b.act === "Finish")
     )
       return;
+    if (i !== this.gun) g.hand.mount.firedAt = -10;
     this.gun = i;
     g.powerShot = null;
     g.event("equip");
@@ -171,13 +174,14 @@ export class Night {
     n: number,
     color = 0x9e130b,
     harm = false,
+    source: "direct" | "indirect" = "indirect",
   ) {
     this.fx.push({ x: p.x, z: p.z, age: 0, r, color });
     g.event("blast", p.x, 0, p.z);
     if (harm && dist(g.p, p) < r && !blocked(g.p, p)) g.hurt(12);
     for (const b of g.bs)
       if (n && !b.dead && dist(p, b) < r + 2 && b.lift < 4 && !blocked(b, p))
-        g.damage(b, n);
+        g.damage(b, n, false, source);
   }
   break(g: Game, o: Prop) {
     if (o.broken) return;
@@ -188,6 +192,10 @@ export class Night {
           g.p.hp = Math.min(100, g.p.hp + 25);
           g.event("+25 HP");
         } else if (i % 3 === 2) {
+          // A gift can detonate during a reload. Stop the old cylinder
+          // from writing its partial count over the newly filled chambers.
+          g.loading = undefined;
+          g.p.reload = 0;
           g.p.ammo = 6;
           this.barrels = 2;
           this.meat += 3;
@@ -209,9 +217,8 @@ export class Night {
     }
     o.broken = true;
   }
-  target(g: Game, limit: number) {
-    const p = g.p,
-      dx = Math.sin(p.yaw),
+  target(p: Aim, limit: number) {
+    const dx = Math.sin(p.yaw),
       dz = -Math.cos(p.yaw),
       dy = Math.tan(p.pitch);
     let obj: Prop | undefined;
@@ -233,29 +240,29 @@ export class Night {
     }
     return obj;
   }
-  fire(g: Game) {
-    const p = g.p,
-      i = this.gun;
+  fire(g: Game, p: Aim) {
+    const i = this.gun;
     if (!i) return false;
     if (i === 2 && !this.barrels) {
-      p.reload = 1.28;
+      g.p.reload = nutcrackerReload;
       g.event("load");
       return true;
     }
     if (i === 3 && !this.meat) {
       g.event("Collect meat from kills");
-      p.cd = 0.35;
+      g.p.cd = 0.35;
       return true;
     }
+    if (g.hand.active(g)) g.hand.fired(g);
     if (i === 2 || i === 3) g.shotsFired++;
     this.lastGun = i;
-    p.cd = [0, 0.47, 0.54, 0.42, 1.23, 0.86][i];
+    g.p.cd = [0, 0.47, 0.54, 0.42, 1.23, 0.86][i];
     g.event(i === 2 ? "shot" : "throw");
     if (i <= 2) {
       const range = i === 1 ? 6.5 : 12;
       if (i === 2) this.barrels--;
       const obj = this.target(
-        g,
+        p,
         Math.min(range, wall(p, Math.sin(p.yaw), -Math.cos(p.yaw))),
       );
       if (obj) {
@@ -335,7 +342,7 @@ export class Night {
         this.stage = "santa";
         const q = world(2, 14.5);
         g.bs[1] = {
-          ...boss(1),
+          ...boss(1, "winter"),
           ...q,
           level: 2,
           hp: 320,
@@ -351,7 +358,10 @@ export class Night {
       return;
     }
     if (g.bs.some((b) => !b.dead && b.act === "Finish") && this.gun) {
+      // The finishing shot forces a revolver draw, even during a shotgun reload.
+      if (this.gun === 2) p.reload = 0;
       this.gun = 0;
+      g.hand.mount.firedAt = -10;
       g.event("equip");
     }
     if (g.t >= this.call - 6 && g.t - dt < this.call - 6) g.event("cough");
@@ -380,7 +390,7 @@ export class Night {
               dist(b, { x: clamp(b.x, o.x, o.x + 9), z: o.z }) < 3 &&
               b.lift < 3
             )
-              g.damage(b, 160);
+              g.damage(b, 160, false, "indirect");
         continue;
       }
       if (o.fire > 0) {
@@ -393,7 +403,7 @@ export class Night {
             b.lift < 1 &&
             Math.floor((o.fire + dt) * 3) !== Math.floor(o.fire * 3)
           )
-            g.damage(b, 6);
+            g.damage(b, 6, false, "indirect");
       }
       if (
         o.kind === "wire" &&
@@ -538,7 +548,8 @@ export class Night {
       const r =
         s.kind === "bomb" ? 5 : s.kind === "gift" || s.kind === "ice" ? 3 : 1.3;
       if (s.kind === "shard") {
-        if (target) g.damage(target, 5);
+        if (target)
+          g.damage(target, 5, false, s.friendly ? "direct" : "indirect");
         if (hit) g.hurt(4);
         continue;
       }
@@ -552,6 +563,7 @@ export class Night {
           : 0,
         s.kind === "ice" || s.kind === "snow" ? 0xc1ebff : 0x9c1313,
         !s.friendly && r > 2,
+        s.friendly ? "direct" : "indirect",
       );
       if (s.kind === "turkey" && target) {
         move(target, s.vx * 0.28, s.vz * 0.28, 4.6);

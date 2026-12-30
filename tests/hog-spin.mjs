@@ -94,6 +94,8 @@ try {
         Math.abs(cabinet.position.x) > 4,
     ),
   );
+  const offer = page.locator("#spin-ready");
+  assert(await offer.isHidden());
   assert(await page.locator("#boost-time").isHidden());
   await page.evaluate(() => advance(8));
   assert(
@@ -107,7 +109,23 @@ try {
       );
     }),
   );
-  assert(await page.locator("#boost-time").isVisible());
+  assert(await offer.isVisible());
+  assert.equal(await page.locator("#spin-seconds").textContent(), "7s");
+  assert(await page.locator("#boost-time").isHidden());
+  for (const [width, height] of [
+    [960, 540],
+    [568, 320],
+    [844, 390],
+    [1024, 768],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const last = await page.locator(".boss .bar").last().boundingBox();
+    const rail = await offer.locator(".bar").boundingBox();
+    assert(Math.abs(rail.y - last.y) < 1);
+    assert(rail.x > last.x + last.width + 12);
+    assert(rail.x + rail.width + 6 < width);
+  }
+  await page.setViewportSize({ width: 960, height: 540 });
   await wait(() => !!window.discoClip);
   await page.evaluate(() => {
     const { p, slots } = fight;
@@ -130,12 +148,15 @@ try {
     aimAtReel();
     advance();
   });
+  assert(await offer.isHidden());
   assert(await page.locator("#cross.on-reel").isVisible());
   await page.evaluate(() => {
     fire();
     advance(2);
   });
   assert.equal(await page.locator("#slot-result").textContent(), "HOG DISCO");
+  assert(await offer.isHidden());
+  assert(await page.locator("#boost-time").isVisible());
   assert.deepEqual(
     await page.evaluate(() => [
       fight.p.ammo,

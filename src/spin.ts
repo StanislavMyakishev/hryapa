@@ -20,7 +20,7 @@ function smooth(from: number, to: number, t: number) {
   return x * x * (3 - 2 * x);
 }
 
-// The body, ray tests and gold spot share the same yaw and vertical motion.
+// The body, ray tests and mouth share the same yaw and vertical motion.
 export function spinPose(t: number) {
   const u = Math.min(1, Math.max(0, t / spin.active));
   const brace = smooth(-spin.windup, -0.15, t) * (1 - smooth(-0.15, 0, t));
