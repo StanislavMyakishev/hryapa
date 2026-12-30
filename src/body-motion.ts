@@ -1,6 +1,6 @@
 import type { Game } from "./sim";
 import { weaponClearance } from "./weapon-clearance";
-import { overTrough, trough } from "./yard";
+import { handling } from "./handling";
 
 const limit = (v: number) => Math.max(-1, Math.min(1, v));
 const unit = (v: number) => Math.max(0, Math.min(1, v));
@@ -38,60 +38,27 @@ export class BodyMotion {
   side = new Link();
   rise = new Link();
   depth = new Link();
-  right = 0;
-  forward = 0;
   tuck = 0;
-  crouch = 0;
-  airborne = 0;
   clearance = 1.5;
   fold = 0;
-  private lastX?: number;
-  private lastZ = 0;
   private prevLead = 0;
   private prevLift = 0;
-  private prevVy = 0;
 
-  kick(sign: number, focus: number, heavy: boolean) {
-    // At 15 shots per second the hands are still recovering from the last impulse.
-    const impulse = heavy ? 0.34 : 1;
+  kick(sign: number, focus: number, impulse: number) {
     this.depth.impulse((3.35 - 1.25 * focus) * impulse);
     this.rise.impulse((1.43 - 0.52 * focus) * impulse);
     this.side.impulse(sign * 0.82 * impulse);
   }
   tick(g: Game, dt: number) {
-    const p = g.p,
-      h = g.hand,
+    const h = g.hand,
       m = h.mount,
       aim = h.focus;
-    const yaw = p.yaw - h.lead,
-      cs = Math.cos(yaw),
-      sn = Math.sin(yaw);
-    const x = this.lastX === undefined ? 0 : p.x - this.lastX;
-    const z = this.lastX === undefined ? 0 : p.z - this.lastZ;
-    this.lastX = p.x;
-    this.lastZ = p.z;
-    // Include shoves, strafing and abrupt stops, not just WASD intent.
-    const k = Math.hypot(x, z) > 0.9 ? 0 : 1 / (8.8 * dt);
-    const right = limit((x * cs + z * sn) * k),
-      forward = limit((x * sn - z * cs) * k);
-    const a = 1 - Math.exp(-15 * dt);
-    this.right += (right - this.right) * a;
-    this.forward += (forward - this.forward) * a;
-    const floor =
-      !g.night && p.y >= trough.height && overTrough(p, 0.38)
-        ? trough.height
-        : 0;
-    const airborne = p.y > floor + 0.01;
-    const vy = airborne ? p.vy : 0;
-    this.airborne += (Number(airborne) - this.airborne) * a;
-    if (this.prevVy < -2 && !airborne) {
-      const impact = Math.min(1, -this.prevVy / 9);
-      this.rise.impulse(-2.85 * impact);
-      this.depth.impulse(1.1 * impact);
-      this.crouch = 0.117 * impact;
+    const { right, forward, lateralAcceleration, acceleration, vy, landing } =
+      g.gait;
+    if (landing) {
+      this.rise.impulse(-2.85 * landing);
+      this.depth.impulse(1.1 * landing);
     }
-    this.prevVy = vy;
-    this.crouch *= Math.exp(-11 * dt);
     const wristX = limit((h.lead - this.prevLead) / (dt * 2.7));
     const wristY = limit((h.lift - this.prevLift) / (dt * 2.7));
     this.prevLead = h.lead;
@@ -113,33 +80,40 @@ export class BodyMotion {
       ? unit((this.tuck - 0.15) / 0.85)
       : unit((this.tuck - 0.32) / 0.68);
     const move = Number(!h.reduced);
-    const step = m.phase;
+    const stride = g.gait;
+    const brace = aim + (1 - aim) * handling(g).brace;
     this.side.solve(
       dt,
       move *
-        (0.026 * this.right -
+        (0.026 * right -
           0.033 * h.shoulder.bank +
-          0.023 * m.pace * Math.sin(step)),
+          0.025 * stride.sway +
+          0.15 * m.spine.p),
       move *
-        (-0.084 * (right - this.right) -
+        (-0.084 * lateralAcceleration * stride.transmission -
           0.062 * wristX -
-          0.041 * h.shoulder.bank),
-      aim,
+          0.041 * h.shoulder.bank +
+          0.032 * stride.swingArm),
+      brace,
     );
     this.rise.solve(
       dt,
       move *
         (m.clip * 0.44 -
-          0.045 * Math.abs(this.right) -
-          0.014 * m.pace * Math.cos(step * 2)),
-      move * (-0.004 * vy - 0.047 * wristY),
-      aim,
+          0.045 * Math.abs(right) -
+          0.025 * stride.bob +
+          0.009 * g.runner.breath),
+      move * (-0.004 * vy - 0.047 * wristY - 0.022 * stride.run),
+      brace,
     );
     this.depth.solve(
       dt,
-      move * (0.034 * this.forward + 0.024 * Math.abs(this.right)),
-      move * (0.099 * (forward - this.forward) + 0.044 * this.airborne),
-      aim,
+      move * (0.034 * forward + 0.024 * Math.abs(right)),
+      move *
+        (0.099 * acceleration * stride.transmission +
+          0.044 * stride.airborne +
+          0.02 * stride.swingArm),
+      brace,
     );
   }
 }

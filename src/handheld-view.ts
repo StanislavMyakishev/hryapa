@@ -8,7 +8,8 @@ const base = new T.Vector3(),
   axis = new T.Quaternion();
 const beadMaterial = new T.MeshBasicMaterial({ color: 0xffce68 });
 const bead = new T.Mesh(new T.BoxGeometry(0.013, 0.013, 0.008), beadMaterial);
-bead.position.set(0, 0.0775, -0.297);
+// The top of the bead meets the sight line 84 mm above the grip.
+bead.position.set(0, 0.08, -0.297);
 export function setSightRange(outOfRange: boolean) {
   beadMaterial.color.setHex(outOfRange ? 0x64645b : 0xffbd47);
 }
@@ -25,7 +26,7 @@ export function handheldPose(
   bead.visible = false;
   if (
     h.active(g) &&
-    !g.night?.gun &&
+    !h.carry.visibleGun(g) &&
     g.slots.prize !== "minigun" &&
     !g.slots.burst
   ) {
@@ -43,8 +44,9 @@ export function handheldPose(
         T.MathUtils.smoothstep(load.remaining, 0, 0.18)
     : 1;
   const recoil = reduced ? 0 : kick;
-  const bounce = (reduced ? 0 : h.pace) * loose;
-  const step = h.step;
+  const bounce = (reduced ? 0 : g.gait.effort) * loose;
+  const step = g.gait.phase;
+  const carry = reduced ? 0 : h.carry.amount * loose;
   cam.fov += (reduced ? 0 : 5) - u * (reduced ? 10 : 17);
   cam.rotation.y += h.lead;
   cam.rotation.x -= h.lift;
@@ -60,12 +62,13 @@ export function handheldPose(
     loose * (0.177 + Math.sin(step) * bounce * 0.021 + 0.15 * h.lead),
     -0.084 -
       loose * (0.068 + pivot + 0.013 * bounce * Math.cos(2 * step)) +
-      0.028 * recoil,
+      0.028 * recoil -
+      0.08 * carry,
     -0.66 - 0.038 * u + 0.072 * recoil,
   );
   axis.setFromEuler(
     e.set(
-      0.053 * loose + recoil * (0.34 - 0.14 * u),
+      0.053 * loose - 0.24 * carry + recoil * (0.34 - 0.14 * u),
       0.155 * loose,
       loose * (-0.112 + h.roll + 0.032 * bounce * Math.sin(step)) -
         0.087 * recoil,

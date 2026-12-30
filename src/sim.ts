@@ -1,4 +1,6 @@
+import { Gait } from "./gait";
 import { Handheld } from "./handheld";
+import { Runner, walkSpeed } from "./runner";
 import { Defeat } from "./defeat";
 import { CylinderReload, nutcrackerReload, type ReloadRequest } from "./reload";
 import { Corrida, corrida } from "./corrida";
@@ -42,7 +44,6 @@ export const reveal = { start: 0.4, open: 2.65, end: 4.3 };
 export const keepDuration = 3.8;
 const gravity = 22;
 const photo = world(photoSpot.x, photoSpot.z);
-const walkSpeed = 8.8;
 const attackWindup = 1.18;
 const slam = { radius: 7, leap: 9 };
 const vomit = { life: 8, radius: 1.2, damage: 4, interval: 1 };
@@ -85,6 +86,7 @@ export const controls = () => ({
   z: 0,
   fire: false,
   firePressed: false,
+  sprint: false,
   smoke: false,
   jump: false,
   reload: false,
@@ -231,6 +233,8 @@ export function beam(b: Boss, side: number) {
 }
 export class Game {
   hand = new Handheld();
+  readonly runner = new Runner();
+  readonly gait = new Gait();
   night?: Night;
   spray: Spray;
   constructor(readonly edition: Edition = "classic") {
@@ -395,8 +399,8 @@ export class Game {
     this.phase = "fight";
     this.feeding = undefined;
     // Keep held movement and a draw in progress, but discard queued actions.
-    const { x, z, smoke } = this.input;
-    this.input = { ...controls(), x, z, smoke };
+    const { x, z, smoke, sprint } = this.input;
+    this.input = { ...controls(), x, z, smoke, sprint };
     this.opening = false;
     this.drawAt = feedingTiming.windup;
     pig.face = Math.atan2(this.p.x - pig.x, this.p.z - pig.z) + Math.PI;
@@ -1008,6 +1012,7 @@ export class Game {
         !!this.shove ||
         this.bs.some((b) => !b.dead && (b.act === "Roll" || b.act === "Blast")),
     );
+    if ((slots.prize === "minigun") !== rapid) this.hand.equip();
     if (slots.prize === "minigun" && !rapid) {
       // Holster the cylinder with only the rounds already seated.
       this.loading = undefined;
@@ -1017,7 +1022,25 @@ export class Game {
     if (slots.turret && slots.drop && slots.remaining <= skyRules.jackpot - 0.5)
       slots.turret.tick(this, slots.drop, dt);
   }
-  private strideDistance = 0;
+  // A sprint can beat the vortex early. As it builds, only the extra
+  // speed directed away from the pig meets resistance. Keep that pressure
+  // until the blast so waiting at the snout for the fuse cannot skip the pull.
+  private sprintDrag(x: number, z: number) {
+    for (const b of this.bs) {
+      if (b.dead) continue;
+      const pulling = b.act === "Roll" && b.time >= 0;
+      const charging = b.act === "Blast" && b.time < 0;
+      if (!pulling && !charging) continue;
+      const p = this.p;
+      const d = dist(b, p);
+      if (!d || d >= pullReach || blocked(b, p)) continue;
+      const away = ((p.x - b.x) * x + (p.z - b.z) * z) / d;
+      const pressure = charging ? 1 : Math.min(1, b.time / blast.pullTime);
+      const falloff = Math.min(1, (pullReach - d) / (pullReach - blast.radius));
+      return Math.max(0, away) * pressure * falloff;
+    }
+    return 0;
+  }
   private walk(dt: number) {
     const p = this.p,
       c = this.input,
@@ -1041,8 +1064,33 @@ export class Game {
       speed *= u * u;
       if (u >= 1) this.shove = undefined;
     }
-    const v = (speed * dt) / Math.max(1, Math.hypot(c.x, c.z));
-    this.travel(p, (f * c.x + s * c.z) * v, (s * c.x - f * c.z) * v, 0.38, dt);
+    const grounded =
+      p.y === 0 ||
+      (!this.night && p.y === trough.height && overTrough(p, 0.38));
+    const moveX = f * c.x + s * c.z,
+      moveZ = s * c.x - f * c.z;
+    const requested = this.runner.speed(
+      this,
+      dt,
+      speed,
+      grounded,
+      moveX,
+      moveZ,
+    );
+    const length = Math.max(1, Math.hypot(c.x, c.z));
+    const drag =
+      !this.night && requested > speed
+        ? (requested - speed) * this.sprintDrag(moveX / length, moveZ / length)
+        : 0;
+    const stride = (requested - drag) * dt;
+    const v = stride / length;
+    const startX = p.x,
+      startZ = p.z;
+    this.travel(p, moveX * v, moveZ * v, 0.38, dt);
+    const progress =
+      ((p.x - startX) * moveX + (p.z - startZ) * moveZ) /
+      Math.max(1e-8, stride * Math.hypot(c.x, c.z));
+    this.runner.advance(this, dt, progress);
     const floor =
       !this.night && p.y >= trough.height && overTrough(p, 0.38)
         ? trough.height
@@ -1052,7 +1100,7 @@ export class Game {
     p.vy -= gravity * dt;
     p.y = Math.max(floor, p.y + p.vy * dt);
     if (floor && p.y === floor) p.vy = 0;
-    this.strideDistance = Math.hypot(p.x - x, p.z - z);
+    this.gait.tick(this, dt, p.x - x, p.z - z);
     return this.cigarette ? Math.hypot(p.x - x, p.y - y, p.z - z) : 0;
   }
   // Keep the explosion, reload and any paid spin moving after the last hit.
@@ -1148,7 +1196,7 @@ export class Game {
     this.advanceTimers(dt, c.reload ? "reload" : pressed ? "fire" : undefined);
     if (this.phase !== "fight") return; // A jackpot shot can end combat.
     this.advanceCigarette(dt, distance);
-    this.hand.stepAim(this, dt, this.strideDistance);
+    this.hand.stepAim(this, dt);
     const duel = this.duel;
     if (duel) {
       c.reload = false;
@@ -1157,8 +1205,9 @@ export class Game {
       if (duel.step(this, dt, pressed)) this.defeatLast(duel.boss);
       return;
     }
+    const fire = this.hand.carry.trigger(this, pressed, reloading);
     if (this.slots.prize === "minigun") {
-      if (c.fire && p.cd <= 1e-8) this.shot();
+      if (fire && p.cd <= 1e-8) this.shot();
     } else if (this.slots.burst > 0) {
       p.cd = 0;
     } else if (!reloading) {
@@ -1177,12 +1226,13 @@ export class Game {
           p.reload = this.loading.duration;
         }
         this.event("load");
-      } else if (c.fire && p.cd <= 0 && (p.ammo || this.night?.gun))
-        this.shot();
+      } else if (fire && p.cd <= 0 && (p.ammo || this.night?.gun)) this.shot();
     }
     c.reload = false;
     if (this.phase !== "fight") return;
     if (this.duel) return;
+    const beforeX = p.x,
+      beforeZ = p.z;
     const live = this.bs.filter((b) => !b.dead);
     for (const b of live) {
       if (throatOpen(b, this.t - dt) && !throatOpen(b, this.t))
@@ -1595,6 +1645,8 @@ export class Game {
         b.act = "Idle";
       }
     }
+    // Pigs can push or pull the player after the voluntary movement step.
+    if (p.x !== beforeX || p.z !== beforeZ) this.gait.correctSupport(this);
     if (this.phase === "fight")
       this.spray.advance(
         dt,

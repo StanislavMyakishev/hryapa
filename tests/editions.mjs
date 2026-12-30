@@ -213,7 +213,7 @@ try {
         return step.call(this, dt);
       };
       window.aimedWeapon = () => {
-        advance(2);
+        advance(3);
         const gun = game.night.gun;
         const item = cam.getObjectByName(
           gun ? "Winter weapon " + gun : "Revolver",
@@ -700,8 +700,47 @@ try {
       await page.evaluate(() => advance());
       assert(await cross.isHidden());
     }
-    if (mobile) await page.locator("#sights").tap();
+    // Use real controls through both stick thresholds. On desktop Shift
+    // alone must leave the sights down until the right button is used.
+    if (mobile) {
+      await moveStick("touchStart");
+      await moveStick("touchMove", 42);
+    } else {
+      await page.keyboard.down("Shift");
+      await page.evaluate(() => advance(3));
+      assert.equal(await page.evaluate(() => game.hand.focus), 0);
+      await page.keyboard.up("Shift");
+      await page.keyboard.down("d");
+    }
+    await page.evaluate(() => advance(2));
+    assert.equal(await page.evaluate(() => game.runner.energy), 1);
+    if (mobile) await moveStick("touchMove", 68);
     else await page.keyboard.down("Shift");
+    await page.evaluate(() => advance(6));
+    assert(
+      await page.evaluate(
+        () =>
+          game.runner.running &&
+          game.runner.energy < 0.81 &&
+          game.hand.focus === 0 &&
+          game.hand.carry.amount > 0.9,
+      ),
+    );
+    if (mobile) {
+      await moveStick("touchMove", 54);
+      await page.evaluate(() => advance());
+      assert(await page.evaluate(() => game.runner.running));
+      await moveStick("touchMove", 42);
+      await page.evaluate(() => advance());
+      assert(!(await page.evaluate(() => game.runner.running)));
+      await moveStick("touchEnd");
+      await page.locator("#sights").tap();
+    } else {
+      await page.keyboard.up("d");
+      await page.keyboard.up("Shift");
+      await page.mouse.move(540, 335);
+      await page.mouse.down({ button: "right" });
+    }
     for (const id of [1, 2, 3, 4, 5, 0]) {
       if (mobile) await page.locator("#arsenal").tap();
       else await page.keyboard.press("Digit" + (id + 1));
@@ -715,7 +754,7 @@ try {
       ]);
     }
     if (mobile) await page.locator("#sights").tap();
-    else await page.keyboard.up("Shift");
+    else await page.mouse.up({ button: "right" });
     assert.equal(await page.evaluate(() => mornings.length), 1);
     assert.equal(await page.evaluate(() => rides.length), 1);
     assert.deepEqual(await page.evaluate(() => sleepFrames()), []);

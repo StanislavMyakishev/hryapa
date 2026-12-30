@@ -25,6 +25,7 @@ Vite resolves these assets at build time. The hosted build emits hashed filename
 | [audio/howl.mp3](audio/howl.mp3) | Death cry edited from squeals and additional boar calls. |
 | [audio/outrage.wav](audio/outrage.wav) | Two consecutive 1.5-second pig reactions from an original OpenAI Sound take. Edited to the eye pop and two angry jaw accents. Classic only. |
 | [snout.svg](../../public/snout.svg) | Supplied Hryapa-2 icon. The PNG exports in `public/` cover Apple touch icons and Android home screen sizes. |
+| [audio/runner.wav](audio/runner.wav) | Four exertion breaths from an original OpenAI Sound effects take. Trimmed, levelled and faded as separate 0.78 s samples in one 24 kHz mono file. |
 | [audio/revolver.mp3](audio/revolver.mp3) | Trimmed revolver report with outdoor reflections. |
 | [audio/violent-night.mp3](audio/violent-night.mp3) | Original OpenAI Sound effects and Santa performance. The game uses the PA greeting at 3 s, cough at 6.39 s, bells at 8 s and snow at 10.24 s. The Winter master includes the opening laugh and the answering pig sample. |
 | [audio/pig-bells.mp3](audio/pig-bells.mp3) | Winter rock arrangement of the [public-domain Jingle Bells chorus](https://www.loc.gov/item/2023838067/). The original pig calls and Santa performance are mixed with bells, guitar, drums, bass, strings, brass, organ and choir parts made with OpenAI Sound. |

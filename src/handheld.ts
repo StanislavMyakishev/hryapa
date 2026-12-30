@@ -1,11 +1,13 @@
 import type { Game } from "./sim";
 import { Shoulder } from "./shoulder";
 import { Mount } from "./mount";
+import { Carry, handling } from "./handling";
 const cap = (v: number, m: number) => Math.max(-m, Math.min(m, v));
 const ease = (v: number) => v * v * (3 - 2 * v);
 
 export class Handheld {
   mount = new Mount();
+  readonly carry = new Carry();
   shoulder = new Shoulder();
   held = false;
   latched = false;
@@ -13,9 +15,6 @@ export class Handheld {
   raise = 0;
   lead = 0;
   lift = 0;
-  pace = 0;
-  step = 0;
-  strafe = 0;
   roll = 0;
   x = 0;
   y = 0;
@@ -42,7 +41,16 @@ export class Handheld {
   get focus() {
     return ease(this.raise);
   }
+  equip(previous?: number) {
+    this.carry.equip(previous);
+    this.chain = 0;
+    this.lastShot = this.mount.firedAt = -10;
+  }
   cancel() {
+    this.carry.reset();
+    this.lower();
+  }
+  private lower() {
     this.held = this.latched = false;
     this.mount.tilt = 0;
   }
@@ -57,31 +65,30 @@ export class Handheld {
       this.lastTurn = g.t;
     }
   }
-  stepAim(g: Game, dt: number, distance: number) {
+  stepAim(g: Game, dt: number) {
+    this.carry.step(g, dt);
     if (!this.active(g)) {
-      if (this.mount.active(g)) this.mount.tick(g, this, dt, distance);
+      if (this.mount.active(g)) this.mount.tick(g, this, dt);
       this.raise =
         this.x =
         this.y =
         this.lead =
         this.lift =
         this.roll =
-        this.pace =
         this.chain =
-        this.strafe =
           0;
       this.shoulder.reset();
-      this.cancel();
+      this.lower();
       return;
     }
-    const heavy = g.slots.prize === "minigun";
+    const weapon = handling(g);
     const wish =
       (this.held || this.latched) && !g.loading && !g.p.reload ? 1 : 0;
     this.raise = this.reduced
       ? wish
       : Math.max(
           0,
-          Math.min(1, this.raise + dt * (wish ? (heavy ? 3.7 : 5.5) : -7)),
+          Math.min(1, this.raise + dt * (wish ? 1 / weapon.sights : -7)),
         );
     const focus = this.focus;
     const motion = this.reduced ? 0 : 1;
@@ -96,20 +103,22 @@ export class Handheld {
       this.lead *= Math.exp(-follow * dt);
       this.lift *= Math.exp(-follow * dt);
     }
-    const onGround = g.p.y < 0.02;
-    this.step += distance * 1.16;
-    this.pace +=
-      (Math.min(1, distance / (8.8 * dt)) * Number(onGround) - this.pace) *
-      (1 - Math.exp(-13 * dt));
-    this.strafe += (g.input.x - this.strafe) * (1 - Math.exp(-10 * dt));
-    if (this.mount.active(g)) this.mount.tick(g, this, dt, distance);
-    const s = this.step,
-      w = this.pace,
+    const onGround = g.gait.grounded;
+    const m = this.mount;
+    if (m.active(g)) m.tick(g, this, dt);
+    const s = g.gait.phase,
+      w = g.gait.effort,
       t = g.t;
+    const yawStep = m.enabled
+      ? 0.022 * g.gait.swingArm + 0.06 * m.spine.p
+      : w * (0.026 * Math.sin(s) + 0.006 * Math.sin(2 * s + 1));
+    const pitchStep = m.enabled
+      ? -0.021 * g.gait.bob
+      : w * 0.022 * Math.sin(2 * s - 0.8);
     const effort = 1 - focus * 0.86;
     const age = t - this.lastShot;
     const settle =
-      (heavy ? 0.25 : 1) *
+      weapon.impulse *
       this.chain *
       Math.exp(-6 * age) *
       (1 - Math.exp(-25 * age));
@@ -117,20 +126,14 @@ export class Handheld {
     this.roll =
       motion *
       effort *
-      (-0.019 * this.strafe + 0.012 * w * Math.sin(s) - 0.23 * this.lead);
+      (-0.019 * g.gait.right + 0.012 * w * Math.sin(s) - 0.23 * this.lead);
     this.x =
       effort *
-      (motion *
-        (0.0028 * Math.sin(t * 2.7) +
-          w * (0.026 * Math.sin(s) + 0.006 * Math.sin(2 * s + 1)) -
-          0.008 * this.strafe) +
+      (motion * (0.0028 * Math.sin(t * 2.7) + yawStep - 0.008 * g.gait.right) +
         this.side * 0.052 * settle);
     this.y =
       effort *
-      (motion *
-        (0.0038 * Math.sin(t * 3.3) +
-          w * 0.022 * Math.sin(2 * s - 0.8) -
-          jump) +
+      (motion * (0.0038 * Math.sin(t * 3.3) + pitchStep - jump) +
         0.108 * settle);
     if (this.mount.enabled) this.mount.body.tick(g, dt);
   }
@@ -156,6 +159,6 @@ export class Handheld {
       (heavy ? g.shotsFired : g.p.ammo) % 6
     ];
     if (this.mount.enabled && !this.reduced)
-      this.mount.body.kick(this.side, this.focus, heavy);
+      this.mount.body.kick(this.side, this.focus, handling(g).impulse);
   }
 }

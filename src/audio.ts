@@ -27,6 +27,7 @@ let ctx: AudioContext | undefined,
   report: AudioBuffer | undefined,
   noise: AudioBuffer;
 let festive: { clip?: AudioBuffer } | undefined;
+let exertion: { clip?: AudioBuffer } | undefined;
 let music: BattleMusic | undefined,
   howl: AudioBuffer | undefined,
   effects: GainNode,
@@ -303,6 +304,10 @@ export function playAudio(edition: Edition, game: Game, fresh: boolean) {
   if (!ctx) return;
   if (fresh) stopEffects();
   if (game.defeat) return;
+  exertion ??= loadVoice(
+    ctx,
+    new URL("./assets/audio/runner.wav", import.meta.url),
+  );
   if (edition === "classic") {
     showdown ??= loadVoice(
       ctx,
@@ -347,6 +352,27 @@ export function sound(
 ) {
   if (!ctx || type === "rage" || type === "win") return;
   if (g.victoryDuel && type !== "gib") return;
+  if (type === "pant") {
+    const clip = exertion?.clip;
+    if (!clip || g.duel) return;
+    const source = ctx.createBufferSource(),
+      gain = ctx.createGain();
+    const length = clip.duration / 4;
+    source.buffer = clip;
+    // The sample holds a short exhale and a softer inhale. Tempo, level
+    // and pitch follow exertion without scheduling future breaths.
+    source.playbackRate.value = 0.85 + 0.25 * x + 0.016 * (id - 1.5);
+    gain.gain.value = 0.18 + 0.52 * x;
+    source.connect(gain).connect(effects);
+    active.add(source);
+    source.onended = () => {
+      active.delete(source);
+      source.disconnect();
+      gain.disconnect();
+    };
+    source.start(ctx.currentTime, length * id, length);
+    return;
+  }
   const c = ctx,
     now = c.currentTime,
     release = type.startsWith("release "),
@@ -482,7 +508,14 @@ export function sound(
       src.start(now, offset, duration);
     }
     if (type === "crunch") {
-      sample(10.24, 0.63, 0.35, 0.92 + Math.random() * 0.2);
+      pan.pan.value = id ? 0.13 : -0.13;
+      const run = g.runner.drive;
+      sample(
+        10.24,
+        0.63,
+        0.28 + 0.1 * run,
+        0.9 + 0.13 * run + Math.random() * 0.15,
+      );
       return;
     }
     if (type === "blast") {
@@ -837,9 +870,20 @@ export function sound(
   } else if (type === "boot" || type === "land boot") {
     const land = type === "land boot";
     pan.pan.value = land ? 0 : id ? 0.13 : -0.13;
+    const run = g.runner.drive;
     const r = 0.87 + Math.random() * 0.22;
-    cue(noise, 0, 0.142, land ? 0.23 : 0.105, 810, 89, 0.06, r, 0.008);
-    cue(null, 0, 0.085, land ? 0.16 : 0.055, 112 * r, 44 * r);
+    cue(
+      noise,
+      0,
+      0.142,
+      land ? 0.23 : 0.069 + 0.078 * run,
+      810,
+      89,
+      0.06,
+      r,
+      0.008,
+    );
+    cue(null, 0, 0.085, land ? 0.16 : 0.034 + 0.052 * run, 112 * r, 44 * r);
     cue(noise, 0.025, 0.21, land ? 0.085 : 0.037, 2150, 265, 0.17, r, 0.032);
     cue(noise, 0.1, 0.133, 0.024, 5900, 900, 0.28, r, 0.025);
   } else if (type === "shot" || type === "duel shot") {

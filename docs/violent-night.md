@@ -4,7 +4,7 @@ Choose **Winter Edition**. Classic keeps its three bosses and revolver. The barn
 
 ## Choose a weapon
 
-Press Q, use a number key, or tap the weapon name below the pause button. Hold Shift or the right mouse button, or tap **Aim**. All six weapons move with the wrist. The crowbar, grenade and turkey stay to one side so you can see your target. **Fisheye** in Pause controls the lens across both editions. Switch between shots or wait for the current reload.
+Press Q, use a number key, or tap the weapon name below the pause button. Hold the right mouse button or tap **Aim**. Hold **Shift** while moving or push the stick farther to sprint. Listen to the snow underfoot and the farmer’s breathing to judge his pace. All six weapons move with the wrist. The crowbar, grenade and turkey stay to one side so you can see your target. **Fisheye** in Pause controls the lens across both editions. Switch between shots or wait for the current reload.
 
 | Key | Weapon | How to use it |
 | --- | --- | --- |

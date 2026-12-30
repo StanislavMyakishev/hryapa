@@ -1,4 +1,5 @@
 import * as T from "three";
+import { projectLens } from "./lens";
 import { skyRules } from "./sky-spin";
 import { firstPersonBody } from "./first-person-body";
 import { copyTriggerHand } from "./classic-hands";
@@ -7,7 +8,8 @@ import { nutcrackerReload } from "./reload";
 import type { Game } from "./sim";
 const aim = new T.Quaternion(),
   pose = new T.Quaternion(),
-  local = new T.Quaternion();
+  local = new T.Quaternion(),
+  localCarry = new T.Quaternion();
 const wrist = new T.Vector3(),
   e = new T.Euler(0, 0, 0, "YXZ");
 const { smoothstep } = T.MathUtils;
@@ -55,7 +57,7 @@ export function mountedPose(
   cam.rotation.z = m.roll;
   if (!steady || !arm.visible) return;
   const heavy = g.slots.prize === "minigun";
-  const gun = g.night?.gun ?? 0;
+  const gun = h.carry.visibleGun(g);
   const long = gun === 2 || gun === 3;
   const b = m.body;
   const fold = smoothstep(b.fold, 0, 1);
@@ -78,9 +80,10 @@ export function mountedPose(
     ),
   );
   local.copy(cam.quaternion).invert().multiply(aim);
-  const stride = reduced ? 0 : m.pace;
-  const leftRight = Math.sin(m.phase - 0.6) * stride;
-  const dip = Math.cos(m.phase * 2 + 0.3) * stride;
+  const gait = g.gait;
+  const stride = reduced ? 0 : gait.effort;
+  const leftRight = reduced ? 0 : gait.swingArm;
+  const dip = reduced ? 0 : gait.bob;
   // Looking down, extend the arms clear of the belt.
   const down = smoothstep(-g.p.pitch, 0.52, 1.31);
   const low =
@@ -116,7 +119,7 @@ export function mountedPose(
   );
   if (long) {
     // Match the top of each front post to the same shot ray as the revolver.
-    const height = gun === 2 ? 0.102 : 0.171;
+    const height = gun === 2 ? 0.1005 : 0.17;
     wrist.y -= height - 0.084;
     wrist.z += 0.095;
     wrist.x += 0.036 * v;
@@ -174,6 +177,40 @@ export function mountedPose(
       ),
     );
   }
+  // Lower the carried weapon on a forward run. Return to the sights with
+  // the existing aim blend, independent of collision and reload handling.
+  const carry =
+    h.carry.amount *
+    loose *
+    (1 - fold) *
+    (1 - 0.84 * down) *
+    (heavy ? 0.58 : gun === 1 || gun > 3 ? 0.45 : 1);
+  if (carry > 0.0001) {
+    wrist.x += carry * (0.064 * leftRight - 0.041);
+    wrist.y -= carry * (0.083 + 0.033 * dip);
+    wrist.z += carry * (0.07 - 0.032 * leftRight);
+    pose.multiply(
+      localCarry.setFromEuler(
+        e.set(
+          carry * (-0.29 + 0.065 * dip),
+          carry * (0.19 + 0.13 * leftRight),
+          -0.25 * carry,
+          "YXZ",
+        ),
+      ),
+    );
+  }
+  const swap = reduced ? 0 : h.carry.dip;
+  if (swap > 0) {
+    wrist.x += 0.12 * swap;
+    wrist.y -= 0.64 * swap;
+    wrist.z += 0.095 * swap;
+    pose.multiply(
+      localCarry.setFromEuler(
+        e.set(-0.88 * swap, 0.12 * swap, -0.26 * swap, "YXZ"),
+      ),
+    );
+  }
   wrist.z += (0.39 + 0.1 * u) * tuck;
   wrist.applyQuaternion(local);
   pose.premultiply(local);
@@ -217,7 +254,29 @@ export function mountedPose(
       -0.052 + 0.07 * (1 - grip),
     );
     palm.rotation.set(0.087, 0.083, -0.16 - 0.27 * (1 - grip));
-    palm.pose(g.p.hp, 1);
+    // The free arm swings with the opposite leg, then returns to the
+    // revolver before ignition. Keep both hands on the longer weapons.
+    const release = h.carry.amount * loose * grip * (1 - swap);
+    palm.pose(g.p.hp, 1 + 0.7 * release);
+    if (release > 0) {
+      const beat = (0.54 * gait.shift - 3.8 * m.spine.p) * gait.forward;
+      local.copy(arm.quaternion).invert();
+      wrist
+        .set(
+          -0.31 + 0.044 * beat,
+          -0.346 + 0.132 * beat + 0.09 * down,
+          -0.404 - 0.1 * beat,
+        )
+        .sub(arm.position)
+        .applyQuaternion(local);
+      pose
+        .setFromEuler(
+          e.set(-0.32 + 0.09 * beat, 0.64, -0.58 + 0.04 * beat, "YXZ"),
+        )
+        .premultiply(local);
+      palm.position.lerp(wrist, release);
+      palm.quaternion.slerp(pose, release);
+    }
   }
   body ??= firstPersonBody(cam, arm, palm);
   body?.pose(g);
@@ -236,17 +295,9 @@ export function projectMark(g: Game, cam: T.PerspectiveCamera) {
     .multiplyScalar(10)
     .add(cam.position)
     .project(cam);
-  const radius =
-    ray.x ** 2 + (ray.y * T.MathUtils.clamp(1 / cam.aspect, 0.5, 0.75)) ** 2;
-  let k = 1;
-  if (h.mount.fisheye) {
-    k = 0.737;
-    for (let i = 0; i < 3; i++) {
-      const rr = radius / (k * k);
-      k = 0.737 + rr * (0.145 + 0.063 * rr);
-    }
-  }
+  if (h.mount.fisheye)
+    projectLens(ray, cam.aspect, h.mount.lensX, h.mount.lensY);
   const marker = document.getElementById("hit-mark")!;
-  marker.style.left = (ray.x / k) * innerWidth * 0.5 + "px";
-  marker.style.top = (-ray.y / k) * innerHeight * 0.5 + "px";
+  marker.style.left = ray.x * innerWidth * 0.5 + "px";
+  marker.style.top = -ray.y * innerHeight * 0.5 + "px";
 }

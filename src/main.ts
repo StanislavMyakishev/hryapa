@@ -238,8 +238,8 @@ function clear() {
 }
 function pauseHelp() {
   const walk = touch
-    ? "Left pad to walk · Drag right to look"
-    : "WASD to walk · Mouse or arrows to look";
+    ? "Left pad to walk · Drag farther to sprint · Drag right to look"
+    : "WASD to walk · Hold Shift to sprint · Mouse or arrows to look";
   if (g.feeding) {
     const hint =
       g.feeding.stage === "fetch" ? "Check the barn." : "Follow the snores.";
@@ -257,8 +257,8 @@ function pauseHelp() {
     ? "Left pad to move · Drag right to aim · Hold FIRE and drag to shoot"
     : "WASD to move · Mouse, right drag or arrows to aim · Hold left click to fire<br>Space to jump · R to reload · Esc to pause · F for FPS";
   const sights = touch
-    ? "<br>Tap AIM for a steadier aim."
-    : "<br>Hold right mouse or Shift to aim · Z/X to lean · H for HUD · B for camera";
+    ? "<br>Tap AIM to steady your weapon · Push the stick farther to sprint."
+    : "<br>Right mouse to aim · Shift to sprint · Z/X to lean · H for HUD · B for camera";
   const cigarette = touch ? "the cigarette button" : "C";
   const switchWeapon = touch ? "Tap the weapon name" : "Press Q or 1–6";
   return `<p><strong>CONTROLS</strong> · ${guide}${sights}</p>
@@ -677,6 +677,8 @@ document.onkeydown = (e) => {
     if (
       [
         "KeyW",
+        "ShiftLeft",
+        "ShiftRight",
         "KeyS",
         "KeyD",
         "KeyA",
@@ -767,6 +769,7 @@ document.onpointermove = (e) => {
     const r = Math.max(innerHeight * 0.09, Math.hypot(x, y));
     g.input.x = x / r;
     g.input.z = -y / r;
+    g.input.sprint = r > innerHeight * (g.input.sprint ? 0.133 : 0.158);
     $("stick").firstElementChild!.setAttribute(
       "style",
       "transform:translate(" + (x / r) * 70 + "%," + (y / r) * 70 + "%)",
@@ -783,6 +786,7 @@ document.onlostpointercapture =
     (e) => {
       if (pointers.get(e.pointerId)?.id === "stick") {
         g.input.x = g.input.z = 0;
+        g.input.sprint = false;
         $("stick").firstElementChild!.removeAttribute("style");
       }
       pointers.delete(e.pointerId);
@@ -810,8 +814,9 @@ function frame(now: number) {
     }
     g.hand.mount.tilt = +keys.has("KeyX") - +keys.has("KeyZ");
     g.hand.reduced = reducedMotion.matches;
-    g.hand.held =
-      !touch && (aimMouse || keys.has("ShiftLeft") || keys.has("ShiftRight"));
+    g.hand.held = !touch && aimMouse;
+    if (!touch)
+      g.input.sprint = keys.has("ShiftLeft") || keys.has("ShiftRight");
     g.input.fire = tap || mouse;
     g.input.firePressed = tap;
     g.input.smoke = keys.has("KeyC");
