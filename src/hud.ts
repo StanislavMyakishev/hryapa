@@ -289,7 +289,7 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
   const trip = g.feeding?.arrival;
   const phase = trip ? "arrival" : g.phase;
   if (panel.dataset.phase !== phase) panel.dataset.phase = phase;
-  $("skip-fall").hidden = !g.defeat;
+  $("skip-fall").hidden = !g.defeat || g.defeat.fromDuel;
   if (g.defeat) {
     const t = g.defeat.time;
     const dark = Math.max(0, Math.min(1, (t - 4) / 0.6));

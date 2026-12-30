@@ -494,7 +494,7 @@ try {
       { polling: 50 },
     );
   // Miss the first dodge after throwing. The empty wrist should fall
-  // alone and the retry panel must wait until the scene ends or is skipped.
+  // alone and the retry panel must wait for the full scene, even after Space.
   await waitThrow();
   await page.mouse.click(480, 270);
   await step(29);
@@ -504,9 +504,11 @@ try {
     ),
   );
   assert(await page.locator("#panel").isHidden());
-  assert(await page.locator("#skip-fall").isVisible());
+  assert(await page.locator("#skip-fall").isHidden());
   await page.keyboard.press("Space");
-  await step(1);
+  await step(27);
+  assert(await page.locator("#panel").isHidden());
+  await step(7);
   assert.equal(await page.locator("#panel-title").innerText(), "YOU DIED");
   await page.evaluate(() => document.getElementById("ok").click());
   await waitThrow();

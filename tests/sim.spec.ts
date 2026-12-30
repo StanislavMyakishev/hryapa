@@ -167,6 +167,12 @@ test("The first unblocked hit kills even at full health with a shield", () => {
   expect(g.duel).toBeUndefined();
   expect(g.victoryDuel).toBeUndefined();
   expect(g.fallenRevolver).toBeUndefined();
+  const elapsed = g.defeat!.time;
+  g.defeat!.skip();
+  expect(g.defeat!.time).toBe(elapsed);
+  expect(g.defeat!.done).toBe(false);
+  step(300);
+  expect(g.defeat!.done).toBe(true);
 });
 
 test("Fire stays live in a backbend", () => {
@@ -310,6 +316,14 @@ test("Only living Classic pigs inspect the fallen player and the score is frozen
   expect(winter.defeat).toBeUndefined();
 });
 
+test("The farm defeat can still be skipped with one pig left before the duel", () => {
+  const { g } = showdown(40);
+  g.hurt(100);
+  expect(g.defeat!.done).toBe(false);
+  g.defeat!.skip();
+  expect(g.defeat!.done).toBe(true);
+});
+
 test("An already thrown revolver never falls out of the farmer's hand again", () => {
   const { g, step } = emptyBoth();
   const cues: string[] = [];
@@ -323,8 +337,10 @@ test("An already thrown revolver never falls out of the farmer's hand again", ()
   expect(g.defeat?.armed).toBe(false);
   expect(cues).not.toContain("fallen gun");
   g.defeat!.skip();
+  expect(g.defeat!.done).toBe(false);
   step(300);
-  expect(cues).not.toContain("inspect");
+  expect(cues).toContain("inspect");
+  expect(g.defeat!.done).toBe(true);
 });
 
 test("Only a surviving Classic pig within one body shot draws", () => {

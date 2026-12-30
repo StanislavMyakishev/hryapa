@@ -937,7 +937,7 @@ export function draw(
       reduced.matches ? 0 : t,
       menu
         ? undefined
-        : duel || defeat?.noon
+        : duel || defeat?.fromDuel
           ? 0.14 +
             0.86 * T.MathUtils.smootherstep(g.outro, splitTime, duelOutro)
           : cutsceneDay,

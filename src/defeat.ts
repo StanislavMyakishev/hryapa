@@ -9,7 +9,7 @@ export class Defeat {
   time = 0;
   readonly cast: number[];
   readonly armed: boolean;
-  readonly noon: boolean;
+  readonly fromDuel: boolean;
 
   constructor(g: Game) {
     const distance = (i: number) =>
@@ -18,7 +18,7 @@ export class Defeat {
       .filter((b) => !b.dead)
       .map((b) => b.i)
       .sort((a, b) => distance(a) - distance(b));
-    this.noon = !!g.duel;
+    this.fromDuel = !!g.duel;
     this.armed =
       g.slots.prize !== "minigun" &&
       !g.slots.burst &&
@@ -28,7 +28,7 @@ export class Defeat {
     return this.time >= defeatDuration - 1e-8;
   }
   skip() {
-    this.time = defeatDuration;
+    if (!this.fromDuel) this.time = defeatDuration;
   }
   step(g: Game, dt: number) {
     if (this.done) return;
