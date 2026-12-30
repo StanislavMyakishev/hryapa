@@ -29,10 +29,11 @@ import { barnClock } from "./barn-clock";
 import { barnRun } from "./duel-run";
 import { gunDrop } from "./gun-drop";
 import { barn } from "./yard";
+import { clashPoint, duelRound, flight, pairRounds } from "./duel-round";
 import { duelImpact } from "./duel-impact";
 import { makeRevolver } from "./revolver";
 import { rollPose } from "./roll";
-import { bake, box, cyl, group, orb } from "./shapes";
+import { bake, box, cyl, group } from "./shapes";
 
 const { smoothstep, lerp } = T.MathUtils;
 const V = T.Vector3;
@@ -267,38 +268,6 @@ function gun(stage: T.Group, enemy: boolean) {
   }
   return { pistol, wrist, mount, pose, flip };
 }
-function round(parent: T.Group) {
-  const root = group(parent);
-  const slug = group(root);
-  cyl(slug, 0xed973a, 0, 0, 0, 0.079, 0.3).rotation.z = Math.PI / 2;
-  orb(slug, 0xffde81, 0.15, 0, 0, 0.114, 0.08, 0.08);
-  cyl(slug, 0x4b2216, -0.09, 0, 0, 0.082, 0.027).rotation.z = Math.PI / 2;
-  bake(slug);
-  const trails = Array.from({ length: 6 }, (_, i) => {
-    const material = new T.MeshBasicMaterial({
-      transparent: true,
-      opacity: 0.54 - 0.075 * i,
-      depthWrite: false,
-      side: T.DoubleSide,
-    });
-    const wave = new T.Mesh(new T.TorusGeometry(1, 0.046, 5, 28), material);
-    wave.rotation.y = Math.PI / 2;
-    root.add(wave);
-    return wave;
-  });
-  const streak = new T.Mesh(
-    new T.ConeGeometry(0.054, 1.65, 7),
-    new T.MeshBasicMaterial({
-      transparent: true,
-      opacity: 0.83,
-      depthWrite: false,
-    }),
-  );
-  streak.rotation.z = -Math.PI / 2;
-  root.add(streak);
-  return { root, trails, streak };
-}
-
 export function showdownView(scene: T.Scene) {
   const stage = group(scene, 0, 0, lane);
   stage.name = "Slow draw";
@@ -323,7 +292,7 @@ export function showdownView(scene: T.Scene) {
     ray.scale.y = i % 2 ? 0.6 : 1;
     spoke.add(ray);
   }
-  const shots = Array.from({ length: 5 }, () => round(laneProps));
+  const shots = Array.from({ length: 5 }, () => duelRound(laneProps));
   for (const x of [farmerX, hipX]) {
     const shadow = new T.Mesh(
       new T.CircleGeometry(1, 30),
@@ -371,14 +340,14 @@ export function showdownView(scene: T.Scene) {
       d.stage === "throw"
         ? smoothstep(d.age, 0, 0.28) * (1 - smoothstep(d.age, 0.52, 0.88))
         : 0;
-    const shiver = reduced ? 0 : Math.sin(t * 35) * 0.07;
+    const shiver = reduced ? 0 : Math.sin(d.time * 35) * 0.07;
     const playerPanic =
       d.panic === "player"
         ? smoothstep(t - d.lastShot, 0.12, 0.45) * (1 - d.lean)
         : 0;
     const pigPanic =
       d.panic === "pig"
-        ? smoothstep(t - d.lastEnemy, 0.12, 0.45) * (1 - d.pigLean)
+        ? smoothstep(d.time - d.lastEnemy, 0.12, 0.45) * (1 - d.pigLean)
         : 0;
     const release =
       d.stage === "throw"
@@ -489,35 +458,15 @@ export function showdownView(scene: T.Scene) {
     const clash = d.clashes[0];
     sparks.visible = !!clash && !outro;
     if (sparks.visible) {
-      sparks.position.set(clash.x, barrelY, 0.72);
+      sparks.position.copy(clashPoint(clash.incoming, clash.x));
       sparks.scale.setScalar((reduced ? 0.58 : 1.1) * (1 - clash.age / 0.3));
       sparks.rotation.z = clash.age;
     }
-    shots.forEach(({ root, trails, streak }, i) => {
+    const pairs = pairRounds(d.rounds);
+    shots.forEach((shot, i) => {
       const r = d.rounds[i];
-      root.visible =
-        d.stage === "shoot" &&
-        !outro &&
-        !!r &&
-        !(!r.missed && r.age >= r.flight);
-      if (!root.visible) return;
-      const startZ = r.enemy ? 0.96 : 0.49;
-      root.position.set(
-        r.x,
-        barrelY,
-        lerp(startZ, 0.72, smoothstep(r.age, 0, 0.22)),
-      );
-      root.rotation.y = r.enemy ? Math.PI : 0;
-      const color = r.enemy ? 0xff651e : 0x77edff;
-      streak.material.color.setHex(color);
-      streak.scale.y = Math.min(1, r.age * 6);
-      streak.position.x = -0.825 * streak.scale.y;
-      trails.forEach((wave, j) => {
-        wave.visible = !reduced && r.age > 0.042 * j;
-        wave.material.color.setHex(color);
-        wave.position.x = -0.25 - j * 0.36;
-        wave.scale.setScalar(0.13 + 0.07 * j + 0.025 * Math.cos(14 * t + j));
-      });
+      shot.root.visible = d.stage === "shoot" && !outro && !!r;
+      if (shot.root.visible) flight(r, pairs.get(r), shot, reduced);
     });
     const eye = d.boss.i === 1 ? 0.9 : 0.99;
     const rolling = !reduced && t >= tumbleStart && t < barStart;
@@ -591,7 +540,7 @@ export function showdownView(scene: T.Scene) {
       bar.prop.visible = true;
       bar.ending(cam, d.age, outro, reduced);
     }
-    impact(head, cam, outro, reduced, d.stage === "throw");
+    impact(head, cam, outro, reduced, d.stage);
     if (d.stage === "shoot") drop.draw(cam, outro, reduced);
     else drop.park();
     cam.updateProjectionMatrix();

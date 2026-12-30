@@ -7,6 +7,13 @@ import { profiles } from "../src/classic-textures";
 import { bake, box, cyl, group } from "../src/shapes";
 import { Reaction, reactionFrames } from "../src/reaction";
 import { fairPhase, fairLights } from "../src/fair-light";
+import {
+  clashPoint,
+  duelRound,
+  flight,
+  pairRounds,
+  shotCut,
+} from "../src/duel-round";
 import { Game, feedingTiming } from "../src/sim";
 import { liquid } from "../src/liquid";
 import { Finale, spinEnd } from "../src/finale";
@@ -424,6 +431,47 @@ test("A reaction holds combat, aim and the sky until the survivors return", () =
   expect(fairPhase(g)).toBe(second);
   expect(fairPhase(g)).toBe(1);
   expect(reactionFrames).toBe(90);
+});
+
+test("Only the first round of a double turns toward a countershot", () => {
+  const ours = {
+    enemy: false,
+    fromLean: 0,
+    age: 0.5,
+    x: 0.25,
+    speed: 9,
+    flight: 1.1,
+  };
+  const first = {
+    enemy: true,
+    fromLean: 0,
+    age: 0.3,
+    x: 1.05,
+    speed: -7,
+    flight: 1.35,
+  };
+  const second = { ...first, age: 0.1, x: 2.45 };
+  const pairs = pairRounds([ours, first, second]);
+  const shot = duelRound(new Group());
+  const tip = (r: typeof ours) => {
+    flight(r, pairs.get(r), shot, false);
+    return shot.root.position.clone();
+  };
+  const initial = tip(second);
+  expect(pairs.get(first)).toBe(ours);
+  expect(pairs.has(second)).toBe(false);
+  const contact = clashPoint(ours, 0.7);
+  for (const r of [first, ours]) {
+    r.x += r.speed * 0.05;
+    r.age += 0.05;
+  }
+  for (const r of [first, ours])
+    expect(tip(r).distanceTo(contact)).toBeLessThan(1e-6);
+  pairs.clear();
+  expect(tip(second)).toEqual(initial);
+  ours.age = ours.flight;
+  expect(tip(ours).distanceTo(shotCut)).toBeLessThan(1e-6);
+  expect(pairRounds([{ ...ours, x: 2 }, second]).size).toBe(0);
 });
 
 test("The last hit requires a duel and starts the moonlit epilogue without a reaction shot", () => {

@@ -20,7 +20,7 @@ import { spraying, sprayTime, sweeping } from "./spray";
 import { loadWinterOutfits, winterOutfit } from "./winter-outfit";
 import { holiday } from "./holiday";
 import { snowfall } from "./winter";
-import { remains } from "./remains";
+import { blood, droplets, remains } from "./remains";
 import { barn, flight, width, depth } from "./yard";
 import { headDetail, surface } from "./retro";
 import { Graphics, raster, worldSamples } from "./graphics";
@@ -694,11 +694,7 @@ const debris: {
   chunk: boolean;
   landed: boolean;
 }[] = [];
-const drops = new T.InstancedMesh(
-  new T.IcosahedronGeometry(1, 0),
-  new T.MeshStandardMaterial({ roughness: 0.31, flatShading: true }),
-  256,
-);
+const drops = droplets(256);
 drops.frustumCulled = false;
 scene.add(drops);
 const tint = new T.Color(),
@@ -807,7 +803,7 @@ export function burst(
             ? j % 5
               ? 0x520306
               : 0xdb9578
-            : [0x85000a, 0xd21008, 0x520005][j % 3],
+            : blood[j % blood.length],
       life: dust ? 0.39 : 2.3,
       radius:
         (chunk ? 0.105 : 0.024) * (1 + Math.random() * 1.34) * (gib ? 1.45 : 1),

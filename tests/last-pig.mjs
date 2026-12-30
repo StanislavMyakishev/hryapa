@@ -41,7 +41,8 @@ try {
     const { fairLights, fairPhase } = await import(
       loaded("/src/fair-light.ts")
     );
-    const { finishDraw } = await import("/tests/draw.ts");
+    const { finishDraw, contact } = await import("/tests/draw.ts");
+    window.contact = () => contact(scene);
     window.finishDraw = finishDraw;
     window.sunset = () => {
       // Sample only the sky, clear of the explosion, trees and camera recoil.
@@ -168,6 +169,15 @@ try {
         position.y < 0.1
       );
     };
+    window.duelMeat = () => {
+      const cuts = scene.getObjectByName("Duel meat");
+      const yard = scene.getObjectByName("Yard meat");
+      return (
+        cuts.count > 0 &&
+        cuts.geometry === yard.geometry &&
+        cuts.material === yard.material
+      );
+    };
     window.meatInYard = () => {
       const meat = scene.getObjectByName("Yard meat");
       if (!meat?.visible) return 0;
@@ -185,11 +195,12 @@ try {
       const slug = scene.getObjectByName("Duel final round");
       return {
         z: slug.position.z,
+        tip: slug.position.toArray(),
         bullet: slug.visible,
         xray: scene.getObjectByName("Duel X-ray").visible,
         burst: scene.getObjectByName("Duel slow burst").visible,
         blast: scene.getObjectByName("Duel explosion").visible,
-        source: scene.getObjectByName("Duel explosion").position.z,
+        source: scene.getObjectByName("Duel explosion").position.toArray(),
       };
     };
     window.barrelHeights = () =>
@@ -421,16 +432,27 @@ try {
   assert(await page.evaluate(() => showdownVisible()));
   const approach = await page.evaluate(() => impactFrame(0.9));
   assert(approach.bullet && !approach.xray && !approach.burst);
+  const touch = await page.evaluate(() => impactFrame(1.18));
+  const impact = await page.evaluate(() => contact());
+  assert(
+    touch.bullet && !touch.xray && Math.abs(impact.skin) < 0.003,
+    JSON.stringify(impact),
+  );
+  assert(impact.bone > 0 && impact.bone < 0.14);
   const entry = await page.evaluate(() => impactFrame(1.44));
   assert(entry.bullet && entry.xray && !entry.burst);
   const inside = await page.evaluate(() => impactFrame(2.1));
   assert(inside.bullet && inside.xray && !inside.burst);
-  assert(approach.z > entry.z && entry.z > 0.78 && inside.z < 0.78);
+  assert(approach.z > touch.z && touch.z > entry.z && entry.z > inside.z);
+  assert((await page.evaluate(() => contact())).bone < -0.5);
   const split = await page.evaluate(() => impactFrame(2.5));
   assert(!split.bullet && !split.xray && split.burst);
-  assert(split.blast && Math.abs(split.source - (split.z - 0.236)) < 0.001);
+  assert(split.blast);
+  assert.deepEqual(split.source, split.tip);
+  assert(await page.evaluate(() => duelMeat()));
   const tail = await page.evaluate(() => impactFrame(3.35));
-  assert(tail.blast && tail.source === split.source);
+  assert(tail.blast);
+  assert.deepEqual(tail.source, split.source);
   const gunHeight = (at) =>
     page.evaluate((t) => {
       impactFrame(t);

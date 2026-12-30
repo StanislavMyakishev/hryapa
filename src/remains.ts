@@ -53,7 +53,7 @@ export function deflect(p: T.Vector3, v: T.Vector3, r: number) {
   if (speed < 0) v.addScaledVector(n, -1.34 * speed);
 }
 
-export function remains(scene: T.Scene, stain: Stain) {
+function meatGeometry() {
   // Shared ragged geometry with marbled cut surfaces and a strip of rind.
   const geo = new T.IcosahedronGeometry(1, 1),
     pos = geo.attributes.position;
@@ -78,15 +78,36 @@ export function remains(scene: T.Scene, stain: Stain) {
   }
   geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  const pieces = new T.InstancedMesh(
-    geo,
-    new T.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.32,
-      flatShading: true,
-    }),
-    capacity,
-  );
+  return geo;
+}
+
+const meatShape = meatGeometry();
+const meatFinish = new T.MeshStandardMaterial({
+  vertexColors: true,
+  roughness: 0.32,
+  flatShading: true,
+});
+const dropShape = new T.IcosahedronGeometry(1, 0);
+const dropFinish = new T.MeshStandardMaterial({
+  roughness: 0.31,
+  flatShading: true,
+});
+export const blood = [0x85000a, 0xd21008, 0x520005];
+export const piecesPerPig = 36;
+export const meatSize = (r: number, stretch: number) =>
+  new V(r * (1 + stretch * 0.86), r * 0.78, r);
+
+// The slow-motion shot and yard use distinct instance transforms but
+// share the exact same cuts, colours and lighting.
+export function meatPieces(count: number) {
+  return new T.InstancedMesh(meatShape, meatFinish, count);
+}
+export function droplets(count: number) {
+  return new T.InstancedMesh(dropShape, dropFinish, count);
+}
+
+export function remains(scene: T.Scene, stain: Stain) {
+  const pieces = meatPieces(capacity);
   const shadows = new T.InstancedMesh(
     new T.CircleGeometry(1, 10).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({
@@ -114,7 +135,7 @@ export function remains(scene: T.Scene, stain: Stain) {
   ) {
     moving = true;
     const rand = Math.random;
-    for (let j = 0; j < 36; j++) {
+    for (let j = 0; j < piecesPerPig; j++) {
       const a = j * 2.39996 + rand() * 0.32;
       const r = 0.18 + 0.49 * rand() ** 2;
       const speed = (5 + rand() * 12) * (1.13 - r * 0.54);
@@ -133,7 +154,7 @@ export function remains(scene: T.Scene, stain: Stain) {
         p: origin.add(new V(x, y, z)),
         v,
         r,
-        size: new V(r * (1 + rand() * 0.86), r * 0.78, r),
+        size: meatSize(r, rand()),
         rotation: new T.Quaternion().random(),
         spin: new V(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize(),
 

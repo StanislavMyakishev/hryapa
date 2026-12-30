@@ -67,7 +67,7 @@ export function gripX(lean: number, draw = 1) {
   return farmerX + 0.22 + 0.99 * draw - 1.77 * lean;
 }
 
-type Round = {
+export type Round = {
   enemy: boolean;
   age: number;
   flight: number;
@@ -82,7 +82,7 @@ export class Duel {
   stage: "shoot" | "throw" | "bar" = "shoot";
   age = 0;
   rounds: Round[] = [];
-  clashes: { x: number; age: number }[] = [];
+  clashes: { x: number; age: number; incoming: Round }[] = [];
   private salvo = [0, 1.8, 2, 4.65, 6.25, 7.6];
   private fired = 0;
   private tutorial?: Round;
@@ -174,6 +174,7 @@ export class Duel {
       );
       if (!b) continue;
       this.clashes.push({
+        incoming: a.age > b.age ? a : b,
         x: a.x + (a.speed * (b.x - a.x)) / (a.speed - b.speed),
         age: 0,
       });
