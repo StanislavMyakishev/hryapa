@@ -1,13 +1,5 @@
-import {
-  type Game,
-  type Boss,
-  boss,
-  dist,
-  beam,
-  move,
-  offset,
-  clamp,
-} from "../sim";
+import { type Boss, boss, dist, beam, move, offset, clamp } from "../actors";
+import { type Game } from "../sim";
 import { nutcrackerReload } from "../../player/weapon/reload";
 import { type Pt, world, blocked, inside, wall } from "../yard";
 type Aim = Pick<Game["p"], "x" | "y" | "z" | "yaw" | "pitch">;

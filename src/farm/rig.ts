@@ -2,7 +2,7 @@ import type { RollPose } from "./combat/roll";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { clamp, jumpMotion } from "./sim";
+import { clamp, jumpMotion } from "./actors";
 const source = new GLTFLoader()
   .loadAsync(new URL("../assets/models/hog.glb", import.meta.url).href)
   .then((asset) => {

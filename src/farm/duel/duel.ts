@@ -1,4 +1,5 @@
-import type { Boss, Game } from "../sim";
+import type { Boss } from "../actors";
+import type { Game } from "../sim";
 
 // Music and standoff cues share time zero at the cut to the eyes.
 export const runTime = 5.4;

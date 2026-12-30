@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { Game, player } from "../src/farm/sim";
+import { player } from "../src/farm/actors";
+import { Game } from "../src/farm/sim";
 import { type HogSlots, type SlotEmitter } from "../src/farm/hog-spin/slots";
 import { landing, skyRules } from "../src/farm/hog-spin/sky-spin";
 import {

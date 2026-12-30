@@ -4,7 +4,13 @@ import { winterScene } from "./bench-winter.mjs";
 import { build, preview } from "vite";
 import { chromium, webkit } from "playwright";
 import { silenceOutput } from "./silent-audio.mjs";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 const winter = !!process.env.WINTER;

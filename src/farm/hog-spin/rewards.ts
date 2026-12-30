@@ -117,5 +117,3 @@ export function healingBottle(camera: T.Camera) {
       });
   };
 }
-
-// Drive the six chamber lights and arcs independently of the left hand.

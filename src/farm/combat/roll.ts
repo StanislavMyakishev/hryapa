@@ -1,7 +1,7 @@
 import { spinPose } from "./spin";
 import { corrida, pawStroke } from "./corrida";
 import { cannonPose, finale, spinEnd } from "./finale";
-import type { Boss } from "../sim";
+import type { Boss } from "../actors";
 
 export const rollTime = 1.85;
 export const blast = {

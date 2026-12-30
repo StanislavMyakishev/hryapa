@@ -1,6 +1,6 @@
 import * as T from "three";
 import type { pig } from "../farm/art";
-import type { Boss } from "../farm/sim";
+import type { Boss } from "../farm/actors";
 import type { Packet } from "../farm/combat/spray";
 import { skullIndex } from "../render/retro";
 

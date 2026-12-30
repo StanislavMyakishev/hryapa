@@ -1,7 +1,7 @@
 import * as T from "three";
 import { blast } from "./roll";
 import { uploadInstances } from "../../render/shapes";
-import type { Boss } from "../sim";
+import type { Boss } from "../actors";
 
 // Derive every trajectory from the attack clock so
 // pause, low frame rates and killing the pig never leave a stray explosion.

@@ -9,7 +9,8 @@ import { sleigh } from "./sleigh";
 import { familyPhoto } from "./photo";
 import { appleCrate } from "../intro/apples";
 import { gateDistance, rideTiming, type Departure } from "./departure";
-import { reveal, wrap, type Game } from "../sim";
+import { wrap } from "../actors";
+import { reveal, type Game } from "../sim";
 import type { Edition } from "../edition";
 
 // Camera only. The player's position and aim survive the cut unchanged.

@@ -1,4 +1,5 @@
-import type { Boss, Game } from "../sim";
+import type { Boss } from "../actors";
+import type { Game } from "../sim";
 import { blocked, depth, distance, inside, overTrough, width } from "../yard";
 
 export const spin = {

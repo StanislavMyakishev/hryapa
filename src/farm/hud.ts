@@ -2,14 +2,8 @@ import { craneStart, glareTime, hogThrow } from "./duel/duel";
 import { guns } from "./winter/night";
 import { setSightRange } from "../player/camera/handheld-view";
 import { nutcrackerReload } from "../player/weapon/reload";
-import {
-  type Game,
-  names,
-  throatDamage,
-  waveSpeed,
-  waveLags,
-  feedingTiming,
-} from "./sim";
+import { names, throatDamage, waveSpeed, waveLags } from "./actors";
+import { type Game, feedingTiming } from "./sim";
 import { skyRules } from "./hog-spin/sky-spin";
 import { makeCockpit, prepareCockpit } from "./barn/cockpit";
 

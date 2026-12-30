@@ -1,5 +1,11 @@
 import * as T from "three";
-import { blood, droplets, meatPieces, meatSize, piecesPerPig } from "../combat/remains";
+import {
+  blood,
+  droplets,
+  meatPieces,
+  meatSize,
+  piecesPerPig,
+} from "../combat/remains";
 import { radiograph } from "./duel-skull";
 import { duelRound, shotCut } from "./duel-round";
 import { type Duel, gunCut, impactTime, splitTime } from "./duel";

@@ -187,7 +187,9 @@ try {
           }
         }
       };
-      const { world, barn, feedStack } = await import(loaded("/src/farm/yard.ts"));
+      const { world, barn, feedStack } = await import(
+        loaded("/src/farm/yard.ts")
+      );
       window.barnCover = () => {
         Object.assign(game.p, {
           x: feedStack.x + 4 * Math.sin(barn.yaw),

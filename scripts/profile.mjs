@@ -32,7 +32,8 @@ try {
     { polling: 100, timeout: 60000 },
   );
   const report = await page.evaluate(async () => {
-    const { Game, zone } = await import("/src/farm/sim.ts");
+    const { Game } = await import("/src/farm/sim.ts");
+    const { zone } = await import("/src/farm/actors.ts");
     const { render, draw, ready, prepareWinter, mark, setEdition } =
       await import("/src/farm/view.ts");
     const { hud } = await import("/src/farm/hud.ts");

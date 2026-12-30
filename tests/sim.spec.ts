@@ -26,15 +26,8 @@ import {
 import { farmExit, roadSide } from "../src/farm/barn/departure";
 import type { Edition } from "../src/farm/edition";
 import { test, expect } from "@playwright/test";
-import {
-  keepDuration,
-  landingKick,
-  Game,
-  zone,
-  wall,
-  dist,
-  throatOpen,
-} from "../src/farm/sim";
+import { landingKick, zone, dist, throatOpen } from "../src/farm/actors";
+import { keepDuration, Game, wall } from "../src/farm/sim";
 for (const order of ["012", "021", "102", "120", "201", "210"])
   test("boss order " + order, () => {
     const g = new Game();

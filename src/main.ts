@@ -25,7 +25,8 @@ import { printStats } from "./ui/stats";
 import { setupFullscreen } from "./ui/fullscreen";
 import { setupFPS } from "./ui/fps";
 import type { Edition } from "./farm/edition";
-import { Game, names, clamp, controls, range } from "./farm/sim";
+import { names, clamp, controls, range } from "./farm/actors";
+import { Game } from "./farm/sim";
 import {
   classicCustomers,
   prepareWinter,

@@ -3,7 +3,7 @@ import type { pig } from "../art";
 import { pickup, runTime, type Duel } from "./duel";
 import { rollPose } from "../combat/roll";
 import { bake, box, group } from "../../render/shapes";
-import { wrap } from "../sim";
+import { wrap } from "../actors";
 import {
   barn,
   depth,

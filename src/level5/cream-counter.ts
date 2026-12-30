@@ -41,7 +41,9 @@ function vessel(geometry: T.CylinderGeometry) {
   };
 }
 
-export type Customers = ReturnType<typeof import("../farm/view").classicCustomers>;
+export type Customers = ReturnType<
+  typeof import("../farm/view").classicCustomers
+>;
 function counter(hall: T.Group, seat: T.Group, customers: Customers) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(36, 16 / 9, 0.05, 60);

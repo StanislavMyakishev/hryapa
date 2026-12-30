@@ -8,7 +8,8 @@ import * as T from "three";
 import { group } from "../../render/shapes";
 import { healingBottle } from "../../farm/hog-spin/rewards";
 import { nutcrackerReload } from "./reload";
-import { clamp, feedingTiming, type Game } from "../../farm/sim";
+import { clamp } from "../../farm/actors";
+import { feedingTiming, type Game } from "../../farm/sim";
 
 export function revolver(cam: T.Camera) {
   const arm = group(cam);

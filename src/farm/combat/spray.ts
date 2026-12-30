@@ -1,7 +1,7 @@
 import { depth, wall, width, type Pt } from "../yard";
 import { finale, spinEnd } from "./finale";
 import { rollPose } from "./roll";
-import type { Boss } from "../sim";
+import type { Boss } from "../actors";
 import type { Edition } from "../edition";
 
 export const spraying = (b: Boss) =>

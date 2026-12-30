@@ -1,5 +1,5 @@
 import * as T from "three";
-import { throatDuration, throatOpen, throatRadius, type Boss } from "../sim";
+import { throatDuration, throatOpen, throatRadius, type Boss } from "../actors";
 import { surface } from "../../render/retro";
 import type { pig } from "../art";
 

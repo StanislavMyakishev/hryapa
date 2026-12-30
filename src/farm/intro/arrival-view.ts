@@ -1,6 +1,13 @@
 import * as T from "three";
 import type { Arrival } from "./arrival";
-import { bake, baseMaterial, box, cyl, group, shape } from "../../render/shapes";
+import {
+  bake,
+  baseMaterial,
+  box,
+  cyl,
+  group,
+  shape,
+} from "../../render/shapes";
 import { gateDistance, roadOffset } from "../barn/departure";
 import { world } from "../yard";
 

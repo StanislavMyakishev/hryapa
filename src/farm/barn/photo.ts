@@ -53,7 +53,10 @@ export function preparePhoto(map: T.Texture) {
   image.addEventListener("load", () => (map.needsUpdate = true), {
     once: true,
   });
-  image.src = new URL("../../assets/textures/piglets.png", import.meta.url).href;
+  image.src = new URL(
+    "../../assets/textures/piglets.png",
+    import.meta.url,
+  ).href;
 }
 
 export function familyPhoto(root: T.Group, map: T.Texture) {

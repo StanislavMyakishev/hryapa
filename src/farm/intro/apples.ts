@@ -1,7 +1,14 @@
 import * as T from "three";
 import { feedingTiming } from "./feeding";
 import { classicHand } from "../../player/classic-hands";
-import { bake, baseMaterial, box, cyl, group, shape } from "../../render/shapes";
+import {
+  bake,
+  baseMaterial,
+  box,
+  cyl,
+  group,
+  shape,
+} from "../../render/shapes";
 import { appleStand } from "../yard";
 import type { Game } from "../sim";
 

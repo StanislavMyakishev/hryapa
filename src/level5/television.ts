@@ -5,7 +5,8 @@ import { paintRoom, waxAnimator } from "./tv-room";
 
 const titleDuration = 3050;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-const greeting = new URL("../assets/audio/multiverse.wav", import.meta.url).href;
+const greeting = new URL("../assets/audio/multiverse.wav", import.meta.url)
+  .href;
 
 // A short transport clunk followed by the tape head picking up static.
 function loadTape(ejecting = false) {

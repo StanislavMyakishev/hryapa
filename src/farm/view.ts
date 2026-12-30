@@ -54,12 +54,12 @@ import {
   waveSpeed,
   waveLags,
   pullReach,
-  Game,
   type Boss,
   beam,
   zone,
   clamp,
-} from "./sim";
+} from "./actors";
+import { Game } from "./sim";
 export const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(62, 1, 0.028, 145);
 const mobile = matchMedia("(pointer: coarse)").matches;
