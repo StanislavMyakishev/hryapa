@@ -1,5 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { BattleMusic } from "../../src/audio/music";
+import { feedingAudio } from "../../src/audio/feeding-audio";
+import { Game } from "../../src/farm/sim";
+import { appleSpot, barn, distance, world, type Pt } from "../../src/farm/yard";
 
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 const fetchAudio = globalThis.fetch;
@@ -29,12 +32,15 @@ class Node {
     },
     setValueAtTime: (value: number, time: number) =>
       this.automation.push({ value, time }),
+    setTargetAtTime: (value: number, time: number) =>
+      this.automation.push({ value, time }),
     linearRampToValueAtTime: (value: number, time: number) =>
       this.automation.push({ value, time }),
   };
 }
 
 class Source extends Node {
+  playbackRate = { value: 1 };
   buffer!: { name: string; duration: number };
   loop = false;
   loopStart = 0;
@@ -203,6 +209,45 @@ function target(s: Source) {
   const gain = s.outputs[0];
   return gain.automation.at(-1)?.value ?? gain.gain.value;
 }
+
+test("A snore follows its sleeping pig and fades into the barn without ducking the music", async () => {
+  const { ctx, live } = setup();
+  const game = new Game("classic");
+  game.beginFeeding("day-one");
+  const visit = game.feeding!;
+  visit.arrival = undefined;
+  visit.time = 1; // The pig closest to the barn inhales.
+  const pig = game.bs[2];
+  const audio = feedingAudio(
+    ctx as unknown as AudioContext,
+    new Node() as unknown as AudioNode,
+    game,
+  );
+  await settle();
+  const listen = (at: Pt) => {
+    Object.assign(game.p, at);
+    ctx.currentTime += 0.1;
+    audio.update(game);
+    return target(live("snore.mp3")[0]);
+  };
+  const outside = (d: number) => ({ x: pig.x, z: pig.z + d });
+  const near = listen(outside(5));
+  const [music] = live("feeding.mp3");
+  const mix = target(music);
+  expect(near).toBeGreaterThan(0.7);
+  expect(listen(outside(12))).toBeLessThan(near / 2);
+  const gate = listen(world(0, barn.h));
+  expect(listen(world(0, barn.h - 0.01))).toBeCloseTo(gate, 3);
+  const yard = listen(outside(distance(appleSpot, pig)));
+  expect(listen(appleSpot)).toBeLessThan(yard / 3);
+  expect(listen(world(2.4, 1))).toBeLessThan(near / 10);
+  expect(listen(outside(5))).toBeCloseTo(near);
+  visit.day!.ages[pig.i] = 1;
+  expect(listen(outside(5))).toBe(0);
+  expect(live("snore.mp3")).toHaveLength(1);
+  expect(target(music)).toBe(mix);
+  audio.stop();
+});
 
 test("stereo mixes stay aligned across rapid kills and the next song", async () => {
   const { music, live, ctx } = setup();
