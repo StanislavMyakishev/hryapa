@@ -8,6 +8,8 @@ import { motorcycle } from "./motorcycle";
 import { barnProps } from "./barn-props";
 import { sleigh } from "./sleigh";
 import { familyPhoto } from "./photo";
+import { broomView } from "./chores/broom-view";
+import { repairView } from "./chores/repair-view";
 import { appleCrate } from "../intro/apples";
 import { gateDistance, rideTiming, type Departure } from "./departure";
 
@@ -288,13 +290,26 @@ export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
   let photo: ReturnType<typeof familyPhoto>;
   let apples: ReturnType<typeof appleCrate>;
   let light: ReturnType<typeof lamp>;
+  let loose: T.Mesh;
+  let chores:
+    | {
+        root: T.Group;
+        sweep: ReturnType<typeof broomView>;
+        repair: ReturnType<typeof repairView>;
+      }
+    | undefined;
   const finishes = barnFinishes();
   let windows: ReturnType<typeof workshopGlass>;
   const batches = [
     () => {
       windows = carpentry(root, boards, finishes);
     },
-    () => finishes.add(barnProps(root), "props"),
+    () => {
+      const props = barnProps(root);
+      loose = props.loose;
+      finishes.add(props.mesh, "props");
+      finishes.add(loose, "props");
+    },
     () => {
       photo = familyPhoto(root, snapshot);
       apples = appleCrate(root);
@@ -324,6 +339,22 @@ export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
     windows(classic, daylight);
     ambient.intensity = classic ? 0.95 + 0.49 * daylight : 0.72;
     fill.intensity = classic ? 0.81 + 0.56 * daylight : 0.78;
+    const jobs = g.feeding?.day?.chores;
+    loose.visible = !jobs;
+    if (jobs) {
+      if (!chores) {
+        const tools = group(root);
+        tools.name = "Day one tools";
+        chores = {
+          root: tools,
+          sweep: broomView(tools),
+          repair: repairView(tools, jobs.repair),
+        };
+      }
+      chores.root.visible = true;
+      chores.sweep(jobs, reduced);
+      chores.repair(jobs, reduced);
+    } else if (chores) chores.root.visible = false;
     apples.crate.visible = !!g.feeding;
     apples.pickup.visible = g.feeding?.stage === "fetch";
     const next =

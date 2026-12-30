@@ -33,6 +33,7 @@ import { duelOutro, splitTime } from "./duel/duel";
 import { fairPhase } from "./world/fair-light";
 import { worldTarget } from "../render/world-target";
 import { farm, pig } from "./art";
+import { choreCamera } from "./barn/chores/camera";
 import { barnInterior, revealBarn, rideCamera } from "./barn/barn";
 import { keepScene, lookDown } from "./barn/keepsake";
 import { photoTexture, preparePhoto } from "./barn/photo";
@@ -511,6 +512,8 @@ function poseCamera({
     }
     weapon.pose(g, t, dt, kick, reduced.matches);
     handheldPose(g, cam, weapon.arm, kick, reduced.matches);
+    if (feeding?.day?.chores.active)
+      choreCamera(cam, feeding.day.chores, reduced.matches);
     if (feeding?.stage === "carry") basket ??= carryApples(cam);
     basket?.(g, reduced.matches);
     if (g.cigarette) smoke ??= smokingHand(cam);

@@ -1,5 +1,6 @@
 import { stepFrames } from "../support/frames.mjs";
 import { launchChromium } from "../support/chromium.mjs";
+import { checkChores } from "./barn-chores.mjs";
 import assert from "node:assert/strict";
 
 // Exercise the real render loop and controls. Only placement and payout are
@@ -204,6 +205,15 @@ try {
       const { world, barn, feedStack, dayTrough } = await import(
         loaded("/src/farm/yard.ts")
       );
+      window.atJob = (job) => {
+        window.jobs = game.feeding.day.chores;
+        const broom = job === "sweep";
+        Object.assign(game.p, broom ? world(-1.85, 5) : world(2.84, 1.34), {
+          yaw: -barn.yaw - 1.02,
+          pitch: -0.32,
+        });
+        advance();
+      };
       window.barnCover = () => {
         Object.assign(game.p, {
           x: feedStack.x + 4 * Math.sin(barn.yaw),
@@ -624,6 +634,16 @@ try {
     assert.equal(await page.evaluate(() => game.feeding.stage), "fed");
     assert(await objective.isHidden());
     assert.equal(await page.evaluate(() => songs.length), 0);
+    await checkChores(page, mobile, drag, capture);
+    // Both chores outlast the first cigarette. The wound and healing checks
+    // below need a fresh left-hand pose across the ambush.
+    await page.evaluate(() => {
+      if (game.cigarette?.phase === "toss") advance(12);
+      if (!game.cigarette) {
+        game.smoke();
+        advance(30);
+      }
+    });
     // Exercise the original ambush separately until the second drive exists.
     await page.evaluate(() => {
       game.phase = "fight";

@@ -45,6 +45,18 @@ function pauseHelp(g: Game, touch: boolean) {
     : "WASD to walk · Hold Shift to sprint · Mouse or arrows to look";
   if (g.feeding) {
     const { stage, day } = g.feeding;
+    if (day?.chores.active) {
+      const leave = touch ? "Tap LEAVE" : "Press E";
+      return (
+        "<p>" +
+        (day.chores.active === "sweep"
+          ? "Sweep in short rows toward the striped pan. It switches sides as you advance. Lift the broom to reposition it."
+          : "Hold each screw to remove it. Drag both plugs into their matching sockets. Slide the dial left or right until the needle settles in the green band.") +
+        "</p><p>" +
+        leave +
+        " to put the tools down. Your work stays here.</p>"
+      );
+    }
     if (day?.placement.active)
       return (
         "<p><strong>FEED THE PIGS</strong> · " +
@@ -54,7 +66,7 @@ function pauseHelp(g: Game, touch: boolean) {
         " Release above the trough. Step away to leave.</p>"
       );
     if (stage === "fed")
-      return `<p>${walk}</p><p><strong>PIGS FED</strong> · Stay on the farm or choose SKIP INTRO to fight.</p>`;
+      return `<p>${walk}</p><p><strong>PIGS FED</strong> · Sweep by the hay bales or fix the motorcycle from its right side. Choose SKIP INTRO to fight.</p>`;
     const hint =
       stage === "fetch"
         ? "Check the barn."

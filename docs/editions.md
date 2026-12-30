@@ -10,6 +10,11 @@ Move the mouse to guide your open left hand toward any apple in the basket. The 
 
 After the third apple, the farmer steps back. The closest pig wakes first. All three race over, jostle at the rail, eat and settle back down on the straw. The original ambush is reserved for the planned second day.
 
+Two jobs are available in the barn at any time on Day 1. Face the broom by the hay on the left or approach the motorcycle from the right. Press **E** or tap **SWEEP** or **FIX BIKE**. Press **E** again or tap **LEAVE** to stop. The basket returns if you were carrying it. The floor, screws, connections and dial keep their state for the rest of the visit.
+
+- **Broom.** Hold the left mouse button or swipe to push straw into the striped pan. Release to reposition the broom. The last few pieces slide in together. The pan switches sides between the four sections of the aisle.
+- **Motorcycle.** Hold each brass screw to loosen it. Drag the red and blue plugs into their matching sockets under the cover. Slide the dial sideways and watch the needle. When it stays in the green band for just over a second, the cover shuts and the headlight comes on. The motorcycle stays in the barn.
+
 The first morning starts when you leave the car. Daylight peaks after 26 seconds. Sunset follows around 70 seconds and the farm reaches full moonlight after 118 seconds. Pause freezes this clock. Stay as long as you like after dark. In this preview, feeding all three leaves the farm open for exploration.
 
 Pause with **Esc**, **P** or the pause icon on a touch screen. Open **How to Play** for controls and tips for the current stage. Choose **Back** or press **Esc** to return to the pause menu.

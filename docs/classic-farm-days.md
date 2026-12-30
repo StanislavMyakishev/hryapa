@@ -17,9 +17,10 @@ after the first playtest.
 
 ## Day 1 · Free farm with side activities
 
-For the first prototype, **feeding the pigs and getting the motorcycle ready**
-are the two main jobs. Try them in either order. Sweeping, water and lights
-are optional. This split and the timings below are proposals.
+The playable first day includes feeding, sweeping and motorcycle repair in any
+order. Try feeding and repair as the two main jobs when the second arrival is
+ready. Keep sweeping optional. The pump, lights and overnight transition in
+the itinerary below are still proposals.
 
 | Light | A possible visit | Feedback in the yard |
 | --- | --- | --- |
@@ -54,36 +55,34 @@ interaction that could send a returning player past the trigger.
 
 ### Sweeping and small jobs
 
-- Let the broom follow short mouse or touch strokes. Each stroke pushes loose
-  straw and dirt in the direction of the bristles. Sweep a clear path between
-  the doors and workbench. A pig can leave one pair of muddy hoofprints on
-  the clean boards. It cannot undo completed work.
-- Let the player put the broom down halfway through. Keep the cleared floor
-  and allow a return later. Avoid a percentage bar or a requirement to find
-  the last speck of dirt.
-- Try the pump and lights only after feeding, sweeping and repair feel good.
-  A full pan and a lit yard are their own rewards. No coins, combat buffs or
-  extra errands to unlock the next day.
+The broom stands by the hay on the left. The player lowers it by holding the
+mouse button or touching the boards. Bristles push clumps along the floor and
+kick up dust. Releasing lifts the brush for a return stroke. Each of four
+sections ends when about five sixths of its clumps have reached the pan.
+The remaining pieces slide in as the player steps toward the workbench and
+the pan moves to the other side. The floor stays clear for the visit.
+
+A pig could leave one pair of muddy hoofprints on the clean boards without
+undoing completed work. Try the pump and lights after these jobs feel good.
+A full pan and a lit yard are their own rewards.
 
 ### Motorcycle repair minigame
 
-First try an old bench charger with a wandering analog needle. The starter clicks
-and the headlamp barely glows when the player tries the key. A loose contact
-behind the motorcycle's side cover gives the player a small repair to make.
+The player works on the right side of the parked motorcycle. The starter clicks
+and the headlamp flickers. The camera moves in to the cover under the seat.
 
-1. Open the bike's side cover and seat the loose connector in its matching
-   socket. The latch snaps shut and the headlamp comes on dimly.
-2. Drag the charger's dial with the mouse or a finger. The needle lags slightly.
-   Settle it between two engraved marks for about one second. A brief wobble
-   gives the player a chance to correct an overshoot. Keep the connector seated.
-3. The relay clicks, the lamp stays on and the player can walk away. The next
-   morning the needle rests at full. The motorcycle stays in its usual place
-   for the existing ride out after the fight.
+1. Hold each brass screw for about three quarters of a second. The screwdriver
+   turns in the player's hand and the cover swings open on its hinge.
+2. Drag the two dangling plugs to the matching sockets. Each lead bends with
+   the hand. A wrong connection slips back. A seated plug stays put.
+3. Slide the dial sideways. The analog needle lags, overshoots a quick turn
+   and settles. Keep it in the green band for 1.15 seconds to start charging.
+   The cover closes and the lamp lights up the barn floor.
 
-Allow leaving and resuming the job. Aim for 30–60 seconds on a first try.
-The lamp, markings and needle must communicate the result with sound muted.
-The player leaves the bike charging overnight, which explains the second lift
-from the friend. No ride or motorcycle chase during Day 1.
+Both jobs can be interrupted with **E** or **Leave** and resumed on the same
+visit. The motorcycle stays put for the ride after the fight. In the proposed
+overnight transition, charging gives the farmer a reason to take a second
+lift from the friend.
 
 ## Day 2 · The foggy return
 

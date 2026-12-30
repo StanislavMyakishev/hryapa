@@ -13,7 +13,31 @@ export function farmCue({
   cue,
   squeal,
 }: Effect): boolean {
-  if (type === "hiss") {
+  if (type === "broom") {
+    cue(noise, 0, 0.29, 0.115, 3700, 530, 0.51, 0.96, 0.041);
+    cue(noise, 0.04, 0.17, 0.083, 7300, 2400, 0.61, 1.08, 0.036);
+  } else if (type === "dustpan" || type === "sweep done") {
+    cue(noise, 0, 0.26, 0.11, 3400, 570, 0.42);
+    cue(null, 0.03, 0.22, 0.046, 469, 332);
+    cue(noise, 0.1, 0.3, 0.078, 7400, 1500, 0.7);
+  } else if (type === "starter") {
+    for (const t of [0, 0.12, 0.25]) {
+      cue(noise, t, 0.064, 0.14, 1860, 450);
+      cue(null, t, 0.1, 0.071, 111, 46);
+    }
+  } else if (type === "ratchet" || type === "unbolt") {
+    cue(noise, 0, 0.036, 0.103, 7000, 1950);
+    cue(null, 0, 0.032, 0.032, 840, 630);
+    if (type === "unbolt") cue(null, 0.055, 0.21, 0.044, 1340, 1190);
+  } else if (type === "plug" || type === "ignition") {
+    cue(noise, 0, 0.06, 0.26, 5300, 870);
+    cue(null, 0.016, 0.113, 0.088, 292, 138);
+    if (type === "ignition") {
+      cue(noise, 0.74, 0.19, 0.31, 1970, 214);
+      cue(null, 0.76, 0.16, 0.102, 160, 63);
+      cue(null, 0.86, 1.05, 0.04, 57, 99, 0, 1, 0.24);
+    }
+  } else if (type === "hiss") {
     cue(noise, 0, 0.54, 0.42, 10500, 1800);
     cue(noise, 0.055, 0.17, 0.22, 3500, 400);
   } else if (type === "lighter-open" || type === "lighter-close") {

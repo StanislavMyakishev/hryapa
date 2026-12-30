@@ -134,9 +134,19 @@ $("bosses").innerHTML = names
 function feedingHud(g: Game, touch: boolean) {
   const take = g.canTakeApples;
   const feed = g.canFeedPigs;
-  $("interact").hidden = !take && !feed;
-  if (take || feed) {
-    const action = take ? "TAKE APPLES" : "FEED PIGS";
+  const jobs = g.feeding?.day?.chores;
+  const job = jobs?.nearby(g);
+  $("interact").hidden = !take && !feed && !job && !jobs?.active;
+  if (take || feed || job || jobs?.active) {
+    const action = jobs?.active
+      ? "LEAVE"
+      : job === "sweep"
+        ? "SWEEP"
+        : job === "repair"
+          ? "FIX BIKE"
+          : take
+            ? "TAKE APPLES"
+            : "FEED PIGS";
     label("interact", (touch ? "" : "[E] ") + action);
   }
   $("spin-btn").hidden = true;
@@ -146,6 +156,22 @@ function feedingHud(g: Game, touch: boolean) {
 }
 function objective(g: Game, touch: boolean) {
   const panel = $("objective");
+  const jobs = g.feeding?.day?.chores;
+  if (jobs?.active) {
+    panel.hidden = false;
+    const sweep = jobs.sweep;
+    const title =
+      jobs.active === "sweep"
+        ? sweep.done
+          ? "Barn swept"
+          : "Sweep the barn · " + (1 + sweep.row) + "/" + sweep.rows.length
+        : jobs.repair.done
+          ? "Bike repaired"
+          : "Fix the bike";
+    label("objective-title", title);
+    label("objective-step", jobs.hint(touch));
+    return;
+  }
   const placement = g.feeding?.day?.placement;
   if (placement?.active) {
     panel.hidden = false;
@@ -316,6 +342,7 @@ export function hud(g: Game, touch: boolean, notice: number) {
   const trip = g.feeding?.arrival;
   const phase = trip ? "arrival" : g.phase;
   if (panel.dataset.phase !== phase) panel.dataset.phase = phase;
+  panel.toggleAttribute("data-working", !!g.feeding?.day?.chores.active);
   panel.toggleAttribute("data-placing", !!g.feeding?.day?.placement.active);
   $("skip-fall").hidden = !g.defeat || g.defeat.fromDuel;
   if (g.defeat) {

@@ -54,6 +54,7 @@ export class Feeding {
   canTake(p: Game["p"]) {
     return (
       !this.arrival &&
+      !this.day?.chores.active &&
       this.stage === "fetch" &&
       !p.y &&
       local(p).z < barn.h &&

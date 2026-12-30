@@ -362,12 +362,13 @@ export function barnProps(parent: T.Object3D) {
   }
   shade(5.62, 2.91, 2.31, 2.28);
 
+  const loose = group(parent);
   // A trail of loose straw thins towards the bike. Keep the aisle clear.
   for (let i = 0; i < 155; i++) {
     const x = -4.89 + random() ** 2 * 2.83;
     const z = random() * 8.02 - 3.63;
     const blade = shape(
-      props,
+      loose,
       card,
       stalks[i % 4],
       x,
@@ -382,5 +383,5 @@ export function barnProps(parent: T.Object3D) {
   const mesh = bake(props);
   mesh.name = "Barn props";
   bake(shadows, contactMaterial()).name = "Barn contact shadows";
-  return mesh;
+  return { mesh, loose: bake(loose) };
 }

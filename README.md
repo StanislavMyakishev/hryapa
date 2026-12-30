@@ -14,7 +14,7 @@ Contains graphic gore, crude humor, loud gunfire and animal screams.
 
 | Choose | What happens |
 | --- | --- |
-| **Classic** | Spend a day feeding the pigs. Choose **Skip Intro** in the pause menu to start the fight. Win and ride out of the barn to reach **Hog Cup**. |
+| **Classic** | Feed the pigs, sweep the barn and fix the motorcycle. Choose **Skip Intro** in the pause menu to start the fight. Win and ride out of the barn to reach **Hog Cup**. |
 | **Winter Edition** | Start in combat with six weapons, ice, explosive presents and a fourth boss. The run ends with a sleigh ride. [Winter guide](docs/violent-night.md) |
 | **Level 5** | Play **Pie Shift** or **Cream Pie Counter**. Both bonus games are available on your first visit. |
 | **[Our Team](previews/our-team.jpg)** | Drag a pig to turn it. Tap near Nastya’s or Stas’s head for a spray or near the tail for a rear blast. Dilyara shakes her head either way. |
@@ -28,6 +28,12 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 ## Level 1 · The farm
 
 **Bring the apples.** In Classic, press **Space** or tap **Skip** to leave the car. Take the basket just inside the barn doors. Face the shared trough and press **E** or tap **Feed Pigs**. Move your left hand toward any apple. When a gold outline appears, hold the left mouse button, drag up and release over the trough. On touch, drag an apple up from the basket. All three pigs rush in when the third apple lands. The sun sets and the moon rises over about two minutes. You can stay and finish feeding after dark.
+
+**Sweep the barn.** Face the broom by the hay bales on the left and press **E** or tap **Sweep**. Hold the left mouse button and push the straw toward the striped dustpan. Release to lift the broom. The pan changes sides as you work your way down the aisle.
+
+**Fix the motorcycle.** Approach from the right and press **E** or tap **Fix Bike**. Hold each brass screw until it comes loose. When the cover opens, drag both plugs to the matching sockets. Slide the dial left or right until the needle settles in the green band. The headlight comes on and the bike stays parked to charge overnight.
+
+Try the jobs in any order. Press **E** or tap **Leave** to put the tools down. You can pick up where you left off during the same visit.
 
 **Start the fight.** In this Day 1 preview, pause and choose **Skip Intro** to enter combat. Sidestep the first jet as the revolver comes up. A retry after defeat starts at the ambush.
 
@@ -77,6 +83,8 @@ Before the Classic duel, press **Space** or tap **Skip** to skip the defeat scen
 | Jump / reload | Space / R | **Jump** / **Reload** |
 | Interact | E | **Take Apples**, **Feed Pigs** or **Spin** in Classic, **Take Photo**, **Keep Photo** or **Ride** in either edition |
 | Place an apple | Hover until the apple glows, hold left click, drag up and release | Touch an apple, drag up and release |
+| Start or leave a barn job | E | **Sweep**, **Fix Bike** or **Leave** |
+| Move the broom or use the tools | Hold left click and drag | Hold and drag |
 | Switch weapon in Winter | Q or 1–6 | Tap the weapon name |
 | Light a cigarette | C | Cigarette beside the health bar |
 | Take a draw / exhale | Hold / release C | Hold / release the cigarette |
@@ -84,7 +92,7 @@ Before the Classic duel, press **Space** or tap **Skip** to skip the defeat scen
 | Pause | P or Esc | Pause button |
 | Show or hide FPS | F | **FPS** in the menu or on pause |
 
-The upper-right corner shows your current task while feeding the pigs and leaving the farm. Movement tips fade from the center after ten seconds of play.
+The upper-right corner shows your current task while feeding the pigs, working in the barn and leaving the farm. Movement tips fade from the center after ten seconds of play.
 
 In either farm pause menu, switch **Fisheye** off to return to the original 72° field of view with straight edges and a full screen. Weapon movement, camera motion and HUD settings stay the same. The browser remembers the choice for both editions when storage is available.
 
@@ -173,6 +181,7 @@ The runner builds both hosted and offline versions, runs the unit tests and play
 | [duel.ts](src/farm/duel/duel.ts), [duel-run.ts](src/farm/duel/duel-run.ts), [duel-view.ts](src/farm/duel/duel-view.ts), [duel-impact.ts](src/farm/duel/duel-impact.ts) and [gun-drop.ts](src/farm/duel/gun-drop.ts) | Classic barn run, showdown, dodges, X-ray and dropped revolver |
 | [barn.ts](src/farm/barn/barn.ts) and [photo.ts](src/farm/barn/photo.ts) | Door reveal, vehicle lighting and the family photo |
 | [apple-placement.ts](src/farm/intro/apple-placement.ts) and [apples.ts](src/farm/intro/apples.ts) | Day 1 feeding controls, hand poses and apples in the shared trough |
+| [Barn jobs](src/farm/barn/chores/) | Day 1 broom strokes, dustpan, motorcycle panel, charger and close-up cameras |
 | [keepsake.ts](src/farm/barn/keepsake.ts) and [photo-pose.ts](src/farm/barn/photo-pose.ts) | First-person family photo scene |
 | [departure.ts](src/farm/barn/departure.ts), [road.ts](src/farm/world/road.ts) and [cockpit.ts](src/farm/barn/cockpit.ts) | Farm exit, route and pixel-art riding view |
 | [main.ts](src/main.ts), [hud.ts](src/farm/hud.ts) and [style.css](src/style.css) | Frame loop, edition selection, HUD, ordered styles and replay |

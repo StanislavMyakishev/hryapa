@@ -1,6 +1,7 @@
 import { clamp, smoothStep, wrapAngle } from "../../shared/math";
 import type { Game } from "../sim";
 import { dayTrough as tub, distance, pigBeds } from "../yard";
+import { Chores } from "../barn/chores/chores";
 import { ApplePlacement } from "./apple-placement";
 
 // The last apple starts the scramble. Bite times are local to each pig.
@@ -47,13 +48,16 @@ export function farmLight(seconds: number) {
 export class DayOne {
   readonly ages = pigBeds.map(() => -1);
   readonly placement = new ApplePlacement();
+  readonly chores = new Chores();
   elapsed = -1;
   private firstX = 0;
   private start?: { x: number; z: number; yaw: number; pitch: number };
 
   get busy() {
     return (
-      this.placement.busy || (this.elapsed >= 0 && this.elapsed < meal.stepBack)
+      !!this.chores.active ||
+      this.placement.busy ||
+      (this.elapsed >= 0 && this.elapsed < meal.stepBack)
     );
   }
 
@@ -109,6 +113,7 @@ export class DayOne {
   }
 
   step(game: Game, dt: number) {
+    this.chores.step(game, dt);
     if (this.placement.step(game, dt, places)) this.rush(game.p);
     if (!this.start || this.elapsed >= meal.settle + 0.5) return;
     this.elapsed += dt;

@@ -14,6 +14,19 @@ body[data-state="play"]:has(#hud[data-placing]),
 body[data-state="play"]:has(#hud[data-placing]) :is(canvas, #hud, #hud *) {
   cursor: none !important;
 }
+#hud[data-working] #interact {
+  left: auto;
+  right: max(2.4vw,env(safe-area-inset-right));
+  bottom: max(3vh,env(safe-area-inset-bottom));
+  transform: none;
+  min-height: 0;
+  background: #27170ed9;
+  box-shadow: none;
+  border: 1px solid #ffe3b68c;
+  font-size: clamp(17px,3.3vh,30px);
+}
+#hud[data-working] #touch,
+#hud[data-working] #meters,
 #hud[data-placing] #smoke,
 #hud[data-phase="reveal"] > :not(#pause),
 #hud[data-phase="arrival"] > :not(#pause, #arrival),
