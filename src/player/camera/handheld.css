@@ -1,0 +1,42 @@
+#cross.free-aim span {
+  display: none;
+}
+#touch #sights {
+  bottom: calc(var(--controls-bottom) + 19vh);
+  right: calc(max(6vw, env(safe-area-inset-right)) + 24vh);
+}
+#touch #sights[aria-pressed="true"] {
+  border-color: #ffd483;
+  color: #ffe4ad;
+  background: #4d361be8;
+}
+body:has(#hud[data-mounted]) > canvas[data-engine] {
+  image-rendering: auto;
+}
+[data-state="play"]:has(#hud[data-mounted]) #shade {
+  background: none;
+}
+#hud[data-clean] #bosses,
+#hud[data-clean]:not([data-danger]) #meters {
+  opacity: 0;
+  pointer-events: none;
+}
+#hud[data-clean][data-danger] #meters {
+  transition: opacity 0.12s linear;
+}
+#hud[data-clean] #meters #smoke {
+  display: none;
+}
+/* Use Classic's caption face. Only the range cue sits below the grip. */
+#hud[data-mounted]
+  #captions:has(> #distance:not([hidden])):has(> #spin-btn[hidden]):has(
+    > #control-tip[hidden]
+  ):has(> #warning:empty):has(> #notice:empty) {
+  bottom: max(4.5vh, calc(env(safe-area-inset-bottom) + 6px));
+}
+#hud[data-mounted] #distance {
+  padding-left: 0.08em;
+}
+#hud[data-clean] #meters button {
+  pointer-events: none;
+}

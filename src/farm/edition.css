@@ -1,0 +1,24 @@
+#arsenal {
+  position: absolute;
+  left: max(2.4vw, env(safe-area-inset-left));
+  top: var(--hud-tools-top);
+  background: #20140de6;
+  color: var(--gold);
+  font-size: clamp(16px, 3.8vh, 22px);
+  border: 2px solid #977655;
+  padding: 5px 10px;
+  min-height: 40px;
+}
+[data-edition="winter"] .classic-subtitle,
+body:not([data-edition="winter"]) .violent {
+  display: none;
+}
+.violent {
+  color: #ffcb6e;
+}
+@media (max-aspect-ratio: 17/10) {
+  .eyebrow {
+    font-size: min(3.9vh, 2.1vw);
+    letter-spacing: 0.13em;
+  }
+}

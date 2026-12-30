@@ -6,8 +6,8 @@ import { names, throatDamage, waveSpeed, waveLags } from "./actors";
 import { type Game, feedingTiming } from "./sim";
 import { skyRules } from "./hog-spin/sky-spin";
 import { makeCockpit, prepareCockpit } from "./barn/cockpit";
+import { $ } from "../ui/dom";
 
-const $ = (id: string) => document.getElementById(id)!;
 const label = (id: string, value: string) => {
   const element = $(id);
   if (element.textContent !== value) element.textContent = value;

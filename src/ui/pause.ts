@@ -1,0 +1,78 @@
+import type { Game } from "../farm/sim";
+import { range } from "../farm/actors";
+import { $ } from "./dom";
+
+export function pauseOptions(game: () => Game, touch: boolean) {
+  const lensPreference = "hryapa.fisheye";
+  const lensSwitch = $("fisheye");
+  let fisheye = true;
+  try {
+    fisheye = localStorage.getItem(lensPreference) !== "off";
+  } catch {
+    // The standalone HTML can run with storage disabled.
+  }
+  function updateLens() {
+    game().hand.mount.fisheye = fisheye;
+    lensSwitch.setAttribute("aria-pressed", String(fisheye));
+    lensSwitch.querySelector("span")!.textContent = fisheye ? "ON" : "OFF";
+  }
+  lensSwitch.onclick = () => {
+    fisheye = !fisheye;
+    updateLens();
+    try {
+      localStorage.setItem(lensPreference, fisheye ? "on" : "off");
+    } catch {
+      // The in-memory choice still survives retries and edition switches.
+    }
+  };
+  function showPauseHelp(open: boolean) {
+    $("panel-main").hidden = open;
+    $("pause-help").hidden = !open;
+    if (open) {
+      const text = $("help-text");
+      text.innerHTML = pauseHelp(game(), touch);
+      text.scrollTop = 0;
+      text.focus({ preventScroll: true });
+    } else $("how-to-play").focus();
+  }
+
+  return { updateLens, lensSwitch, showPauseHelp };
+}
+
+function pauseHelp(g: Game, touch: boolean) {
+  const walk = touch
+    ? "Left pad to walk · Drag farther to sprint · Drag right to look"
+    : "WASD to walk · Hold Shift to sprint · Mouse or arrows to look";
+  if (g.feeding) {
+    const hint =
+      g.feeding.stage === "fetch" ? "Check the barn." : "Follow the snores.";
+    return `<p>${walk}${touch ? "" : " · E to interact"}</p>
+      <p><strong>FEED THE PIGS</strong> · ${hint}</p>`;
+  }
+  if (g.afterFight) {
+    if (g.ride)
+      return "<p>The ride out of the barn is automatic. Resume to continue.</p>";
+    const action = touch ? "Tap RIDE" : "Press E";
+    const vehicle = g.edition === "winter" ? "sleigh" : "motorcycle";
+    return `<p>${walk}</p><p><strong>LEAVE THE FARM</strong> · ${action} near the ${vehicle} to leave the farm.</p>`;
+  }
+  const guide = touch
+    ? "Left pad to move · Drag right to aim · Hold FIRE and drag to shoot"
+    : "WASD to move · Mouse, right drag or arrows to aim · Hold left click to fire<br>Space to jump · R to reload · Esc to pause · F for FPS";
+  const sights = touch
+    ? "<br>Tap AIM to steady your weapon · Push the stick farther to sprint."
+    : "<br>Right mouse to aim · Shift to sprint · Z/X to lean · H for HUD · B for camera";
+  const cigarette = touch ? "the cigarette button" : "C";
+  const switchWeapon = touch ? "Tap the weapon name" : "Press Q or 1–6";
+  return `<p><strong>CONTROLS</strong> · ${guide}${sights}</p>
+    <p><strong>CIGARETTE</strong> · ${touch ? "Tap" : "Press"} ${cigarette} to light up. Hold to inhale. Release to exhale. Moving burns it faster.</p>
+    ${
+      g.night
+        ? `<p><strong>VIOLENT NIGHT</strong> · ${switchWeapon} to switch. Collect meat after kills. Shoot presents, tanks and the tree trunk. ${touch ? "Tap the cigarette" : "Press C"} again to flick it into fuel early. Watch the barn after the third kill.</p>
+    <p><strong>Revolver</strong> · Reload one round at a time. Fire during insertion to close after that round.</p>
+    <p><strong>Break the gold spots</strong> within ${range} m for extra damage. Hit the final red target to win.</p>
+    <p>Back away from rolls, jump waves and dodge rear blasts. The barn blocks lasers and spray. Acid can clear its roof.</p>`
+        : `<p><strong>Reload one round at a time.</strong> ${touch ? "Tap RELOAD" : "Press R"} to top up. Once the first round comes up, ${touch ? "tap FIRE" : "click"} to close after the current round. Hold to shoot when ready.</p>`
+    }
+    ${g.slots ? `<p><strong>HOG SPIN</strong> · Watch for a falling machine. Face it and ${touch ? "tap SPIN" : "press E"} for a free spin. Shoot the right reel to lock your symbol, or let it stop by itself.</p>` : ""}`;
+}

@@ -1,0 +1,72 @@
+/* Keep the action in the same slot before combat begins. */
+#hud[data-phase="feeding"] #health {
+  visibility: hidden;
+}
+#smoke {
+  position: relative;
+  display: grid;
+  place-items: center;
+  font: inherit;
+  padding: 0;
+  width: 1.55em;
+  height: 1.55em;
+}
+#smoke .case {
+  width: 1.55em;
+  padding: 0.1em;
+  justify-content: center;
+}
+#smoke:is(:focus-visible, :hover) .case {
+  background: #69492e;
+}
+#smoke svg {
+  width: 100%;
+  height: auto;
+}
+#smoke kbd {
+  position: absolute;
+  top: -0.23em;
+  left: -0.25em;
+  font: inherit;
+  font-size: 0.58em;
+  line-height: 0.94;
+  color: #ffdc8a;
+  background: #21130f;
+  padding: 0 0.2em;
+  border: 1px solid #d59d5e;
+  text-shadow: 1px 2px #050301;
+}
+#smoke[data-lit="true"] .case {
+  border-color: #f93;
+  background: #482113d9;
+}
+#smoke[data-phase="puff"] .case {
+  border-color: #ff532a;
+  background: #9b2713;
+}
+#ember {
+  position: absolute;
+  bottom: 0;
+  right: 50%;
+  width: min(43vw, 54vh);
+  height: auto;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+#smear {
+  image-rendering: pixelated;
+}
+@media (pointer: coarse) {
+  #smoke {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  #smoke kbd {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 3/2) {
+  #meters {
+    font-size: min(4.5vh, 3.35vw);
+  }
+}

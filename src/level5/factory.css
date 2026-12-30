@@ -1,0 +1,69 @@
+#level5 {
+  --fill: #833478;
+  --rim: #f489c9;
+  --shadow: #320e39;
+  white-space: nowrap;
+}
+.editions button {
+  font-size: min(5.2vh, 4.7vw, 58px);
+  white-space: nowrap;
+}
+:is(#factory, #cream-counter) {
+  background: #201729;
+  border: none;
+  padding: 0;
+  color: var(--cream);
+}
+:is(#factory, #cream-counter) canvas {display:block;width:100%;outline:none;touch-action:none;image-rendering:pixelated}
+:is(#factory, #cream-counter) button {position:absolute;bottom:0;height:10%;width:16% }
+:is(#factory, #cream-counter) button:last-child {right:0}
+#pie-prize {
+  position: absolute;
+  inset: 0 0 12%;
+  background: radial-gradient(ellipse,#572518d9,#10090af5);
+  perspective: 85vh;
+  touch-action: none;
+  cursor: grab;
+  text-shadow: var(--cast);
+  text-align: center;
+  font: min(5vw,8.8dvh) "Jersey 10",monospace;
+  color: var(--gold);
+}
+#pie-prize:active {cursor:grabbing}
+#pie-prize strong, #pie-prize span, .prize-help {
+  position:absolute;
+  left:0;
+  width:100%;
+  font-weight:400;
+  pointer-events:none;
+}
+#pie-prize strong {top:2%}
+#pie-prize span {bottom:7%;font-size:.77em}
+.prize-help {bottom:0;color:var(--cream);font-size:.48em}
+.prize-frame {
+  position:absolute;
+  width:36%;
+  height:55%;
+  top:18%;
+  left:32%;
+  transform-style:preserve-3d;
+  pointer-events:none;
+}
+.prize-frame img,.prize-back {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  border:min(1.25vw,2.2dvh) ridge #efae39;
+  outline:3px solid #562218;
+  background:#481d19;
+  backface-visibility:hidden;
+  transform:translateZ(3px);
+  box-shadow:inset 0 0 0 3px #ffd973,0 6px 0 #763611;
+}
+.prize-back {
+  transform:rotateY(180deg) translateZ(3px);
+  display:grid;
+  place-content:center;
+  font-size:.8em;
+}

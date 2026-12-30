@@ -1,0 +1,84 @@
+/* Ship the small menu face with the first stylesheet to avoid a fallback frame. */
+@font-face {
+  font-family: "Jersey 10";
+  font-weight: 400;
+  font-display: block;
+  src: url("@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2?inline") format("woff2");
+}
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+:root {
+  --hud-top: max(1.9vh, env(safe-area-inset-top));
+  --hud-title-size: clamp(17px, 4vh, 40px);
+  --hud-tools-top: var(--hud-top);
+  --gold: #ffbf54;
+  --ink: #130e0b;
+  --cream: #f3e7cf;
+  --cast:
+    2px 2px 0 #120e09, -1px -1px 0 #120e09, 1px -1px 0 #120e09,
+    -1px 1px 0 #120e09;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #251518;
+  color: var(--cream);
+  font:
+    400 18px "Jersey 10",
+    monospace;
+}
+html:has(body[data-state="play"]),
+body[data-state="play"],
+body[data-state="play"] * {
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+}
+body > canvas,
+#shade,
+#menu,
+#hud,
+#panel,
+#rotate {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+}
+body > canvas[data-engine] {
+  image-rendering: pixelated;
+}
+#smear {
+  pointer-events: none;
+  opacity: 0;
+}
+#shade {
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at center, transparent 42%, #0d0a04a8),
+    linear-gradient(#130e0b77, transparent 32%, transparent 62%, #120c07da);
+}
+[data-state="play"] #shade {
+  background: radial-gradient(transparent 53%, #14092052);
+}
+body:not([data-state="menu"]) #menu,
+body:not([data-state="play"]) #hud,
+body:not([data-state="play"], [data-state="menu"]) #fps,
+body:not([data-state="menu"], [data-state="pause"]) #fps-toggle,
+[data-state="play"] #options,
+body:has(#pause-help:not([hidden])) #options,
+body:not([data-state="menu"], [data-state="pause"]) #fullscreen,
+body:not([data-state="menu"], [data-state="pause"]) #screen-note,
+#fullscreen[aria-pressed="false"] .shrink,
+#fullscreen[aria-pressed="true"] .expand,
+[hidden],
+#rotate,
+#touch {
+  display: none !important;
+}

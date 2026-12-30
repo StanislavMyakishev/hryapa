@@ -1,0 +1,92 @@
+@media (pointer: coarse) {
+  #hud #touch {
+    display: block !important;
+  }
+  #touch {
+    /* Keep the controls above the health strip, including the home indicator inset. */
+    --controls-bottom: max(
+      9vh,
+      calc(env(safe-area-inset-bottom) + min(7vh, 4.7vw) + 4px)
+    );
+  }
+  #touch button,
+  #stick {
+    border-radius: 13%;
+    width: 15vh;
+    height: 15vh;
+    display: grid;
+    place-items: center;
+    border: 2px solid #fff8;
+    background: #17140eb0;
+    position: absolute;
+    right: max(5vw, env(safe-area-inset-right));
+    bottom: var(--controls-bottom);
+    font-size: 4vh;
+    letter-spacing: 0;
+    padding: 0;
+  }
+  #touch #fire {
+    width: 22vh;
+    height: 22vh;
+    background: #902212b0;
+    font-size: 5vh;
+  }
+  #touch #jump {
+    bottom: calc(var(--controls-bottom) + 26vh);
+  }
+  #touch #reload {
+    right: calc(max(6vw, env(safe-area-inset-right)) + 24vh);
+  }
+  #stick {
+    bottom: max(var(--controls-bottom), calc(50px + env(safe-area-inset-bottom)));
+    width: 30vh;
+    height: 30vh;
+    left: max(6vw, env(safe-area-inset-left));
+  }
+  #stick i {
+    width: 40%;
+    height: 40%;
+    border-radius: 10%;
+    background: #fff8;
+  }
+}
+
+@media (max-height: 540px), (max-width: 760px) {
+  #options button {
+    width: 36px;
+    height: 36px;
+    padding: 4px;
+  }
+}
+@media (max-height: 540px) {
+  section {
+    padding: 1vh 3vw;
+  }
+  #panel .primary {
+    font-size: 24px;
+  }
+  #back {
+    margin-top: 1vh;
+  }
+}
+@media (max-aspect-ratio: 3/2) and (pointer: fine), (max-width: 680px) {
+  #fullscreen {
+    position: fixed;
+    left: max(2.4vw, env(safe-area-inset-left));
+  }
+}
+@media (max-aspect-ratio: 5/4) {
+  .brand {
+    top: max(9%, 54px);
+  }
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  body #rotate {
+    display: grid !important;
+    place-items: center;
+    background: #1a101eea;
+    font: 400 8vw "Jersey 10";
+    color: var(--gold);
+    z-index: 2;
+  }
+}
