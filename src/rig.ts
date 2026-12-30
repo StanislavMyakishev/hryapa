@@ -31,7 +31,7 @@ export function mount(pivot: T.Group, id: number) {
   const group = new T.Group();
   pivot.add(group);
   group.position.y = -3.37;
-  let pose = (
+  let pose: (
     stride: number,
     air: number,
     bend: number,
@@ -40,7 +40,7 @@ export function mount(pivot: T.Group, id: number) {
     spread: number,
     paw: number,
     drawArm: number,
-  ) => {};
+  ) => void = () => {};
   const ready = source.then(({ scene, animations }) => {
     const model = clone(scene);
     group.add(model);

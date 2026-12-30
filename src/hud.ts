@@ -1,5 +1,6 @@
 import { craneStart, glareTime, hogThrow } from "./duel";
 import { guns } from "./night";
+import { setSightRange } from "./handheld-view";
 import { nutcrackerReload } from "./reload";
 import {
   type Game,
@@ -355,7 +356,10 @@ export function hud(g: Game, touch: boolean, notice: number) {
   $("cross").classList.toggle("free-aim", free);
   $("sights").hidden = !touch || !free;
   $("sights").setAttribute("aria-pressed", String(h.latched));
-  $("distance").hidden = !g.shot(true);
+  // Share the same aim ray between the front sight and the distance prompt.
+  const outOfRange = !!g.shot(true);
+  $("distance").hidden = !outOfRange;
+  setSightRange(outOfRange);
   if (free && h.markTime === g.lastHit.time && g.t - h.markTime < 0.26) {
     const focus = h.focus;
     const fov = h.reduced ? 72 - 10 * focus : 77 - 17 * focus;

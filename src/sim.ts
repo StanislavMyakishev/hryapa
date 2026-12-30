@@ -351,7 +351,13 @@ export class Game {
   next = 0;
   pools: Pool[] = [];
   private nextBurn = 0;
-  event = (name: string, x = 0, y = 0, z = 0, id = -1) => {};
+  event: (
+    name: string,
+    x?: number,
+    y?: number,
+    z?: number,
+    id?: number,
+  ) => void = () => {};
   feeding?: Feeding;
   private drawAt = -Infinity;
   get drawTime() {

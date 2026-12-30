@@ -7,7 +7,6 @@ const ease = (v: number) => v * v * (3 - 2 * v);
 export class Handheld {
   mount = new Mount();
   shoulder = new Shoulder();
-  enabled = true;
   held = false;
   latched = false;
   reduced = false;
@@ -31,7 +30,6 @@ export class Handheld {
   markTime = -1;
   active(g: Game) {
     return (
-      this.enabled &&
       (!g.night || this.mount.enabled) &&
       !g.duel &&
       g.phase === "fight" &&

@@ -9,6 +9,10 @@ const base = new T.Vector3(),
 const beadMaterial = new T.MeshBasicMaterial({ color: 0xffce68 });
 const bead = new T.Mesh(new T.BoxGeometry(0.013, 0.013, 0.008), beadMaterial);
 bead.position.set(0, 0.0775, -0.297);
+export function setSightRange(outOfRange: boolean) {
+  beadMaterial.color.setHex(outOfRange ? 0x64645b : 0xffbd47);
+}
+
 export function handheldPose(
   g: Game,
   cam: T.PerspectiveCamera,
@@ -27,7 +31,6 @@ export function handheldPose(
   ) {
     if (!bead.parent) arm.getObjectByName("Revolver")!.add(bead);
     bead.visible = true;
-    beadMaterial.color.setHex(g.shot(true) ? 0x64645b : 0xffbd47);
   }
   if (h.mount.active(g)) return mountedPose(g, cam, arm, kick, reduced);
   if (!h.active(g)) return;

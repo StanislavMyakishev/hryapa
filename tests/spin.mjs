@@ -43,6 +43,13 @@ try {
           .getEntriesByType("resource")
           .find((r) => new URL(r.name).pathname === path).name;
       const { scene, render, cam } = await import(loaded("/src/view.ts"));
+      const { Game } = await import(loaded("/src/sim.ts"));
+      window.previewCount = 0;
+      const shot = Game.prototype.shot;
+      Game.prototype.shot = function (preview) {
+        if (preview) window.previewCount++;
+        return shot.call(this, preview);
+      };
       window.fieldOfView = () => cam.fov;
       window.corner = () => {
         // Read in the same frame, before the browser clears the back buffer.
@@ -114,10 +121,16 @@ try {
     await move(1);
     await page.evaluate(() => advance(26));
     await move(0);
-    const masked = await page.evaluate(() => {
+    const [masked, previews] = await page.evaluate(() => {
+      window.previewCount = 0;
       advance(5);
-      return corner();
+      return [corner(), window.previewCount];
     });
+    assert.equal(
+      previews,
+      5,
+      "The front sight and HUD share one ray per frame",
+    );
     assert(masked < 15, "Fisheye masks the corner");
     assert.equal(await page.evaluate(() => fieldOfView()), mobile ? 86 : 94);
     assert.equal(await page.evaluate(() => plate()), false);

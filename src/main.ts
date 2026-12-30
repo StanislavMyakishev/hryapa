@@ -63,9 +63,7 @@ const lensPreference = "hryapa.fisheye";
 const lensSwitch = $("fisheye");
 let fisheye = true;
 try {
-  fisheye =
-    (localStorage.getItem(lensPreference) ??
-      localStorage.getItem("hryapa.classic.fisheye")) !== "off";
+  fisheye = localStorage.getItem(lensPreference) !== "off";
 } catch {
   // The standalone HTML can run with storage disabled.
 }

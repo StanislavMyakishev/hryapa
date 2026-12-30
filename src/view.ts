@@ -57,7 +57,6 @@ import {
   type Boss,
   beam,
   zone,
-  offset,
   clamp,
 } from "./sim";
 export const scene = new T.Scene(),
