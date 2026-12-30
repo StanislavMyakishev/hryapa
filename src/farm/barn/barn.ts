@@ -1,3 +1,4 @@
+import { wrapAngle } from "../../shared/math";
 import { barnFinishes, workshopGlass } from "../world/classic-barn";
 import * as T from "three";
 import { barn, local, world } from "../yard";
@@ -9,7 +10,7 @@ import { sleigh } from "./sleigh";
 import { familyPhoto } from "./photo";
 import { appleCrate } from "../intro/apples";
 import { gateDistance, rideTiming, type Departure } from "./departure";
-import { wrap } from "../actors";
+
 import { reveal, type Game } from "../sim";
 import type { Edition } from "../edition";
 
@@ -46,7 +47,7 @@ export function rideCamera(
     cam.position.set(x, 1.85 + Math.sin(t * 2.1) * 0.97, z);
     cam.rotation.set(
       T.MathUtils.lerp(from.pitch, -0.89, t),
-      -from.yaw - t * wrap(aim - from.yaw),
+      -from.yaw - t * wrapAngle(aim - from.yaw),
       -0.1 * side * t,
       "YXZ",
     );

@@ -1,3 +1,4 @@
+import { clamp } from "../../shared/math";
 import * as T from "three";
 import { Vector3 as V } from "three";
 import type { Game } from "../sim";
@@ -8,7 +9,7 @@ import { corrida } from "./corrida";
 import { footStreams, type suctionView, yardStreams } from "./suction";
 import { blast, contacts } from "./roll";
 import { flight } from "../yard";
-import { beam, type Boss, clamp, pullReach } from "../actors";
+import { beam, type Boss, pullReach } from "../actors";
 
 export function attackEffects(
   pool: EffectPool,

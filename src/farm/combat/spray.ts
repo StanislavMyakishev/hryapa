@@ -1,3 +1,4 @@
+import { clamp } from "../../shared/math";
 import { depth, wall, width, type Pt } from "../yard";
 import { finale, spinEnd } from "./finale";
 import { rollPose } from "./roll";
@@ -58,9 +59,6 @@ export const splashLife = 1.3;
 const droppingsLife = 8;
 const gravity = 16;
 const skimHeight = 0.35;
-const clamp = (x: number, lo: number, hi: number) =>
-  Math.max(lo, Math.min(x, hi));
-
 // Intersect the swept packet with the player's vertical cylinder. Return the
 // earliest fraction of this simulation step, including an initial overlap.
 function intercept(q: Packet, p: Point, dx: number, dy: number, dz: number) {

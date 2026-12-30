@@ -1,8 +1,9 @@
+import { clamp } from "../shared/math";
 import { outlet } from "../farm/combat/spray";
 import { sound, resumeEffects, stopEffects } from "../audio/audio";
 import { Game } from "../farm/sim";
 import type { Edition } from "../farm/edition";
-import { names, clamp } from "../farm/actors";
+import { names } from "../farm/actors";
 import { setEdition, menuPose, teamHit, runoff, draw } from "../farm/view";
 import { $ } from "./dom";
 

@@ -1,10 +1,8 @@
+import { wrapAngle, clamp } from "../../shared/math";
 import type { Game } from "../sim";
 import {
   type Boss,
   beam,
-  dist,
-  clamp,
-  wrap,
   offset,
   move,
   catchingBreath,
@@ -15,7 +13,7 @@ import {
   waveLags,
   waveSpeed,
 } from "../actors";
-import { blocked, wall, waypoint } from "../yard";
+import { distance as dist, blocked, wall, waypoint } from "../yard";
 import { aimAcid, chooseAttack, type AttackPlan } from "./attack-plan";
 import { blast, rollTime } from "./roll";
 import { spraying } from "./spray";
@@ -66,7 +64,7 @@ export function stepBoss(g: Game, b: Boss, dt: number, plan: AttackPlan) {
     jump = b.act === "Shockwave" || b.act === "Slam";
   const rear = b.act === "Rear blast";
   const bearing = idle ? Math.atan2(goal.x - b.x, goal.z - b.z) : a;
-  const delta = wrap(bearing + (rear ? Math.PI : 0) - b.face);
+  const delta = wrapAngle(bearing + (rear ? Math.PI : 0) - b.face);
   const limit = idle ? 1.12 : b.time < 0 ? (rear ? 1.62 : 0.91) : 0.235;
   const canAim =
     idle ||

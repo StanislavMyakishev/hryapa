@@ -1,3 +1,4 @@
+import { clamp } from "../shared/math";
 import type { Edition } from "./edition";
 import {
   type Pt,
@@ -23,10 +24,6 @@ export function landingKick(age: number, distance: number) {
   if (age < 0 || age >= 0.62) return 0;
   return (0.26 * (1 - age / 0.62) ** 2) / (1 + (distance / 17) ** 2);
 }
-export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-export { distance as dist } from "./yard";
-export const clamp = (n: number, a: number, b: number) =>
-  Math.max(a, Math.min(b, n));
 export const names = ["Nastya", "Stas", "Dilyara"];
 export const specials = ["Shockwave", "Laser eyes", "Acid rain"];
 export const player = () => ({

@@ -1,5 +1,6 @@
 import {
   world,
+  wall,
   local,
   barn,
   inside,
@@ -10,7 +11,7 @@ import {
 import { farmExit, roadSide } from "../../src/farm/barn/departure";
 import type { Edition } from "../../src/farm/edition";
 import { test, expect } from "@playwright/test";
-import { keepDuration, Game, wall } from "../../src/farm/sim";
+import { keepDuration, Game } from "../../src/farm/sim";
 import { winDuel, atTrough } from "./farm-fixtures";
 
 test("open yard and solid barn", () => {

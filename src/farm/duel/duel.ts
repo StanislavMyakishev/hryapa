@@ -1,3 +1,4 @@
+import { smoothStep } from "../../shared/math";
 import type { Boss } from "../actors";
 import type { Game } from "../sim";
 
@@ -30,14 +31,9 @@ export const barrelY = 2.84,
   playerScale = 2.1;
 const eps = 1e-8;
 
-function ease(x: number) {
-  const u = Math.max(0, Math.min(1, x));
-  return u * u * (3 - 2 * u);
-}
-
 // The hit window follows the same backbend that the camera sees.
 function lean(age: number) {
-  return ease(age / 0.25) * (1 - ease((age - 0.62) / 0.34));
+  return smoothStep(age / 0.25) * (1 - smoothStep((age - 0.62) / 0.34));
 }
 
 // Share the rig's grip with the simulation. A shot from a full backbend

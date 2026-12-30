@@ -1,3 +1,4 @@
+import { smoothStep } from "../../shared/math";
 import { barn, depth, local, world, type Pt } from "../yard";
 
 // Distance is measured down the barn's centre line, including the stretch
@@ -20,10 +21,6 @@ export const rideTiming = {
 };
 const acceleration = 3;
 
-const ease = (n: number) => {
-  const t = Math.max(0, Math.min(1, n));
-  return t * t * (3 - 2 * t);
-};
 type Rider = Pt & { yaw: number; pitch: number };
 
 export class Departure {
@@ -46,14 +43,14 @@ export class Departure {
   }
 
   get dashboard() {
-    return ease((this.time - rideTiming.seated) / 0.63);
+    return smoothStep((this.time - rideTiming.seated) / 0.63);
   }
 
   // Cut from the parked model to the hand-drawn handlebars as the rider
   // swings over the seat. The final fade happens well outside the fence.
   get blackout() {
-    const cut = 1 - ease(Math.abs(this.time - rideTiming.seated) / 0.21);
-    return Math.max(cut, ease((this.time - rideTiming.end + 0.75) / 0.7));
+    const cut = 1 - smoothStep(Math.abs(this.time - rideTiming.seated) / 0.21);
+    return Math.max(cut, smoothStep((this.time - rideTiming.end + 0.75) / 0.7));
   }
 
   step(dt: number, p: Rider) {
@@ -64,7 +61,7 @@ export class Departure {
     const ramp = Math.min(t, accelerate);
     this.speed = acceleration * ramp;
     this.distance = this.speed * (t - ramp / 2);
-    this.opening = ease((this.distance - (gateDistance - 31)) / 25);
+    this.opening = smoothStep((this.distance - (gateDistance - 31)) / 25);
     const d = this.distance;
     const here = world(roadOffset(d), d);
     const ahead = world(roadOffset(d + 4), d + 4);

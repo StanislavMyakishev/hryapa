@@ -1,9 +1,10 @@
+import { wrapAngle } from "../../shared/math";
 import * as T from "three";
 import type { pig } from "../art";
 import { pickup, runTime, type Duel } from "./duel";
 import { rollPose } from "../combat/roll";
 import { bake, box, group } from "../../render/shapes";
-import { wrap } from "../actors";
+
 import {
   barn,
   depth,
@@ -163,7 +164,7 @@ export function barnRun(stage: T.Group) {
     const dir = path.getTangentAt(u);
     const turn = smoothstep(s, 0.4, 0.93);
     const start = d.boss.face;
-    const yaw = start + wrap(Math.atan2(dir.x, dir.z) - start) * turn;
+    const yaw = start + wrapAngle(Math.atan2(dir.x, dir.z) - start) * turn;
     const running =
       smoothstep(s, 0.49, 0.79) * (1 - smoothstep(s, stop - 0.29, stop));
     const stretch = smoothstep(s, stop, pickup);
@@ -175,7 +176,7 @@ export function barnRun(stage: T.Group) {
     root.scale.setScalar(1);
     root.position.copy(pos);
     root.rotation.y =
-      yaw + wrap(heading - yaw) * smoothstep(s, stop - 0.32, stop);
+      yaw + wrapAngle(heading - yaw) * smoothstep(s, stop - 0.32, stop);
     runner.position.copy(pos);
     runner.rotation.y = root.rotation.y;
     shadow.scale.set(2.28, 4.04 - 1.5 * pull, 1);

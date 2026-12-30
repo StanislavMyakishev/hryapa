@@ -1,3 +1,4 @@
+import { wrapAngle, smoothStep } from "../../shared/math";
 import type { Boss } from "../actors";
 import type { Game } from "../sim";
 import {
@@ -38,10 +39,8 @@ export const lastApple = firstApple + (finale.count - 1) * finale.interval;
 export const lastImpact = lastApple + finale.flight;
 const eps = 1e-8;
 const angle = (b: Pt, p: Pt) => Math.atan2(p.x - b.x, p.z - b.z);
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (u: number) => u * u * (3 - 2 * u);
-const ramp = (u: number) => ease(Math.max(0, Math.min(1, u)));
 
 // Accelerate for one interval before the first shot and coast to a stop
 // over one more after the last. Each release advances exactly one sector.
@@ -55,8 +54,8 @@ function barrageTurn(t: number) {
 // Rotate the back legs down as the spine turns up. The hip joint is
 // 2.91 m behind the pivot and 0.17 m above it in the bind pose.
 export function cannonPose(t: number) {
-  const up = ramp((t - riseStart) / 0.43);
-  const down = ramp((t - lastImpact) / 0.58);
+  const up = smoothStep((t - riseStart) / 0.43);
+  const down = smoothStep((t - lastImpact) / 0.58);
   const pitch = (Math.PI / 2) * up * (1 - down);
   const shot = Math.min(
     finale.count - 1,
@@ -67,8 +66,8 @@ export function cannonPose(t: number) {
     shot < 0
       ? 0
       : 0.38 *
-        ramp(age / 0.05) *
-        (1 - ramp((age - 0.05) / (finale.interval - 0.05)));
+        smoothStep(age / 0.05) *
+        (1 - smoothStep((age - 0.05) / (finale.interval - 0.05)));
   const drop =
     0.5 * recoil - 2.91 * Math.sin(pitch) - 0.17 * (1 - Math.cos(pitch));
   return { pitch, recoil, drop };
@@ -204,7 +203,7 @@ export class Finale {
   // Keep the windup dry and close the circle as the jets stop.
   get floodProgress() {
     const elapsed = this.boss.time - finale.windup;
-    return elapsed <= eps ? 0 : ramp(elapsed / spinDuration);
+    return elapsed <= eps ? 0 : smoothStep(elapsed / spinDuration);
   }
 
   flooded(p: Pt) {
@@ -301,7 +300,8 @@ export class Finale {
     const aim = angle(b, p);
     if (t < finale.windup - eps) {
       b.face =
-        b.from + wrap(aim - Math.PI / 2 - b.from) * ease(t / finale.windup);
+        b.from +
+        wrapAngle(aim - Math.PI / 2 - b.from) * ease(t / finale.windup);
     } else if (t < spinEnd - eps) {
       if (prev < finale.windup - eps) b.angle = aim - Math.PI / 2;
       const elapsed = t - finale.windup;
@@ -323,7 +323,7 @@ export class Finale {
       }
       b.face =
         b.from +
-        wrap(b.angle - b.from) * ramp((t - spinEnd) / 0.51) +
+        wrapAngle(b.angle - b.from) * smoothStep((t - spinEnd) / 0.51) +
         barrageTurn(t);
       for (const a of this.apples) {
         this.advanceApple(g, a, dt);

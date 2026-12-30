@@ -1,7 +1,15 @@
-import { type Boss, boss, dist, beam, move, offset, clamp } from "../actors";
+import { clamp } from "../../shared/math";
+import { type Boss, boss, beam, move, offset } from "../actors";
 import { type Game } from "../sim";
 import { nutcrackerReload } from "../../player/weapon/reload";
-import { type Pt, world, blocked, inside, wall } from "../yard";
+import {
+  distance as dist,
+  type Pt,
+  world,
+  blocked,
+  inside,
+  wall,
+} from "../yard";
 type Aim = Pick<Game["p"], "x" | "y" | "z" | "yaw" | "pitch">;
 export const guns = [
   "Revolver",

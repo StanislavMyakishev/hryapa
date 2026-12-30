@@ -1,3 +1,4 @@
+import { smoothStep } from "../../shared/math";
 import type { Game } from "../sim";
 import { Arrival } from "./arrival";
 import {
@@ -18,11 +19,6 @@ export function sleepCycle(index: number, time: number) {
   return (time / (3.6 - 0.3 * index) + index / 3) % 1;
 }
 
-function ease(u: number) {
-  const t = Math.max(0, Math.min(1, u));
-  return t * t * (3 - 2 * t);
-}
-
 function facing(p: Game["p"], q: Pt) {
   return (q.x - p.x) * Math.sin(p.yaw) - (q.z - p.z) * Math.cos(p.yaw);
 }
@@ -41,7 +37,9 @@ export class Feeding {
   private pitch = 0;
 
   get gateOpening() {
-    return this.stage === "wake" ? 1 - ease(this.age / feedingTiming.wake) : 1;
+    return this.stage === "wake"
+      ? 1 - smoothStep(this.age / feedingTiming.wake)
+      : 1;
   }
 
   canTake(p: Game["p"]) {
@@ -100,8 +98,8 @@ export class Feeding {
     }
 
     const { rise, wake } = feedingTiming;
-    const up = ease(this.age / rise);
-    const turn = ease((this.age - rise) / (wake - rise));
+    const up = smoothStep(this.age / rise);
+    const turn = smoothStep((this.age - rise) / (wake - rise));
     const target = bs[this.target];
     const delta = Math.atan2(target.x - p.x, p.z - target.z) - this.yaw;
     p.yaw = this.yaw + up * Math.atan2(Math.sin(delta), Math.cos(delta));

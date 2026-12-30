@@ -1,3 +1,4 @@
+import { clamp } from "./shared/math";
 import { version } from "../package.json";
 import { setupFactory } from "./level5/factory";
 import { Reaction } from "./farm/reaction";
@@ -22,7 +23,7 @@ import { printStats } from "./ui/stats";
 import { setupFullscreen } from "./ui/fullscreen";
 import { setupFPS } from "./ui/fps";
 import type { Edition } from "./farm/edition";
-import { clamp } from "./farm/actors";
+
 import { Game } from "./farm/sim";
 import {
   classicCustomers,

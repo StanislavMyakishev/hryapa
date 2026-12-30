@@ -1,3 +1,4 @@
+import { smoothStep } from "../../shared/math";
 const subtitles = [
   {
     start: 0.6,
@@ -45,11 +46,6 @@ const doorSlam = 25.1;
 const reveal = doorSlam + 0.32;
 const end = doorSlam + 1.45;
 
-const ease = (u: number) => {
-  const t = Math.max(0, Math.min(1, u));
-  return t * t * (3 - 2 * t);
-};
-
 export class Arrival {
   time = 0;
   skipped = false;
@@ -62,10 +58,10 @@ export class Arrival {
   get blackout() {
     return this.inCar
       ? Math.max(
-          1 - ease(this.time / 0.45),
-          ease((this.time - doorSlam + 0.75) / 0.65),
+          1 - smoothStep(this.time / 0.45),
+          smoothStep((this.time - doorSlam + 0.75) / 0.65),
         )
-      : 1 - ease((this.time - reveal) / (end - reveal));
+      : 1 - smoothStep((this.time - reveal) / (end - reveal));
   }
   get dialogue() {
     return subtitles.find(

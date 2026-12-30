@@ -1,8 +1,8 @@
+import { clamp } from "../shared/math";
 import { glassForOrder, heightForVolume } from "./cream-glass";
 
 export const shiftLength = 45;
 export const serviceTime = 2.15;
-const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const targets = [0.62, 0.35, 0.81, 0.48, 0.72, 0.26, 0.56, 0.88, 0.42, 0.67];
 
 export class CreamShift {

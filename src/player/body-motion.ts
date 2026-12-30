@@ -1,9 +1,9 @@
+import { clamp } from "../shared/math";
 import type { Game } from "../farm/sim";
 import { weaponClearance } from "./weapon/weapon-clearance";
 import { handling } from "./weapon/handling";
 
 const limit = (v: number) => Math.max(-1, Math.min(1, v));
-const unit = (v: number) => Math.max(0, Math.min(1, v));
 
 // Two coupled masses per axis. Shoulder is attached to the chest, hands to
 // shoulder. A force on the hands also loads the shoulder in the opposite direction.
@@ -70,15 +70,15 @@ export class BodyMotion {
     const gun = g.night?.gun;
     const reach = gun === 2 || gun === 3 ? 1.52 : gun ? 0.85 : 1.2;
     const stop = heavy
-      ? unit((1.96 - this.clearance) / 1.71)
-      : unit((reach - this.clearance) / (reach - 0.25));
+      ? clamp((1.96 - this.clearance) / 1.71)
+      : clamp((reach - this.clearance) / (reach - 0.25));
     this.tuck = Math.max(
       stop,
       this.tuck + (stop - this.tuck) * (1 - Math.exp(-21 * dt)),
     );
     this.fold = heavy
-      ? unit((this.tuck - 0.15) / 0.85)
-      : unit((this.tuck - 0.32) / 0.68);
+      ? clamp((this.tuck - 0.15) / 0.85)
+      : clamp((this.tuck - 0.32) / 0.68);
     const move = Number(!h.reduced);
     const stride = g.gait;
     const brace = aim + (1 - aim) * handling(g).brace;

@@ -1,3 +1,4 @@
+import { clamp } from "../shared/math";
 import { type Stunts } from "./stunts";
 import { type Rival } from "./brawl";
 
@@ -18,7 +19,6 @@ export interface Car {
 
 export const flight = 1.32,
   endTime = 2.6;
-const clamp = (x: number) => Math.max(0, Math.min(1, x));
 
 export type Cause = "car" | "club" | "ram" | "gate" | "oil" | "shoulder";
 export class Crash {

@@ -1,3 +1,4 @@
+import { smoothStep } from "../shared/math";
 import { Gait } from "../player/gait";
 import { Handheld } from "../player/camera/handheld";
 import { Runner, walkSpeed } from "../player/runner";
@@ -14,15 +15,14 @@ import { spin } from "./combat/spin";
 import { Night } from "./winter/night";
 import { Cigarette } from "../player/smoking/cigarette";
 import { Feeding, feedingTiming } from "./intro/feeding";
-export { feedingTiming } from "./intro/feeding";
 import { blast } from "./combat/roll";
-export { rollTime } from "./combat/roll";
 import { Spray, type Packet } from "./combat/spray";
 import { HogSlots, type SlotEmitter } from "./hog-spin/slots";
 import { approachDistance, skyRules } from "./hog-spin/sky-spin";
 import type { Edition } from "./edition";
 import { Departure, rideTiming } from "./barn/departure";
 import {
+  distance as dist,
   type Pt,
   local,
   barn,
@@ -36,15 +36,12 @@ import {
   depth,
   blocked,
 } from "./yard";
-export { type Pt, wall, width, depth } from "./yard";
 import {
   type Action,
   type Boss,
   boss,
   player,
   controls,
-  dist,
-  clamp,
   move,
   throatOpen,
   throatDamage,
@@ -54,6 +51,7 @@ import {
 import { startAttack, planAttacks } from "./combat/attack-plan";
 import { stepBoss } from "./combat/attacks";
 import { fireShot } from "./combat/shooting";
+
 export const reveal = { start: 0.4, open: 2.65, end: 4.3 };
 export const keepDuration = 3.8;
 const photo = world(photoSpot.x, photoSpot.z);
@@ -64,51 +62,14 @@ type Pool = Pt & {
   life: number;
   owner: number;
 };
+
 export class Game {
   hand = new Handheld();
   readonly runner = new Runner();
   readonly gait = new Gait();
   night?: Night;
   spray: Spray;
-  constructor(readonly edition: Edition = "classic") {
-    if (edition === "classic") this.slots = new HogSlots();
-    this.spray = new Spray(edition);
-    this.bs = [0, 1, 2].map((i) => boss(i, edition));
-    if (edition === "winter") {
-      this.night = new Night();
-      // Keep weapon ammo and winter health visible by default.
-      this.hand.mount.minimal = false;
-    }
-  }
-  travel(o: Pt, x: number, z: number, r: number, dt: number) {
-    const intro = this.feeding;
-    const fromX = o.x,
-      fromZ = o.z;
-    if (intro) move(o, x, z, r, this.edition, (p) => intro.blocks(p, this.bs));
-    else if (this.phase === "explore") move(o, x, z, r, this.edition);
-    else if (this.night && dt > 0) this.night.motion(o, x, z, dt, r);
-    else if (this.slots?.drop) {
-      // A shove can put the player inside the footprint during the flight.
-      // Always allow movement out of an overlap.
-      const slots = this.slots,
-        drop = this.slots.drop,
-        gap = dist(o, drop);
-      move(
-        o,
-        x,
-        z,
-        r,
-        undefined,
-        (p) => slots.blocks(p, o !== this.p) && dist(p, drop) < gap,
-      );
-    } else move(o, x, z, r);
-    if (o !== this.p || this.night || this.p.y >= trough.height) return;
-    const slid = slideTrough(fromX, fromZ, o, r);
-    if (slid && intro?.blocks(o, this.bs)) {
-      o.x = fromX;
-      o.z = fromZ;
-    }
-  }
+
   readonly slots?: HogSlots;
   slotSound: SlotEmitter = () => {};
   p = player();
@@ -137,39 +98,7 @@ export class Game {
   litAt = -Infinity;
   wetAt = -Infinity;
   cigarette?: Cigarette;
-  smoke() {
-    if (this.duel) return;
-    const available = this.feeding
-      ? this.canMove
-      : this.phase === "fight" && this.drawTime >= feedingTiming.draw;
-    if (!available || this.t - this.wetAt < 0.6) return;
-    if (
-      this.slots?.spin ||
-      this.slots?.result?.type === "heal" ||
-      this.slots?.prize === "minigun"
-    )
-      return;
-    if (this.cigarette) return this.cigarette.draw();
-    this.cigarette = new Cigarette(!!this.night);
-    this.litAt = this.t;
-  }
-  private advanceCigarette(dt: number, distance: number) {
-    const cigarette = this.cigarette;
-    if (!cigarette) return;
-    if (!cigarette.released && !Number.isFinite(this.litAt)) {
-      if (this.t - this.wetAt >= 0.6) this.cigarette = undefined;
-      return;
-    }
-    // At full walking speed the ember burns twice as fast. A blocked
-    // step or a turn in place adds no airflow.
-    cigarette.smoulder(dt + Math.min(dt, distance / walkSpeed));
-    const done = cigarette.tick(dt, this.input.smoke, this.event);
-    if (cigarette.released && Number.isFinite(this.litAt)) {
-      this.litAt = -Infinity;
-      this.night?.flick(this);
-    }
-    if (done) this.cigarette = undefined;
-  }
+
   impact: { time: number; distance: number } | null = null;
   trio = 3.9;
   opening = true;
@@ -197,6 +126,19 @@ export class Game {
   ) => void = () => {};
   feeding?: Feeding;
   private drawAt = -Infinity;
+  lastHit = { time: -Infinity, damage: 0 };
+
+  constructor(readonly edition: Edition = "classic") {
+    if (edition === "classic") this.slots = new HogSlots();
+    this.spray = new Spray(edition);
+    this.bs = [0, 1, 2].map((i) => boss(i, edition));
+    if (edition === "winter") {
+      this.night = new Night();
+      // Keep weapon ammo and winter health visible by default.
+      this.hand.mount.minimal = false;
+    }
+  }
+
   get drawTime() {
     return this.feeding ? -Infinity : this.t - this.drawAt;
   }
@@ -302,6 +244,7 @@ export class Game {
     this.event("mount");
     return true;
   }
+
   bulletproof(b: Boss) {
     return this.finale?.boss === b && this.finale.bulletproof;
   }
@@ -351,7 +294,6 @@ export class Game {
     if (surprise) this.night!.finale(this);
     else this.event("win");
   }
-  lastHit = { time: -Infinity, damage: 0 };
   confirmHit(damage: number) {
     // One blast can catch several pigs on the same tick.
     if (this.lastHit.time === this.t && this.lastHit.damage >= damage) return;
@@ -445,88 +387,71 @@ export class Game {
   start(b: Boss, act: Action, leap = false) {
     startAttack(this, b, act, leap);
   }
-  private spill(q: Packet) {
-    // The finale owns a single continuous flood outside its safe circle.
+
+  smoke() {
+    if (this.duel) return;
+    const available = this.feeding
+      ? this.canMove
+      : this.phase === "fight" && this.drawTime >= feedingTiming.draw;
+    if (!available || this.t - this.wetAt < 0.6) return;
     if (
-      this.night ||
-      q.rear ||
-      q.skim !== undefined ||
-      Math.abs(q.x) >= width - 1e-8 ||
-      Math.abs(q.z) >= depth - 1e-8
+      this.slots?.spin ||
+      this.slots?.result?.type === "heal" ||
+      this.slots?.prize === "minigun"
     )
       return;
-    // A stream lands in clusters. Refresh the wet patch under each impact.
-    const wet = this.pools.find((o) => o.kind === "vomit" && dist(o, q) < 0.8);
-    if (wet) wet.life = vomit.life;
-    else
-      this.pools.push({
-        kind: "vomit",
-        x: q.x,
-        z: q.z,
-        owner: q.owner,
-        radius: vomit.radius,
-        life: vomit.life,
-      });
+    if (this.cigarette) return this.cigarette.draw();
+    this.cigarette = new Cigarette(!!this.night);
+    this.litAt = this.t;
   }
-  // Sample reachable lanes before combining a special with lingering hazards.
-  private advanceTimers(dt: number, request?: ReloadRequest) {
-    const p = this.p;
-    p.ifr -= dt;
-    p.cd -= dt;
-    if (this.loading) {
-      const load = this.loading;
-      load.advance(dt, request);
-      p.reload = load.remaining;
-      if (p.ammo !== load.seated) {
-        p.ammo = load.seated;
-        this.event("seat round");
-      }
-      if (!p.reload) {
-        this.loading = undefined;
-        this.event("lock cylinder");
-      }
-    } else if (p.reload > 0) {
-      p.reload = Math.max(0, p.reload - dt);
-      if (!p.reload && this.night) this.night.barrels = 2;
+  private advanceCigarette(dt: number, distance: number) {
+    const cigarette = this.cigarette;
+    if (!cigarette) return;
+    if (!cigarette.released && !Number.isFinite(this.litAt)) {
+      if (this.t - this.wetAt >= 0.6) this.cigarette = undefined;
+      return;
     }
-    const slots = this.slots;
-    if (!slots) return;
-    const rapid = slots.prize === "minigun";
-    slots.tick(
-      dt,
-      p,
-      this.slotSound,
-      this.phase === "fight" && !this.duel,
-      (point) =>
-        this.bs.some(
-          (b) =>
-            !b.dead &&
-            (dist(b, point) < skyRules.pigClearance ||
-              approachDistance(p, point, b) < 3 ||
-              ((b.act === "Slam" || b.act === "Shockwave") &&
-                dist(b.landing, point) < skyRules.pigClearance)),
-        ) ||
-        this.pools.some(
-          (pool) =>
-            dist(pool, point) < pool.radius + 2 ||
-            approachDistance(p, point, pool) < pool.radius + 0.38,
-        ),
-      !!this.duel ||
-        !!this.corrida ||
-        !!this.finale ||
-        !!this.shove ||
-        this.bs.some((b) => !b.dead && (b.act === "Roll" || b.act === "Blast")),
-    );
-    if ((slots.prize === "minigun") !== rapid) this.hand.equip();
-    if (slots.prize === "minigun" && !rapid) {
-      // Holster the cylinder with only the rounds already seated.
-      this.loading = undefined;
-      p.reload = 0;
-      p.cd = 0.2;
+    // At full walking speed the ember burns twice as fast. A blocked
+    // step or a turn in place adds no airflow.
+    cigarette.smoulder(dt + Math.min(dt, distance / walkSpeed));
+    const done = cigarette.tick(dt, this.input.smoke, this.event);
+    if (cigarette.released && Number.isFinite(this.litAt)) {
+      this.litAt = -Infinity;
+      this.night?.flick(this);
     }
-    if (slots.turret && slots.drop && slots.remaining <= skyRules.jackpot - 0.5)
-      slots.turret.tick(this, slots.drop, dt);
+    if (done) this.cigarette = undefined;
   }
+
+  travel(o: Pt, x: number, z: number, r: number, dt: number) {
+    const intro = this.feeding;
+    const fromX = o.x,
+      fromZ = o.z;
+    if (intro) move(o, x, z, r, this.edition, (p) => intro.blocks(p, this.bs));
+    else if (this.phase === "explore") move(o, x, z, r, this.edition);
+    else if (this.night && dt > 0) this.night.motion(o, x, z, dt, r);
+    else if (this.slots?.drop) {
+      // A shove can put the player inside the footprint during the flight.
+      // Always allow movement out of an overlap.
+      const slots = this.slots,
+        drop = this.slots.drop,
+        gap = dist(o, drop);
+      move(
+        o,
+        x,
+        z,
+        r,
+        undefined,
+        (p) => slots.blocks(p, o !== this.p) && dist(p, drop) < gap,
+      );
+    } else move(o, x, z, r);
+    if (o !== this.p || this.night || this.p.y >= trough.height) return;
+    const slid = slideTrough(fromX, fromZ, o, r);
+    if (slid && intro?.blocks(o, this.bs)) {
+      o.x = fromX;
+      o.z = fromZ;
+    }
+  }
+
   // A sprint can beat the vortex early. As it builds, only the extra
   // speed directed away from the pig meets resistance. Keep that pressure
   // until the blast so waiting at the snout for the fuse cannot skip the pull.
@@ -608,6 +533,89 @@ export class Game {
     this.gait.tick(this, dt, p.x - x, p.z - z);
     return this.cigarette ? Math.hypot(p.x - x, p.y - y, p.z - z) : 0;
   }
+
+  private spill(q: Packet) {
+    // The finale owns a single continuous flood outside its safe circle.
+    if (
+      this.night ||
+      q.rear ||
+      q.skim !== undefined ||
+      Math.abs(q.x) >= width - 1e-8 ||
+      Math.abs(q.z) >= depth - 1e-8
+    )
+      return;
+    // A stream lands in clusters. Refresh the wet patch under each impact.
+    const wet = this.pools.find((o) => o.kind === "vomit" && dist(o, q) < 0.8);
+    if (wet) wet.life = vomit.life;
+    else
+      this.pools.push({
+        kind: "vomit",
+        x: q.x,
+        z: q.z,
+        owner: q.owner,
+        radius: vomit.radius,
+        life: vomit.life,
+      });
+  }
+  private advanceTimers(dt: number, request?: ReloadRequest) {
+    const p = this.p;
+    p.ifr -= dt;
+    p.cd -= dt;
+    if (this.loading) {
+      const load = this.loading;
+      load.advance(dt, request);
+      p.reload = load.remaining;
+      if (p.ammo !== load.seated) {
+        p.ammo = load.seated;
+        this.event("seat round");
+      }
+      if (!p.reload) {
+        this.loading = undefined;
+        this.event("lock cylinder");
+      }
+    } else if (p.reload > 0) {
+      p.reload = Math.max(0, p.reload - dt);
+      if (!p.reload && this.night) this.night.barrels = 2;
+    }
+    const slots = this.slots;
+    if (!slots) return;
+    const rapid = slots.prize === "minigun";
+    slots.tick(
+      dt,
+      p,
+      this.slotSound,
+      this.phase === "fight" && !this.duel,
+      (point) =>
+        this.bs.some(
+          (b) =>
+            !b.dead &&
+            (dist(b, point) < skyRules.pigClearance ||
+              approachDistance(p, point, b) < 3 ||
+              ((b.act === "Slam" || b.act === "Shockwave") &&
+                dist(b.landing, point) < skyRules.pigClearance)),
+        ) ||
+        this.pools.some(
+          (pool) =>
+            dist(pool, point) < pool.radius + 2 ||
+            approachDistance(p, point, pool) < pool.radius + 0.38,
+        ),
+      !!this.duel ||
+        !!this.corrida ||
+        !!this.finale ||
+        !!this.shove ||
+        this.bs.some((b) => !b.dead && (b.act === "Roll" || b.act === "Blast")),
+    );
+    if ((slots.prize === "minigun") !== rapid) this.hand.equip();
+    if (slots.prize === "minigun" && !rapid) {
+      // Holster the cylinder with only the rounds already seated.
+      this.loading = undefined;
+      p.reload = 0;
+      p.cd = 0.2;
+    }
+    if (slots.turret && slots.drop && slots.remaining <= skyRules.jackpot - 0.5)
+      slots.turret.tick(this, slots.drop, dt);
+  }
+
   // Keep the explosion, reload and any spin in progress moving after the last hit.
   // No input, pickups or AI run while the score clock is frozen.
   stepVictory(dt: number) {
@@ -627,13 +635,11 @@ export class Game {
   }
   get gateOpening() {
     if (this.feeding) return this.feeding.gateOpening;
-    const u = clamp(
+    return smoothStep(
       (this.barnTime - reveal.start) / (reveal.open - reveal.start),
-      0,
-      1,
     );
-    return u * u * (3 - 2 * u);
   }
+
   step(dt: number) {
     if (this.phase === "lost") {
       this.defeat?.step(this, dt);
@@ -676,7 +682,11 @@ export class Game {
       this.walk(dt);
       return;
     }
-    if (this.phase !== "fight") return;
+
+    if (this.phase === "fight") this.stepFight(dt);
+  }
+
+  private stepFight(dt: number) {
     // Keep the gun and both sets of bullets on the same slowed clock.
     if (this.duel?.teaching && !this.input.jump) dt *= 0.2;
     // The standoff has its own clock. Score only the playable exchange.
@@ -710,6 +720,15 @@ export class Game {
       if (duel.step(this, dt, pressed)) this.defeatLast(duel.boss);
       return;
     }
+
+    this.advanceWeapon(pressed, reloading);
+    if (this.phase !== "fight" || this.duel) return;
+    this.advanceBosses(dt);
+  }
+
+  private advanceWeapon(pressed: boolean, reloading: boolean) {
+    const p = this.p,
+      c = this.input;
     const fire = this.hand.carry.trigger(this, pressed, reloading);
     if (this.slots?.prize === "minigun") {
       if (fire && p.cd <= 1e-8) this.shot();
@@ -734,8 +753,10 @@ export class Game {
       } else if (fire && p.cd <= 0 && (p.ammo || this.night?.gun)) this.shot();
     }
     c.reload = false;
-    if (this.phase !== "fight") return;
-    if (this.duel) return;
+  }
+
+  private advanceBosses(dt: number) {
+    const p = this.p;
     const beforeX = p.x,
       beforeZ = p.z;
 
@@ -745,6 +766,12 @@ export class Game {
       stepBoss(this, b, dt, plan);
     // Pigs can push or pull the player after the voluntary movement step.
     if (p.x !== beforeX || p.z !== beforeZ) this.gait.correctSupport(this);
+
+    this.advanceHazards(dt);
+  }
+
+  private advanceHazards(dt: number) {
+    const p = this.p;
     if (this.phase === "fight")
       this.spray.advance(
         dt,

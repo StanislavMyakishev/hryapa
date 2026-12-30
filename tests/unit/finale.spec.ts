@@ -8,6 +8,7 @@ import {
   spinEnd,
 } from "../../src/farm/combat/finale";
 import {
+  distance as dist,
   world,
   inside,
   depth,
@@ -16,7 +17,7 @@ import {
   width,
 } from "../../src/farm/yard";
 import { test, expect } from "@playwright/test";
-import { zone, dist } from "../../src/farm/actors";
+import { zone } from "../../src/farm/actors";
 import { winDuel, lastPig } from "./farm-fixtures";
 
 test("Any last Classic pig sweeps four times and accepts a return on each revolution", () => {

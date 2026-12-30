@@ -1,5 +1,6 @@
+import { feedingTiming } from "../intro/feeding";
 import * as T from "three";
-import { feedingTiming, type Game } from "../sim";
+import type { Game } from "../sim";
 import { skyRules } from "../hog-spin/sky-spin";
 
 // 0: clear farm, 1: overcast arena, 2: the moonlit epilogue.

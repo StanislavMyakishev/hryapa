@@ -2,14 +2,13 @@ import type { Game } from "../sim";
 import {
   type Boss,
   type player,
-  dist,
   range,
   offset,
   throatOpen,
   throatRadius,
   zone,
 } from "../actors";
-import { type Pt, wall } from "../yard";
+import { distance as dist, type Pt, wall } from "../yard";
 import { classicRevolverDamage } from "../duel/duel";
 import { feedingTiming } from "../intro/feeding";
 import { skyRules } from "../hog-spin/sky-spin";

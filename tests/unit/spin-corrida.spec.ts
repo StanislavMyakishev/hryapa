@@ -1,7 +1,12 @@
-import { world, inside, overTrough } from "../../src/farm/yard";
+import {
+  distance as dist,
+  world,
+  inside,
+  overTrough,
+} from "../../src/farm/yard";
 import type { Edition } from "../../src/farm/edition";
 import { test, expect } from "@playwright/test";
-import { zone, dist, throatOpen } from "../../src/farm/actors";
+import { zone, throatOpen } from "../../src/farm/actors";
 import { Game } from "../../src/farm/sim";
 import { spinFixture, atTrough } from "./farm-fixtures";
 

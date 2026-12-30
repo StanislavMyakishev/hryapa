@@ -1,9 +1,9 @@
 import { finishDraw } from "../draw";
 import { finale } from "../../src/farm/combat/finale";
-import { trough } from "../../src/farm/yard";
+import { distance as dist, trough } from "../../src/farm/yard";
 import type { Edition } from "../../src/farm/edition";
 import { expect } from "@playwright/test";
-import { dist } from "../../src/farm/actors";
+
 import { Game } from "../../src/farm/sim";
 
 export function winDuel(g: Game) {

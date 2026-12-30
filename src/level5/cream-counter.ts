@@ -1,3 +1,4 @@
+import { clamp } from "../shared/math";
 import { finishRun } from "./level5-records";
 import { CreamShift, serviceTime } from "./cream-shift";
 import { glassForOrder, section } from "./cream-glass";
@@ -7,7 +8,6 @@ import * as T from "three";
 import { group, box, cyl, ring, orb, bake } from "../render/shapes";
 import { pourAudio } from "./pour-audio";
 
-const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const introDuration = 3.15;
 const cues = { lift: 0.43, gulp: 0.86, steps: 1.12, slide: 1.7 };
 const ease = (t: number) => T.MathUtils.smoothstep(t, 0, 1);

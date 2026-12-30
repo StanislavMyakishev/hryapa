@@ -1,3 +1,5 @@
+import { clamp } from "../../shared/math";
+import { feedingTiming } from "../../farm/intro/feeding";
 import { makeLoader } from "./reload-view";
 import { handCannon } from "./minigun";
 import { skyRules } from "../../farm/hog-spin/sky-spin";
@@ -8,8 +10,8 @@ import * as T from "three";
 import { group } from "../../render/shapes";
 import { healingBottle } from "../../farm/hog-spin/rewards";
 import { nutcrackerReload } from "./reload";
-import { clamp } from "../../farm/actors";
-import { feedingTiming, type Game } from "../../farm/sim";
+
+import type { Game } from "../../farm/sim";
 
 export function revolver(cam: T.Camera) {
   const arm = group(cam);

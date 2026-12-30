@@ -1,4 +1,5 @@
-import { clamp, controls } from "../farm/actors";
+import { clamp } from "../shared/math";
+import { controls } from "../farm/actors";
 import type { Game } from "../farm/sim";
 import { $ } from "./dom";
 import { pointerLock } from "./pointer-lock";

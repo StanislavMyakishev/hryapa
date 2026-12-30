@@ -1,3 +1,4 @@
+import { clamp } from "../shared/math";
 import { mountedKick } from "../player/weapon/handling";
 import { loadClassicHands } from "../player/classic-hands";
 import { warmClassicTextures } from "./world/classic-textures";
@@ -46,8 +47,8 @@ import { carryApples } from "./intro/apples";
 import { restingBody, restingFace, sleepMarks } from "./intro/sleep";
 import { pigsty } from "./intro/pigsty";
 import { arrivalView } from "./intro/arrival-view";
-import { landingKick, waveSpeed, waveLags, zone, clamp } from "./actors";
-import { Game } from "./sim";
+import { landingKick, waveSpeed, waveLags, zone } from "./actors";
+import type { Game } from "./sim";
 
 import { effectPool } from "./combat/effect-pool";
 import { attackEffects } from "./combat/attack-effects";

@@ -1,3 +1,4 @@
+import { clamp } from "../shared/math";
 import { approach, type Car } from "./collision";
 import { type RunRandom } from "./random";
 
@@ -6,7 +7,6 @@ export const followThrough = 0.34;
 export const recovery = 0.65;
 const reach = 2.54;
 const approachDistance = 9.3;
-const clamp = (v: number) => Math.min(1, Math.max(0, v));
 export class Rival {
   pass = 0;
   age = -1;

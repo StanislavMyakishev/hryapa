@@ -1,3 +1,4 @@
+import { feedingTiming } from "../../src/farm/intro/feeding";
 import { finishDraw } from "../draw";
 import { expect, test } from "@playwright/test";
 import { readFileSync, readdirSync } from "node:fs";
@@ -14,7 +15,7 @@ import {
   pairRounds,
   shotCut,
 } from "../../src/farm/duel/duel-round";
-import { Game, feedingTiming } from "../../src/farm/sim";
+import { Game } from "../../src/farm/sim";
 import { liquid } from "../../src/farm/combat/liquid";
 import { Finale, spinEnd } from "../../src/farm/combat/finale";
 import { grassCover } from "../../src/farm/world/meadow";

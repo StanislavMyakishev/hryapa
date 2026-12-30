@@ -6,13 +6,20 @@ import {
   throatOpen,
   range,
   pullReach,
-  dist,
   offset,
   jumpMotion,
   slam,
   specials,
 } from "../actors";
-import { acidPath, blocked, depth, inside, wall, width } from "../yard";
+import {
+  distance as dist,
+  acidPath,
+  blocked,
+  depth,
+  inside,
+  wall,
+  width,
+} from "../yard";
 import { blast } from "./roll";
 import { closeSpinner, spin } from "./spin";
 import { Corrida, corrida } from "./corrida";
@@ -108,6 +115,7 @@ export function aimAcid(b: Boss) {
   );
 }
 
+// Sample reachable lanes before combining a special with lingering hazards.
 function hasExit(g: Game, b: Boss, act: Action) {
   const p = g.p;
   // Acid follows the player during windup. A patch that dries before
