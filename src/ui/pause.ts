@@ -49,8 +49,8 @@ function pauseHelp(g: Game, touch: boolean) {
       return (
         "<p><strong>FEED THE PIGS</strong> · " +
         (touch
-          ? "Drag up from the basket."
-          : "Hold the left mouse button and drag up.") +
+          ? "Touch an apple and drag up."
+          : "Move your hand to an apple. When it glows, hold the left mouse button and drag up.") +
         " Release above the trough. Step away to leave.</p>"
       );
     if (stage === "fed")

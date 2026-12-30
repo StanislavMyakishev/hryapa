@@ -62,7 +62,11 @@ export function apple(
 
 const handleY = 0.235;
 
-function basket(portions = 3) {
+function basketApple(root: T.Group, i: number) {
+  return apple(root, i, (i - 1) * 0.15, 0.03, 0.078);
+}
+
+function basket(full = true) {
   const g = new T.Group();
   box(g, 0x552c1d, 0, -0.097, 0, 0.476, 0.124, 0.334);
   for (const sign of [-1, 1]) {
@@ -92,8 +96,7 @@ function basket(portions = 3) {
       Math.PI / 2;
   }
   cyl(g, 0xc98a49, 0, handleY, -0.04, 0.033, 0.559).rotation.z = Math.PI / 2;
-  for (let i = 3 - portions; i < 3; i++)
-    apple(g, i, (i - 1) * 0.15, 0.03, 0.078);
+  if (full) places.forEach((_, i) => basketApple(g, i));
   return bake(g);
 }
 
@@ -133,16 +136,30 @@ export function appleCrate(root: T.Group) {
 
 // The basket and wrist share the foreground camera. At full reach the fruit
 // has the same screen position and size as its first frame in the trough.
-function feedingHand(cam: T.Camera, load: T.Group) {
+function feedingHand(cam: T.PerspectiveCamera, load: T.Group) {
   const grip = group(cam);
   grip.name = "Apple grip";
   grip.visible = false;
   const hand = appleHand(grip);
-  const fruit = places.map((_, i) => {
-    const piece = apple(grip, i, 0, 0, 0);
-    bake(piece);
-    return piece;
+  // Keep the apples separate so grabbing the middle one leaves a gap.
+  const glow = baseMaterial.clone();
+  glow.emissive.setHex(0x932700);
+  const gold = new T.MeshBasicMaterial({ color: 0xffdc77, side: T.BackSide });
+  const contents = places.map((_, i) => {
+    const piece = basketApple(load, i);
+    piece.name = "Basket apple " + i;
+    const mesh = bake(piece);
+    const held = piece.clone();
+    held.position.set(0, 0, 0);
+    grip.add(held);
+    const rim = new T.Mesh(fruit, gold);
+    rim.name = "Apple highlight " + i;
+    rim.scale.setScalar(1.09);
+    piece.add(rim);
+    return { piece, mesh, held, rim };
   });
+  const idle = new T.Vector3();
+  const rollAxis = new T.Vector3(0, 0, 1);
   const target = new T.Vector3(),
     start = new T.Vector3();
   const inverse = new T.Quaternion();
@@ -150,17 +167,45 @@ function feedingHand(cam: T.Camera, load: T.Group) {
   return (day: DayOne | undefined) => {
     const placement = day?.placement;
     const drag = placement?.grip;
-    grip.visible = !!drag;
-    if (!drag || !placement) return false;
+    grip.visible = !!placement?.active;
+    const hover = placement?.hovered ?? -1;
+    const reach = smoothstep(drag?.age ?? 0, 0, pickup.reach);
+    const retract = smoothstep(drag?.withdraw ?? 0, 0, pickup.withdraw);
+    const back = drag?.returning ? smoothstep(retract, 0, 0.52) : 0;
+    const leave = drag?.returning ? smoothstep(retract, 0.52, 1) : retract;
+    for (let i = 0; i < contents.length; i++) {
+      const { piece, held, mesh, rim } = contents[i];
+      held.visible =
+        drag?.index === i && reach === 1 && !drag.placed && back < 1;
+      piece.visible =
+        !held.visible && !placement?.apples.some((a) => a.index === i);
+      rim.visible = i === hover;
+      mesh.material = rim.visible ? glow : baseMaterial;
+    }
+    if (!placement?.active) return;
 
-    const reach = smoothstep(drag.age, 0, pickup.reach);
+    // The fingertips follow the pointer. Keep the palm closer to the camera
+    // and off to the left so the highlighted apple stays visible.
+    const depthAtRest = 0.5;
+    const height =
+      2 * depthAtRest * Math.tan(T.MathUtils.degToRad(cam.fov / 2));
+    const x = drag && !drag.withdraw ? drag.startX : placement.handX;
+    const y = drag && !drag.withdraw ? drag.startY : placement.handY;
+    idle.set((x - 0.065) * height, (0.5 - y + 0.025) * height, -depthAtRest);
+    // Drop the elbow as the wrist rises, keeping the open sleeve below frame.
+    const roll = 0.3 * (1 - smoothstep(y, 0.38, 0.68));
+    if (!drag) {
+      grip.position.copy(idle);
+      grip.rotation.set(0.35, -0.89, -0.19, "YXZ");
+      grip.rotateOnWorldAxis(rollAxis, roll);
+      grip.scale.setScalar(0.68);
+      hand.pose(100, 1);
+      return;
+    }
     const lift = smoothstep(drag.age, pickup.reach, pickup.reach + pickup.lift);
-    const retract = smoothstep(drag.withdraw, 0, pickup.withdraw);
-    const back = drag.returning ? smoothstep(retract, 0, 0.52) : 0;
-    const leave = drag.returning ? smoothstep(retract, 0.52, 1) : retract;
-    const index = placement.apples.length - Number(drag.placed);
+    const piece = contents[drag.index].piece;
     start
-      .set((index - 1) * 0.15, 0.03, 0.078)
+      .copy(piece.position)
       .multiply(load.scale)
       .applyQuaternion(load.quaternion)
       .add(load.position);
@@ -180,43 +225,33 @@ function feedingHand(cam: T.Camera, load: T.Group) {
     grip.position.z += 0.09 * stretch;
     grip.position.lerp(target, forward);
     grip.position.y += 0.045 * Math.sin(stretch * Math.PI);
-    const away = 1 - reach + leave;
-    grip.position.x -= away * 0.38;
-    grip.position.y -= away * 0.57;
-    grip.position.z += away * 0.14;
+    const free = 1 - reach + leave;
+    if (drag.placed && placement.apples.length === contents.length)
+      idle.set(-0.15, -0.62, -0.45);
+    grip.position.lerp(idle, free);
     grip.rotation.set(
-      0.46 - 0.28 * stretch,
-      -0.91 + 0.35 * stretch,
-      -0.18 + 0.24 * forward,
+      lerp(0.46 - 0.28 * stretch, 0.35, free),
+      lerp(-0.91 + 0.35 * stretch, -0.89, free),
+      lerp(-0.18 + 0.24 * forward, -0.19, free),
       "YXZ",
     );
+    grip.rotateOnWorldAxis(rollAxis, roll * free);
     grip.scale.setScalar(
-      lerp(0.8, (0.15 / fruit[index].scale.x) * scale, forward),
+      lerp(lerp(0.8, (0.15 / piece.scale.x) * scale, forward), 0.68, free),
     );
-    const taken = drag.age >= pickup.reach && !drag.placed && back < 1;
-    for (let i = 0; i < fruit.length; i++)
-      fruit[i].visible = taken && i === index;
     const open = Math.max(
       1 - smoothstep(reach, 0.56, 1),
       drag.placed ? 1 : leave,
     );
     hand.pose(100, open);
-    return taken;
   };
 }
 
-export function carryApples(cam: T.Camera) {
+export function carryApples(cam: T.PerspectiveCamera) {
   const load = group(cam);
   load.name = "Apple basket";
   load.scale.setScalar(0.8);
-  const carried = (model ??= basket()).clone();
-  const levels = [
-    basket(0).geometry,
-    basket(1).geometry,
-    basket(2).geometry,
-    carried.geometry,
-  ];
-  load.add(carried);
+  load.add(basket(false));
   const hold = group(load, 0, handleY, -0.04);
   const hand = classicHand(hold, "BasketGrip");
   const left = feedingHand(cam, load);
@@ -259,9 +294,7 @@ export function carryApples(cam: T.Camera) {
       -0.31,
       0.09 - 0.016 * sway,
     );
-    const taken = left(f.day);
-    carried.geometry =
-      levels[3 - (placement?.apples.length ?? 0) - Number(taken)];
+    left(f.day);
   };
 }
 
@@ -276,7 +309,7 @@ export function troughApples(parent: T.Group) {
   return (day: DayOne | undefined, reduced: boolean) => {
     for (let i = 0; i < fruit.length; i++) {
       const piece = fruit[i];
-      const drop = day?.placement.apples[i];
+      const drop = day?.placement.apples.find((a) => a.index === i);
       piece.visible = !!drop;
       if (!drop || !day) continue;
       const { seat, age, x } = drop;

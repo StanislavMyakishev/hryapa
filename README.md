@@ -27,7 +27,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 ## Level 1 · The farm
 
-**Bring the apples.** In Classic, press **Space** or tap **Skip** to leave the car. Take the basket just inside the barn doors. Face the shared trough and press **E** or tap **Feed Pigs**. Hold the left mouse button and drag up, or swipe up from the basket on touch. Release over the trough. All three pigs rush in when the third apple lands. The sun sets and the moon rises over about two minutes. You can stay and finish feeding after dark.
+**Bring the apples.** In Classic, press **Space** or tap **Skip** to leave the car. Take the basket just inside the barn doors. Face the shared trough and press **E** or tap **Feed Pigs**. Move your left hand toward any apple. When a gold outline appears, hold the left mouse button, drag up and release over the trough. On touch, drag an apple up from the basket. All three pigs rush in when the third apple lands. The sun sets and the moon rises over about two minutes. You can stay and finish feeding after dark.
 
 **Start the fight.** In this Day 1 preview, pause and choose **Skip Intro** to enter combat. Sidestep the first jet as the revolver comes up. A retry after defeat starts at the ambush.
 
@@ -76,7 +76,7 @@ Before the Classic duel, press **Space** or tap **Skip** to skip the defeat scen
 | Shoot | Click or hold the left mouse button | Hold **Fire** and drag to aim |
 | Jump / reload | Space / R | **Jump** / **Reload** |
 | Interact | E | **Take Apples**, **Feed Pigs** or **Spin** in Classic, **Take Photo**, **Keep Photo** or **Ride** in either edition |
-| Place an apple | Hold left click, drag up and release | Drag up from the basket and release |
+| Place an apple | Hover until the apple glows, hold left click, drag up and release | Touch an apple, drag up and release |
 | Switch weapon in Winter | Q or 1–6 | Tap the weapon name |
 | Light a cigarette | C | Cigarette beside the health bar |
 | Take a draw / exhale | Hold / release C | Hold / release the cigarette |

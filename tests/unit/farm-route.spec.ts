@@ -14,6 +14,7 @@ import { farmExit, roadSide } from "../../src/farm/barn/departure";
 import type { Edition } from "../../src/farm/edition";
 import { test, expect } from "@playwright/test";
 import { keepDuration, Game } from "../../src/farm/sim";
+import { basketSpots } from "../../src/farm/intro/apple-placement";
 import { farmLight } from "../../src/farm/intro/day-one";
 import { winDuel, atTrough } from "./farm-fixtures";
 
@@ -128,8 +129,11 @@ function firstMorning() {
   wait(1.2);
   expect(game.canMove).toBe(true);
   const day = feeding.day!;
-  const place = (dx = 0) => {
+  const place = (dx = 0, index = day.placement.apples.length) => {
     const before = day.placement.apples.length;
+    const { x, y } = basketSpots[index];
+    day.placement.point(x, y);
+    expect(day.placement.hovered).toBe(index);
     expect(day.placement.grab()).toBe(true);
     day.placement.grip!.move(dx, -0.23);
     day.placement.release();
@@ -165,10 +169,15 @@ test("Classic day one · one basket at the shared trough wakes all three without
   expect(g.canMove).toBe(false);
   wait(1.15);
   expect(g.canMove).toBe(true);
-  place(0.22);
-  place();
+  expect(day.placement.hovered).toBe(-1);
+  expect(day.placement.grab()).toBe(false);
+  place(0.22, 1);
+  expect(day.placement.hovered).toBe(-1);
+  expect(day.placement.grab()).toBe(false);
+  place(0, 2);
   expect(day.elapsed).toBe(-1);
-  place(-0.22);
+  place(-0.22, 0);
+  expect(day.placement.apples.map((a) => a.index)).toEqual([1, 2, 0]);
   expect(day.placement.apples.map((a) => a.seat)).toEqual([2, 1, 0]);
   wait(0.65);
   expect(day.awake(2)).toBe(true);
@@ -213,6 +222,7 @@ test("Classic day one · a short drag, a cancel and walking away preserve the ap
   expect(game.feedPigs()).toBe(true);
   wait(1);
   const hand = day.placement;
+  hand.point(basketSpots[0].x, basketSpots[0].y);
   expect(hand.grab()).toBe(true);
   expect(hand.grab()).toBe(false);
   hand.grip!.move(0.1, -0.07);
@@ -224,6 +234,7 @@ test("Classic day one · a short drag, a cancel and walking away preserve the ap
   expect(game.canMove).toBe(true);
   expect(hand.apples).toHaveLength(0);
   place();
+  hand.point(basketSpots[1].x, basketSpots[1].y);
   expect(hand.grab()).toBe(true);
   hand.grip!.move(0, -0.3);
   wait(1);

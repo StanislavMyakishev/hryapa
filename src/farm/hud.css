@@ -8,8 +8,11 @@
 }
 /* A preview can refuse pointer lock. Keep the cursor out of the hand pose
    without hiding it on the pause screen or in other game modes. */
-body[data-state="play"]:has(#hud[data-placing]) > canvas[data-engine] {
-  cursor: none;
+body[data-state="play"]:has(#hud[data-phase="feeding"]) > canvas[data-engine],
+html:has(body[data-state="play"] #hud[data-placing]),
+body[data-state="play"]:has(#hud[data-placing]),
+body[data-state="play"]:has(#hud[data-placing]) :is(canvas, #hud, #hud *) {
+  cursor: none !important;
 }
 #hud[data-placing] #smoke,
 #hud[data-phase="reveal"] > :not(#pause),

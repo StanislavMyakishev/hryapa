@@ -153,14 +153,12 @@ function objective(g: Game, touch: boolean) {
       "objective-title",
       "Feed the pigs · " + placement.apples.length + "/3",
     );
-    label(
-      "objective-step",
-      placement.grip?.overTrough
-        ? "Release"
-        : touch
-          ? "Drag up from the basket"
-          : "Hold LMB · Drag up",
-    );
+    const grip = placement.grip;
+    let hint = touch ? "Drag an apple up" : "Reach for an apple";
+    if (grip)
+      hint = grip.released ? "" : grip.overTrough ? "Release" : "Drag up";
+    else if (!touch && placement.hovered >= 0) hint = "Hold LMB to grab";
+    label("objective-step", hint);
     return;
   }
   panel.hidden = !g.canMove || (g.phase !== "feeding" && g.phase !== "explore");

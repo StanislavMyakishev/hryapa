@@ -6,7 +6,7 @@ Three pigs sleep on a bed of straw to the left of the barn. Approach the basket 
 
 Bring the apples back to the pigs. Face the wooden trough from the front or either end. Stand on the ground and press **E** or tap **FEED PIGS**. The farmer steps up to the middle of the rail. The camera and the right hand holding the basket stay still while you feed the pigs.
 
-Hold the left mouse button to pick up an apple with your left hand. Drag up and release over the trough. On touch, drag up from the basket. Move sideways to choose where to drop the apple. If you release too soon, the hand puts it back. Step away between apples to regain free look. The apples already in the trough stay there.
+Move the mouse to guide your open left hand toward any apple in the basket. The nearest apple gets a gold outline when it comes within reach. Hold the left mouse button to take it, drag up and release over the trough. On touch, put your finger on an apple and drag up. Move sideways to choose where to drop the apple. If you release too soon, the hand puts it back. Step away between apples to regain free look. The apples already in the trough stay there.
 
 After the third apple, the farmer steps back. The closest pig wakes first. All three race over, jostle at the rail, eat and settle back down on the straw. The original ambush is reserved for the planned second day.
 

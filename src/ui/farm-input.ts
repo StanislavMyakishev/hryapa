@@ -215,6 +215,14 @@ export function setupFarmInput(
     if (!e.repeat && e.code === "KeyC") g.smoke();
   };
   document.onkeyup = (e) => keys.delete(e.code);
+  // Absolute positions in an unlocked preview and touch coordinates share
+  // the same origin. A captured mouse moves the hand by relative deltas.
+  function pointAtBasket(e: MouseEvent) {
+    host.game.feeding?.day?.placement.point(
+      (e.clientX - innerWidth / 2) / innerHeight,
+      e.clientY / innerHeight,
+    );
+  }
   document.onmousedown = (e) => {
     if (lock.retryOnInput && e.target === el) lock.captureMouse();
     if (
@@ -232,8 +240,10 @@ export function setupFarmInput(
       !host.reacting &&
       e.target === el
     ) {
-      if (host.game.feeding?.day?.placement.grab()) {
-        mouse = true;
+      const placement = host.game.feeding?.day?.placement;
+      if (placement?.active) {
+        if (!lock.locked) pointAtBasket(e);
+        mouse = placement.grab();
         return;
       }
       mouse = tap = true;
@@ -244,7 +254,11 @@ export function setupFarmInput(
   };
   document.onmouseup = (e) => {
     if (e.button === 0) {
-      host.game.feeding?.day?.placement.release();
+      const placement = host.game.feeding?.day?.placement;
+      if (placement?.grip) {
+        placement.release();
+        if (!lock.locked) pointAtBasket(e);
+      }
       mouse = false;
     }
     if (e.button === 2) aimMouse = false;
@@ -255,9 +269,15 @@ export function setupFarmInput(
       host.playing &&
       (lock.locked || e.target === el || mouse || e.buttons & 2)
     ) {
-      const grip = host.game.feeding?.day?.placement.grip;
-      if (grip) grip.move(e.movementX / innerHeight, e.movementY / innerHeight);
-      else look(e.movementX, e.movementY, 0.0024);
+      const placement = host.game.feeding?.day?.placement;
+      if (!placement?.active) return look(e.movementX, e.movementY, 0.0024);
+      const dx = e.movementX / innerHeight,
+        dy = e.movementY / innerHeight;
+      if (placement.grip && !placement.grip.released)
+        placement.grip.move(dx, dy);
+      else if (lock.locked)
+        placement.point(placement.handX + dx, placement.handY + dy);
+      else pointAtBasket(e);
     }
   };
   document.onpointerdown = (e) => {
@@ -279,12 +299,15 @@ export function setupFarmInput(
       return;
     }
     const id = target.closest("button,#stick")?.id || "look";
+    const placement = g.feeding?.day?.placement;
     if (
       id === "look" &&
-      e.clientX > innerWidth * 0.47 &&
-      e.clientY > innerHeight * 0.48 &&
-      g.feeding?.day?.placement.grab()
+      placement?.active &&
+      !placement.grip &&
+      !Array.from(pointers.values()).some((p) => p.id === "apple")
     ) {
+      pointAtBasket(e);
+      placement.grab();
       target.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, { id: "apple", x: e.clientX, y: e.clientY });
       return;
@@ -305,7 +328,13 @@ export function setupFarmInput(
     const x = e.clientX - q.x,
       y = e.clientY - q.y;
     if (q.id === "apple") {
-      g.feeding?.day?.placement.grip?.move(x / innerHeight, y / innerHeight);
+      const placement = g.feeding?.day?.placement;
+      if (placement?.grip)
+        placement.grip.move(x / innerHeight, y / innerHeight);
+      else if (placement?.active) {
+        pointAtBasket(e);
+        placement.grab();
+      }
       q.x = e.clientX;
       q.y = e.clientY;
     } else if (q.id === "stick") {

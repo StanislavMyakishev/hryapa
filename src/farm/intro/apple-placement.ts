@@ -3,16 +3,31 @@ import type { Game } from "../sim";
 import { dayTrough as tub } from "../yard";
 
 export const pickup = {
-  reach: 0.32,
+  reach: 0.16,
   lift: 0.23,
   withdraw: 0.31,
   fall: 0.27,
   overRail: 0.62,
 };
 
+// Centers of the three apples in the raised basket, in viewport heights.
+// X starts at the middle of the screen and Y at the top. The browser test
+// checks these points against the actual projection of the fruit meshes.
+export const basketSpots = [
+  { x: 0.189, y: 0.774 },
+  { x: 0.328, y: 0.793 },
+  { x: 0.485, y: 0.815 },
+];
+
 // Drag distances are fractions of the viewport height. Holding still lets
 // the hand lift the apple, but never deposits it on the player's behalf.
 class Grip {
+  constructor(
+    readonly index: number,
+    readonly startX: number,
+    readonly startY: number,
+  ) {}
+
   age = 0;
   x = 0;
   forward = 0;
@@ -32,11 +47,13 @@ class Grip {
   }
 }
 
-type Apple = { age: number; x: number; seat: number };
+type Apple = { age: number; x: number; seat: number; index: number };
 
 export class ApplePlacement {
   active = false;
   lift = 0;
+  handX = 0;
+  handY = 0.67;
   grip?: Grip;
   readonly apples: Apple[] = [];
   private approach?: {
@@ -54,6 +71,7 @@ export class ApplePlacement {
 
   begin(p: Game["p"]) {
     this.active = true;
+    this.point(0, 0.67);
     const { x, z, yaw, pitch } = p;
     const distance = Math.hypot(x - tub.x, z - tub.z - 1.65);
     this.approach = {
@@ -66,9 +84,31 @@ export class ApplePlacement {
     };
   }
 
+  point(x: number, y: number) {
+    if (this.grip && !this.grip.released) return;
+    this.handX = clamp(x, -0.32, 0.61);
+    this.handY = clamp(y, 0.38, 0.94);
+  }
+
+  get hovered() {
+    if (!this.active || this.grip) return -1;
+    let nearest = -1;
+    let radius = 0.105;
+    for (let i = 0; i < basketSpots.length; i++) {
+      if (this.apples.some((a) => a.index === i)) continue;
+      const { x, y } = basketSpots[i];
+      const d = Math.hypot(this.handX - x, this.handY - y);
+      if (d >= radius) continue;
+      nearest = i;
+      radius = d;
+    }
+    return nearest;
+  }
+
   grab() {
-    if (!this.active || this.grip) return false;
-    this.grip = new Grip();
+    const index = this.hovered;
+    if (index < 0) return false;
+    this.grip = new Grip(index, this.handX, this.handY);
     return true;
   }
 
@@ -131,7 +171,7 @@ export class ApplePlacement {
         const seat = free.reduce((a, b) =>
           Math.abs(seats[a].x - x) <= Math.abs(seats[b].x - x) ? a : b,
         );
-        this.apples.push({ x, age: 0, seat });
+        this.apples.push({ x, age: 0, seat, index: hand.index });
         hand.placed = true;
       }
     }

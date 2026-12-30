@@ -98,6 +98,21 @@ try {
           .find((e) => new URL(e.name).pathname === path).name;
       const { Game } = await import(loaded("/src/farm/sim.ts"));
       const { scene, cam, render } = await import(loaded("/src/farm/view.ts"));
+      window.basketCenters = () =>
+        [0, 1, 2].map((i) => {
+          const piece = cam.getObjectByName("Basket apple " + i);
+          const center = piece
+            .getWorldPosition(cam.position.clone())
+            .project(cam);
+          return {
+            x: Math.round(((1 + center.x) * innerWidth) / 2),
+            y: Math.round(((1 - center.y) * innerHeight) / 2),
+          };
+        });
+      window.highlighted = () =>
+        [0, 1, 2].filter(
+          (i) => cam.getObjectByName("Apple highlight " + i).visible,
+        );
       window.basketPose = () => [
         game.p.yaw,
         game.p.pitch,
@@ -488,16 +503,47 @@ try {
         type,
         touchPoints: type === "touchEnd" ? [] : [{ x, y }],
       });
-    const reach = async () => {
-      if (mobile) await drag("touchStart", 430, 278);
-      else await page.mouse.down();
+    const centers = await page.evaluate(() => basketCenters());
+    const reach = async (index) => {
+      const { x, y } = centers[index];
+      if (mobile) await drag("touchStart", x, y);
+      else {
+        if (await page.evaluate(() => !!document.pointerLockElement)) {
+          await page.evaluate(
+            ({ x, y }) => {
+              const hand = game.feeding.day.placement;
+              document.dispatchEvent(
+                new MouseEvent("mousemove", {
+                  movementX: x - innerWidth / 2 - hand.handX * innerHeight,
+                  movementY: y - hand.handY * innerHeight,
+                }),
+              );
+            },
+            { x, y },
+          );
+        } else await page.mouse.move(x, y, { steps: 3 });
+        await page.evaluate(() => advance());
+        assert.deepEqual(await page.evaluate(() => highlighted()), [index]);
+        if (index === 2) await capture("choose-apple");
+        await page.mouse.down();
+      }
       await page.evaluate(() => advance(6));
+      assert.equal(
+        await page.evaluate(() => game.feeding.day.placement.grip?.index),
+        index,
+      );
     };
     const release = async () => {
       if (mobile) await drag("touchEnd");
       else await page.mouse.up();
     };
-    await reach();
+    assert.deepEqual(await page.evaluate(() => highlighted()), []);
+    assert.deepEqual(await page.evaluate(() => visibleHands()), [
+      "HandBasket",
+      "HandBottle",
+    ]);
+    await capture("open-hand");
+    await reach(0);
     assert.deepEqual(await page.evaluate(() => visibleHands()), [
       "HandBasket",
       "HandBottle",
@@ -524,27 +570,39 @@ try {
         "none",
       );
     }
-    for (const dx of [-75, 0, 75]) {
+    for (const index of [1, 2, 0]) {
       assert.equal(await page.evaluate(() => sleepFrames().length), 3);
       if (!mobile) {
-        await page.mouse.move(750, 520, { steps: 3 });
+        await page.mouse.move(1040, 105, { steps: 3 });
         await page.evaluate(() => advance());
+        assert.deepEqual(await page.evaluate(() => visibleHands()), [
+          "HandBasket",
+          "HandBottle",
+        ]);
+        assert.deepEqual(await page.evaluate(() => highlighted()), []);
         assert.deepEqual(await page.evaluate(() => basketPose()), pose);
       }
-      await reach();
-      if (mobile) await drag("touchMove", 430 + dx, 170);
-      else await page.mouse.move(750 + dx, 378, { steps: 4 });
+      await reach(index);
+      const { x, y } = centers[index];
+      if (mobile) await drag("touchMove", x - 65, y - 110);
+      else await page.mouse.move(x - 100, y - 142, { steps: 4 });
       await page.evaluate(() => advance(2));
       assert.deepEqual(await page.evaluate(() => basketPose()), pose);
       assert.match(await objective.textContent(), /Release/);
-      if (!dx) await capture("place-apple");
+      if (index === 1) await capture("place-apple");
       await release();
       await page.evaluate(() => advance(4));
     }
+    assert.deepEqual(
+      await page.evaluate(() =>
+        game.feeding.day.placement.apples.map((a) => a.index),
+      ),
+      [1, 2, 0],
+    );
     await page.evaluate(() => advance(6));
     if (!mobile) {
       assert.notEqual(
-        await canvas.evaluate((el) => getComputedStyle(el).cursor),
+        await page.evaluate(() => getComputedStyle(document.body).cursor),
         "none",
       );
       await canvas.evaluate((el) => delete el.requestPointerLock);
