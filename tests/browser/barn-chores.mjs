@@ -104,6 +104,11 @@ export async function checkChores(page, mobile, drag, capture) {
   }
   await wait(1);
   assert.equal(await page.evaluate(() => jobs.repair.stage), "hoses");
+  assert(
+    await page.evaluate(
+      () => jobs.repair.cursorX === 0 && jobs.repair.cursorY < 0,
+    ),
+  );
   await capture("bike-hoses");
   for (const side of [-1, 1]) {
     await move(0.3 * side, 0.665, true);

@@ -91,7 +91,11 @@ export class Chores {
       return;
     }
     if (this.blend < 1) return;
+    const before = task === this.repair ? this.repair.stage : undefined;
     task.step(g, dt);
+    // Let go of the lid below the meter, clear of both loose hose ends.
+    if (before === "cover" && this.repair.stage === "hoses")
+      this.point(0, 0.63);
     if (task.done) {
       this.finish += dt;
       if (this.finish > (this.active === "repair" ? 2.9 : 1.04))
