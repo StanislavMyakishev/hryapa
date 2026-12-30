@@ -238,12 +238,12 @@ export class Game {
   night?: Night;
   spray: Spray;
   constructor(readonly edition: Edition = "classic") {
-    this.slots = new HogSlots(Math.random, edition === "classic");
+    if (edition === "classic") this.slots = new HogSlots();
     this.spray = new Spray(edition);
     this.bs = [0, 1, 2].map((i) => boss(i, edition));
     if (edition === "winter") {
       this.night = new Night();
-      // Keep weapon ammo, coin progress and winter health visible by default.
+      // Keep weapon ammo and winter health visible by default.
       this.hand.mount.minimal = false;
     }
   }
@@ -254,10 +254,11 @@ export class Game {
     if (intro) move(o, x, z, r, this.edition, (p) => intro.blocks(p, this.bs));
     else if (this.phase === "explore") move(o, x, z, r, this.edition);
     else if (this.night && dt > 0) this.night.motion(o, x, z, dt, r);
-    else if (this.slots.drop) {
+    else if (this.slots?.drop) {
       // A shove can put the player inside the footprint during the flight.
       // Always allow movement out of an overlap.
-      const drop = this.slots.drop,
+      const slots = this.slots,
+        drop = this.slots.drop,
         gap = dist(o, drop);
       move(
         o,
@@ -265,7 +266,7 @@ export class Game {
         z,
         r,
         undefined,
-        (p) => this.slots.blocks(p, o !== this.p) && dist(p, drop) < gap,
+        (p) => slots.blocks(p, o !== this.p) && dist(p, drop) < gap,
       );
     } else move(o, x, z, r);
     if (o !== this.p || this.night || this.p.y >= trough.height) return;
@@ -275,9 +276,8 @@ export class Game {
       o.z = fromZ;
     }
   }
-  slots: HogSlots;
+  readonly slots?: HogSlots;
   slotSound: SlotEmitter = () => {};
-  powerShot: (Pt & { y: number; hit: boolean }) | null = null;
   p = player();
   bs: Boss[];
   input = controls();
@@ -311,9 +311,9 @@ export class Game {
       : this.phase === "fight" && this.drawTime >= feedingTiming.draw;
     if (!available || this.t - this.wetAt < 0.6) return;
     if (
-      this.slots.spin ||
-      this.slots.result?.type === "heal" ||
-      this.slots.prize === "minigun"
+      this.slots?.spin ||
+      this.slots?.result?.type === "heal" ||
+      this.slots?.prize === "minigun"
     )
       return;
     if (this.cigarette) return this.cigarette.draw();
@@ -411,6 +411,7 @@ export class Game {
     return (
       !this.duel &&
       this.phase === "fight" &&
+      !!this.slots &&
       this.slots.start(this.p, this.slotSound)
     );
   }
@@ -490,13 +491,14 @@ export class Game {
     this.p.y =
       this.p.y >= trough.height && overTrough(this.p, 0.38) ? trough.height : 0;
     this.p.vy = 0;
-    if (this.slots.classic) {
+    if (this.slots) {
       this.slots.clearDrop();
       this.slots.result = null;
+      this.slots.shield = 0;
     }
     this.loading = undefined;
     this.p.ammo = 6;
-    this.p.cd = this.p.ifr = this.p.reload = this.slots.shield = 0;
+    this.p.cd = this.p.ifr = this.p.reload = 0;
     this.duel = new Duel(b);
     this.event("run for gun");
   }
@@ -538,7 +540,7 @@ export class Game {
     if (!this.night && weak && source === "direct" && throatOpen(b, this.t)) {
       b.chokeAt = this.t;
       n *=
-        this.slots.prize === "minigun"
+        this.slots?.prize === "minigun"
           ? 2
           : throatDamage / classicRevolverDamage;
     } else if (this.night && weak) {
@@ -600,7 +602,7 @@ export class Game {
       return false;
     const m = this.hand.mount;
     const p =
-      m.active(this) && !this.slots.spin
+      m.active(this) && !this.slots?.spin
         ? {
             ...this.p,
             x: this.p.x + m.dx,
@@ -608,7 +610,7 @@ export class Game {
             z: this.p.z + m.dz,
           }
         : this.p;
-    const rapid = this.slots.prize === "minigun";
+    const rapid = this.slots?.prize === "minigun";
     const hand = this.hand.active(this) ? this.hand : undefined;
     // Keep the round in the cylinder while the muzzle is folded up against cover.
     if (hand && m.active(this) && m.body.fold > 0.01) return false;
@@ -632,7 +634,7 @@ export class Game {
     const dx = Math.sin(yaw),
       dz = -Math.cos(yaw),
       dy = Math.tan(pitch);
-    const cabinet = this.slots.hit(aim);
+    const cabinet = this.slots?.hit(aim);
     let near = Math.min(
         wall(p, dx, dz),
         dy < 0 ? -(1.85 + p.y) / dy : 80,
@@ -742,16 +744,12 @@ export class Game {
       if (apple) {
         const far = dist(this.p, apple) > range;
         if (preview) return far;
-        this.powerShot =
-          this.slots.power > 0
-            ? { x: apple.x, y: apple.y, z: apple.z, hit: !far }
-            : null;
         if (!far) this.finale.reflect(this, apple);
         else this.event("far", apple.x, apple.y, apple.z);
         return;
       }
     }
-    if (cabinet?.reel && near === cabinet.d && this.slots.aiming) {
+    if (cabinet?.reel && near === cabinet.d && this.slots?.aiming) {
       if (!preview) this.slots.stopReel(p, this.slotSound);
       return false;
     }
@@ -765,13 +763,10 @@ export class Game {
     const x = p.x + dx * near,
       y = 1.85 + p.y + dy * near,
       z = p.z + dz * near;
-    const charged = this.slots.power > 0;
     if (victim && !far && this.bulletproof(victim)) {
-      this.powerShot = charged ? { x, y, z, hit: false } : null;
       this.event("ricochet", x, y, z, victim.i);
       return;
     }
-    this.powerShot = charged ? { x, y, z, hit: !!victim && !far } : null;
     if (!victim && near >= 80) return;
     this.event(
       far ? "far" : victim ? (weak ? "crit" : "hit") : "dust",
@@ -782,18 +777,14 @@ export class Game {
     );
     if (victim && !far) {
       const revolver = this.night ? 10 : classicRevolverDamage;
-      this.damage(
-        victim,
-        rapid ? skyRules.minigunDamage : revolver * (charged ? 2 : 1),
-        weak,
-      );
+      this.damage(victim, rapid ? skyRules.minigunDamage : revolver, weak);
     }
   }
   hurt(n: number, source = "ouch") {
     const p = this.p;
     if (p.ifr > 0 || this.phase !== "fight") return;
-    const absorbed = Math.min(n, this.slots.shield);
-    this.slots.shield -= absorbed;
+    const absorbed = Math.min(n, this.slots?.shield ?? 0);
+    if (this.slots) this.slots.shield -= absorbed;
     p.hp = Math.max(0, p.hp - (n - absorbed));
     p.ifr = 0.72;
     this.event(source);
@@ -863,7 +854,7 @@ export class Game {
           if (
             Math.abs(target.x) > width - 5 ||
             Math.abs(target.z) > depth - 5 ||
-            this.slots.blocks(target, true) ||
+            this.slots?.blocks(target, true) ||
             blocked(b, target, 4.7) ||
             inside(target, 4.7)
           )
@@ -986,6 +977,7 @@ export class Game {
       if (!p.reload && this.night) this.night.barrels = 2;
     }
     const slots = this.slots;
+    if (!slots) return;
     const rapid = slots.prize === "minigun";
     slots.tick(
       dt,
@@ -1103,7 +1095,7 @@ export class Game {
     this.gait.tick(this, dt, p.x - x, p.z - z);
     return this.cigarette ? Math.hypot(p.x - x, p.y - y, p.z - z) : 0;
   }
-  // Keep the explosion, reload and any paid spin moving after the last hit.
+  // Keep the explosion, reload and any spin in progress moving after the last hit.
   // No input, pickups or AI run while the score clock is frozen.
   stepVictory(dt: number) {
     if (this.phase !== "won") return;
@@ -1116,8 +1108,8 @@ export class Game {
       this.phase === "won" &&
       this.outro >= (this.victoryDuel ? duelOutro : 2.8) - 1e-8 &&
       !this.loading &&
-      !this.slots.spin &&
-      this.slots.result?.type !== "heal"
+      !this.slots?.spin &&
+      this.slots?.result?.type !== "heal"
     );
   }
   get gateOpening() {
@@ -1206,9 +1198,9 @@ export class Game {
       return;
     }
     const fire = this.hand.carry.trigger(this, pressed, reloading);
-    if (this.slots.prize === "minigun") {
+    if (this.slots?.prize === "minigun") {
       if (fire && p.cd <= 1e-8) this.shot();
-    } else if (this.slots.burst > 0) {
+    } else if (this.slots?.burst) {
       p.cd = 0;
     } else if (!reloading) {
       if (

@@ -6,7 +6,7 @@ export function printStats(
   panel: HTMLElement,
   seconds: number,
   shots: number,
-  slots: { classic: boolean; spins: number; collected: number },
+  spins: number | undefined,
   grunt: (index: number) => void,
 ) {
   const stats = document.createElement("dl");
@@ -18,9 +18,7 @@ export function printStats(
   for (const [label, value] of [
     ["TIME", digits(seconds / 60) + ":" + digits(seconds % 60)],
     ["SHOTS FIRED", String(shots)],
-    slots.classic
-      ? ["HOG SPINS", String(slots.spins)]
-      : ["COINS COLLECTED", String(slots.collected)],
+    ...(spins === undefined ? [] : [["HOG SPINS", String(spins)]]),
   ]) {
     const row = document.createElement("div");
     const name = document.createElement("dt");

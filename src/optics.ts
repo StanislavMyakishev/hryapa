@@ -169,13 +169,13 @@ export function chestOptics() {
       if (h.mount.fisheye && !h.reduced)
         lens.principal.value.set(h.mount.lensX, h.mount.lensY);
       else lens.principal.value.set(0, 0);
-      const heavy = g.slots.prize === "minigun";
+      const heavy = g.slots?.prize === "minigun";
       arm.localToWorld(muzzlePoint(muzzle, g, 0.027)).project(cam);
       const age = t - h.mount.firedAt;
       lens.flare.value.set(
         muzzle.x * 0.5 + 0.5,
         muzzle.y * 0.5 + 0.5,
-        h.reduced || g.slots.burst
+        h.reduced || g.slots?.burst
           ? 0
           : (heavy ? 0.35 : 1) * Math.exp(-age * 41),
       );

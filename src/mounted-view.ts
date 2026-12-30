@@ -56,7 +56,7 @@ export function mountedPose(
   cam.rotation.x += m.pitch - h.lift;
   cam.rotation.z = m.roll;
   if (!steady || !arm.visible) return;
-  const heavy = g.slots.prize === "minigun";
+  const heavy = g.slots?.prize === "minigun";
   const gun = h.carry.visibleGun(g);
   const long = gun === 2 || gun === 3;
   const b = m.body;
@@ -231,7 +231,7 @@ export function mountedPose(
   if (!palm) return;
   // The supporting hand releases before the cylinder opens.
   const grip =
-    (gun && !long) || g.cigarette || g.slots.result?.type === "heal"
+    (gun && !long) || g.cigarette || g.slots?.result?.type === "heal"
       ? 0
       : smoothstep(brace, 0.56, 1) * (1 - smoothstep(fold, 0.04, 0.47));
   palm.visible = grip > 0.01;

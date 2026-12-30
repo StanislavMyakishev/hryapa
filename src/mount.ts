@@ -136,7 +136,7 @@ export class Mount {
       this.horizontal * Math.sin(facing) - this.ahead * Math.cos(facing);
     this.dy = this.vertical;
     const shot = t - this.firedAt;
-    const rapid = g.slots.prize === "minigun";
+    const rapid = g.slots?.prize === "minigun";
     const recoil =
       shot >= 0
         ? (rapid ? 0.29 : 1) *
@@ -187,7 +187,7 @@ export class Mount {
     );
     this.lensX = damp * 0.066 * Math.tanh(side / 0.066);
     this.lensY = damp * 0.12 * Math.tanh(up / 0.12);
-    if (g.slots.spin || g.slots.focused(p)) {
+    if (g.slots?.spin || g.slots?.focused(p)) {
       this.lensX = this.lensY = 0;
       this.dx = this.dz = this.dy = this.pan = this.pitch = this.roll = 0;
     }

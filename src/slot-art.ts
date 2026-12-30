@@ -1,5 +1,5 @@
 import * as T from "three";
-import { slotRules, type HogSlots } from "./slots";
+import type { HogSlots } from "./slots";
 
 type Context = CanvasRenderingContext2D;
 
@@ -147,27 +147,11 @@ const symbols = [
     "..###........",
   ],
   pig,
-  [
-    ".....###.....",
-    "....#hhh#....",
-    "...#hwwhg#...",
-    "...#hwhgg#...",
-    ".##.#ggg#.##.",
-    "#hh##ggg##hh#",
-    "#hwhggggghwg#",
-    "#wgggggggggg#",
-    ".#ggg#g#ggg#.",
-    "..###.g.###..",
-    ".....#g#.....",
-    "....#ggg#....",
-    "....#####....",
-  ],
 ];
 const palettes: Record<string, string>[] = [
   { "#": "#5a1324", h: "#ff604e", w: "#fff4d5", r: "#f12439", s: "#a10d33" },
   { "#": "#662717", w: "#fffde6", g: "#ffd522", y: "#ff8515" },
   { "#": ink, p: "#ff8880", h: "#ffccae", s: "#d74862" },
-  { "#": "#052f38", w: "#fffddf", h: "#96fff1", g: "#00b995" },
 ];
 const seven = [
   "#############",
@@ -184,8 +168,8 @@ const seven = [
   "...#rrss#....",
   "...######....",
 ];
-function symbol(c: Context, i: number, x: number, y: number, classic: boolean) {
-  if (i === 3 && classic) stamp(c, seven, x, y, 2, palettes[0]);
+function symbol(c: Context, i: number, x: number, y: number) {
+  if (i === 3) stamp(c, seven, x, y, 2, palettes[0]);
   else stamp(c, symbols[i], x, y, 2, palettes[i]);
 }
 function drawReels(c: Context, q: HogSlots) {
@@ -203,7 +187,7 @@ function drawReels(c: Context, q: HogSlots) {
     for (let j = -1; j <= 1; j++) {
       const s = (k + j + 4) % 4,
         y = Math.round(10 + (frac - j) * 36);
-      symbol(c, s, x + 4, y, q.classic);
+      symbol(c, s, x + 4, y);
     }
     for (const [dy, h, a] of [
       [0, 3, 0.76],
@@ -234,19 +218,14 @@ export function makeDisplays() {
   const drumArt = canvas(36, 4 * 44),
     dc = drumArt.getContext("2d")!;
   const drumMap = texture(drumArt);
-  let classic: boolean | undefined;
-  function paintDrums(isClassic: boolean) {
-    classic = isClassic;
-    for (let i = 0; i < 4; i++) {
-      const row = (3 - i) * 44;
-      rect(dc, 0, row, 36, 44, "#ffefc6");
-      rect(dc, 2, row, 32, 44, "#fff6d8");
-      rect(dc, 0, row, 1, 44, "#bc8957");
-      rect(dc, 35, row, 1, 44, "#bc8957");
-      rect(dc, 2, row, 32, 1, "#e4bf87");
-      symbol(dc, i, 5, row + 9, isClassic);
-    }
-    drumMap.needsUpdate = true;
+  for (let i = 0; i < 4; i++) {
+    const row = (3 - i) * 44;
+    rect(dc, 0, row, 36, 44, "#ffefc6");
+    rect(dc, 2, row, 32, 44, "#fff6d8");
+    rect(dc, 0, row, 1, 44, "#bc8957");
+    rect(dc, 35, row, 1, 44, "#bc8957");
+    rect(dc, 2, row, 32, 1, "#e4bf87");
+    symbol(dc, i, 5, row + 9);
   }
   const title = canvas(114, 24),
     tc = title.getContext("2d")!;
@@ -288,15 +267,10 @@ export function makeDisplays() {
   rect(coinArt, 9, 10, 2, 3, brass);
   rect(coinArt, 13, 10, 2, 3, brass);
   rect(coinArt, 7, 3, 6, 2, "#fffedd");
-  document
-    .querySelector<HTMLCanvasElement>("#wallet-coin")!
-    .getContext("2d")!
-    .drawImage(money, 0, 0);
   const mini = document.querySelector<HTMLCanvasElement>("#slot-line")!,
     mc = mini.getContext("2d")!;
   const tint = {
     heal: "#ff696a",
-    power: "#ffe84c",
     minigun: "#ffe84c",
     jackpot: "#ffce55",
     disco: "#ff86ff",
@@ -304,36 +278,23 @@ export function makeDisplays() {
   };
   function paintPanel(q: HogSlots) {
     rect(pc, 0, 0, 94, 16, "#180f18");
-    let display = q.aiming
-      ? "SHOOT"
-      : q.spin
-        ? "SPIN"
-        : q.classic
-          ? "FREE SPIN"
-          : "READY";
+    let display = q.aiming ? "SHOOT" : q.spin ? "SPIN" : "FREE SPIN";
     if (q.result)
       display = {
         heal: q.shield ? "SHIELD" : q.result.gained ? "HEAL" : "FULL HP",
         minigun: "MINIGUN",
         disco: "DISCO",
         jackpot: "JACKPOT",
-        power: "X2 POWER",
         miss: "NO WIN",
       }[q.result.type];
-    if (!q.classic && !q.ready && !q.spin && !q.result) {
-      lettering(pc, "SPIN", 29, 3, 2, shine);
-      pc.imageSmoothingEnabled = false;
-      pc.drawImage(money, 56, 1, 14, 14);
-      lettering(pc, String(slotRules.cost), 77, 3, 2, shine);
-    } else
-      lettering(
-        pc,
-        display,
-        47,
-        3,
-        2,
-        q.result ? tint[q.result.type] : q.spin ? shine : "#82ffe2",
-      );
+    lettering(
+      pc,
+      display,
+      47,
+      3,
+      2,
+      q.result ? tint[q.result.type] : q.spin ? shine : "#82ffe2",
+    );
     panelMap.needsUpdate = true;
   }
 
@@ -347,13 +308,11 @@ export function makeDisplays() {
   function update(q: HogSlots) {
     const ready = q.ready;
     const changed =
-      classic !== q.classic ||
       lastAim !== q.aiming ||
       ready !== lastReady ||
       q.spin !== lastSpin ||
       q.result !== lastResult;
     if (changed) {
-      if (classic !== q.classic) paintDrums(q.classic);
       lastAim = q.aiming;
       paintPanel(q);
       lastReady = ready;
@@ -394,20 +353,4 @@ export function makeGlow() {
       depthWrite: false,
       toneMapped: false,
     });
-}
-
-export function jumpArrow() {
-  const arrow = canvas(18, 16),
-    ac = arrow.getContext("2d")!;
-  for (let i = 0; i < 2; i++)
-    for (let x = 0; x < 16; x++)
-      rect(
-        ac,
-        x + 1,
-        Math.floor(Math.abs(7.5 - x) * 0.64) + i * 7,
-        1,
-        3,
-        "#b3fffb",
-      );
-  return texture(arrow);
 }

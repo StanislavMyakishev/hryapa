@@ -1,6 +1,6 @@
 # Silent Night, Violent Night
 
-Choose **Winter Edition**. Classic keeps its three bosses and revolver. The barn opens once you defeat the final boss. The hanging hooks, lights and loudspeaker are outside, and the slot machine remains available.
+Choose **Winter Edition**. Classic keeps its three bosses and revolver. The barn opens once you defeat the final boss. The hanging hooks, lights and loudspeaker are outside. The feed crates beside the barn doors provide cover.
 
 ## Choose a weapon
 

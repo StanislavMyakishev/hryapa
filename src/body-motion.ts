@@ -66,7 +66,7 @@ export class BodyMotion {
     this.clearance = weaponClearance(g);
     // Geometry is unilateral: stop immediately at the wall, ease back out
     // when the player steps away. No camera or aim rotation is accumulated.
-    const heavy = g.slots.prize === "minigun";
+    const heavy = g.slots?.prize === "minigun";
     const gun = g.night?.gun;
     const reach = gun === 2 || gun === 3 ? 1.52 : gun ? 0.85 : 1.2;
     const stop = heavy

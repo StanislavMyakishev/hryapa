@@ -62,12 +62,12 @@ export class Runner {
       !this.readyTime &&
       base === walkSpeed &&
       (grounded || this.running) &&
-      !g.slots.spin &&
+      !g.slots?.spin &&
       !g.duel &&
       g.canMove;
     const response = this.running ? 1 / 0.18 : -1 / (action ? 0.067 : 0.13);
     this.boost = Math.max(0, Math.min(1, this.boost + dt * response));
-    if (!moving || base !== walkSpeed || g.slots.spin)
+    if (!moving || base !== walkSpeed || g.slots?.spin)
       this.brake = this.boost = 0;
     const forward = Math.max(0, input.z) / Math.max(1, length);
     const bonus = sprint.bonus * (0.57 + 0.43 * forward);

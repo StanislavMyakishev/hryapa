@@ -349,7 +349,7 @@ export function setupFactory(
   const music = new Audio();
   music.preload = "none";
   music.src = song;
-  music.volume = 0.65;
+  music.volume = 0.5525;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let world: ReturnType<typeof build>,
     lane = 1,

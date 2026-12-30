@@ -377,7 +377,7 @@ small {
 #hud[data-phase="explore"] > :not(#touch, #pause, #interact, #objective),
 #hud[data-phase="feeding"]
   > :not(#touch, #pause, #interact, #objective, #captions, #meters),
-#hud[data-phase="feeding"] :is(#ammo, #wallet),
+#hud[data-phase="feeding"] #ammo,
 #hud[data-phase="photo"] > :not(#pause, #keepsake),
 #hud[data-phase="ride"] > :not(#pause, #cockpit, #ride-fade),
 #hud:is([data-phase="explore"], [data-phase="feeding"])

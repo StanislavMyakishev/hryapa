@@ -126,10 +126,8 @@ try {
     advance(4);
     g.damage(g.bs[0], 160);
     advance(7);
-    // Scripted kills bypass shooting and pickups. Use distinct totals so
-    // swapped rows and a wallet balance shown in place of pickups both fail.
+    // Scripted kills bypass shooting.
     g.shotsFired = 17;
-    g.slots.collected = 5;
     g.damage(g.bs[0], 1, true);
     advance(5);
   });
@@ -364,15 +362,13 @@ try {
   assert.equal(grunts.length, typed.length);
   const digits = (n) => String(Math.floor(n)).padStart(2, "0");
   const time = digits(scoreTime / 60) + ":" + digits(scoreTime % 60);
-  const totals = await p.evaluate(() => [g.shotsFired, g.slots.collected]);
-  assert.deepEqual(totals, [17, 5]);
+  const shots = await p.evaluate(() => g.shotsFired);
+  assert.equal(shots, 17);
   assert.deepEqual(typed.match(/[A-Z]+|\d+:\d+|\d+/g), [
     "TIME",
     time,
     "SHOTSFIRED",
-    String(totals[0]),
-    "COINSCOLLECTED",
-    String(totals[1]),
+    String(shots),
   ]);
   assert(await souvenir.isVisible());
   await p.screenshot({ path: "/tmp/barn-complete.png" });
@@ -382,10 +378,7 @@ try {
   });
   assert.equal(await phase(), "fight");
   assert(await stats.isHidden());
-  assert.deepEqual(
-    await p.evaluate(() => [g.shotsFired, g.slots.collected]),
-    [0, 0],
-  );
+  assert.equal(await p.evaluate(() => g.shotsFired), 0);
   assert.equal(await p.evaluate(() => g.photoTaken), false);
   assert.equal(await keepTime(), 0);
   assert.equal(await p.evaluate(() => g.ride), null);

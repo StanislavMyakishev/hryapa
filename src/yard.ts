@@ -93,19 +93,18 @@ export const photoSpot = { x: -0.35, z: -4.18 };
 export const appleStand = { x: 0, z: 3.8 };
 export const appleSpot = world(appleStand.x, appleStand.z);
 
-// Keep the cabinet flush with the left jamb. Its handle and footrail need
-// more walking clearance than the case that provides cover.
+// The wider pallet needs more walking clearance than the stacked crates.
 const side = -5.34,
   front = barn.h + 1.02;
-export const cabinet = { ...world(side, front), yaw: barn.yaw, height: 4.02 };
+export const feedStack = { ...world(side, front), yaw: barn.yaw, height: 4.02 };
 const building = { left: -barn.w, right: barn.w, back: -barn.h, front: barn.h };
-const machine = {
+const stack = {
   left: side - 1.23,
   right: side + 1.23,
   back: barn.h,
   front: front + 0.83,
 };
-const rail = {
+const pallet = {
   left: side - 1.32,
   right: side + 1.55,
   back: barn.h,
@@ -121,21 +120,21 @@ function contains(rect: typeof building, p: Pt, r: number) {
 }
 export function inside(p: Pt, r = 0) {
   const l = local(p);
-  return contains(building, l, r) || contains(rail, l, r);
+  return contains(building, l, r) || contains(pallet, l, r);
 }
 
 // Combat retains its solid cover. After the fight the two sliding doors,
 // stacked supplies and parked vehicle define the walkable aisle.
 export function barnBlocked(p: Pt, radius: number, edition: Edition) {
   const q = local(p);
-  if (contains(rail, q, radius)) return true;
+  if (contains(pallet, q, radius)) return true;
   if (!contains(building, q, radius)) return false;
   if (q.z > barn.h - 0.45 - radius) return Math.abs(q.x) + radius >= barn.gate;
   if (Math.abs(q.x) + radius > 4.3 || q.z - radius < -3.85) return true;
   const { length, width } = vehicle[edition];
   return Math.abs(q.x) < width + radius && Math.abs(q.z) < length + radius;
 }
-// Slab test in the shared barn/cabinet frame.
+// Slab test in the shared barn/crates frame.
 function intersect(
   rect: typeof building,
   l: Pt,
@@ -150,15 +149,6 @@ function intersect(
   const enter = Math.max(0, Math.min(a, b), Math.min(d, e));
   return enter <= Math.min(Math.max(a, b), Math.max(d, e)) ? enter : Infinity;
 }
-export function cabinetRay(p: Pt, dx: number, dz: number) {
-  return intersect(
-    machine,
-    local(p),
-    dx * c - dz * s || 1e-10,
-    dx * s + dz * c || 1e-10,
-    0,
-  );
-}
 export function wall(p: Pt, dx: number, dz: number, limit = 90, r = 0) {
   const l = local(p),
     u = dx * c - dz * s || 1e-10,
@@ -166,7 +156,7 @@ export function wall(p: Pt, dx: number, dz: number, limit = 90, r = 0) {
   return Math.min(
     limit,
     intersect(building, l, u, v, r),
-    intersect(machine, l, u, v, r),
+    intersect(stack, l, u, v, r),
   );
 }
 export const distance = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -182,7 +172,7 @@ const corners = [
   [1, 1],
   [-1, 1],
 ].map(([x, z]) =>
-  world(x * (barn.w + 5.4), z > 0 ? rail.front + 5.4 : -barn.h - 5.4),
+  world(x * (barn.w + 5.4), z > 0 ? pallet.front + 5.4 : -barn.h - 5.4),
 );
 export function waypoint(a: Pt, b: Pt) {
   // A player can stand closer to cover than a boss. In that case the last
@@ -222,7 +212,7 @@ export function acidPath(a: Pt, b: Pt, height: number) {
       barn.ridge - ((barn.ridge - barn.eave) * Math.abs(l.x)) / barn.w;
     if (
       (contains(building, l, 0.18) && p.y <= roof + 0.18) ||
-      (contains(machine, l, 0.18) && p.y <= cabinet.height + 0.18)
+      (contains(stack, l, 0.18) && p.y <= feedStack.height + 0.18)
     )
       return { start, b, height, u, impact: p, blocked: true };
   }

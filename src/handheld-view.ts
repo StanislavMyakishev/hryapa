@@ -27,8 +27,8 @@ export function handheldPose(
   if (
     h.active(g) &&
     !h.carry.visibleGun(g) &&
-    g.slots.prize !== "minigun" &&
-    !g.slots.burst
+    g.slots?.prize !== "minigun" &&
+    !g.slots?.burst
   ) {
     if (!bead.parent) arm.getObjectByName("Revolver")!.add(bead);
     bead.visible = true;

@@ -133,7 +133,7 @@ export function weaponClearance(g: Game) {
   const height = p.y + 1.85 + m.dy;
   // Test along the sights and again through the offset fore-end. The hand
   // shifts toward centre on raising the sights.
-  const heavy = g.slots.prize === "minigun";
+  const heavy = g.slots?.prize === "minigun";
   const side = (heavy ? 0.155 : 0.115) * (1 - h.focus);
   const dx = sin * forward,
     dy = Math.sin(pitch),
@@ -150,6 +150,6 @@ export function weaponClearance(g: Game) {
     ),
   );
   const cabinet =
-    g.slots.drop && g.slots.hit({ ...p, x, z, y: p.y + m.dy, yaw, pitch });
+    g.slots?.drop && g.slots?.hit({ ...p, x, z, y: p.y + m.dy, yaw, pitch });
   return cabinet ? Math.min(gap, cabinet.d / forward - radius) : gap;
 }

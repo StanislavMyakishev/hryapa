@@ -32,9 +32,9 @@ export class Handheld {
       (!g.night || this.mount.enabled) &&
       !g.duel &&
       g.phase === "fight" &&
-      !g.slots.spin &&
+      !g.slots?.spin &&
       (this.mount.enabled ||
-        (g.slots.prize !== "minigun" && g.slots.burst <= 0)) &&
+        (g.slots?.prize !== "minigun" && !g.slots?.burst)) &&
       g.canMove
     );
   }
@@ -154,7 +154,7 @@ export class Handheld {
         this.chain * Math.max(0, (0.58 - (g.t - this.lastShot)) / 0.52),
       );
     this.lastShot = g.t;
-    const heavy = g.slots.prize === "minigun";
+    const heavy = g.slots?.prize === "minigun";
     this.side = [0.84, -0.63, 0.37, -0.92, 0.56, -0.39][
       (heavy ? g.shotsFired : g.p.ammo) % 6
     ];

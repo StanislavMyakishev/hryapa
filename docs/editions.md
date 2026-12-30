@@ -22,7 +22,7 @@ On either farm, hold **Shift** while moving to sprint. On touch, drag the moveme
 
 In either farm fight, small turns move the weapon first. The camera follows when the wrist reaches 10° horizontally or 6° vertically. Hold the right mouse button or tap **Aim** on touch. This raises the sights on the revolver, minigun, Nutcracker and meat launcher. For the crowbar, grenade and turkey, the hand moves into a ready position to the side. Move back if a wall forces the barrel up. A blocked shot costs no ammo.
 
-On desktop, **Z** and **X** lean left and right, **H** toggles the full HUD and **B** toggles the body camera. With the camera off, Classic uses simpler free aim and Winter shows a fixed crosshair. Winter starts with the full HUD for weapon ammo and coins. In either pause menu, turn **Fisheye** off to restore the 72° vertical field of view, straighten the image and fill the corners. The camera motion, weapon handling and HUD stay the same. The browser remembers this setting when local storage is available.
+On desktop, **Z** and **X** lean left and right, **H** toggles the full HUD and **B** toggles the body camera. With the camera off, Classic uses simpler free aim and Winter shows a fixed crosshair. Winter starts with the full HUD for health and weapon ammo. In either pause menu, turn **Fisheye** off to restore the 72° vertical field of view, straighten the image and fill the corners. The camera motion, weapon handling and HUD stay the same. The browser remembers this setting when local storage is available.
 
 Classic hides attack names. The first incoming round that reaches you in the duel has a dodge prompt. Watch the pigs and ground markings and listen for the windup. **Move Closer** appears when you aim at a pig beyond the revolver's 14 m range. Winter keeps its attack captions.
 
@@ -83,9 +83,7 @@ Use the fullscreen icon in the main menu or on the pause screen. The game has no
 
 ## How to use HOG SPIN
 
-### Classic
-
-The first HOG SPIN machine is due 12–15 seconds into combat. Later drops are 22–28 seconds apart. A drop waits for a clear approach and for any active prize, pull and blast, Corrida or final spinning attack to finish.
+HOG SPIN is exclusive to Classic. The first machine is due 12–15 seconds into combat. Later drops are 22–28 seconds apart. A drop waits for a clear approach and for any active prize, pull and blast, Corrida or final spinning attack to finish.
 
 At the whistle, the machine picks a spot 14–18 m away, 22–35° to your left or right. It streaks across the sky for 1.25 seconds and sticks in the dirt at an angle. You can turn or move without changing where it lands. When the lights come on a quarter of a second later, you have seven seconds to face it from within 5.4 m and press **E** or tap **SPIN**. The gold HOG SPIN bar above the yard tracks the time left and turns orange for the last two seconds. Each drop has one free spin. The fight continues.
 
@@ -100,17 +98,11 @@ The first two symbols match. Hearts, bolts and pigs each have a 30% chance to ap
 | Pigs | An eight-second disco brings down a mirror ball and colored lights. The pigs keep fighting. |
 | Sevens | A turret rises from the cabinet in a shower of coins. After a half-second warmup it fires ten times per second for the remaining 7.5 seconds, dealing 2 damage per hit. It targets nearby visible pigs. The vest blocks turret bullets. A turret hit can win the fight. |
 
-### Winter
+## Health and the end of the fight
 
-1. Collect three of the seven coins. Jump to reach the three marked with blue arrows. Coins return after 22–30 seconds if you move away from the pickup spot.
-2. Find **HOG SPIN** just left of the barn doors. Stand in front of the machine, face the reels and press **E** or tap **SPIN** on your phone. The fight continues while the reels turn. You can run away and check the result in the corner of the screen.
-3. Three hearts restore up to 40 HP (30% chance). Three lightning bolts double your damage for 10 seconds (25% chance). Another lightning win resets the timer. The remaining 45% of spins pay nothing.
+The revolver hand changes as your health drops below 80, 60, 40 and 20 HP. In the final stage, the bones show and the health icon becomes a skull. In Classic, Living Water restores the skin. You can fire, jump and reload the revolver during both sips.
 
-### Shared effects
-
-The revolver hand changes as your health drops below 80, 60, 40 and 20 HP. In the final stage, the bones show and the health icon becomes a skull. Healing restores the skin. You can fire, jump and reload the revolver during both sips.
-
-The last hit stops the clock unless the bartender has already taken over. Winter healing animations and reloads finish before the cutscene. Classic clears the cabinet, free spins and temporary prizes at the start of the duel. In Winter a paid spin finishes and coin pickups stop. Each new Winter fight starts with an empty wallet.
+The last hit stops the clock unless the bartender has already taken over. Winter reloads finish before the cutscene. Classic clears the cabinet, free spins and temporary prizes at the start of the duel.
 
 ## After the fight
 
@@ -120,7 +112,7 @@ There's a family photo on the workbench behind the vehicle. Walk up to it and pr
 
 You can leave without the photo. Walk up to the vehicle and press **E** or tap **RIDE**. Your character climbs aboard, rides out of the barn and heads through the opening gates on the road into the woods.
 
-The **LEVEL 1 STATS** screen types out your fight time, shots fired and the number of free spins used in Classic or total coins collected in Winter. A short grunt accompanies each character. In Winter Edition, the shot count includes the revolver, shotgun and meat launcher. Choose **Play Again** to replay the level or return to the main menu.
+The **LEVEL 1 STATS** screen types out your fight time and shots fired. Classic adds the number of free spins used. A short grunt accompanies each character. In Winter Edition, the shot count includes the revolver, shotgun and meat launcher. Choose **Play Again** to replay the level or return to the main menu.
 
 In Classic, **Continue to Level 2** opens Hog Cup after the motorcycle departure. Hold W or the throttle to start. Ride two laps against three rivals, brake before the bridge and use the club on your right. A fall costs time. You can retry from the grid with R or return to the menu from pause or the final standings. Returning to the menu ends this run. Winter ends after the sleigh ride.
 
@@ -136,7 +128,7 @@ This comparison uses the Triple Trouble 3.7 source and a local build of Hryapa-2
 | Jets | Instant straight-line hit test | Three arcing bursts take time to reach the player. The rear jet loses pressure as it runs out. |
 | Reaction | Spoken death line | Classic uses two wordless snorts. Simultaneous kills share one reaction. |
 | Menu and display | A crossed-out Triple Trouble title, a “Hryapa 2” label, a custom font, an icon, a mobile manifest and **F** for fullscreen | The game kept the Triple Trouble title and styling and added two launch buttons, a fullscreen icon and a mobile manifest for landscape play. |
-| Combat interface | Segmented red health bar, reload progress and prompts above the crosshair | The merge brought over these elements along with the slot machine, indicators and weapon. A separate rendering pass keeps the hands visible near walls. Combat prompts now appear at subtitle height. |
+| Combat interface | Segmented red health bar, reload progress and prompts above the crosshair | Both editions share the health bar and revolver. The HOG SPIN display appears in Classic. A separate rendering pass keeps the hands visible near walls. Combat prompts now appear at subtitle height. |
 | Geometry | Simpler hair curls and small rocks | Both editions use lighter models for these small details. |
 | Build | Prebuilt JavaScript, `PLAY.html` and Python packaging | Vite builds a single TypeScript game. You can build and run it without the `Hryapa-2` folder. |
 

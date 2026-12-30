@@ -78,8 +78,7 @@
   border-color: #df58ff;
 }
 #slot-feedback[data-kind="jackpot"],
-#slot-feedback[data-kind="minigun"],
-#slot-feedback[data-kind="power"] {
+#slot-feedback[data-kind="minigun"] {
   color: #ffe535;
   border-color: #ffbd30;
 }
@@ -109,15 +108,7 @@
   text-shadow: var(--cast);
   letter-spacing: 0.02em;
 }
-#spin-btn:disabled {
-  background: #19100cdc;
-  color: #ffce54;
-  box-shadow: none;
-  border: 2px solid #ac7953;
-  cursor: default;
-  font-size: clamp(18px, 3.45vh, 33px);
-}
-#spin-btn:not(:disabled):hover,
+#spin-btn:hover,
 #interact:hover {
   background: #dc3019;
 }
@@ -137,9 +128,6 @@
   #spin-btn,
   #interact {
     min-height: 40px;
-  }
-  #spin-btn:disabled {
-    min-height: 0;
   }
 }
 
@@ -186,7 +174,6 @@
 }
 #health,
 #smoke .case,
-#wallet-coin,
 #ammo {
   display: flex;
   align-items: center;
@@ -218,27 +205,6 @@
 #cross.on-reel {
   color: #77faff;
   text-shadow: 0 2px 0 #071623, 0 0 7px #007bff;
-}
-#wallet {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.06em;
-}
-#wallet-coin {
-  width: 1.55em;
-  padding: 0.21em;
-  image-rendering: pixelated;
-}
-#coins {
-  font-size: max(16px, 0.8em);
-  line-height: 0.8;
-  text-shadow: var(--cast);
-}
-#wallet.ready {
-  color: #ffdd5a;
-}
-#wallet.collected #wallet-coin {
-  background: #9e4b10;
 }
 #pulse {
   width: 1.38em;
@@ -314,19 +280,6 @@
   gap: 0.2em;
   width: 3.26em;
   justify-content: center;
-}
-#ammo.charged {
-  color: #a7faff;
-  background: #071e2e;
-}
-#ammo.charged::before {
-  background: linear-gradient(
-    #ddfdff 34%,
-    #087bb4 34% 44%,
-    #71ecff 44% 80%,
-    #108bd7 80% 88%,
-    #c9ffff 88%
-  );
 }
 #ammo.loading::before {
   display: none;

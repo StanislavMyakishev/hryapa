@@ -116,7 +116,6 @@ export class Night {
       return;
     if (i !== this.gun) g.hand.equip(this.gun);
     this.gun = i;
-    g.powerShot = null;
     g.event("equip");
   }
   flick(g: Game) {
@@ -283,7 +282,7 @@ export class Night {
         const x = p.x + Math.sin(p.yaw) * d,
           z = p.z - Math.cos(p.yaw) * d;
         g.event("hit", x, 1.85 + p.y + Math.tan(p.pitch) * d, z, b.i);
-        g.damage(b, (i === 1 ? 35 : d < 8 ? 52 : 26) * (g.slots.power ? 2 : 1));
+        g.damage(b, i === 1 ? 35 : d < 8 ? 52 : 26);
       }
     } else {
       if (i === 3) this.meat--;
@@ -553,9 +552,7 @@ export class Night {
         g,
         s,
         r,
-        s.friendly
-          ? (s.kind === "bomb" ? 44 : 34) * (g.slots.power ? 2 : 1)
-          : 0,
+        s.friendly ? (s.kind === "bomb" ? 44 : 34) : 0,
         s.kind === "ice" || s.kind === "snow" ? 0xc1ebff : 0x9c1313,
         !s.friendly && r > 2,
         s.friendly ? "direct" : "indirect",

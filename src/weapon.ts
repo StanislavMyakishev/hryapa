@@ -6,7 +6,7 @@ import { makeRevolver, showRounds } from "./revolver";
 import { armory } from "./holiday";
 import * as T from "three";
 import { group } from "./shapes";
-import { chargedBarrel, healingBottle } from "./rewards";
+import { healingBottle } from "./rewards";
 import { nutcrackerReload } from "./reload";
 import { clamp, feedingTiming, type Game } from "./sim";
 
@@ -15,7 +15,6 @@ export function revolver(cam: T.Camera) {
   const { pistol, cylinder, cartridges, yoke, trigger } = makeRevolver(arm);
   const switchGun = armory(arm);
   const hand = classicHand(arm, "WristR");
-  const charge = chargedBarrel(pistol, cylinder);
   const drink = healingBottle(cam);
   let loader: ReturnType<typeof makeLoader> | undefined;
   let lowered = 0;
@@ -28,10 +27,10 @@ export function revolver(cam: T.Camera) {
     reduced: boolean,
   ) {
     const { p, slots } = g;
-    const rapid = slots.prize === "minigun";
+    const rapid = slots?.prize === "minigun";
     if (rapid) cannon ??= handCannon(arm, cam);
     cannon?.(g, reduced);
-    arm.visible = g.drawTime >= 0 && !slots.burst;
+    arm.visible = g.drawTime >= 0 && !slots?.burst;
     const gun = g.hand.carry.visibleGun(g);
     const thrown =
       gun >= 4 &&
@@ -49,13 +48,10 @@ export function revolver(cam: T.Camera) {
         : 0;
     trigger.rotation.x = -0.49 * pull;
     hand.pose(p.hp, rapid || gun ? 1 : pull);
-    if (pistol.visible) {
-      showRounds(cartridges, p.ammo);
-      charge(slots.power, p.ammo, t, reduced);
-    }
-    drink(slots.result, p.hp, reduced);
+    if (pistol.visible) showRounds(cartridges, p.ammo);
+    drink(slots?.result ?? null, p.hp, reduced);
     // Keep the reels in view, but immediately raise the gun when firing.
-    const goal = Number(slots.focused(p) && p.cd < 0.1);
+    const goal = Number(!!slots?.focused(p) && p.cd < 0.1);
     lowered = reduced
       ? goal
       : lowered + (goal - lowered) * (1 - Math.exp(-dt * (goal ? 12 : 19)));
