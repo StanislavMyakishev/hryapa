@@ -105,7 +105,7 @@ export const world = (x: number, z: number) => ({
   x: barn.x + c * x + s * z,
   z: barn.z - s * x + c * z,
 });
-export const photoSpot = { x: -0.35, z: -4.18 };
+export const photoSpot = { x: -3.55, y: 1.247, z: -4.25 };
 export const appleStand = { x: 0, z: 3.8 };
 export const appleSpot = world(appleStand.x, appleStand.z);
 

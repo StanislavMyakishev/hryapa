@@ -272,11 +272,17 @@ function lamp(root: T.Group) {
 export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
   const scene = new T.Scene();
   const root = group(scene, barn.x, 0.085, barn.z);
+  const taskLight = new T.PointLight(0xffedcd, 2.4, 3.5, 2);
+  taskLight.position.set(-0.37, 2.947, -4.508);
+  root.add(taskLight);
   root.rotation.y = barn.yaw;
   const vehicles: Partial<Record<Edition, T.Group>> = {};
   let parked: T.Group | undefined;
+  let cylinder: T.Object3D | undefined;
   function vehicle(edition: Edition) {
     const model = edition === "winter" ? sleigh(root) : motorcycle(root);
+    if (edition === "classic")
+      cylinder = model.getObjectByName("Front cylinder head");
     model.rotation.y = -Math.PI / 2;
     model.visible = false;
     model.traverse((o) => {
@@ -348,7 +354,7 @@ export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
         chores = {
           root: tools,
           sweep: broomView(tools),
-          repair: repairView(tools, jobs.repair),
+          repair: repairView(tools),
         };
       }
       chores.root.visible = true;
@@ -361,7 +367,10 @@ export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
       !g.ride || g.ride.boarding
         ? (vehicles[g.edition] ??= vehicle(g.edition))
         : undefined;
-    const changed = parked !== next;
+    const attached = !jobs?.repair.onBench;
+    const changed =
+      parked !== next || (!!cylinder && cylinder.visible !== attached);
+    if (cylinder) cylinder.visible = attached;
     if (changed) {
       if (parked) parked.visible = false;
       parked = next;

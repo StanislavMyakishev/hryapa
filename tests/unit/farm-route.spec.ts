@@ -8,6 +8,7 @@ import {
   inside,
   blocked,
   pigBeds,
+  photoSpot,
   dayTrough,
   overTrough,
   trough,
@@ -503,10 +504,11 @@ for (const edition of ["classic", "winter"] as const) {
       [0, 2.85],
       [-3.2, 2.85],
       [-3.2, -2.85],
-      [-0.35, -3.1],
+      [photoSpot.x, -3.1],
     ]);
-    // Both the frame and vehicle are in reach when facing along the bench.
-    g.p.yaw = Math.PI / 2 - barn.yaw;
+    g.p.yaw = Math.PI - barn.yaw;
+    expect(g.canTakePhoto).toBe(false);
+    g.p.yaw = -barn.yaw;
     expect(g.canTakePhoto).toBe(true);
     expect(g.canRide).toBe(false);
     expect(g.tryRide()).toBe(false);
@@ -539,7 +541,9 @@ for (const edition of ["classic", "winter"] as const) {
     expect(g.canMove).toBe(true);
     expect(g.photoTaken).toBe(true);
     expect(g.canTakePhoto).toBe(false);
-    expect(g.canRide).toBe(true);
+    expect(g.canRide).toBe(false);
+    followRoute(g, [[-0.35, -3.1]]);
+    expect(g.canTakePhoto).toBe(false);
     g.p.yaw = -barn.yaw;
     expect(g.canRide).toBe(false);
     g.p.yaw += Math.PI;

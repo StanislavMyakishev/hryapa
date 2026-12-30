@@ -162,15 +162,14 @@ function objective(g: Game, touch: boolean) {
   const jobs = g.feeding?.day?.chores;
   if (jobs?.active) {
     panel.hidden = false;
+    $("hud").style.setProperty("--bench-cut", String(jobs.cut));
     const sweep = jobs.sweep;
     const title =
       jobs.active === "sweep"
         ? sweep.done
           ? "Barn swept"
           : "Sweep the barn · " + (1 + sweep.row) + "/" + sweep.rows.length
-        : jobs.repair.done
-          ? "Bike repaired"
-          : "Fix the bike";
+        : jobs.repair.title;
     label("objective-title", title);
     label("objective-step", jobs.hint(touch));
     return;

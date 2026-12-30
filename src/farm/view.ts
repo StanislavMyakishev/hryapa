@@ -410,7 +410,7 @@ function stageFrame(g: Game, menu: boolean, dt: number, cutsceneDay?: number) {
       render.compile(workshop.scene, cam);
       render.shadowMap.enabled = false;
     }
-    // Upload the print separately from the first view of the workbench.
+    // Upload the print separately from the first view of the cabinet.
     if (!photoUploaded && snapshot.version && (!trip || trip.progress > 0.4)) {
       render.initTexture(snapshot);
       photoUploaded = true;

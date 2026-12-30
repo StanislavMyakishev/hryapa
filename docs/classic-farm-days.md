@@ -25,12 +25,12 @@ The pump, lights and foggy second arrival remain proposals.
 | --- | --- | --- |
 | Morning | Take the familiar basket into the pen. Place three apples in the shared trough by hand. | The closest pig wakes first. The other two crowd in, chew and nudge each other. |
 | Day | Pick up the broom by the barn door or fill the drinking pan at the pump. | Straw stays where it was pushed. A pig comes over to drink and shakes water off its snout. |
-| Evening | Work on the motorcycle in the barn. Try the string lights by the gate. | The charger needle settles. A section of lights flickers on over the yard. |
-| Night | When ready, walk to the friend's car and choose to leave. | Headlights sweep across the pen. The last glimpse of the barn is the charger lamp behind the door. |
+| Evening | Work on the motorcycle in the barn. Try the string lights by the gate. | The engine catches after the second compression test. A section of lights flickers on over the yard. |
+| Night | When ready, walk to the friend's car and choose to leave. | Headlights sweep across the pen. The last glimpse of the barn is the motorcycle headlight behind the door. |
 
 The light changes on a separate farm clock that stops in menus. Players can
 finish the main jobs in daylight and leave immediately. The player
-can stay after dark. No job expires. No waiting for a real-time battery charge.
+can stay after dark. No job expires.
 Keep combat, the revolver, HOG SPIN and the score clock off throughout Day 1.
 
 ### The same basket, two outcomes
@@ -66,22 +66,35 @@ A full pan and a lit yard are their own rewards.
 
 ### Motorcycle repair minigame
 
-The player works on the right side of the parked motorcycle. The starter clicks
-and the headlamp flickers. The camera moves in to the cover under the seat.
+Approach the motorcycle from the right. The player services the front cylinder
+head on the back workbench. The family photograph stays on a separate cabinet
+to the left. The scene skips detaching and remounting the head. The readings
+and tool motions are tuned for this fictional V-twin. Animation references
+include [valve service](https://www.briggsandstratton.com/en-us/support/faqs/valve-repair-maintenance)
+and [a compression tester](https://www.motionpro.com/download/instructions-08-0651-compression-tester-with-10-mm-12-mm-and-14-mm-adapters#page=1).
 
-1. Hold each brass screw for about three quarters of a second. The screwdriver
-   turns in the player's hand and the cover swings open on its hinge.
-2. Pull each hose up to the fitting that matches its color and shape.
-   The ring turns green when the hose is close enough. A mismatch slips
-   back. Once both lamps are green the charger gauge lights up.
-3. Slide the dial sideways. The analog needle lags, overshoots a quick turn
-   and settles. Keep it in the green band for 1.15 seconds.
-4. The dial becomes a lightning button. Press on green once per cycle as the
-   needle moves faster. Three lit lamps finish the test. The cover closes and
-   the headlight lights up the barn floor. A miss keeps completed tests.
+1. Hold to crank. The gauge builds pressure with each stroke and stops at
+   52 PSI. Releasing early keeps the current reading.
+2. Drag up on a cover bolt. Move back down to reset the ratchet and pull
+   up again. Lift the cover onto the cloth. Undo both shaft bolts and move
+   the rocker assembly onto the cover.
+3. Pump the compressor handle down. Use the magnetic tool to pick up the
+   split keepers together. Put them in the middle tray, release the compressor
+   and move the spring to its own tray.
+4. Drag the bottom edge up to turn the head over. Find the valve with a
+   burnt edge and move it to the scrap tray. Brush the carbon off the seat.
+5. Fit the new valve, roll the lapping stick left and right, then lift the
+   valve out to check the contact ring. Wipe the compound off the seat, oil
+   the stem and refit the valve.
+6. Flip the head back and reinstall the spring and keepers under compression.
+   Release the compressor, secure the rockers and fit the fresh cover gasket.
+   Tighten the cover in a cross pattern, first lightly and then to final torque.
+7. Hold to crank again. The same gauge now reaches 148 PSI. The engine
+   catches and the headlight lights the barn floor. The job is complete.
 
 Both jobs can be interrupted with **E** or **Leave** and resumed on the same
-visit. The motorcycle stays in the barn for the ride after the fight.
+visit. While the head is off, resume at the bench or at the motorcycle.
+The motorcycle stays in the barn for the ride after the fight.
 
 ### Revolver practice
 
@@ -107,7 +120,7 @@ A fresh basket awaits in the barn. The previous visit's work stays intact.
   the car window. Do not repeat yesterday's conversation. Keep the gate,
   barn entrance and sleeping pigs legible. Carry the fog into the current
   combat lighting without a second weather change at the first jet.
-- Keep a few traces of Day 1. The charged bike, the broom where it was left
+- Keep a few traces of Day 1. The repaired bike, the broom where it was left
   and a clean strip on the floor are enough. Keep movable props clear of
   combat paths. Restore the basket and sleeping poses for the ambush.
 - Preserve the current fight, mandatory duel, optional photo and motorcycle
@@ -118,7 +131,7 @@ A fresh basket awaits in the barn. The previous visit's work stays intact.
 
 1. Connect the two drives, the two basket outcomes and the overnight transition.
    Verify the peaceful meal cannot start a fight and the second delivery does.
-2. Open the workshop on Day 1. Try broom strokes and the charger with keyboard
+2. Open the workshop on Day 1. Try broom strokes and the overhaul with keyboard
    and mouse, then with landscape touch. Test both job orders, stopping midway,
    a skipped side job and staying past nightfall.
 3. Check that skipping a car scene lands on the correct day. Preserve the

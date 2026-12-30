@@ -1,7 +1,8 @@
 import type { Game } from "../../sim";
 import { clamp, smoothStep } from "../../../shared/math";
 import { barn, local } from "../../yard";
-import { panel, Repair } from "./repair";
+import { Repair } from "./repair";
+import { bench, center } from "./bench";
 import { Sweeping } from "./sweeping";
 
 export type Job = "sweep" | "repair";
@@ -14,6 +15,7 @@ export class Chores {
   private u = 0;
   private v = 0.56;
   private leaving = false;
+  fromBench = false;
   private finish = 0;
   blend = 0;
   get ready() {
@@ -21,6 +23,16 @@ export class Chores {
   }
   get camera() {
     return smoothStep(this.blend);
+  }
+  get atBench() {
+    return this.active === "repair" && this.blend >= 0.5 && this.repair.onBench;
+  }
+  get cut() {
+    if (this.active !== "repair") return 0;
+    if (this.blend === 1) return this.repair.blackout;
+    return this.repair.done && !this.fromBench
+      ? 0
+      : 1 - smoothStep((Math.abs(this.blend - 0.5) - 0.08) / 0.39);
   }
   get task() {
     return this.active && this[this.active];
@@ -42,6 +54,8 @@ export class Chores {
     };
     if (!this.sweep.done && faces(broomSpot.x, broomSpot.z, 2.52))
       return "sweep";
+    if (this.repair.onBench && faces(bench.x + center.x, bench.z, 2.38))
+      return "repair";
     if (!this.repair.done && p.x >= 0.92 && faces(0.42, 0, 3.38))
       return "repair";
   }
@@ -54,12 +68,15 @@ export class Chores {
     const job = this.nearby(g);
     if (!job) return false;
     this.active = job;
+    this.fromBench =
+      job === "repair" && this.repair.onBench && local(g.p).z < -2.1;
     this.finish = 0;
     this.leaving = false;
     this.u = job === "sweep" ? 0.33 : 0;
-    this.v = 0.57;
+    this.v = job === "sweep" ? 0.57 : 0.76;
     this[job].aim(this.u, this.v);
-    g.event(job === "sweep" ? "broom" : "starter");
+    if (job === "sweep") g.event("broom");
+    else if (!this.repair.elapsed) g.event("starter");
     return true;
   }
   point(x: number, y: number, relative = false) {
@@ -72,7 +89,9 @@ export class Chores {
     if (this.ready) this.task?.press();
   }
   release(g: Game) {
+    const stage = this.repair.stage;
     this.task?.release(g);
+    if (stage !== this.repair.stage) this.point(0, 0.76);
   }
   cancel() {
     this.task?.cancel();
@@ -84,18 +103,21 @@ export class Chores {
       this.active === "sweep"
         ? Math.min(this.sweep.row, this.sweep.rows.length - 1)
         : 0;
-    const duration = g.hand.reduced ? 0.12 : 0.65 + 0.17 * steps;
+    const duration =
+      this.active === "repair"
+        ? 0.72
+        : g.hand.reduced
+          ? 0.12
+          : 0.65 + 0.17 * steps;
     this.blend = clamp(this.blend + ((this.leaving ? -1 : 1) * dt) / duration);
     if (this.leaving && !this.blend) {
       this.active = undefined;
       return;
     }
     if (this.blend < 1) return;
-    const before = task === this.repair ? this.repair.stage : undefined;
+    const stage = this.repair.stage;
     task.step(g, dt);
-    // Let go of the lid below the meter, clear of both loose hose ends.
-    if (before === "cover" && this.repair.stage === "hoses")
-      this.point(0, 0.63);
+    if (stage !== this.repair.stage) this.point(0, 0.76);
     if (task.done) {
       this.finish += dt;
       if (this.finish > (this.active === "repair" ? 2.9 : 1.04))
@@ -114,33 +136,6 @@ export class Chores {
         (touch ? "Swipe " : "Hold LMB · Sweep ") + direction + " into the pan"
       );
     }
-    const bike = this.repair;
-    switch (bike.stage) {
-      case "cover":
-        return bike.opened ? "Opening cover" : "Hold each brass screw";
-      case "hoses":
-        if (bike.grabbed >= 0)
-          return bike.aligned ? "Release to lock" : "Match the fitting above";
-        if (bike.rejected) return "Match the color and shape";
-        return (
-          "Drag each hose up · " +
-          bike.hoses.filter((h) => h.connected).length +
-          "/2"
-        );
-      case "test":
-        return (
-          (bike.rejected ? "Missed · " : "") +
-          "Press the button on green · " +
-          bike.passed +
-          "/" +
-          panel.tests
-        );
-      case "dial":
-        return bike.inBand
-          ? "Hold steady"
-          : "Drag dial left or right · Aim for green";
-      case "ready":
-        return "Charging overnight";
-    }
+    return this.repair.hint(touch);
   }
 }

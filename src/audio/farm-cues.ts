@@ -63,6 +63,10 @@ export function farmCue({
     cue(noise, 0, 0.26, 0.11, 3400, 570, 0.42);
     cue(null, 0.03, 0.22, 0.046, 469, 332);
     cue(noise, 0.1, 0.3, 0.078, 7400, 1500, 0.7);
+  } else if (type === "crank") {
+    cue(noise, 0, 0.33, 0.1, 1710, 536);
+    cue(null, 0, 0.31, 0.084, 205, 83);
+    cue(noise, 0.17, 0.16, 0.065, 800, 208);
   } else if (type === "starter") {
     for (const t of [0, 0.12, 0.25]) {
       cue(noise, t, 0.064, 0.14, 1860, 450);
@@ -72,17 +76,41 @@ export function farmCue({
     cue(noise, 0, 0.036, 0.103, 7000, 1950);
     cue(null, 0, 0.032, 0.032, 840, 630);
     if (type === "unbolt") cue(null, 0.055, 0.21, 0.044, 1340, 1190);
-  } else if (type === "hose") {
-    cue(noise, 0, 0.12, 0.13, 4350, 750);
-    cue(null, 0.055, 0.083, 0.12, 290, 135);
-    cue(noise, 0.11, 0.052, 0.18, 5800, 1750);
-  } else if (type === "plug" || type === "ignition") {
-    cue(noise, 0, 0.06, 0.26, 5300, 870);
-    cue(null, 0.016, 0.113, 0.088, 292, 138);
-    if (type === "ignition") {
-      cue(noise, 0.74, 0.19, 0.31, 1970, 214);
-      cue(null, 0.76, 0.16, 0.102, 160, 63);
-      cue(null, 0.86, 1.05, 0.04, 57, 99, 0, 1, 0.24);
+  } else if (type === "brush" || type === "cloth") {
+    const metal = type === "brush";
+    cue(
+      noise,
+      0,
+      0.155,
+      metal ? 0.077 : 0.065,
+      metal ? 5200 : 1850,
+      1010,
+      0.6,
+      0.93,
+      0.026,
+    );
+  } else if (type === "torque" || type === "part" || type === "head down") {
+    const heavy = type === "head down";
+    cue(noise, 0, 0.07, 0.16, heavy ? 890 : 4230, 512);
+    cue(
+      null,
+      0.016,
+      heavy ? 0.34 : 0.14,
+      0.091,
+      heavy ? 156 : 385,
+      heavy ? 59 : 159,
+    );
+    if (type === "torque") cue(noise, 0.047, 0.049, 0.18, 3430, 1460);
+  } else if (type === "ignition") {
+    cue(noise, 0, 0.24, 0.27, 2010, 342);
+    cue(null, 0.1, 0.32, 0.11, 119, 51);
+    // Offset exhaust pulses catch, settle to idle, then cut out.
+    for (let i = 0; i < 9; i++) {
+      const t = 0.21 + i * 0.166 + 0.07 * Math.sin(i * 0.38);
+      for (const beat of [0, 0.067]) {
+        cue(null, t + beat, 0.18, 0.084, 108 + 16 * Math.sin(i * 0.48), 42);
+        cue(noise, t + beat, 0.107, 0.047, 510, 163);
+      }
     }
   } else if (type === "hiss") {
     cue(noise, 0, 0.54, 0.42, 10500, 1800);

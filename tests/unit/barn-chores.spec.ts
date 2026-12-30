@@ -3,7 +3,13 @@ import { fairPhase } from "../../src/farm/world/fair-light";
 import { Game } from "../../src/farm/sim";
 import { world, barn } from "../../src/farm/yard";
 import { farmExit } from "../../src/farm/barn/departure";
-import { panel } from "../../src/farm/barn/chores/repair";
+import {
+  type Point,
+  coverBolts,
+  port,
+  tray,
+  workSeat,
+} from "../../src/farm/barn/chores/bench";
 import { aisle } from "../../src/farm/barn/chores/sweeping";
 
 function morning() {
@@ -77,99 +83,261 @@ test("Sweeping · push, lift, resume with the basket, finish the whole aisle", (
   expect(jobs.nearby(g)).toBe("repair");
 });
 
-test("Motorcycle · screws persist, wrong socket rejects, meter must settle", () => {
-  const { g, jobs, at, wait, interact, events } = morning();
-  g.hand.reduced = true;
-  const b = jobs.repair;
+function workshop(start = true) {
+  const m = morning();
+  m.g.hand.reduced = true;
+  const { jobs, interact, at, g, wait } = m;
   at(-1.7, -0.5, 1.3);
   expect(jobs.nearby(g)).toBeUndefined();
   at(2.4, 1, -1.12);
   interact();
-  expect(jobs.active).toBe("repair");
-  jobs.point(-0.374, 0.374);
-  jobs.press();
-  wait(0.4);
-  jobs.cancel();
-  expect(b.bolts[0]).toBeGreaterThan(0);
-  expect(b.bolts[0]).toBeLessThan(1);
-  expect(b.opened).toBe(0);
-  for (const side of [-1, 1]) {
-    jobs.point(side * 0.374, 0.374);
+  const b = jobs.repair;
+  const aim = (p: Point, dx = 0, dy = 0) =>
+    jobs.point(p.x + dx, 0.5 - p.y - dy);
+  function grip(p: Point = b.next) {
+    aim(p);
     jobs.press();
-    wait(0.84);
+  }
+  function carry(stage: string, to?: Point) {
+    expect(b.stage).toBe(stage);
+    const op = b.op;
+    if (op.kind !== "carry") throw Error(stage);
+    grip();
+    aim(to ?? op.to);
+    expect(b.aligned).toBe(!to);
     jobs.release(g);
   }
-  wait(1);
-  expect(b.bolts).toEqual([1, 1]);
-  expect(b.stage).toBe("hoses");
-  const connect = (from: number, to: number) => {
-    jobs.point(0.3 * from, 0.665);
-    jobs.press();
-    jobs.point(to * 0.355, 0.37);
-    expect(b.aligned).toBe(from === to);
+  function pump(stage: string) {
+    expect(b.stage).toBe(stage);
+    const op = b.op;
+    if (op.kind !== "wrench" && op.kind !== "compressor") throw Error(stage);
+    const points = op.kind === "wrench" ? op.bolts : [op.from];
+    for (const p of points) {
+      grip(p);
+      for (let i = 0; i < 2; i++) {
+        aim(p, 0, op.direction * 0.205);
+        wait(0.1);
+        aim(p);
+      }
+      jobs.release(g);
+    }
+    if (stage === "torque") wait(1);
+    expect(b.stage).not.toBe(stage);
+  }
+  function flip(sign: number) {
+    const p = b.next;
+    grip(p);
+    aim(p, 0, sign * 0.41);
     jobs.release(g);
-  };
-  connect(1, -1);
-  expect(b.rejected).toBe(true);
-  expect(b.hoses[1].connected).toBe(false);
-  wait(0.55);
-  expect(b.hoses[1].x).toBeCloseTo(b.hoses[1].homeX);
-  connect(1, 1);
-  expect(b.live).toBe(false);
-  expect(b.rejected).toBe(false);
-  wait(0.5);
-  jobs.point(-0.3, 0.665);
-  jobs.press();
-  jobs.point(-0.3, 0.46);
+  }
+  function clean(stage: string) {
+    expect(b.stage).toBe(stage);
+    grip(port);
+    for (let i = 0; i < 4; i++) for (const p of workSeat) aim(p);
+    jobs.release(g);
+    expect(b.dirt.every((n) => n === 0)).toBe(true);
+  }
+  function expose() {
+    pump("uncover");
+    carry("coverOff");
+    pump("unbolt");
+    carry("shaftOff");
+    pump("compress");
+    carry("unlock");
+    pump("ease");
+    carry("springOff");
+  }
+  if (start) {
+    grip();
+    wait(5);
+    jobs.release(g);
+    expect(b.stage).toBe("uncover");
+  }
+  return { ...m, b, aim, grip, pump, carry, clean, flip, expose };
+}
+
+test("Overhaul · cancelling on the final ratchet stroke leaves the cover removable", () => {
+  const { b, jobs, aim, grip, wait } = workshop();
+  for (const bolt of coverBolts) {
+    grip(bolt);
+    aim(bolt, 0, 0.2);
+    aim(bolt);
+    aim(bolt, 0, 0.2);
+    jobs.cancel();
+    wait(1 / 60);
+  }
+  expect(b.stage).toBe("coverOff");
+});
+
+test("Overhaul · interrupted compression test holds pressure and takes no shortcuts", () => {
+  const { b, wait, grip, interact, jobs, g } = workshop(false);
+  expect(b.stage).toBe("diagnose");
+  grip();
+  wait(0.87);
+  jobs.release(g);
+  const reading = b.gauge;
+  expect(reading).toBeGreaterThan(0);
+  expect(reading).toBeLessThan(52);
+  wait(5);
+  interact();
+  interact();
+  expect(b.gauge).toBe(reading);
+  grip();
+  wait(1.6);
+  expect(b.gauge).toBeCloseTo(52);
+  expect(b.done).toBe(false);
+  wait(2.55);
+  expect(b.stage).toBe("uncover");
+  expect(jobs.atBench).toBe(true);
+});
+
+test("Overhaul · only the detached head can be worked on at the back bench", () => {
+  const { jobs, b, at, g, interact, grip, wait } = workshop(false);
+  interact();
+  at(-0.49, -3.15, 0);
+  expect(jobs.nearby(g)).toBeUndefined();
+  at(2.4, 1, -1.12);
+  interact();
+  grip();
+  wait(5);
+  jobs.release(g);
+  interact();
+  at(-0.49, -3.15, Math.PI);
+  expect(jobs.nearby(g)).toBeUndefined();
+  at(-0.49, -3.15, 0);
+  expect(jobs.nearby(g)).toBe("repair");
+  interact();
+  expect(jobs.fromBench).toBe(true);
+  expect(jobs.atBench).toBe(true);
+  expect(b.stage).toBe("uncover");
+});
+
+test("Overhaul · ratchet return, release, interruption and missed tray", () => {
+  const { b, grip, aim, wait, interact, jobs, pump, carry, g } = workshop();
+  const bolt = coverBolts[2];
+  grip(bolt);
+  wait(2);
+  expect(b.turns).toEqual([0, 0, 0, 0]);
+  aim(bolt, 0, -0.12);
+  expect(b.turns[2]).toBe(0);
+  aim(bolt);
+  const partial = b.turns[2];
+  expect(partial).toBeGreaterThan(0);
+  expect(partial).toBeLessThan(1);
+  aim(bolt, 0, -0.12);
+  expect(b.turns[2]).toBe(partial);
   interact();
   expect(g.canMove).toBe(true);
-  expect(b.hoses[1].connected).toBe(true);
-  expect(b.hoses[0].connected).toBe(false);
+  expect(b.grabbed).toBe(-1);
   interact();
-  connect(-1, -1);
-  expect(b.stage).toBe("dial");
-  const turn = (amount: number) => {
-    jobs.point(0, 0.63);
-    jobs.press();
-    jobs.point(amount, 0.63);
-    jobs.release(g);
-  };
-  turn(0.55);
-  wait(2);
-  expect(b.needle).toBeGreaterThan(0.91);
-  expect(b.done).toBe(false);
-  turn(-0.176);
-  wait(0.6);
-  expect(b.done).toBe(false);
-  wait(3);
-  expect(b.stage).toBe("test");
-  const trigger = (hit: boolean) => {
-    for (let i = 0; i < 180 && (b.kick > 0 || b.inBand !== hit); i++)
-      wait(1 / 60);
-    jobs.point(0, 0.63);
-    jobs.press();
-    jobs.release(g);
-    wait(1 / 60);
-  };
-  trigger(true);
-  trigger(false);
-  expect(b.passed).toBe(1);
-  expect(b.done).toBe(false);
-  interact();
-  interact();
-  expect(b.passed).toBe(1);
-  trigger(true);
-  trigger(true);
+  expect(b.turns[2]).toBe(partial);
+  pump("uncover");
+  carry("coverOff", port);
+  expect(b.stage).toBe("coverOff");
+  expect(b.rejected).toBe(true);
+  grip();
+  aim(tray);
+  jobs.cancel();
+  jobs.release(g);
+  expect(b.stage).toBe("coverOff");
+  carry("coverOff");
+  expect(b.stage).toBe("unbolt");
+});
+
+test("Overhaul · turning the head, diagnosing damage and cleaning require directed input", () => {
+  const { b, grip, aim, g, jobs, expose, flip, carry, interact, wait } =
+    workshop();
+  expose();
+  grip();
+  aim(b.next, 0, 0.19);
+  expect(b.flipped).toBeGreaterThan(0.4);
+  jobs.cancel();
+  expect(b.flipped).toBe(0);
+  flip(1);
+  expect(b.flipped).toBe(1);
+  grip({ x: -0.39, y: 0 });
+  expect(b.grabbed).toBe(-1);
+  expect(b.rejected).toBe(true);
+  carry("inspect");
+  grip(port);
   wait(5);
+  expect(b.progress).toBe(0);
+  for (let i = 0; i < 10; i++) aim(port, i % 2 ? 0.12 : -0.12);
+  expect(b.progress).toBeGreaterThan(0);
+  expect(b.progress).toBeLessThan(0.8);
+  const dirt = b.dirt.slice();
+  interact();
+  interact();
+  expect(b.dirt).toEqual(dirt);
+  expect(b.grabbed).toBe(-1);
+  jobs.release(g);
+  expect(b.done).toBe(false);
+});
+
+test("Overhaul · replace and lap the valve, restore spring tension and torque in two passes", () => {
+  const {
+    g,
+    b,
+    grip,
+    aim,
+    jobs,
+    expose,
+    flip,
+    carry,
+    clean,
+    pump,
+    interact,
+    events,
+    wait,
+  } = workshop();
+  expose();
+  flip(1);
+  carry("inspect");
+  clean("brush");
+  carry("insert");
+  grip();
+  for (let i = 0; i < 12; i++) aim(port, i % 2 ? 0.14 : 0.11);
+  expect(b.progress).toBeCloseTo(1 / 12);
+  for (let i = 0; i < 11; i++) aim(port, i % 2 ? 0.14 : -0.14);
+  jobs.release(g);
+  carry("lift");
+  expect(b.dirt.every((n) => n === 1)).toBe(true);
+  clean("wipe");
+  grip();
+  wait(1.37);
+  jobs.release(g);
+  carry("fit");
+  flip(-1);
+  carry("springOn");
+  pump("squeeze");
+  expect(b.compression).toBe(1);
+  interact();
+  interact();
+  expect(b.compression).toBe(1);
+  carry("lock");
+  pump("relax");
+  expect(b.compression).toBe(0);
+  carry("shaftOn");
+  pump("secure");
+  carry("gasket");
+  carry("close");
+  for (const name of ["snug", "torque"]) {
+    grip(coverBolts[1]);
+    expect(b.grabbed).toBe(-1);
+    expect(b.done).toBe(false);
+    pump(name);
+  }
+  expect(b.stage).toBe("retest");
+  expect(b.done).toBe(false);
+  grip();
+  wait(2.5);
+  jobs.release(g);
+  expect(b.gauge).toBeCloseTo(148);
+  wait(6);
   expect(b.done).toBe(true);
-  expect(b.lid).toBe(0);
+  expect(events.filter((n) => n === "ignition")).toHaveLength(1);
   expect(jobs.active).toBeUndefined();
   expect(jobs.nearby(g)).toBeUndefined();
-  expect(events.filter((n) => n === "hose")).toHaveLength(2);
-  expect(events.filter((n) => n === "plug")).toHaveLength(panel.tests);
-  expect(events.filter((n) => n === "ignition")).toHaveLength(1);
-  at(0, 5.1, 0);
-  expect(g.takeApples()).toBe(true);
   expect(g.p.hp).toBe(100);
   expect(g.t).toBe(0);
 });

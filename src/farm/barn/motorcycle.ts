@@ -324,14 +324,25 @@ function chassis(matte: T.Group, paint: T.Group, metal: T.Group) {
   orb(paint, 0xef2616, -1.996, 0.98, 0, 0.061, 0.054, 0.099);
 }
 
-function engine(matte: T.Group, metal: T.Group) {
+function engine(matte: T.Group, metal: T.Group, removable?: T.Group) {
   for (const s of sides) {
     const head = group(metal, 0.041, 0.674, 0);
     head.rotation.z = s * 0.48;
-    box(head, 0x252730, 0, 0.333, 0, 0.235, 0.414, 0.346);
+    const front = s === -1 ? removable : undefined;
+    const top = front ? group(front, 0.041, 0.674, 0) : head;
+    top.rotation.z = head.rotation.z;
+    if (front) {
+      box(head, 0x252730, 0, 0.26, 0, 0.235, 0.268, 0.346);
+      box(top, 0x252730, 0, 0.467, 0, 0.235, 0.146, 0.346);
+      cyl(head, iron, 0, 0.397, 0, 0.109, 0.009);
+      cyl(head, ink, 0, 0.403, 0, 0.091, 0.007);
+      for (const d of sides)
+        for (const e of sides)
+          cyl(head, silver, 0.102 * d, 0.432, 0.153 * e, 0.009, 0.088);
+    } else box(head, 0x252730, 0, 0.333, 0, 0.235, 0.414, 0.346);
     for (let i = 0; i < 7; i++)
       box(
-        head,
+        i > 3 ? top : head,
         i === 6 ? silver : 0xbac7d2,
         0,
         0.225 + i * 0.047,
@@ -340,13 +351,13 @@ function engine(matte: T.Group, metal: T.Group) {
         0.019,
         0.423,
       );
-    box(head, iron, 0, 0.562, 0, 0.306, 0.066, 0.417);
-    box(head, silver, 0, 0.611, 0, 0.33, 0.041, 0.45);
+    box(top, iron, 0, 0.562, 0, 0.306, 0.066, 0.417);
+    box(top, silver, 0, 0.611, 0, 0.33, 0.041, 0.45);
     for (const d of sides) {
-      cyl(head, brass, s * 0.092, 0.363, d * 0.212, 0.015, 0.369);
-      cyl(head, silver, s * 0.052, 0.362, d * 0.212, 0.012, 0.37);
+      cyl(top, brass, s * 0.092, 0.363, d * 0.212, 0.015, 0.369);
+      cyl(top, silver, s * 0.052, 0.362, d * 0.212, 0.012, 0.37);
     }
-    bend(matte, ink, 0.023, [
+    bend(front ?? matte, ink, 0.023, [
       [0.04, 1.17, 0.132],
       [0.089 - 0.258 * s, 1.211, 0.2],
       [-0.31 * s, 1.106, 0.227],
@@ -402,7 +413,10 @@ function engine(matte: T.Group, metal: T.Group) {
           [0.438, 0.337, 0.418],
           [0.097, y, 0.418],
         ];
-    bend(metal, silver, 0.058, [...start, [-0.756, y, 0.41]]);
+    bend(!level && removable ? removable : metal, silver, 0.058, [
+      ...start,
+      [-0.756, y, 0.41],
+    ]);
     const muffler = group(metal, -0.681, y, 0.41);
     muffler.rotation.z = -0.106;
     const len = -end - 0.681;
@@ -525,7 +539,8 @@ export function motorcycle(parent: T.Object3D, rolling = false): T.Group {
   }
   chassis(matte, paint, metal);
   body(paint, matte, metal);
-  engine(matte, metal);
+  const cylinder = rolling ? undefined : group(root);
+  engine(matte, metal, cylinder);
   steering(matte, metal, paint, glass);
 
   // The unlit lenses, enamel, metal and worn surfaces each cost one draw.
@@ -548,6 +563,10 @@ export function motorcycle(parent: T.Object3D, rolling = false): T.Group {
   bake(matte);
   bake(paint, enamel);
   bake(metal, chrome);
+  if (cylinder) {
+    cylinder.name = "Front cylinder head";
+    bake(cylinder, chrome);
+  }
   bake(glass, new T.MeshBasicMaterial({ vertexColors: true }));
   return root;
 }

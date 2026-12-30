@@ -95,57 +95,154 @@ export async function checkChores(page, mobile, drag, capture) {
   await page.evaluate(() => atJob("repair"));
   assert.match(await button.textContent(), /FIX BIKE/);
   await interact();
-  for (const side of [1, -1]) {
-    await move(0.374 * side, 0.374, true);
-    await wait(0.45);
-    if (side === 1) await capture("bike-screw");
-    await wait(0.43);
-    await lift();
-  }
-  await wait(1);
-  assert.equal(await page.evaluate(() => jobs.repair.stage), "hoses");
-  assert(
-    await page.evaluate(
-      () => jobs.repair.cursorX === 0 && jobs.repair.cursorY < 0,
-    ),
-  );
-  await capture("bike-hoses");
-  for (const side of [-1, 1]) {
-    await move(0.3 * side, 0.665, true);
-    await move(0.32 * side, 0.52);
+  // Aim in viewport heights so the test also catches camera projection drift.
+  const stage = async (name) =>
+    assert.equal(await page.evaluate(() => jobs.repair.stage), name);
+  const tool = async (x, y, down = false) => move(x, 0.5 - y, down);
+  const bolts = [
+    [-0.49, 0.18],
+    [-0.04, -0.17],
+    [-0.04, 0.18],
+    [-0.49, -0.17],
+  ];
+  const shaft = [
+    [-0.38, 0.11],
+    [-0.13, 0.11],
+  ];
+  const pump = async (points, direction) => {
+    for (const [x, y] of points) {
+      await tool(x, y, true);
+      for (let i = 0; i < 2; i++) {
+        await tool(x, y + direction * 0.205);
+        await tool(x, y);
+      }
+      await lift();
+      await wait(0.17);
+    }
+  };
+  const dragPart = async (name, [x, y], [u, v]) => {
+    await stage(name);
+    await tool(x, y, true);
+    await tool(u, v);
     await wait(0.12);
-    if (side === 1) await capture("bike-coupling");
-    await move(0.355 * side, 0.37);
-    await wait(0.1);
     assert.match(
       await page.locator("#objective-step").textContent(),
-      /Release to lock/,
+      /Release/,
+      name,
     );
     await lift();
-    await wait(0.5);
-  }
-  assert.equal(await page.evaluate(() => jobs.repair.stage), "dial");
-  await move(0, 0.63, true);
-  await move(0.302, 0.63);
-  await lift();
-  await wait(0.92);
-  await capture("bike-meter");
-  await wait(0.88);
-  assert.equal(await page.evaluate(() => jobs.repair.stage), "test");
-  for (let i = 0; i < 3; i++) {
-    await page.evaluate(() => {
-      for (let j = 0; j < 180 && !jobs.repair.inBand; j++) game.step(1 / 60);
-      advance();
-    });
-    if (!i) await capture("bike-load");
-    await move(0, 0.63, true);
+    await wait(0.33);
+  };
+  const turn = async (direction) => {
+    await tool(-0.25, -0.19 * direction, true);
+    await tool(-0.25, 0);
+    await wait(0.15);
+    if (direction > 0) await capture("bike-flip");
+    await tool(-0.25, 0.23 * direction);
     await lift();
-    await wait(0.22);
-    assert.equal(await page.evaluate(() => jobs.repair.passed), i + 1);
+    await wait(0.21);
+  };
+  const scrub = async (name) => {
+    await stage(name);
+    await tool(-0.03, 0, true);
+    for (let i = 1; i <= 27; i++) {
+      const a = (i * Math.PI) / 4;
+      await tool(-0.134 + 0.098 * Math.cos(a), 0.008 + 0.098 * Math.sin(a));
+    }
+    await lift();
+    await wait(0.24);
+  };
+  const tray = [0.35, 0.06],
+    cover = [-0.26, 0],
+    rockers = [-0.26, 0.11],
+    valve = [-0.13, 0],
+    clamp = [[0.095, -0.16]],
+    keepers = [0.35, -0.28],
+    spring = [0.19, -0.28],
+    spare = [-0.23, -0.35];
+  async function crank(name, reading) {
+    await stage(name);
+    await tool(0.18, -0.12, true);
+    await wait(2.5);
+    await lift();
+    assert.equal(
+      await page.evaluate(() => Math.round(jobs.repair.gauge)),
+      reading,
+    );
+    await capture("bike-" + name);
   }
+  await crank("diagnose", 52);
+  await wait(2.42);
+  await stage("uncover");
+  await capture("bike-bench");
+  const checkLocation = async (attached) => {
+    const visible = await page.evaluate(() =>
+      ["Front cylinder head", "Cylinder head overhaul", "Framed photo"].map(
+        (name) => workshop.getObjectByName(name)?.visible,
+      ),
+    );
+    assert.deepEqual(visible, [attached, !attached, true]);
+  };
+  await checkLocation(false);
+  await pump(bolts, 1);
+  await dragPart("coverOff", cover, tray);
+  await pump(shaft, 1);
+  await dragPart("shaftOff", rockers, tray);
+  await pump(clamp, -1);
+  await capture("bike-keepers");
+  await interact();
+  await checkLocation(false);
+  assert(
+    await page.evaluate(() => game.canMove && jobs.repair.compression === 1),
+  );
+  await interact();
+  await dragPart("unlock", valve, keepers);
+  await pump(clamp, 1);
+  await dragPart("springOff", valve, spring);
+  await turn(1);
+  await capture("bike-valves");
+  await dragPart("inspect", valve, [0.52, -0.28]);
+  await scrub("brush");
+  await dragPart("insert", spare, valve);
+  await stage("lap");
+  await tool(...valve, true);
+  for (let i = 0; i < 12; i++) {
+    await tool(valve[0] + (i % 2 ? 0.15 : -0.15), 0);
+    if (i === 4) {
+      await wait(0.17);
+      await capture("bike-lap");
+    }
+  }
+  await lift();
+  await dragPart("lift", valve, spare);
+  await scrub("wipe");
+  await stage("oil");
+  await tool(...spare, true);
+  await wait(1.34);
+  await lift();
+  await dragPart("fit", spare, valve);
+  await turn(-1);
+  await dragPart("springOn", spring, valve);
+  await pump(clamp, -1);
+  await dragPart("lock", keepers, valve);
+  await pump(clamp, 1);
+  await dragPart("shaftOn", tray, rockers);
+  await pump(shaft, -1);
+  await capture("bike-seal");
+  await dragPart("gasket", spare, cover);
+  await dragPart("close", tray, cover);
+  await stage("snug");
+  await pump(bolts, -1);
+  await stage("torque");
+  await pump(bolts, -1);
+  await wait(1);
+  await crank("retest", 148);
+  await checkLocation(true);
+  await wait(1.48);
+  await stage("ready");
   await wait(2.38);
   await capture("bike-lamp");
-  await wait(1.16);
+  await wait(1.26);
   assert(
     await page.evaluate(
       () => jobs.repair.done && jobs.sweep.done && game.canMove && game.t === 0,

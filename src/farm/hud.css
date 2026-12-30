@@ -17,6 +17,14 @@ body[data-state="play"]:has(#hud[data-placing]) :is(canvas, #hud, #hud *) {
 #hud[data-at-range] #interact {
   bottom: max(3vh,env(safe-area-inset-bottom));
 }
+#hud[data-working]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #100b08;
+  opacity: var(--bench-cut, 0);
+}
 #hud[data-phase="range"] #interact,
 #hud[data-working] #interact {
   left: auto;

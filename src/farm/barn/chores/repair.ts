@@ -1,218 +1,476 @@
 import { clamp, smoothStep } from "../../../shared/math";
 import type { Game } from "../../sim";
+import {
+  type Point,
+  bridge,
+  cap,
+  coverBolts,
+  handle,
+  lockWell,
+  port,
+  retainer,
+  returnGrip,
+  rockerBolts,
+  scrap,
+  seal,
+  spare,
+  springWell,
+  tray,
+  turnGrip,
+  workSeat,
+} from "./bench";
 
-// The service panel faces the right aisle. Its local +X points to the tail.
-export const panel = {
-  x: 0.43,
-  y: 1.04,
-  z: -0.58,
-  eye: 0.91,
-  fov: 47,
-  screws: [
-    { x: -0.265, y: 0.09 },
-    { x: 0.265, y: 0.09 },
-  ],
-  dial: { x: 0, y: -0.098 },
-  reach: 0.102,
-  tests: 3,
-  low: 0.59,
-  high: 0.735,
-  hold: 1.15,
-};
-const hoses = [
-  { x: -0.212, y: -0.116, endX: -0.259, endY: 0.093, color: 0x31c8ff },
-  { x: 0.212, y: -0.116, endX: 0.259, endY: 0.093, color: 0xff7623 },
-];
-const span = 2 * Math.tan((panel.fov * Math.PI) / 360);
+type Part =
+  | "lid"
+  | "rockers"
+  | "spring"
+  | "keepers"
+  | "burnt"
+  | "valve"
+  | "seal";
+function transfer(
+  part: Part,
+  title: string,
+  from: Point,
+  to: Point,
+  reach = 0.101,
+) {
+  return { kind: "carry" as const, part, title, from, to, reach };
+}
+function wrench(
+  title: string,
+  bolts: Point[],
+  direction: number,
+  travel: number,
+  diagonal = false,
+) {
+  return { kind: "wrench" as const, title, bolts, direction, travel, diagonal };
+}
+function compressor(title: string, direction: number) {
+  return {
+    kind: "compressor" as const,
+    title,
+    direction,
+    from: handle,
+    travel: 0.36,
+  };
+}
+const operations = {
+  diagnose: { kind: "test", title: "Front cylinder", psi: 52 },
+  uncover: wrench("Valve cover", coverBolts, 1, 0.34),
+  coverOff: transfer("lid", "Lift the cover", cap, tray, 0.18),
+  unbolt: wrench("Rocker shaft", rockerBolts, 1, 0.39),
+  shaftOff: transfer("rockers", "Lift the rockers", bridge, tray, 0.15),
+  compress: compressor("Exhaust spring", -1),
+  unlock: transfer("keepers", "Extract the keepers", retainer, lockWell),
+  ease: compressor("Release the spring", 1),
+  springOff: transfer("spring", "Remove the spring", retainer, springWell),
+  invert: {
+    kind: "flip",
+    title: "Turn the head over",
+    direction: 1,
+    from: turnGrip,
+  },
+  inspect: transfer("burnt", "Find the burnt valve", port, scrap, 0.09),
+  brush: { kind: "brush", title: "Brush off carbon", from: port },
+  insert: transfer("valve", "Fit the new valve", spare, port),
+  lap: { kind: "lap", title: "Lap the seat", from: port },
+  lift: transfer("valve", "Check the contact ring", port, spare),
+  wipe: { kind: "wipe", title: "Wipe off the paste", from: port },
+  oil: { kind: "oil", title: "Oil the valve stem", from: spare },
+  fit: transfer("valve", "Seat the clean valve", spare, port),
+  upright: {
+    kind: "flip",
+    title: "Turn the head back",
+    direction: -1,
+    from: returnGrip,
+  },
+  springOn: transfer("spring", "Refit the spring", springWell, retainer),
+  squeeze: compressor("Seat the retainer", -1),
+  lock: transfer("keepers", "Refit the keepers", lockWell, retainer),
+  relax: compressor("Release the compressor", 1),
+  shaftOn: transfer("rockers", "Install the rockers", tray, bridge, 0.15),
+  secure: wrench("Secure the shaft", rockerBolts, -1, 0.36),
+  gasket: transfer("seal", "Fit a fresh gasket", seal, cap, 0.154),
+  close: transfer("lid", "Replace the cover", tray, cap, 0.18),
+  snug: wrench("Snug in a cross", coverBolts, -1, 0.24, true),
+  torque: wrench("Final torque", coverBolts, -1, 0.19, true),
+  retest: { kind: "test", title: "Compression check", psi: 148 },
+  ready: { kind: "ready", title: "Bike repaired" },
+} as const;
+type Stage = keyof typeof operations;
+const order = Object.keys(operations) as Stage[];
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const fullTurn = 0.39;
 
 export class Repair {
-  readonly bolts = [0, 0];
-  readonly hoses = hoses.map((lead) => ({
-    ...lead,
-    homeX: lead.x,
-    homeY: lead.y,
-    connected: false,
-    snap: 0,
-  }));
-  opened = 0;
-  elapsed = 0;
-  passed = 0;
-  kick = 0;
-  private cycle = 0;
-  private pulse?: boolean;
+  private index = 0;
+  get stage() {
+    return order[this.index];
+  }
+  get op() {
+    return operations[this.stage];
+  }
+  reached(stage: Stage) {
+    return this.index >= order.indexOf(stage);
+  }
+  get title() {
+    if (this.testing && this.progress === 1)
+      return this.stage === "diagnose"
+        ? "Low compression"
+        : "Compression restored";
+    return this.op.title;
+  }
   get testing() {
-    return this.steady === 1 && !this.done;
+    return this.op.kind === "test";
   }
-  get aligned() {
-    const hose = this.hoses[this.grabbed];
-    return (
-      !!hose &&
-      Math.hypot(hose.x - hose.endX, hose.y - hose.endY) <= panel.reach
-    );
+  get onBench() {
+    return !this.done && !this.testing;
   }
-  get rejected() {
-    return this.wrong > 0;
+  get gauge() {
+    if (this.op.kind !== "test") return 0;
+    // The check valve holds pressure between compression strokes.
+    const strokes = this.progress * 6;
+    const pulse = Math.floor(strokes) + smoothStep((strokes % 1) * 2.8);
+    return (this.op.psi * (1 - 0.54 ** pulse)) / (1 - 0.54 ** 6);
   }
-  dial = 0.08;
-  needle = 0;
-  steady = 0;
-  power = 0;
-  private speed = 0;
-  private heldX = 0;
-  private heldDial = 0;
-  private tick = 0;
-  private wrong = 0;
-  cursorX = 0;
-  cursorY = -0.08;
-  grabbed = -1;
+  private readTime = 0;
+  switching = 0;
+  get blackout() {
+    const t = this.switching || this.power;
+    return t > 0 ? 1 - smoothStep((Math.abs(t - 0.45) - 0.055) / 0.31) : 0;
+  }
   get done() {
     return this.power > 0;
   }
-  get live() {
-    return this.hoses.every((w) => w.connected);
+  power = 0;
+  elapsed = 0;
+  readonly cursor = { x: 0, y: -0.07 };
+  grabbed = -1;
+  readonly turns = [0, 0, 0, 0];
+  readonly dirt = workSeat.map(() => 1);
+  stroke = 0;
+  progress = 0;
+  private warning = 0;
+  private lastTick = 0;
+  private gripY = 0;
+  private lastSide = 0;
+  private rubbing = 0;
+  private pendingSound = false;
+  get rejected() {
+    return this.warning > 0;
   }
-  get inBand() {
-    return this.needle >= panel.low && this.needle <= panel.high;
+  get count() {
+    return this.turns.reduce((sum, n) => sum + Number(n === 1), 0);
   }
-  get lid() {
-    return (
-      smoothStep(this.opened / 0.75) *
-      (1 - smoothStep((this.power - 0.18) / 0.67))
-    );
-  }
-  get stage() {
-    if (this.done) return "ready";
-    if (this.opened < 0.75) return "cover";
-    if (this.testing) return "test";
-    return this.live ? "dial" : "hoses";
+  get next() {
+    const op = this.op;
+    if (op.kind === "wrench")
+      return op.bolts.find((_, i) => this.turns[i] < 1) ?? op.bolts[0];
+    if (op.kind === "ready" || op.kind === "test") return cap;
+    if (op.kind === "brush" || op.kind === "wipe") {
+      const i = this.dirt.findIndex((n) => n > 0);
+      if (i >= 0) return workSeat[i];
+    }
+    return op.from;
   }
   get target() {
-    if (this.done || (this.opened > 0 && this.opened < 0.75)) return -1;
-    const dist = (q: { x: number; y: number }) =>
-      Math.hypot(this.cursorX - q.x, this.cursorY - q.y);
-    if (this.live) return dist(panel.dial) < 0.137 ? 0 : -1;
-    if (this.opened === 0)
-      return panel.screws.findIndex(
-        (q, i) => this.bolts[i] < 1 && dist(q) < 0.105,
+    const op = this.op;
+    if (this.done || this.switching || this.readTime) return -1;
+    if (op.kind === "test") return 0;
+    if (op.kind === "wrench")
+      return op.bolts.findIndex(
+        (p, i) =>
+          this.turns[i] < 1 &&
+          (!op.diagonal || i === this.count) &&
+          distance(this.cursor, p) < 0.087,
       );
-    return this.hoses.findIndex((w) => !w.connected && dist(w) < 0.103);
+    if (op.kind === "brush" || op.kind === "wipe") return 0;
+    if (op.kind === "ready") return -1;
+    const r =
+      op.kind === "carry" ? op.reach : op.kind === "flip" ? 0.18 : 0.119;
+    return distance(this.cursor, op.from) < r ? 0 : -1;
   }
+  get aligned() {
+    return (
+      this.op.kind === "carry" &&
+      this.grabbed >= 0 &&
+      distance(this.cursor, this.op.to) < 0.119
+    );
+  }
+  get travel() {
+    const op = this.op;
+    if (op.kind !== "carry") return 0;
+    const dx = op.to.x - op.from.x,
+      dy = op.to.y - op.from.y;
+    return smoothStep(
+      ((this.cursor.x - op.from.x) * dx + (this.cursor.y - op.from.y) * dy) /
+        (dx * dx + dy * dy),
+    );
+  }
+  get compression() {
+    switch (this.stage) {
+      case "compress":
+      case "squeeze":
+        return this.progress;
+      case "unlock":
+      case "lock":
+        return 1;
+      case "ease":
+      case "relax":
+        return 1 - this.progress;
+      default:
+        return 0;
+    }
+  }
+  get flipped() {
+    if (this.stage === "invert") return smoothStep(this.progress);
+    if (this.stage === "upright") return 1 - smoothStep(this.progress);
+    return this.reached("inspect") && !this.reached("springOn") ? 1 : 0;
+  }
+  get clamped() {
+    return (
+      (this.reached("compress") && !this.reached("springOff")) ||
+      (this.reached("squeeze") && !this.reached("shaftOn"))
+    );
+  }
+  // The return stroke repositions the handle without backing the socket off.
   aim(u: number, v: number) {
-    const h = (panel.eye - (this.stage === "cover" ? 0.096 : 0.052)) * span;
-    this.cursorX = clamp(u * h, -0.383, 0.383);
-    this.cursorY = clamp((0.5 - v) * h, -0.258, 0.245);
+    const p = this.cursor,
+      oldX = p.x,
+      oldY = p.y;
+    p.x = u;
+    p.y = 0.5 - v;
     if (this.grabbed < 0) return;
-    if (this.stage === "dial")
-      this.dial = clamp(this.heldDial + (this.cursorX - this.heldX) * 2.6);
-    if (this.stage === "hoses") {
-      const hose = this.hoses[this.grabbed];
-      hose.x = this.cursorX;
-      hose.y = this.cursorY;
+    const op = this.op;
+    if (op.kind === "wrench" || op.kind === "compressor") {
+      const dy = op.direction * (p.y - oldY);
+      const old = this.stroke;
+      this.stroke = clamp(old + dy, 0, 0.21);
+      const gain = Math.max(0, this.stroke - old) / op.travel;
+      if (op.kind === "wrench")
+        this.turns[this.grabbed] = clamp(this.turns[this.grabbed] + gain);
+      else this.progress = clamp(this.progress + gain);
+      if (Math.floor(old * 38) !== Math.floor(this.stroke * 38))
+        this.pendingSound = true;
+    } else if (op.kind === "flip") {
+      this.progress = clamp((op.direction * (p.y - this.gripY)) / fullTurn);
+    } else if (op.kind === "lap") {
+      // A rolling stick needs alternating passes. Jitter or holding still does no work.
+      const offset = clamp(p.x - port.x, -0.16, 0.16);
+      if (Math.abs(offset) > 0.105 && Math.sign(offset) !== this.lastSide) {
+        this.lastSide = Math.sign(offset);
+        this.progress = clamp((Math.round(this.progress * 12) + 1) / 12);
+        this.pendingSound = true;
+      }
+    } else if (op.kind === "brush" || op.kind === "wipe") {
+      const length = Math.hypot(p.x - oldX, p.y - oldY);
+      if (!length) return;
+      // Sweep the actual segment so fast mouse and touch event rates agree.
+      const steps = Math.ceil(length / 0.013),
+        d = length / steps;
+      for (let j = 1; j <= steps; j++) {
+        const x = oldX + ((p.x - oldX) * j) / steps,
+          y = oldY + ((p.y - oldY) * j) / steps;
+        if (Math.hypot(x - port.x, y - port.y) < 0.18) this.rubbing += d;
+        for (let i = 0; i < workSeat.length; i++) {
+          const a = workSeat[i];
+          if (
+            Math.hypot(x - a.x, y - a.y) < (op.kind === "brush" ? 0.062 : 0.084)
+          )
+            this.dirt[i] = Math.max(
+              0,
+              this.dirt[i] - d / (op.kind === "brush" ? 0.245 : 0.183),
+            );
+        }
+      }
+      this.progress = 1 - this.dirt.reduce((a, b) => a + b) / this.dirt.length;
+      if (this.rubbing > 0.085) {
+        this.pendingSound = true;
+        this.rubbing = 0;
+      }
     }
   }
   press() {
+    if (this.grabbed >= 0 || this.done) return;
     this.grabbed = this.target;
-    if (this.testing && this.grabbed === 0 && this.kick <= 0)
-      this.pulse = this.inBand;
-    this.heldX = this.cursorX;
-    this.heldDial = this.dial;
+    this.gripY = this.cursor.y;
+    this.stroke = 0;
+    this.warning = this.grabbed < 0 ? 1.2 : 0;
   }
-  release(game: Game) {
-    if (this.grabbed >= 0 && this.stage === "hoses") {
-      const w = this.hoses[this.grabbed];
-      if (this.aligned) {
-        w.connected = true;
-        w.x = w.endX;
-        w.y = w.endY;
-        w.snap = 1;
-        this.wrong = 0;
-        if (this.live) this.elapsed = 0;
-        game.event("hose");
-      } else if (w.y > 0) {
-        this.wrong = 0.45;
-        game.event("starter");
-      }
-    }
+  release(g: Game) {
+    if (this.grabbed < 0) return;
+    if (this.op.kind === "carry") {
+      if (this.aligned) this.advance(g, "part");
+      else this.warning = 1;
+    } else this.check(g);
     this.cancel();
   }
   cancel() {
     this.grabbed = -1;
+    this.stroke = 0;
+    if (this.op.kind === "flip") this.progress = 0;
+    this.pendingSound = false;
   }
-  get flicker() {
-    return this.wrong > 0 && Math.sin(this.wrong * 48) > 0;
+  private advance(g: Game, event: string) {
+    this.cancel();
+    this.index++;
+    this.readTime = 0;
+    this.turns.fill(0);
+    this.progress = this.warning = this.lastSide = this.rubbing = 0;
+    if (this.stage === "wipe") this.dirt.fill(1);
+    g.event(event);
+    if (this.stage === "ready") this.power = 1 / 60;
   }
-  step(game: Game, dt: number) {
-    this.elapsed += dt;
-    this.wrong = Math.max(0, this.wrong - dt);
-    if (this.done) {
-      this.power += dt;
-      return;
-    }
-    if (this.bolts.every((n) => n === 1)) {
-      this.opened = Math.min(0.75, this.opened + dt);
-    } else if (this.grabbed !== -1) {
-      const i = this.grabbed;
-      const before = this.bolts[i];
-      this.bolts[i] = clamp(before + dt / 0.76);
-      if (this.bolts[i] === 1) {
-        this.cancel();
-        game.event("unbolt");
-      } else if (Math.floor(before * 6) !== Math.floor(this.bolts[i] * 6))
-        game.event("ratchet");
-    }
-    for (const [i, w] of this.hoses.entries()) {
-      w.snap = Math.max(0, w.snap - dt * 3.4);
-      if (w.connected || this.grabbed === i) continue;
-      w.x += (w.homeX - w.x) * 0.23;
-      w.y += (w.homeY - w.y) * 0.23;
-    }
-    if (!this.live) return;
-    if (this.testing) {
-      this.kick = Math.max(0, this.kick - dt * 3.5);
-      if (this.pulse !== undefined) {
-        const hit = this.pulse;
-        this.pulse = undefined;
-        this.kick = 1;
-        this.cycle = 0;
-        this.needle = 0.045;
-        if (hit) {
-          this.passed++;
-          game.event("plug");
-          if (this.passed === panel.tests) {
-            this.cancel();
-            this.power = dt;
-            game.event("ignition");
-          }
-        } else {
-          this.wrong = 0.48;
-          game.event("starter");
-        }
+  private check(g: Game) {
+    const op = this.op;
+    if (op.kind === "wrench") {
+      const complete = this.count === op.bolts.length;
+      if (!complete && (this.grabbed < 0 || this.turns[this.grabbed] !== 1))
         return;
+      const sound = op.direction === 1 ? "unbolt" : "torque";
+      if (complete && this.stage !== "torque") this.advance(g, sound);
+      else {
+        this.cancel();
+        if (complete) this.switching = 1 / 60;
+        g.event(sound);
       }
-      // The relay cycles faster under each added load. One press per
-      // stroke, with a fresh approach to green even after a missed test.
-      this.cycle += dt;
-      this.needle =
-        0.387 - 0.342 * Math.cos(this.cycle * (2.65 + this.passed * 0.6));
+    } else if (this.progress >= 1) {
+      this.advance(
+        g,
+        op.kind === "flip"
+          ? "head down"
+          : op.kind === "compressor"
+            ? "torque"
+            : "part",
+      );
+    }
+  }
+  step(g: Game, dt: number) {
+    this.elapsed += dt;
+    this.warning = Math.max(0, this.warning - dt);
+    if (this.done) {
+      const before = this.power;
+      this.power += dt;
+      if (before < 0.95 && this.power >= 0.95) g.event("ignition");
       return;
     }
-    const tick = Math.round(this.dial * 16);
-    if (this.tick !== tick) game.event("ratchet");
-    this.tick = tick;
-    // A spring-loaded ammeter overshoots a quick turn. The small oscillation
-    // dies away once the contacts settle.
-    const voltage =
-      this.dial + 0.026 * Math.sin(this.elapsed * 7) * (1 - this.steady);
-    this.speed += ((voltage - this.needle) * 66 - 8.6 * this.speed) * dt;
-    this.needle = clamp(this.needle + this.speed * dt);
-    if (this.needle === 0 || this.needle === 1) this.speed = 0;
-    this.steady = clamp(
-      this.steady + ((this.inBand ? 1 : -3) * dt) / panel.hold,
-    );
-    if (this.steady === 1) {
-      this.cancel();
-      this.needle = 0.045;
-      game.event("ratchet");
+    if (this.switching > 0) {
+      const last = this.switching;
+      this.switching += dt;
+      if (last < 0.45 && this.switching >= 0.45) this.advance(g, "head down");
+      if (this.switching >= 0.87) this.switching = 0;
+      return;
+    }
+    if (this.readTime > 0) {
+      this.readTime += dt;
+      if (this.readTime >= 1.55) {
+        if (this.stage === "diagnose") this.switching = dt;
+        else this.advance(g, "part");
+      }
+      return;
+    }
+    // Pausing can release the wrench between the last stroke and this tick.
+    if (this.grabbed < 0 && this.op.kind !== "wrench") return;
+    if (this.testing) {
+      const last = this.progress;
+      this.progress = clamp(last + dt / 2.34);
+      if (
+        last === 0 ||
+        (Math.floor(last * 6) !== Math.floor(this.progress * 6) &&
+          this.progress < 1)
+      )
+        g.event("crank");
+      if (this.progress === 1) {
+        this.cancel();
+        this.readTime = dt;
+      }
+      return;
+    }
+    if (this.op.kind === "oil")
+      this.progress = clamp(this.progress + dt / 1.26);
+    if (this.pendingSound && this.elapsed - this.lastTick > 0.083) {
+      const kind = this.op.kind;
+      g.event(
+        kind === "wrench" || kind === "compressor"
+          ? "ratchet"
+          : kind === "wipe"
+            ? "cloth"
+            : "brush",
+      );
+      this.pendingSound = false;
+      this.lastTick = this.elapsed;
+    }
+    this.check(g);
+  }
+  hint(touch: boolean) {
+    const op = this.op;
+    const percent = " · " + Math.floor(this.progress * 100) + "%";
+    switch (op.kind) {
+      case "test":
+        if (this.progress === 1)
+          return (
+            op.psi +
+            " PSI · " +
+            (this.stage === "diagnose" ? "Check the valves" : "Ready to start")
+          );
+        return (
+          (touch ? "Hold to crank" : "Hold LMB to crank") +
+          " · " +
+          Math.round(this.gauge) +
+          " PSI"
+        );
+      case "wrench":
+        if (this.rejected && op.diagonal)
+          return "Follow the diagonal · Lit bolt first";
+        if (this.grabbed >= 0 && this.stroke > 0.15)
+          return op.direction > 0
+            ? "Slide back down · Pull up again"
+            : "Slide back up · Pull down again";
+        return (
+          (op.direction > 0
+            ? "Pull up on a bolt"
+            : op.diagonal
+              ? "Pull down on the lit bolt"
+              : "Pull down on a bolt") +
+          " · " +
+          this.count +
+          "/" +
+          op.bolts.length
+        );
+      case "carry":
+        if (this.aligned) return "Release";
+        if (this.rejected)
+          return this.stage === "inspect"
+            ? "Look for the missing edge"
+            : "Drag to the gold outline";
+        if (this.stage === "inspect")
+          return "Move the chipped valve to the tray";
+        if (this.stage === "unlock" && this.grabbed < 0)
+          return "Lift both halves into the tray";
+        if (this.grabbed >= 0) return "Move to the gold outline";
+        if (this.stage === "coverOff") return "Drag onto the red cloth";
+        if (this.stage === "shaftOff") return "Drag onto the cover";
+        if (this.stage === "springOff") return "Drag to the left compartment";
+        if (this.stage === "lift") return "Pull valve onto the mat";
+        return "Drag into place";
+      case "compressor":
+        return (
+          (op.direction > 0 ? "Pump handle up" : "Pump handle down") + percent
+        );
+      case "flip":
+        return op.direction > 0 ? "Drag bottom edge up" : "Drag top edge down";
+      case "brush":
+      case "wipe":
+        return "Scrub around the seat" + percent;
+      case "lap":
+        return (
+          "Roll left and right · " + Math.round(this.progress * 12) + "/12"
+        );
+      case "oil":
+        return "Hold on the clean valve" + percent;
+      case "ready":
+        return "Engine test";
     }
   }
 }

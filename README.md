@@ -31,9 +31,9 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 **Sweep the barn (optional).** Face the broom by the hay bales on the left and press **E** or tap **Sweep**. Hold the left mouse button and push the straw toward the striped dustpan. Release to lift the broom. The pan changes sides as you work your way down the aisle.
 
-**Fix the motorcycle.** Approach from the right and press **E** or tap **Fix Bike**. Hold each brass screw until it comes loose. Drag the blue hose to the round fitting and the orange hose to the square one. Release each when its ring turns green. Slide the dial sideways until the needle settles in the green band. Press the lightning button three times, once on each pass through green. The headlight comes on and the bike stays parked to charge overnight.
+**Fix the motorcycle.** Approach from the right and press **E** or tap **Fix Bike**. Hold the left mouse button or touch the screen to crank the engine. Low compression takes you to the workbench. Drag up on a bolt to loosen it. Slide back and repeat for more turns. Drag parts to the outlined spot, compress the exhaust spring and move the keepers into the tray. Turn the head over, find the chipped valve and replace it. Scrub all the way around the seat and roll the lapping stick left and right. Reassemble the head, tighten the cover diagonally in two passes and crank again to test the repair.
 
-Try the jobs in any order. Press **E** or tap **Leave** to put the tools down. You can pick up where you left off during the same visit.
+Try the jobs in any order. Press **E** or tap **Leave** to put the tools down. You can pick up where you left off during the same visit. While the head is off, resume at the motorcycle or at the workbench on the back wall.
 
 **Practice with the revolver (optional).** Walk around the right side of the barn. Face the table by the two wooden silhouettes and the round target. Press **E** or tap **Take Revolver**. The first time, the farmer clips on a body camera before picking up the gun. Hold right click to aim, left click to fire and press **R** to reload. On touch, use **Aim**, **Fire** and **Reload**. Press **E** or tap **Leave** to set down the gun and inspect the holes.
 
@@ -69,7 +69,7 @@ Before the Classic duel, press **Space** or tap **Skip** to skip the defeat scen
 
 **Try HOG SPIN in Classic.** At the whistle, follow the fiery trail to the machine stuck in the dirt. Once the lights come on, you have seven seconds to face it and press **E** or tap **SPIN** before it breaks apart. The first two reels match. Shoot the highlighted right reel to lock the symbol you want, or let it stop on its own. Three hearts grant Living Water, three bolts equip a minigun, three pigs start a disco and three sevens deploy a turret. [See the drop timing and payout rules](docs/editions.md#how-to-use-hog-spin).
 
-**Leave through the barn.** After the fight, head through the open barn doors. The optional family photo is on the workbench behind the vehicle. Choose **Keep Photo** to see it alongside your fight time and shots fired. Classic also counts your free spins. Your character turns the photo face down and slips it into his left breast pocket. Ride out on the motorcycle in Classic or the sleigh in Winter.
+**Leave through the barn.** After the fight, head through the open barn doors. The optional family photo is on the green cabinet to the left of the workbench. Choose **Keep Photo** to see it alongside your fight time and shots fired. Classic also counts your free spins. Your character turns the photo face down and slips it into his left breast pocket. Ride out on the motorcycle in Classic or the sleigh in Winter.
 
 [Compare editions](docs/editions.md) · [Game concept](docs/concept.md)
 
@@ -187,7 +187,7 @@ The runner builds both hosted and offline versions, runs the unit tests and play
 | [apple-placement.ts](src/farm/intro/apple-placement.ts) and [apples.ts](src/farm/intro/apples.ts) | Day 1 feeding controls, hand poses and apples in the shared trough |
 | [Day list](src/farm/intro/day-list.ts) and [friend's car](src/farm/intro/friend-car.ts) | Checklist, pickup at the gate and the ride home |
 | [Shooting range](src/farm/range/) | Day 1 practice, body camera close-up, target geometry and bullet holes |
-| [Barn jobs](src/farm/barn/chores/) | Day 1 broom strokes, dustpan, motorcycle panel, charger and close-up cameras |
+| [Barn jobs](src/farm/barn/chores/) | Day 1 broom strokes, dustpan, cylinder head overhaul, compression tests and close-up cameras |
 | [keepsake.ts](src/farm/barn/keepsake.ts) and [photo-pose.ts](src/farm/barn/photo-pose.ts) | First-person family photo scene |
 | [departure.ts](src/farm/barn/departure.ts), [road.ts](src/farm/world/road.ts) and [cockpit.ts](src/farm/barn/cockpit.ts) | Farm exit, route and pixel-art riding view |
 | [main.ts](src/main.ts), [hud.ts](src/farm/hud.ts) and [style.css](src/style.css) | Frame loop, edition selection, HUD, ordered styles and replay |
