@@ -47,13 +47,13 @@ The following observations and experiments describe the original build.
 
 ### 1. Reuse posed vertices within one hit
 
-[The hit handler](../src/main.ts) calls [mark](../src/farm/view.ts) to place a wound. It recomputes a bounding sphere and casts a ray against the posed body and face. The full-detail body has 15,145 vertices and 72,264 triangle indices. The head has 18,721 vertices and 110,592 indices. Adjacent triangles repeatedly ask Three.js to pose the same vertices. A single [Winter attack](../src/farm/winter/night.ts) can trigger several hits.
+[The hit handler](../src/main.ts) calls [mark](../src/farm/combat/impact-view.ts) to place a wound. It recomputes a bounding sphere and casts a ray against the posed body and face. The full-detail body has 15,145 vertices and 72,264 triangle indices. The head has 18,721 vertices and 110,592 indices. Adjacent triangles repeatedly ask Three.js to pose the same vertices. A single [Winter attack](../src/farm/winter/night.ts) can trigger several hits.
 
 The baseline median for one close-range `mark` was **15 ms** across 50 warm calls. At 60 Hz a whole frame has 16.67 ms. The combat simulation, audio and rendering still have to run.
 
 A separate in-memory WebKit experiment alternated 64 calls per variant. Reusing the computed vertex coordinates for the duration of a single hit changed the median from **16 to 6 ms** and p95 from **17 to 7 ms**. Across 72 paired rays in Classic and Winter, the ordered intersections, triangle IDs, distances and impact points matched exactly, including 12 fallback cases with no mesh intersection. This experiment measured the wound calculation alone.
 
-Use reusable double-precision scratch storage scoped to each mesh and query. Keep the current index buffer, morph weights, skeleton, side tests and hit order. Invalidate between shots and before animating wounds. Test multiple hits per attack, moving limbs, blinking, rolls, Santa, the detail threshold and [wound attachment](../tests/wounds.mjs).
+Use reusable double-precision scratch storage scoped to each mesh and query. Keep the current index buffer, morph weights, skeleton, side tests and hit order. Invalidate between shots and before animating wounds. Test multiple hits per attack, moving limbs, blinking, rolls, Santa, the detail threshold and [wound attachment](../tests/browser/wounds.mjs).
 
 ### 2. Smooth first use of the barn and weapons
 
@@ -74,7 +74,7 @@ An isolated Node experiment measured median warm barn construction at 41.9 ms fo
 
 These are submitted triangle counts. The experiment used known camera positions. A production fix needs conservative animated bounds and tests along the edge of the viewport. Keep animations running while culled so a turn immediately restores the correct pose.
 
-Two other costs merit targeted measurements. [Roll effects](../src/farm/view.ts) raise average draw calls from 126 to 290. Batching transparent pieces must preserve their blend order. Ground waves scan 21,307 mobile terrain vertices and dirty the full position and normal arrays, about 511 KB per active frame. Measure coalesced update ranges for both the previous and current rings. Verify the terrain returns to its original shape.
+Two other costs merit targeted measurements. [Roll effects](../src/farm/combat/attack-effects.ts) raise average draw calls from 126 to 290. Batching transparent pieces must preserve their blend order. Ground waves scan 21,307 mobile terrain vertices and dirty the full position and normal arrays, about 511 KB per active frame. Measure coalesced update ranges for both the previous and current rings. Verify the terrain returns to its original shape.
 
 ### 4. Defer assets that the menu never displays
 

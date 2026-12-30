@@ -150,15 +150,16 @@ npx playwright install chromium webkit
 npm run test:all
 ```
 
-The local runner builds the hosted and offline versions, runs the unit tests and plays through the farm, Hog Cup and Level 5 in browsers. It starts and closes its own servers. See the [test guide](docs/testing.md) for individual scenarios, screenshots and physical phone checks.
+The runner builds both hosted and offline versions, runs the unit tests and plays through the farm, Hog Cup and Level 5 in muted browsers. It starts and closes its own servers. Local macOS runs use Metal with up to two browsers. Use `HRYAPA_SOFTWARE=1 npm run test:all` to compare with serial software rendering. See the [test guide](docs/testing.md) for individual scenarios, screenshots and physical phone checks.
 
 ## Project map
 
-[Blender library](art/README.md) · [Assets and credits](src/assets/README.md) · [Third-party notices](public/NOTICE.txt) · [Contributor instructions](AGENTS.md)
+[Architecture and frame loop](docs/architecture.md) · [Blender library](art/README.md) · [Assets and credits](src/assets/README.md) · [Third-party notices](public/NOTICE.txt) · [Contributor instructions](AGENTS.md)
 
 | Location | Responsibility |
 | --- | --- |
-| [sim.ts](src/farm/sim.ts) and [yard.ts](src/farm/yard.ts) | Fixed-step combat, damage, pathfinding and barn cover |
+| [sim.ts](src/farm/sim.ts), [actors.ts](src/farm/actors.ts) and [yard.ts](src/farm/yard.ts) | Fixed-step simulation, actor state, movement and barn cover |
+| [attack-plan.ts](src/farm/combat/attack-plan.ts), [attacks.ts](src/farm/combat/attacks.ts) and [shooting.ts](src/farm/combat/shooting.ts) | Attack priorities, individual turns, shot preview and hit resolution |
 | [runner.ts](src/player/runner.ts), [gait.ts](src/player/gait.ts) and [handling.ts](src/player/weapon/handling.ts) | [Sprint, breathing, foot contacts and bringing a weapon up](docs/movement.md) |
 | [handheld.ts](src/player/camera/handheld.ts), [mount.ts](src/player/camera/mount.ts), [mounted-view.ts](src/player/camera/mounted-view.ts), [optics.ts](src/player/camera/optics.ts) and [lens.ts](src/player/camera/lens.ts) | Weapon aim, camera motion, gun poses and lens in both editions |
 | [first-person-body.ts](src/player/first-person-body.ts), [body-motion.ts](src/player/body-motion.ts) and [weapon-clearance.ts](src/player/weapon/weapon-clearance.ts) | Arms, legs, recoil and contact with cover |
@@ -170,9 +171,10 @@ The local runner builds the hosted and offline versions, runs the unit tests and
 | [barn.ts](src/farm/barn/barn.ts) and [photo.ts](src/farm/barn/photo.ts) | Door reveal, vehicle lighting and the family photo |
 | [apples.ts](src/farm/intro/apples.ts), [keepsake.ts](src/farm/barn/keepsake.ts) and [photo-pose.ts](src/farm/barn/photo-pose.ts) | Basket handling and the first-person family photo scene |
 | [departure.ts](src/farm/barn/departure.ts), [road.ts](src/farm/world/road.ts) and [cockpit.ts](src/farm/barn/cockpit.ts) | Farm exit, route and pixel-art riding view |
-| [main.ts](src/main.ts), [hud.ts](src/farm/hud.ts) and [style.css](src/style.css) | Edition selection, input, HUD, pause and replay |
+| [main.ts](src/main.ts), [hud.ts](src/farm/hud.ts) and [style.css](src/style.css) | Frame loop, edition selection, HUD, ordered styles and replay |
+| [farm-input.ts](src/ui/farm-input.ts), [pointer-lock.ts](src/ui/pointer-lock.ts), [pause.ts](src/ui/pause.ts) and [team.ts](src/ui/team.ts) | Keyboard, touch, mouse capture and menus |
 | [loading.css](src/ui/loading.css), [classic-textures.ts](src/farm/world/classic-textures.ts) and [winter-outfit.ts](src/farm/winter/winter-outfit.ts) | Loading screen, menu textures and seasonal costumes |
-| [television.ts](src/level5/television.ts), [factory.ts](src/level5/factory.ts) and [cream-counter.ts](src/level5/cream-counter.ts) | Level 5 tape, Pie Shift and Cream Pie Counter |
+| [television.ts](src/level5/television.ts), [factory.ts](src/level5/factory.ts), [pie-chart.ts](src/level5/pie-chart.ts), [pie-view.ts](src/level5/pie-view.ts) and [cream-counter.ts](src/level5/cream-counter.ts) | Level 5 tape, Pie Shift and Cream Pie Counter |
 | [race-main.ts](src/ride/race-main.ts), [race.ts](src/ride/race.ts) and [circuit.ts](src/ride/circuit.ts) | Hog Cup controls, race simulation and track layout |
 | [level5-records.ts](src/level5/level5-records.ts) and [cream-shift.ts](src/level5/cream-shift.ts) | Personal bests and timed cream orders |
 | [slots.ts](src/farm/hog-spin/slots.ts), [sky-spin.ts](src/farm/hog-spin/sky-spin.ts), [cabinet.ts](src/farm/hog-spin/cabinet.ts), [meteor.ts](src/farm/hog-spin/meteor.ts) and [slot-art.ts](src/farm/hog-spin/slot-art.ts) | Classic drops, cabinet breakup, shot timing, payouts and reel symbols |
@@ -181,16 +183,16 @@ The local runner builds the hosted and offline versions, runs the unit tests and
 | [reload.ts](src/player/weapon/reload.ts) and [reload-view.ts](src/player/weapon/reload-view.ts) | Revolver timing, early closing, spent cases and cartridge placement |
 | [rewards.ts](src/farm/hog-spin/rewards.ts) | Classic Living Water bottle and drinking animation |
 | [art.ts](src/farm/art.ts), [retro.ts](src/render/retro.ts) and [rig.ts](src/farm/rig.ts) | Farm, face meshes, rendering and skeletal poses |
-| [view.ts](src/farm/view.ts) and [remains.ts](src/farm/combat/remains.ts) | Camera, ground waves, wounds, debris and collisions |
-| [audio.ts](src/audio/audio.ts) and [music.ts](src/audio/music.ts) | Web Audio effects, the winter loop and Classic playlist |
+| [view.ts](src/farm/view.ts), [attack-effects.ts](src/farm/combat/attack-effects.ts), [impact-view.ts](src/farm/combat/impact-view.ts) and [remains.ts](src/farm/combat/remains.ts) | Camera, ground waves, wounds, debris and collisions |
+| [audio.ts](src/audio/audio.ts), [cue scheduling](src/audio/effect.ts) and [music.ts](src/audio/music.ts) | Web Audio effects, the winter loop and Classic playlist |
 | [src/assets](src/assets/) and [scripts](scripts/) | Runtime media, asset preparation and test runner |
-| [tests](tests/) and [previews](previews/) | Automated checks and gameplay stills |
+| [Unit specs](tests/unit/), [browser scenarios](tests/browser/), [support](tests/support/) and [previews](previews/) | Automated checks, shared browser helpers and gameplay stills |
 
 ## Deploy
 
 [GitHub Actions](https://github.com/StanislavMyakishev/hryapa/actions/workflows/pages.yml) builds the game and runs fast tests on every PR to `main` and every push to `main`.
 
-- **Pull requests** run [eight parallel browser jobs](docs/testing.md#continuous-integration) after the build. The final `test` check requires all eight to pass. PRs never publish the game.
+- **Pull requests** run [twelve parallel browser jobs](docs/testing.md#continuous-integration) after the build. The final `test` check requires every job to pass. PRs never publish the game.
 - **On `main`**, the current build goes live on Cloudflare Pages after fast tests. The browser jobs then run against the same checkout and build. They can reuse an identical passing result from the merged PR when the test inputs, game build and runner environment match.
 - **If a browser job fails** while that release is still live, the rollback job tries to restore the most recent earlier production deployment with a successful main workflow. The workflow stays red and Git history stays unchanged. Cancelled runs do not trigger recovery. If no verified deployment exists or the API fails, inspect the rollback log and the Cloudflare dashboard.
 
@@ -212,7 +214,7 @@ From an authenticated Cloudflare account with access to the project, run the ful
 ```sh
 npm run test:all && npx wrangler@4.129.1 pages deploy dist --project-name triple-trouble-piglets --branch main
 GAME_URL=https://triple-trouble-piglets.pages.dev npm run test:e2e
-GAME_URL=https://triple-trouble-piglets.pages.dev node tests/webkit.mjs
+GAME_URL=https://triple-trouble-piglets.pages.dev node tests/browser/webkit.mjs
 ```
 
 Keep the previous deployment URL for a manual rollback. The automatic rollback job only manages releases published by the workflow.
