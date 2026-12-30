@@ -34,7 +34,7 @@ try {
   await page.evaluate(async () => {
     const view = performance
       .getEntriesByType("resource")
-      .find((r) => new URL(r.name).pathname === "/src/view.ts");
+      .find((r) => new URL(r.name).pathname === "/src/farm/view.ts");
     const { scene } = await import(view.name);
     window.throats = () => {
       let count = 0;

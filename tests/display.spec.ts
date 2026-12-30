@@ -3,24 +3,24 @@ import { expect, test } from "@playwright/test";
 import { readFileSync, readdirSync } from "node:fs";
 import { basename } from "node:path";
 import { handlebars, sources } from "../src/assets/textures/classic";
-import { profiles } from "../src/classic-textures";
-import { bake, box, cyl, group } from "../src/shapes";
-import { Reaction, reactionFrames } from "../src/reaction";
-import { fairPhase, fairLights } from "../src/fair-light";
+import { profiles } from "../src/farm/world/classic-textures";
+import { bake, box, cyl, group } from "../src/render/shapes";
+import { Reaction, reactionFrames } from "../src/farm/reaction";
+import { fairPhase, fairLights } from "../src/farm/world/fair-light";
 import {
   clashPoint,
   duelRound,
   flight,
   pairRounds,
   shotCut,
-} from "../src/duel-round";
-import { Game, feedingTiming } from "../src/sim";
-import { liquid } from "../src/liquid";
-import { Finale, spinEnd } from "../src/finale";
-import { grassCover } from "../src/meadow";
-import { barn, trough, world, width, depth } from "../src/yard";
-import { trees, thickets } from "../src/classic-grove";
-import { roadOffset, roadSide } from "../src/departure";
+} from "../src/farm/duel/duel-round";
+import { Game, feedingTiming } from "../src/farm/sim";
+import { liquid } from "../src/farm/combat/liquid";
+import { Finale, spinEnd } from "../src/farm/combat/finale";
+import { grassCover } from "../src/farm/world/meadow";
+import { barn, trough, world, width, depth } from "../src/farm/yard";
+import { trees, thickets } from "../src/farm/world/classic-grove";
+import { roadOffset, roadSide } from "../src/farm/barn/departure";
 import {
   Color,
   DirectionalLight,
@@ -44,13 +44,13 @@ import {
   sectionVisibility,
   plantVisibility,
   terrainVisibility,
-} from "../src/yard-visibility";
+} from "../src/farm/world/yard-visibility";
 import { winterMaps } from "../src/assets/textures/winter";
-import { headDetail, portraitGeometry, skull } from "../src/retro";
-import { Graphics, rasterSize, worldSamples } from "../src/graphics";
-import { terrainWave } from "../src/terrain-wave";
-import { FrameRate } from "../src/fps";
-import { snowfall } from "../src/winter";
+import { headDetail, portraitGeometry, skull } from "../src/render/retro";
+import { Graphics, rasterSize, worldSamples } from "../src/render/graphics";
+import { terrainWave } from "../src/farm/combat/terrain-wave";
+import { FrameRate } from "../src/ui/fps";
+import { snowfall } from "../src/farm/winter/winter";
 
 test("Only the rear sweep marks the ground while the flood closes in", () => {
   const scene = new Scene();

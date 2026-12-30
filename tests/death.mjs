@@ -71,7 +71,7 @@ try {
       performance
         .getEntriesByType("resource")
         .find((e) => new URL(e.name).pathname === path).name;
-    const { Game, keepDuration } = await import(loaded("/src/sim.ts"));
+    const { Game, keepDuration } = await import(loaded("/src/farm/sim.ts"));
     const step = Game.prototype.step;
     Game.prototype.step = function (dt) {
       window.g = this;
@@ -84,10 +84,10 @@ try {
     g.p.z = 10;
     g.p.pitch = 0.08;
     window.advance(1);
-    const { scene, cam } = await import(loaded("/src/view.ts"));
+    const { scene, cam } = await import(loaded("/src/farm/view.ts"));
     window.cam = cam;
-    window.yard = await import(loaded("/src/yard.ts"));
-    window.trip = await import(loaded("/src/departure.ts"));
+    window.yard = await import(loaded("/src/farm/yard.ts"));
+    window.trip = await import(loaded("/src/farm/barn/departure.ts"));
     window.parts = scene.children.find(
       (m) =>
         m.isInstancedMesh &&

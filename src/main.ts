@@ -1,10 +1,10 @@
 import { version } from "../package.json";
-import { setupFactory } from "./factory";
-import { outlet } from "./spray";
-import { Reaction } from "./reaction";
-import { guns } from "./night";
-import { splodge } from "./pixels";
-import { drawSmoke } from "./smoke";
+import { setupFactory } from "./level5/factory";
+import { outlet } from "./farm/combat/spray";
+import { Reaction } from "./farm/reaction";
+import { guns } from "./farm/winter/night";
+import { splodge } from "./render/pixels";
+import { drawSmoke } from "./player/smoking/smoke";
 import {
   endAudio,
   playSnort,
@@ -19,13 +19,13 @@ import {
   updateSpecialMusic,
   updateFeedingAudio,
   updateRideAudio,
-} from "./audio";
-import { hud } from "./hud";
-import { printStats } from "./stats";
-import { setupFullscreen } from "./fullscreen";
-import { setupFPS } from "./fps";
-import type { Edition } from "./edition";
-import { Game, names, clamp, controls, range } from "./sim";
+} from "./audio/audio";
+import { hud } from "./farm/hud";
+import { printStats } from "./ui/stats";
+import { setupFullscreen } from "./ui/fullscreen";
+import { setupFPS } from "./ui/fps";
+import type { Edition } from "./farm/edition";
+import { Game, names, clamp, controls, range } from "./farm/sim";
 import {
   classicCustomers,
   prepareWinter,
@@ -39,7 +39,7 @@ import {
   runoff,
   setEdition,
   graphics,
-} from "./view";
+} from "./farm/view";
 const $ = (id: string) => document.getElementById(id)!;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const touch = matchMedia("(pointer:coarse)").matches;

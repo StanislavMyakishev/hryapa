@@ -1,17 +1,17 @@
 import { test, expect } from "@playwright/test";
 import * as T from "three";
 import { readFile } from "node:fs/promises";
-import { loadClassicHands } from "../src/classic-hands";
-import type { Edition } from "../src/edition";
-import { Game } from "../src/sim";
-import { slotRules } from "../src/slots";
-import { revolver } from "../src/weapon";
-import { handheldPose } from "../src/handheld-view";
-import { smokingHand } from "../src/smoking";
-import { carryApples } from "../src/apples";
-import { barn, world } from "../src/yard";
-import { headDetail, skull } from "../src/retro";
-import { woundHit } from "../src/wound-hit";
+import { loadClassicHands } from "../src/player/classic-hands";
+import type { Edition } from "../src/farm/edition";
+import { Game } from "../src/farm/sim";
+import { slotRules } from "../src/farm/hog-spin/slots";
+import { revolver } from "../src/player/weapon/weapon";
+import { handheldPose } from "../src/player/camera/handheld-view";
+import { smokingHand } from "../src/player/smoking/smoking";
+import { carryApples } from "../src/farm/intro/apples";
+import { barn, world } from "../src/farm/yard";
+import { headDetail, skull } from "../src/render/retro";
+import { woundHit } from "../src/farm/combat/wound-hit";
 
 const frame = 1 / 60;
 const insertTicks = 29;

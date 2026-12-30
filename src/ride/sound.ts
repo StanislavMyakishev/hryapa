@@ -1,4 +1,4 @@
-import { rideAudio } from "../ride-audio";
+import { rideAudio } from "../audio/ride-audio";
 import type { Ride } from "./course";
 
 export function motor(ride: Ride, muted = false) {

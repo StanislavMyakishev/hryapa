@@ -1,5 +1,5 @@
 import * as T from "three";
-import { bake, box, cyl, group, orb, ring, shape } from "../src/shapes";
+import { bake, box, cyl, group, orb, ring, shape } from "../src/render/shapes";
 
 const wine = 0x68141b,
   fir = 0x10483b,

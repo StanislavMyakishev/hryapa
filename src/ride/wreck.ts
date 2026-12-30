@@ -1,5 +1,5 @@
 import * as T from "three";
-import { group } from "../shapes";
+import { group } from "../render/shapes";
 import { roadPoint } from "./cars";
 import type { Ride } from "./course";
 import { flight } from "./collision";

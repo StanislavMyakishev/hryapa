@@ -51,8 +51,8 @@ try {
       performance
         .getEntriesByType("resource")
         .find((r) => new URL(r.name).pathname === path).name;
-    const { Game } = await import(loaded("/src/sim.ts"));
-    const { scene, render } = await import(loaded("/src/view.ts"));
+    const { Game } = await import(loaded("/src/farm/sim.ts"));
+    const { scene, render } = await import(loaded("/src/farm/view.ts"));
     const step = Game.prototype.step;
     Game.prototype.step = function (dt) {
       window.fight = this;

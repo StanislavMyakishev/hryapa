@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { Game } from "../src/sim";
-import { hipOffset } from "../src/gait";
-import { sprint, walkSpeed } from "../src/runner";
-import { handling, mountedKick } from "../src/handling";
-import { lensCurve, lensScale, projectLens } from "../src/lens";
-import { depth } from "../src/yard";
+import { Game } from "../src/farm/sim";
+import { hipOffset } from "../src/player/gait";
+import { sprint, walkSpeed } from "../src/player/runner";
+import { handling, mountedKick } from "../src/player/weapon/handling";
+import { lensCurve, lensScale, projectLens } from "../src/player/camera/lens";
+import { depth } from "../src/farm/yard";
 
 const dt = 1 / 60;
 function step(g: Game, n = 1) {

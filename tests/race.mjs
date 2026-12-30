@@ -38,8 +38,8 @@ try {
   // Place the player at the bike after the barn reveal, then use the real
   // interaction, departure, stats screen and continue handler.
   const path = await page.evaluate(async () => {
-    const { Game } = await import("/src/sim.ts");
-    const { barn, world } = await import("/src/yard.ts");
+    const { Game } = await import("/src/farm/sim.ts");
+    const { barn, world } = await import("/src/farm/yard.ts");
     const step = Game.prototype.step;
     let game;
     Game.prototype.step = function (dt) {

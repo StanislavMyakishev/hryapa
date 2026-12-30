@@ -36,10 +36,10 @@ try {
       performance
         .getEntriesByType("resource")
         .find((r) => new URL(r.name).pathname === path).name;
-    const { Game } = await import(loaded("/src/sim.ts"));
-    const { scene, cam, render } = await import(loaded("/src/view.ts"));
+    const { Game } = await import(loaded("/src/farm/sim.ts"));
+    const { scene, cam, render } = await import(loaded("/src/farm/view.ts"));
     const { fairLights, fairPhase } = await import(
-      loaded("/src/fair-light.ts")
+      loaded("/src/farm/world/fair-light.ts")
     );
     const { finishDraw, contact } = await import("/tests/draw.ts");
     window.contact = () => contact(scene);
@@ -504,7 +504,7 @@ try {
     const { scene } = await import(
       performance
         .getEntriesByType("resource")
-        .find((r) => new URL(r.name).pathname === "/src/view.ts").name
+        .find((r) => new URL(r.name).pathname === "/src/farm/view.ts").name
     );
     window.shown = (name) => {
       const o = scene.getObjectByName(name);

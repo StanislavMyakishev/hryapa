@@ -23,10 +23,10 @@ These are animation targets rounded up to simulation ticks. Raising the sights a
 
 ## Where to tune it
 
-1. [Runner](../src/runner.ts) computes the requested speed, then checks how much movement survived collision resolution. It drives exertion and calls the breath samples in [audio.ts](../src/audio.ts).
-2. [Gait](../src/gait.ts) uses actual displacement to advance one stride clock. A planted foot holds a world position. A large turn releases the ankle. A jump releases both feet. Foot contacts cue boots or snow and drive pelvis motion. [The body rig](../src/first-person-body.ts) solves knees and elbows against the soles and grips.
-3. [Mount](../src/mount.ts) and [body motion](../src/body-motion.ts) transfer the step through the torso and shoulder. The upper body takes 22% of the step signal while walking. Arm bracing, sight alignment and reduced motion damp it further. [Handling](../src/handling.ts) sets raise time, recoil and the change of grip.
-4. [Optics](../src/optics.ts) moves the image circle and distortion together. [Lens projection](../src/lens.ts) maps the hit back onto that image. Fisheye off restores the original 72° view. Reduced motion keeps the lens centred and suppresses shake. Neither option changes stamina.
+1. [Runner](../src/player/runner.ts) computes the requested speed, then checks how much movement survived collision resolution. It drives exertion and calls the breath samples in [audio.ts](../src/audio/audio.ts).
+2. [Gait](../src/player/gait.ts) uses actual displacement to advance one stride clock. A planted foot holds a world position. A large turn releases the ankle. A jump releases both feet. Foot contacts cue boots or snow and drive pelvis motion. [The body rig](../src/player/first-person-body.ts) solves knees and elbows against the soles and grips.
+3. [Mount](../src/player/camera/mount.ts) and [body motion](../src/player/body-motion.ts) transfer the step through the torso and shoulder. The upper body takes 22% of the step signal while walking. Arm bracing, sight alignment and reduced motion damp it further. [Handling](../src/player/weapon/handling.ts) sets raise time, recoil and the change of grip.
+4. [Optics](../src/player/camera/optics.ts) moves the image circle and distortion together. [Lens projection](../src/player/camera/lens.ts) maps the hit back onto that image. Fisheye off restores the original 72° view. Reduced motion keeps the lens centred and suppresses shake. Neither option changes stamina.
 
 ## Reference observations
 

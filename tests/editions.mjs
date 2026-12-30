@@ -102,8 +102,8 @@ try {
         performance
           .getEntriesByType("resource")
           .find((e) => new URL(e.name).pathname === path).name;
-      const { Game } = await import(loaded("/src/sim.ts"));
-      const { scene, cam, render } = await import(loaded("/src/view.ts"));
+      const { Game } = await import(loaded("/src/farm/sim.ts"));
+      const { scene, cam, render } = await import(loaded("/src/farm/view.ts"));
       window.visibleHands = (root = cam, camera = cam) => {
         const parts = [];
         const point = cam.position.clone();
@@ -187,7 +187,7 @@ try {
           }
         }
       };
-      const { world, barn, feedStack } = await import(loaded("/src/yard.ts"));
+      const { world, barn, feedStack } = await import(loaded("/src/farm/yard.ts"));
       window.barnCover = () => {
         Object.assign(game.p, {
           x: feedStack.x + 4 * Math.sin(barn.yaw),
@@ -203,7 +203,7 @@ try {
         });
         return props;
       };
-      const { roadSide } = await import(loaded("/src/departure.ts"));
+      const { roadSide } = await import(loaded("/src/farm/barn/departure.ts"));
       window.onFarmRoad = () =>
         scene.getObjectByName("Back seat")?.visible &&
         roadSide(cam.position) < 0.1;

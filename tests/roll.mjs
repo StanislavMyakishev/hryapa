@@ -34,14 +34,14 @@ try {
       performance
         .getEntriesByType("resource")
         .find((e) => new URL(e.name).pathname === path).name;
-    const { Game } = await import(loaded("/src/sim.ts"));
+    const { Game } = await import(loaded("/src/farm/sim.ts"));
     const step = Game.prototype.step;
     Game.prototype.step = function (dt) {
       window.g = this;
       return step.call(this, dt);
     };
     advance(1);
-    const { scene, draw } = await import(loaded("/src/view.ts"));
+    const { scene, draw } = await import(loaded("/src/farm/view.ts"));
     window.body = scene.children.flatMap(
       (n) => n.getObjectByName("hog") || [],
     )[1];
@@ -121,7 +121,7 @@ try {
   await p.evaluate(async () => {
     const view = performance
       .getEntriesByType("resource")
-      .find((e) => new URL(e.name).pathname === "/src/view.ts");
+      .find((e) => new URL(e.name).pathname === "/src/farm/view.ts");
     const { scene } = await import(view.name);
     const suction = scene.getObjectByName("Roll suction");
     window.windColors = () => {

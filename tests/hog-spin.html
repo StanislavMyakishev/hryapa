@@ -33,7 +33,7 @@
   <body>
     <script type="module">
       // Only the first drop is staged. All subsequent drops run in ordinary combat.
-      import { Game } from "/src/sim.ts";
+      import { Game } from "/src/farm/sim.ts";
       const html = await (await fetch("/")).text();
       const page = new DOMParser().parseFromString(html, "text/html");
       page.body.querySelectorAll("script").forEach((s) => s.remove());

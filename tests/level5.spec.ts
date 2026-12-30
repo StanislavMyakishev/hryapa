@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
-import { glassForOrder, section } from "../src/cream-glass";
-import { CreamShift } from "../src/cream-shift";
-import { bestScore, finishRun } from "../src/level5-records";
+import { glassForOrder, section } from "../src/level5/cream-glass";
+import { CreamShift } from "../src/level5/cream-shift";
+import { bestScore, finishRun } from "../src/level5/level5-records";
 
 test("the counter gives exactly 45 seconds and grades the final pour once", () => {
   const shift = new CreamShift();

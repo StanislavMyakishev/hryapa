@@ -1,7 +1,7 @@
 import * as T from "three";
-import { pig } from "../art";
-import { headDetail } from "../retro";
-import { group, box, bake, tip } from "../shapes";
+import { pig } from "../farm/art";
+import { headDetail } from "../render/retro";
+import { group, box, bake, tip } from "../render/shapes";
 import { section, type Ride } from "./course";
 import { makeAmbusher } from "./highway";
 import { type Rival, type Pursuer } from "./brawl";

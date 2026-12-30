@@ -43,14 +43,14 @@ try {
         performance
           .getEntriesByType("resource")
           .find((e) => new URL(e.name).pathname === path).name;
-      const { Game } = await import(loaded("/src/sim.ts"));
+      const { Game } = await import(loaded("/src/farm/sim.ts"));
       const step = Game.prototype.step;
       Game.prototype.step = function (dt) {
         window.g = this;
         return step.call(this, dt);
       };
       advance(1);
-      const { scene } = await import(loaded("/src/view.ts"));
+      const { scene } = await import(loaded("/src/farm/view.ts"));
       window.liquid = scene.getObjectByName("Vomit");
       window.puddles = scene.getObjectByName("Toxic puddles");
     }, button);

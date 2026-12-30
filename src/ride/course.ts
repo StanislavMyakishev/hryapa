@@ -3,7 +3,7 @@ import { RunRandom } from "./random";
 import { Stunts } from "./stunts";
 import { checkCars, Crash } from "./collision";
 import { Brawl } from "./brawl";
-import { Cigarette } from "../cigarette";
+import { Cigarette } from "../player/smoking/cigarette";
 
 // The stream repeats on the longitudinal axis. All wavelengths divide the
 // period, so the position, tangent, bank and pitch match at the seam.

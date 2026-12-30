@@ -1,5 +1,5 @@
 import * as T from "three";
-import { Graphics, rasterSize } from "../graphics";
+import { Graphics, rasterSize } from "../render/graphics";
 import { frame, smooth } from "./circuit";
 import { teams, type Race } from "./race";
 import { makeRider } from "./rider";

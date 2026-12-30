@@ -1,5 +1,5 @@
 import * as T from "three";
-import { group } from "../src/shapes";
+import { group } from "../src/render/shapes";
 import { handlebars } from "./ride-bike";
 import { glove } from "./ride-grip";
 import { sleighPanel } from "./ride-sleigh";

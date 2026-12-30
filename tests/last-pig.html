@@ -13,7 +13,7 @@
     <script type="module">
       // Use the real Classic controls and death reaction, with one full-health
       // opponent and an empty cylinder. This page is excluded from production.
-      import { Game } from "/src/sim.ts";
+      import { Game } from "/src/farm/sim.ts";
       const html = await (await fetch("/")).text();
       const page = new DOMParser().parseFromString(html, "text/html");
       page.body.querySelectorAll("script").forEach((s) => s.remove());
@@ -21,7 +21,7 @@
       const id = Number(new URLSearchParams(location.search).get("pig") ?? 1);
       const showdown = new URLSearchParams(location.search).has("duel");
       const part = new URLSearchParams(location.search).get("part");
-      const { craneStart, drawTime } = await import("/src/duel.ts");
+      const { craneStart, drawTime } = await import("/src/farm/duel/duel.ts");
       const step = Game.prototype.step;
       Game.prototype.beginFeeding = Game.prototype.startAmbush = function () {
         this.opening = false;

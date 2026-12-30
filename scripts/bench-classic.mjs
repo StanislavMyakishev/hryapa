@@ -4,7 +4,7 @@ import { winterScene } from "./bench-winter.mjs";
 import { build, preview } from "vite";
 import { chromium, webkit } from "playwright";
 import { silenceOutput } from "./silent-audio.mjs";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 const winter = !!process.env.WINTER;
@@ -18,6 +18,10 @@ const engine = process.env.BROWSER === "chromium" ? chromium : webkit;
 let browser;
 try {
   for (const [i, root] of roots.entries()) {
+    // Older checkouts keep all farm modules beside main.ts.
+    const departure = existsSync(join(root, "src/farm/barn/departure.ts"))
+      ? "./farm/barn/departure"
+      : "./departure";
     const outDir = join(scratch, String(i));
     await build({
       root,
@@ -47,7 +51,7 @@ try {
             if (id === join(root, "src/main.ts"))
               return (
                 code +
-                "\nimport {Departure} from './departure';" +
+                `\nimport {Departure} from "${departure}";` +
                 "\nwindow.bench={Game,render,draw,ready,setEdition,hud,drawSmoke," +
                 (code.includes("prepareWinter") ? "prepareWinter," : "") +
                 (winter

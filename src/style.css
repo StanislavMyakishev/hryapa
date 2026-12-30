@@ -1,6 +1,6 @@
-@import "./television.css";
-@import "./meters.css";
-@import "./loading.css";
+@import "./level5/television.css";
+@import "./farm/meters.css";
+@import "./ui/loading.css";
 
 /* Ship the small menu face with the first stylesheet to avoid a fallback frame. */
 @font-face {
@@ -1328,7 +1328,7 @@ body:has(#team[open]) :is(#menu, #options, #fps) {
   width: 7.1em;
   color: transparent;
   text-shadow: none;
-  background: url("./neuroslop.svg") center / contain no-repeat;
+  background: url("./ui/neuroslop.svg") center / contain no-repeat;
   filter: drop-shadow(1px 2px 0 var(--ink));
 }
 #cross.free-aim span {

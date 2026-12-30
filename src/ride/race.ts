@@ -1,4 +1,4 @@
-import { Cigarette } from "../cigarette";
+import { Cigarette } from "../player/smoking/cigarette";
 import { Ride, step, type Controls } from "./course";
 import { Pursuer, recovery } from "./brawl";
 import { RunRandom } from "./random";

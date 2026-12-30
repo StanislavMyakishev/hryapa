@@ -42,8 +42,8 @@ try {
         performance
           .getEntriesByType("resource")
           .find((r) => new URL(r.name).pathname === path).name;
-      const { scene, render, cam } = await import(loaded("/src/view.ts"));
-      const { Game } = await import(loaded("/src/sim.ts"));
+      const { scene, render, cam } = await import(loaded("/src/farm/view.ts"));
+      const { Game } = await import(loaded("/src/farm/sim.ts"));
       window.previewCount = 0;
       const shot = Game.prototype.shot;
       Game.prototype.shot = function (preview) {

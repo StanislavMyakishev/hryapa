@@ -158,31 +158,31 @@ The local runner builds the hosted and offline versions, runs the unit tests and
 
 | Location | Responsibility |
 | --- | --- |
-| [sim.ts](src/sim.ts) and [yard.ts](src/yard.ts) | Fixed-step combat, damage, pathfinding and barn cover |
-| [runner.ts](src/runner.ts), [gait.ts](src/gait.ts) and [handling.ts](src/handling.ts) | [Sprint, breathing, foot contacts and bringing a weapon up](docs/movement.md) |
-| [handheld.ts](src/handheld.ts), [mount.ts](src/mount.ts), [mounted-view.ts](src/mounted-view.ts), [optics.ts](src/optics.ts) and [lens.ts](src/lens.ts) | Weapon aim, camera motion, gun poses and lens in both editions |
-| [first-person-body.ts](src/first-person-body.ts), [body-motion.ts](src/body-motion.ts) and [weapon-clearance.ts](src/weapon-clearance.ts) | Arms, legs, recoil and contact with cover |
-| [throat-view.ts](src/throat-view.ts) | Classic mouth target, break and swallow animations |
-| [spin.ts](src/spin.ts) | Classic spin timing, hoof movement and safe knockback paths |
-| [corrida.ts](src/corrida.ts) | Shared Classic charge, escape routes and recovery after a collision |
-| [finale.ts](src/finale.ts), [finale-view.ts](src/finale-view.ts) and [vest.ts](src/vest.ts) | The last Classic pig's rotating jets, airborne apples, landing shadows and bulletproof vest |
-| [duel.ts](src/duel.ts), [duel-run.ts](src/duel-run.ts), [duel-view.ts](src/duel-view.ts), [duel-impact.ts](src/duel-impact.ts) and [gun-drop.ts](src/gun-drop.ts) | Classic barn run, showdown, dodges, X-ray and dropped revolver |
-| [barn.ts](src/barn.ts) and [photo.ts](src/photo.ts) | Door reveal, vehicle lighting and the family photo |
-| [apples.ts](src/apples.ts), [keepsake.ts](src/keepsake.ts) and [photo-pose.ts](src/photo-pose.ts) | Basket handling and the first-person family photo scene |
-| [departure.ts](src/departure.ts), [road.ts](src/road.ts) and [cockpit.ts](src/cockpit.ts) | Farm exit, route and pixel-art riding view |
-| [main.ts](src/main.ts), [hud.ts](src/hud.ts) and [style.css](src/style.css) | Edition selection, input, HUD, pause and replay |
-| [loading.css](src/loading.css), [classic-textures.ts](src/classic-textures.ts) and [winter-outfit.ts](src/winter-outfit.ts) | Loading screen, menu textures and seasonal costumes |
-| [television.ts](src/television.ts), [factory.ts](src/factory.ts) and [cream-counter.ts](src/cream-counter.ts) | Level 5 tape, Pie Shift and Cream Pie Counter |
+| [sim.ts](src/farm/sim.ts) and [yard.ts](src/farm/yard.ts) | Fixed-step combat, damage, pathfinding and barn cover |
+| [runner.ts](src/player/runner.ts), [gait.ts](src/player/gait.ts) and [handling.ts](src/player/weapon/handling.ts) | [Sprint, breathing, foot contacts and bringing a weapon up](docs/movement.md) |
+| [handheld.ts](src/player/camera/handheld.ts), [mount.ts](src/player/camera/mount.ts), [mounted-view.ts](src/player/camera/mounted-view.ts), [optics.ts](src/player/camera/optics.ts) and [lens.ts](src/player/camera/lens.ts) | Weapon aim, camera motion, gun poses and lens in both editions |
+| [first-person-body.ts](src/player/first-person-body.ts), [body-motion.ts](src/player/body-motion.ts) and [weapon-clearance.ts](src/player/weapon/weapon-clearance.ts) | Arms, legs, recoil and contact with cover |
+| [throat-view.ts](src/farm/combat/throat-view.ts) | Classic mouth target, break and swallow animations |
+| [spin.ts](src/farm/combat/spin.ts) | Classic spin timing, hoof movement and safe knockback paths |
+| [corrida.ts](src/farm/combat/corrida.ts) | Shared Classic charge, escape routes and recovery after a collision |
+| [finale.ts](src/farm/combat/finale.ts), [finale-view.ts](src/farm/combat/finale-view.ts) and [vest.ts](src/farm/combat/vest.ts) | The last Classic pig's rotating jets, airborne apples, landing shadows and bulletproof vest |
+| [duel.ts](src/farm/duel/duel.ts), [duel-run.ts](src/farm/duel/duel-run.ts), [duel-view.ts](src/farm/duel/duel-view.ts), [duel-impact.ts](src/farm/duel/duel-impact.ts) and [gun-drop.ts](src/farm/duel/gun-drop.ts) | Classic barn run, showdown, dodges, X-ray and dropped revolver |
+| [barn.ts](src/farm/barn/barn.ts) and [photo.ts](src/farm/barn/photo.ts) | Door reveal, vehicle lighting and the family photo |
+| [apples.ts](src/farm/intro/apples.ts), [keepsake.ts](src/farm/barn/keepsake.ts) and [photo-pose.ts](src/farm/barn/photo-pose.ts) | Basket handling and the first-person family photo scene |
+| [departure.ts](src/farm/barn/departure.ts), [road.ts](src/farm/world/road.ts) and [cockpit.ts](src/farm/barn/cockpit.ts) | Farm exit, route and pixel-art riding view |
+| [main.ts](src/main.ts), [hud.ts](src/farm/hud.ts) and [style.css](src/style.css) | Edition selection, input, HUD, pause and replay |
+| [loading.css](src/ui/loading.css), [classic-textures.ts](src/farm/world/classic-textures.ts) and [winter-outfit.ts](src/farm/winter/winter-outfit.ts) | Loading screen, menu textures and seasonal costumes |
+| [television.ts](src/level5/television.ts), [factory.ts](src/level5/factory.ts) and [cream-counter.ts](src/level5/cream-counter.ts) | Level 5 tape, Pie Shift and Cream Pie Counter |
 | [race-main.ts](src/ride/race-main.ts), [race.ts](src/ride/race.ts) and [circuit.ts](src/ride/circuit.ts) | Hog Cup controls, race simulation and track layout |
-| [level5-records.ts](src/level5-records.ts) and [cream-shift.ts](src/cream-shift.ts) | Personal bests and timed cream orders |
-| [slots.ts](src/slots.ts), [sky-spin.ts](src/sky-spin.ts), [cabinet.ts](src/cabinet.ts), [meteor.ts](src/meteor.ts) and [slot-art.ts](src/slot-art.ts) | Classic drops, cabinet breakup, shot timing, payouts and reel symbols |
-| [minigun.ts](src/minigun.ts), [disco.ts](src/disco.ts) and [jackpot.ts](src/jackpot.ts) | The six-barrel gun, disco lights and jackpot turret |
-| [weapon.ts](src/weapon.ts), [classic-hands.ts](src/classic-hands.ts), [smoking.ts](src/smoking.ts) and [lighter.ts](src/lighter.ts) | Revolver, hand models, lighter, cigarette and visible wounds |
-| [reload.ts](src/reload.ts) and [reload-view.ts](src/reload-view.ts) | Revolver timing, early closing, spent cases and cartridge placement |
-| [rewards.ts](src/rewards.ts) | Classic Living Water bottle and drinking animation |
-| [art.ts](src/art.ts), [retro.ts](src/retro.ts) and [rig.ts](src/rig.ts) | Farm, face meshes, rendering and skeletal poses |
-| [view.ts](src/view.ts) and [remains.ts](src/remains.ts) | Camera, ground waves, wounds, debris and collisions |
-| [audio.ts](src/audio.ts) and [music.ts](src/music.ts) | Web Audio effects, the winter loop and Classic playlist |
+| [level5-records.ts](src/level5/level5-records.ts) and [cream-shift.ts](src/level5/cream-shift.ts) | Personal bests and timed cream orders |
+| [slots.ts](src/farm/hog-spin/slots.ts), [sky-spin.ts](src/farm/hog-spin/sky-spin.ts), [cabinet.ts](src/farm/hog-spin/cabinet.ts), [meteor.ts](src/farm/hog-spin/meteor.ts) and [slot-art.ts](src/farm/hog-spin/slot-art.ts) | Classic drops, cabinet breakup, shot timing, payouts and reel symbols |
+| [minigun.ts](src/player/weapon/minigun.ts), [disco.ts](src/farm/hog-spin/disco.ts) and [jackpot.ts](src/farm/hog-spin/jackpot.ts) | The six-barrel gun, disco lights and jackpot turret |
+| [weapon.ts](src/player/weapon/weapon.ts), [classic-hands.ts](src/player/classic-hands.ts), [smoking.ts](src/player/smoking/smoking.ts) and [lighter.ts](src/player/smoking/lighter.ts) | Revolver, hand models, lighter, cigarette and visible wounds |
+| [reload.ts](src/player/weapon/reload.ts) and [reload-view.ts](src/player/weapon/reload-view.ts) | Revolver timing, early closing, spent cases and cartridge placement |
+| [rewards.ts](src/farm/hog-spin/rewards.ts) | Classic Living Water bottle and drinking animation |
+| [art.ts](src/farm/art.ts), [retro.ts](src/render/retro.ts) and [rig.ts](src/farm/rig.ts) | Farm, face meshes, rendering and skeletal poses |
+| [view.ts](src/farm/view.ts) and [remains.ts](src/farm/combat/remains.ts) | Camera, ground waves, wounds, debris and collisions |
+| [audio.ts](src/audio/audio.ts) and [music.ts](src/audio/music.ts) | Web Audio effects, the winter loop and Classic playlist |
 | [src/assets](src/assets/) and [scripts](scripts/) | Runtime media, asset preparation and test runner |
 | [tests](tests/) and [previews](previews/) | Automated checks and gameplay stills |
 

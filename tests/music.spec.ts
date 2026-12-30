@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { BattleMusic } from "../src/music";
+import { BattleMusic } from "../src/audio/music";
 
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 const fetchAudio = globalThis.fetch;

@@ -1,5 +1,5 @@
 import { finishDraw, incoming } from "./draw";
-import { rollPose, rollTime, contacts } from "../src/roll";
+import { rollPose, rollTime, contacts } from "../src/farm/combat/roll";
 import {
   bombTargets,
   finale,
@@ -7,8 +7,8 @@ import {
   lastApple,
   lastImpact,
   spinEnd,
-} from "../src/finale";
-import { deflect } from "../src/remains";
+} from "../src/farm/combat/finale";
+import { deflect } from "../src/farm/combat/remains";
 import { Vector3 } from "three";
 import {
   world,
@@ -22,9 +22,9 @@ import {
   pigBeds,
   trough,
   width,
-} from "../src/yard";
-import { farmExit, roadSide } from "../src/departure";
-import type { Edition } from "../src/edition";
+} from "../src/farm/yard";
+import { farmExit, roadSide } from "../src/farm/barn/departure";
+import type { Edition } from "../src/farm/edition";
 import { test, expect } from "@playwright/test";
 import {
   keepDuration,
@@ -34,7 +34,7 @@ import {
   wall,
   dist,
   throatOpen,
-} from "../src/sim";
+} from "../src/farm/sim";
 for (const order of ["012", "021", "102", "120", "201", "210"])
   test("boss order " + order, () => {
     const g = new Game();

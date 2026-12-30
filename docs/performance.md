@@ -4,7 +4,7 @@
 
 Press **F** or enable the FPS counter from the menu. During play in either edition, `AUTO 5 · 100%` means full quality at the device's normal drawing-buffer size. The percentage is the scale on each axis. A 70% scale draws about 49% of the original pixels. The desktop limit is 1920 × 1080, the touch limit is 1280 × 640 and the software fallback limit is 960 × 414. The CSS controls and HUD retain their size.
 
-[Graphics](../src/graphics.ts) supplies one set of steps to the [renderer](../src/view.ts) across all phases and future levels. Each displayed gameplay frame contributes one interval. The fixed 60 Hz simulation, aiming, collision shapes and damage are independent. The adaptive profile normally targets 60 FPS without capping faster displays.
+[Graphics](../src/render/graphics.ts) supplies one set of steps to the [renderer](../src/farm/view.ts) across all phases and future levels. Each displayed gameplay frame contributes one interval. The fixed 60 Hz simulation, aiming, collision shapes and damage are independent. The adaptive profile normally targets 60 FPS without capping faster displays.
 
 - Step 5 retains the full image. Step 4 still uses 100% resolution. It limits distant grass and fallen leaves to cells within 36 m and uses the existing distant head mesh beyond 19 m on desktop. Close-ups, weapons, terrain and interactive props retain their meshes.
 - Steps 3, 2 and 1 use 90%, 80% and 70% resolution and ground ranges of 28, 23 and 18 m. The two lowest steps skip multisampling of the farm. Touch and software already use the compact path.
@@ -47,7 +47,7 @@ The following observations and experiments describe the original build.
 
 ### 1. Reuse posed vertices within one hit
 
-[The hit handler](../src/main.ts) calls [mark](../src/view.ts) to place a wound. It recomputes a bounding sphere and casts a ray against the posed body and face. The full-detail body has 15,145 vertices and 72,264 triangle indices. The head has 18,721 vertices and 110,592 indices. Adjacent triangles repeatedly ask Three.js to pose the same vertices. A single [Winter attack](../src/night.ts) can trigger several hits.
+[The hit handler](../src/main.ts) calls [mark](../src/farm/view.ts) to place a wound. It recomputes a bounding sphere and casts a ray against the posed body and face. The full-detail body has 15,145 vertices and 72,264 triangle indices. The head has 18,721 vertices and 110,592 indices. Adjacent triangles repeatedly ask Three.js to pose the same vertices. A single [Winter attack](../src/farm/winter/night.ts) can trigger several hits.
 
 The baseline median for one close-range `mark` was **15 ms** across 50 warm calls. At 60 Hz a whole frame has 16.67 ms. The combat simulation, audio and rendering still have to run.
 
@@ -57,13 +57,13 @@ Use reusable double-precision scratch storage scoped to each mesh and query. Kee
 
 ### 2. Smooth first use of the barn and weapons
 
-On a fresh local production build the first menu frame callback took 192 ms in both sampled sessions. The first Winter fight callback took 190 ms. In Classic the largest callback during the drive took **75 ms at 8.23 s**. [The renderer](../src/view.ts) starts drawing the workshop at 65% of the 12.5 s drive, or 8.125 s. [The barn constructor](../src/barn.ts) builds both vehicles synchronously along with the props and lamps.
+On a fresh local production build the first menu frame callback took 192 ms in both sampled sessions. The first Winter fight callback took 190 ms. In Classic the largest callback during the drive took **75 ms at 8.23 s**. [The renderer](../src/farm/view.ts) starts drawing the workshop at 65% of the 12.5 s drive, or 8.125 s. [The barn constructor](../src/farm/barn/barn.ts) builds both vehicles synchronously along with the props and lamps.
 
 An isolated Node experiment measured median warm barn construction at 41.9 ms for both vehicles, 26.3 ms for Classic alone and 28.5 ms for Winter alone. Visible geometry and transforms matched. This excludes shader compilation and GPU uploads. Prepare the required model and materials incrementally during the trip, with an immediate fallback on Skip. Check the first rendered frame, vehicle shadows, edition switches, photo and departure. Profile the first Winter frame separately before choosing a shader warmup strategy.
 
 ### 3. Cull offscreen bodies conservatively
 
-[The animated bodies](../src/rig.ts) have frustum culling disabled. They submit 72,264 triangles in total even when the camera faces away. In a separate WebKit experiment, hiding only those bodies in four views produced byte-identical RGBA buffers. A front-facing control produced a different image, as expected.
+[The animated bodies](../src/farm/rig.ts) have frustum culling disabled. They submit 72,264 triangles in total even when the camera faces away. In a separate WebKit experiment, hiding only those bodies in four views produced byte-identical RGBA buffers. A front-facing control produced a different image, as expected.
 
 | View | Original triangles | With offscreen bodies hidden | Reduction |
 | --- | ---: | ---: | ---: |
@@ -74,15 +74,15 @@ An isolated Node experiment measured median warm barn construction at 41.9 ms fo
 
 These are submitted triangle counts. The experiment used known camera positions. A production fix needs conservative animated bounds and tests along the edge of the viewport. Keep animations running while culled so a turn immediately restores the correct pose.
 
-Two other costs merit targeted measurements. [Roll effects](../src/view.ts) raise average draw calls from 126 to 290. Batching transparent pieces must preserve their blend order. Ground waves scan 21,307 mobile terrain vertices and dirty the full position and normal arrays, about 511 KB per active frame. Measure coalesced update ranges for both the previous and current rings. Verify the terrain returns to its original shape.
+Two other costs merit targeted measurements. [Roll effects](../src/farm/view.ts) raise average draw calls from 126 to 290. Batching transparent pieces must preserve their blend order. Ground waves scan 21,307 mobile terrain vertices and dirty the full position and normal arrays, about 511 KB per active frame. Measure coalesced update ranges for both the previous and current rings. Verify the terrain returns to its original shape.
 
 ### 4. Defer assets that the menu never displays
 
-The hosted build served locally without HTTP compression requested 5,951,584 bytes before edition selection, excluding internal blob URLs. Three images account for **2,669,115 bytes (44.8%)**. The [family photo](../index.html) is 2,281,880 bytes and the [two dashboard strips](../src/cockpit.ts) total 387,235 bytes. Moving those requests later reduces menu traffic. Compression and cache state will change actual network transfer.
+The hosted build served locally without HTTP compression requested 5,951,584 bytes before edition selection, excluding internal blob URLs. Three images account for **2,669,115 bytes (44.8%)**. The [family photo](../index.html) is 2,281,880 bytes and the [two dashboard strips](../src/farm/barn/cockpit.ts) total 387,235 bytes. Moving those requests later reduces menu traffic. Compression and cache state will change actual network transfer.
 
-Prepare the photo for the first barn view, including an immediate skip. Check [the texture loader](../src/photo.ts) for an image with no source yet. Load the selected dashboard before departure. The standalone HTML embeds all assets, so deferral there can save decode work but leaves the file size unchanged.
+Prepare the photo for the first barn view, including an immediate skip. Check [the texture loader](../src/farm/barn/photo.ts) for an image with no source yet. Load the selected dashboard before departure. The standalone HTML embeds all assets, so deferral there can save decode work but leaves the file size unchanged.
 
-WebKit decoded about 24.2 MiB of audio samples on entry into Classic and 8.9 MiB in Winter at 44.1 kHz. This measures the volume decoded. Actual heap use may differ. [The shared audio initialization](../src/audio.ts) fetches 140,444 bytes of Winter cues even in Classic. Load them on first Winter use. Release the [car audio reference](../src/feeding-audio.ts) after natural completion as well as on skip. Keep the current seamless music scheduling until measurements justify changing it.
+WebKit decoded about 24.2 MiB of audio samples on entry into Classic and 8.9 MiB in Winter at 44.1 kHz. This measures the volume decoded. Actual heap use may differ. [The shared audio initialization](../src/audio/audio.ts) fetches 140,444 bytes of Winter cues even in Classic. Load them on first Winter use. Release the [car audio reference](../src/audio/feeding-audio.ts) after natural completion as well as on skip. Keep the current seamless music scheduling until measurements justify changing it.
 
 ## Repeat the measurements
 
@@ -109,7 +109,7 @@ The cold-start, network, pixel comparisons and vertex reuse experiments above we
 The initial optimization pass, before adaptive graphics, starts at `2851031` with the fitted Winter outfits. At full detail it keeps the original character models, maps, shader sampling, camera, timing, resolution policy and lighting. The [Classic image catalog](../src/assets/README.md#classic-autumn-fair) records the source and sampling contracts.
 
 - The yard requests its six images together before mesh construction. The sky and windows share an image with separate sampler profiles. This removes one embedded panorama from the offline build. All seven Classic image files, including the cockpit, retain their Git blob IDs.
-- The [visibility code](../src/yard-visibility.ts) packs static props directly into final attribute buffers. The floor uses its own Classic index over the live wave attributes. It checks 6 × 6 grid sections, including the maximum wave height. Adjacent spans stay in source order. The GPU gets one draw per batch and receives index updates only when visibility changes. Plant cells are three metres across and retain wind margins and paired leaf order.
+- The [visibility code](../src/farm/world/yard-visibility.ts) packs static props directly into final attribute buffers. The floor uses its own Classic index over the live wave attributes. It checks 6 × 6 grid sections, including the maximum wave height. Adjacent spans stay in source order. The GPU gets one draw per batch and receives index updates only when visibility changes. Plant cells are three metres across and retain wind margins and paired leaf order.
 - A stationary camera reuses its visibility decisions. The reaction portraits share the immutable face shape and morphs. Damage colours and detail indices stay independent.
 
 ### Reproduce

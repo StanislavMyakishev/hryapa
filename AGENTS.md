@@ -23,15 +23,15 @@ no API keys or separate copy of Hryapa-2.
 
 | Area | Start here |
 | --- | --- |
-| Menus, pause, input and frame loop | `src/main.ts`, `index.html`, `src/hud.ts`, `src/style.css`, `src/meters.css` |
-| Game state, damage, movement and collisions | `src/sim.ts`, `src/yard.ts`, `src/roll.ts`, `src/spray.ts` |
-| Classic arrival and feeding | `src/arrival.ts`, `src/arrival-view.ts`, `src/feeding.ts`, `src/sleep.ts`, `src/pigsty.ts`, `src/apples.ts` |
-| Winter rules and visuals | `src/night.ts`, `src/winter.ts`, `src/holiday.ts` |
-| Camera, environment and pig models | `src/view.ts`, `src/art.ts`, `src/retro.ts`, `src/rig.ts`, `src/shapes.ts` |
-| Weapons, hands and smoking | `src/weapon.ts`, `src/revolver.ts`, `src/classic-hands.ts`, `src/cigarette.ts`, `src/smoking.ts` |
-| Coins and HOG SPIN | `src/slots.ts`, `src/cabinet.ts`, `src/rewards.ts` |
-| Barn, keepsake, exit and stats | `src/barn.ts`, `src/keepsake.ts`, `src/departure.ts`, `src/cockpit.ts`, `src/stats.ts` |
-| Sound, music and transitions | `src/audio.ts`, `src/music.ts`, `src/feeding-audio.ts`, `src/ride-audio.ts` |
+| Menus, pause, input and frame loop | `src/main.ts`, `index.html`, `src/farm/hud.ts`, `src/style.css`, `src/farm/meters.css` |
+| Game state, damage, movement and collisions | `src/farm/sim.ts`, `src/farm/yard.ts`, `src/farm/combat/roll.ts`, `src/farm/combat/spray.ts` |
+| Classic arrival and feeding | `src/farm/intro/arrival.ts`, `src/farm/intro/arrival-view.ts`, `src/farm/intro/feeding.ts`, `src/farm/intro/sleep.ts`, `src/farm/intro/pigsty.ts`, `src/farm/intro/apples.ts` |
+| Winter rules and visuals | `src/farm/winter/night.ts`, `src/farm/winter/winter.ts`, `src/farm/winter/holiday.ts` |
+| Camera, environment and pig models | `src/farm/view.ts`, `src/farm/art.ts`, `src/render/retro.ts`, `src/farm/rig.ts`, `src/render/shapes.ts` |
+| Weapons, hands and smoking | `src/player/weapon/weapon.ts`, `src/player/weapon/revolver.ts`, `src/player/classic-hands.ts`, `src/player/smoking/cigarette.ts`, `src/player/smoking/smoking.ts` |
+| Coins and HOG SPIN | `src/farm/hog-spin/slots.ts`, `src/farm/hog-spin/cabinet.ts`, `src/farm/hog-spin/rewards.ts` |
+| Barn, keepsake, exit and stats | `src/farm/barn/barn.ts`, `src/farm/barn/keepsake.ts`, `src/farm/barn/departure.ts`, `src/farm/barn/cockpit.ts`, `src/ui/stats.ts` |
+| Sound, music and transitions | `src/audio/audio.ts`, `src/audio/music.ts`, `src/audio/feeding-audio.ts`, `src/audio/ride-audio.ts` |
 
 ## Adding a feature
 
