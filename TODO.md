@@ -1,4 +1,21 @@
-# Level 1 hand animations
+# Level 1
+
+## Classic · Next · Free farm with side activities
+
+See the [two-day plan](docs/classic-farm-days.md) for the proposed interactions and playtest.
+
+- [ ] Day 1 — let the player roam from morning through night and actually feed all three pigs without starting combat.
+- [ ] Let the player sweep the barn. Try optional jobs such as filling the drinking pan and turning on the yard lights.
+- [ ] Add a hands-on motorcycle repair minigame so the bike is ready the following morning.
+- [ ] Day 2 — have the friend drive the player back to the same farm in fog. Keep the current apple delivery and ambush for now. Revisit the lead-in later.
+
+## Classic · Later · Several waves with mandatory phases
+
+- [ ] Design the waves together after the farm pass. Decide which attacks each phase must deliver and how the player advances. Keep the mandatory final duel. Avoid adding pig HP to stretch the fight.
+- [ ] Tighten Corrida by giving the player less time to maneuver. Compare against the current 1.5 s tracking and 0.9 s locked warning. Check both charges, the escape route near fences and puddles, and the two-dodge collision on desktop and touch before choosing timings.
+- [ ] Fold in the remaining feedback from the interactive combat review before locking the wave design.
+
+## Level 1 hand animations
 
 Classic uses the same hand scan for all first-person actions.
 
