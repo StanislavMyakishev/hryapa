@@ -290,6 +290,43 @@ for (const early of [false, true])
       expect(g.victoryDuel?.stage).toBe(early ? "bar" : "throw");
     },
   );
+test("Only living Classic pigs inspect the fallen player and the score is frozen", () => {
+  const g = new Game();
+  g.damage(g.bs[1], 160);
+  const cues: string[] = [];
+  g.event = (name) => cues.push(name);
+  g.hurt(100);
+  expect(g.phase).toBe("lost");
+  expect(g.defeat?.cast.slice().sort()).toEqual([0, 2]);
+  expect(g.defeat?.armed).toBe(true);
+  const score = g.t;
+  for (let i = 0; i < 300; i++) g.step(1 / 60);
+  expect(g.t).toBe(score);
+  expect(g.defeat?.done).toBe(true);
+  expect(cues.filter((v) => v === "fallen gun")).toHaveLength(1);
+  expect(cues.filter((v) => v === "inspect")).toHaveLength(1);
+  const winter = new Game("winter");
+  winter.hurt(100);
+  expect(winter.defeat).toBeUndefined();
+});
+
+test("An already thrown revolver never falls out of the farmer's hand again", () => {
+  const { g, step } = emptyBoth();
+  const cues: string[] = [];
+  g.event = (name) => cues.push(name);
+  g.input.fire = false;
+  step(116);
+  g.input.firePressed = true;
+  step(205);
+  expect(g.phase).toBe("lost");
+  expect(g.defeat?.cast).toEqual([1]);
+  expect(g.defeat?.armed).toBe(false);
+  expect(cues).not.toContain("fallen gun");
+  g.defeat!.skip();
+  step(300);
+  expect(cues).not.toContain("inspect");
+});
+
 test("Only a surviving Classic pig within one body shot draws", () => {
   expect(showdown(10).g.duel).toBeUndefined();
   expect(showdown(9).g.duel).toBeDefined();

@@ -47,6 +47,8 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 **Win the showdown.** At 9 HP or less the last Classic pig runs to the barn for a revolver. Even a critical hit or a returned apple that would finish it leaves 1 HP for the duel. The camera moves to the side and both guns aim automatically. Each shooter gets six rounds. The first hit kills. Shoot an incoming bullet to break both rounds or press **Space** or tap **Dodge** to lean back. You can fire from the backbend. Save a follow-up shot for when the pig straightens. If both cylinders run dry, dodge the flying gun and press **Fire** again to throw yours.
 
+If you fall in Classic, press **Space** or tap **Skip** to skip the defeat scene. **Fight Again** restarts the three-pig fight.
+
 **Fight the pull.** All three pigs can pull you closer. In Classic, back away when dust starts streaming from your feet toward the pig. The pull gets stronger as the pig spins faster. Orange streaks near the pig warn that the ground is about to explode. Get outside the gold ring before the blast. A hit costs 16 HP. In Winter, back away during the [single roll](previews/roll.mp4) to avoid contact damage. The barn blocks direct [sprays](docs/liquid-spray.md).
 
 **Try HOG SPIN in Classic.** At the whistle, follow the fiery trail to the machine stuck in the dirt. Once the lights come on, you have seven seconds to face it and press **E** or tap **SPIN** before it breaks apart. The first two reels match. Shoot the highlighted right reel to lock the symbol you want, or let it stop on its own. Three hearts grant Living Water, three bolts equip a minigun, three pigs start a disco and three sevens deploy a turret. [See the drop timing and payout rules](docs/editions.md#how-to-use-hog-spin).

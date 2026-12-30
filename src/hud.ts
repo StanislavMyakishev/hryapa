@@ -289,6 +289,15 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
   const trip = g.feeding?.arrival;
   const phase = trip ? "arrival" : g.phase;
   if (panel.dataset.phase !== phase) panel.dataset.phase = phase;
+  $("skip-fall").hidden = !g.defeat;
+  if (g.defeat) {
+    const t = g.defeat.time;
+    const dark = Math.max(0, Math.min(1, (t - 4) / 0.6));
+    const red = Math.max(0, 0.68 - t * 1.1);
+    $("shade").style.boxShadow = "inset 0 0 17vh rgba(160,0,0," + red + ")";
+    panel.style.setProperty("--fade-out", String(dark * 0.86));
+    return;
+  }
   panel.toggleAttribute(
     "data-drawing",
     !g.feeding && g.drawTime < feedingTiming.draw,

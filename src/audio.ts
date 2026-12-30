@@ -302,6 +302,7 @@ export function playAudio(edition: Edition, game: Game, fresh: boolean) {
   resumeEffects();
   if (!ctx) return;
   if (fresh) stopEffects();
+  if (game.defeat) return;
   if (edition === "classic") {
     showdown ??= loadVoice(
       ctx,
@@ -760,6 +761,21 @@ export function sound(
       cue(null, at + 0.38, 0.13, 0.12, 1360, 460);
       cue(noise, at + 0.4, 0.11, 0.36, 5600, 1350);
     }
+  } else if (type === "body fall") {
+    cue(null, 0, 0.36, 0.51, 118, 32);
+    cue(noise, 0, 0.48, 0.54, 970, 135);
+  } else if (type === "fallen gun") {
+    cue(noise, 0, 0.19, 0.42, 4700, 670);
+    cue(null, 0, 0.39, 0.18, 1630, 1510);
+    cue(null, 0.22, 0.13, 0.1, 1870, 1630);
+  } else if (type === "approach") {
+    for (let i = 0; i < 6; i++) {
+      const t = i * 0.244;
+      cue(noise, t, 0.21, 0.08 + 0.026 * i, 1450, 260);
+      cue(null, t, 0.13, 0.08 + 0.025 * i, 140, 51);
+    }
+  } else if (type === "inspect") {
+    squeal(1.47, 0.74, 0.89, 0.79);
   } else if (type === "six bullets") {
     pan.pan.value = 0.6;
     squeal(1.47, 0.64, 1.1, 0.64);

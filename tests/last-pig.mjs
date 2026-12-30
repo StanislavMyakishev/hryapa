@@ -484,14 +484,33 @@ try {
     advance(3);
     document.getElementById("classic").click();
   });
-  await page.waitForFunction(
-    () => {
-      advance(1);
-      return !document.getElementById("duel-key").hidden;
-    },
-    null,
-    { polling: 50 },
+  const waitThrow = () =>
+    page.waitForFunction(
+      () => {
+        advance(1);
+        return !document.getElementById("duel-key").hidden;
+      },
+      null,
+      { polling: 50 },
+    );
+  // Miss the first dodge after throwing. The empty wrist should fall
+  // alone and the retry panel must wait until the scene ends or is skipped.
+  await waitThrow();
+  await page.mouse.click(480, 270);
+  await step(29);
+  assert(
+    await page.evaluate(
+      () => shown("Fallen hand") && !shown("Fallen six-shooter"),
+    ),
   );
+  assert(await page.locator("#panel").isHidden());
+  assert(await page.locator("#skip-fall").isVisible());
+  await page.keyboard.press("Space");
+  await step(1);
+  assert.equal(await page.locator("#panel-title").innerText(), "YOU DIED");
+  await page.evaluate(() => document.getElementById("ok").click());
+  await waitThrow();
+  assert(await page.evaluate(() => !shown("Last look")));
   assert.equal(await page.locator("#duel-control").innerText(), "LMB");
   await page.mouse.click(480, 270);
   await step(5);
@@ -523,7 +542,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    "Classic solo attack, vest, apple returns, flood fade, showdown, dodge, moonrise and saloon ending passed",
+    "Classic solo attack, vest, apple returns, flood fade, showdown, dodge, moonrise, defeat and saloon ending passed",
   );
 } finally {
   await browser.close();

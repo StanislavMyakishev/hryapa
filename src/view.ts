@@ -27,6 +27,7 @@ import { Graphics, raster, worldSamples } from "./graphics";
 import * as T from "three";
 import { counterPortraits, reactionShot } from "./reaction-shot";
 import type { Reaction } from "./reaction";
+import { defeatView } from "./defeat-view";
 import { showdownView } from "./duel-view";
 import { duelOutro, splitTime } from "./duel";
 import { fairPhase } from "./fair-light";
@@ -411,6 +412,7 @@ function spinDust(x: number, z: number, h: number, face: number) {
 }
 
 const actors = [0, 1, 2].map((i) => pig(scene, i));
+let lastLook: ReturnType<typeof defeatView> | undefined;
 let showdown: ReturnType<typeof showdownView> | undefined;
 const vest = bulletproofVest();
 export const runoff = teamRunoff(actors);
@@ -917,14 +919,16 @@ export function draw(
     trip = feeding?.arrival,
     t = feeding?.time ?? g.t + g.outro + g.barnTime;
   const duel = menu ? undefined : (g.duel ?? g.victoryDuel);
+  const defeat = menu ? undefined : g.defeat;
+  if (defeat) lastLook ??= defeatView(scene);
+  if (lastLook) lastLook.stage.visible = !!defeat;
   if (duel) showdown ??= showdownView(scene);
   if (showdown) {
     showdown.stage.visible = !!duel;
     if (!duel) showdown.park(menu ? undefined : g.fallenRevolver);
   }
-  const detonation = menu
-    ? undefined
-    : g.bs.find((b) => b.act === "Blast" && !b.dead);
+  const detonation =
+    menu || defeat ? undefined : g.bs.find((b) => b.act === "Blast" && !b.dead);
   drawBlast(detonation, reduced.matches);
   if (
     !snowy &&
@@ -933,7 +937,7 @@ export function draw(
       reduced.matches ? 0 : t,
       menu
         ? undefined
-        : duel
+        : duel || defeat?.noon
           ? 0.14 +
             0.86 * T.MathUtils.smootherstep(g.outro, splitTime, duelOutro)
           : cutsceneDay,
@@ -992,8 +996,8 @@ export function draw(
   // Delay drawing the transparent yard-sized plane until the first stain.
   dirt.visible = !menu && (snowy || marked);
   count = 0;
-  earth(g, menu);
-  cabinet.update(g, menu || !!duel);
+  earth(g, menu || !!defeat);
+  cabinet.update(g, menu || !!duel || !!defeat);
   if (!menu && g.edition === "classic") updatePigsty ??= pigsty(scene);
   updatePigsty?.(g, menu, reduced.matches);
   cover.visible = !menu;
@@ -1003,6 +1007,8 @@ export function draw(
     cam.fov = 52;
     cam.position.set(0, 2.52, dst);
     cam.lookAt(0, 3.62, 0);
+  } else if (defeat && lastLook) {
+    lastLook.draw(defeat, cam, actors, p.ammo, reduced.matches);
   } else if (duel && showdown) {
     headDetail(actors[duel.boss.i].mesh.geometry, 0);
     showdown.draw(
@@ -1126,6 +1132,7 @@ export function draw(
   }
   if (g.night?.stage === "santa" && !g.bs[1].dead) exploded.delete(1);
   for (const b of g.bs) {
+    if (defeat) break;
     const { root, head, mesh, rig, pivot, rear, wound } = actors[b.i],
       i = b.i;
     if (duel?.boss === b) {
@@ -1541,18 +1548,18 @@ export function draw(
   dress(g, snowy, t, reduced.matches);
   if (g.night && !menu && g.canMove) effectsNight(g);
   holes.count = 0;
-  if (!menu && leaks.length) {
+  if (!menu && !defeat && leaks.length) {
     bleed(g, dt);
     uploadInstances(holes);
   }
   drawLiquid(
     g,
     scale < 0.9 || render.domElement.height < 340,
-    !menu,
+    !menu && !defeat,
     team ? runoff.draw : undefined,
   );
-  meat.draw(dt, !duel);
-  if (g.afterFight || duel) debris.length = 0;
+  meat.draw(dt, !duel && !defeat);
+  if (g.afterFight || duel || defeat) debris.length = 0;
   drops.count = 0;
   for (let i = debris.length - 1; i >= 0; i--) {
     const d = debris[i];
@@ -1664,6 +1671,7 @@ export function draw(
   resolve?.finish(render);
   if (
     !duel &&
+    !defeat &&
     !menu &&
     !g.afterFight &&
     (!feeding || feeding.stage !== "fetch" || g.cigarette)

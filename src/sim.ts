@@ -1,3 +1,4 @@
+import { Defeat } from "./defeat";
 import { CylinderReload, type ReloadRequest } from "./reload";
 import { Corrida, corrida } from "./corrida";
 import { classicRevolverDamage, Duel, duelOutro } from "./duel";
@@ -299,6 +300,7 @@ export class Game {
   finale?: Finale;
   duel?: Duel;
   victoryDuel?: Duel;
+  defeat?: Defeat;
   fallenRevolver?: Pt;
   nextFinale = Infinity;
   private shove?: { x: number; z: number; age: number };
@@ -700,6 +702,7 @@ export class Game {
     this.event(source);
     if (!p.hp) {
       this.phase = "lost";
+      if (!this.night) this.defeat = new Defeat(this);
       this.duel = undefined;
       this.finale = undefined;
       this.spray.clear();
@@ -984,6 +987,10 @@ export class Game {
     return u * u * (3 - 2 * u);
   }
   step(dt: number) {
+    if (this.phase === "lost") {
+      this.defeat?.step(this, dt);
+      return;
+    }
     if (this.phase === "won") {
       this.stepVictory(dt);
       if (this.victoryComplete) {

@@ -429,19 +429,19 @@ small {
   letter-spacing: 0.08em;
   font-weight: normal;
 }
-#skip-trip {
+#skip-fall, #skip-trip {
   position: absolute;
   right: max(2.4vw, env(safe-area-inset-right));
   bottom: max(7%, env(safe-area-inset-bottom));
   font-size: clamp(17px, 3.2vh, 26px);
   text-shadow: var(--cast);
 }
-#skip-trip kbd {
+#skip-fall kbd, #skip-trip kbd {
   font: inherit;
   color: var(--gold);
 }
 @media (pointer: coarse) {
-  #skip-trip kbd {
+  #skip-fall kbd, #skip-trip kbd {
     display: none;
   }
 }
@@ -992,6 +992,13 @@ h2 {
   #meters {
     font-size: min(4.5vh, 3.35vw);
   }
+}
+#hud[data-phase="lost"] > :not(#skip-fall, #pause) {
+  display: none !important;
+}
+#hud[data-phase="lost"] {
+  box-shadow: inset 0 6vh #100d0b, inset 0 -6vh #100d0b;
+  background: radial-gradient(transparent 23%, #1a0906a1), rgba(11, 6, 5, var(--fade-out, 0));
 }
 #hud[data-duel] {
   box-shadow: inset 0 7vh #100d0b, inset 0 -7vh #100d0b;

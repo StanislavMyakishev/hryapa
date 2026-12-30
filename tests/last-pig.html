@@ -30,6 +30,15 @@
         Object.assign(last, { x: 0, z: 5, face: 0 });
         Object.assign(this.p, { x: 0, z: 17, yaw: 0, pitch: 0.045, ammo: 0 });
         Object.assign(second, { x: -12, z: 0 });
+        if (part === "fall") {
+          this.p.ammo = 4;
+          this.step = function (dt) {
+            this.step = step;
+            step.call(this, dt);
+            this.hurt(100);
+          };
+          return;
+        }
         if (showdown) {
           first.dead = second.dead = 4;
           first.hp = second.hp = 0;
