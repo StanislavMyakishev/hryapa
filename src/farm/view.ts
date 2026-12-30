@@ -5,26 +5,23 @@ import { teamRunoff } from "../ui/team-runoff";
 import type { Edition } from "./edition";
 import { makeHogCabinet } from "./hog-spin/cabinet";
 import { spin, spinPose } from "./combat/spin";
-import { corrida, pawStroke } from "./combat/corrida";
+import { pawStroke } from "./combat/corrida";
 import { appleKick } from "./combat/finale";
 import { finaleView } from "./combat/finale-view";
 import { bulletproofVest } from "./combat/vest";
-import { footStreams, suctionView, yardStreams } from "./combat/suction";
-import { contacts, rollPose, blast } from "./combat/roll";
+import { suctionView } from "./combat/suction";
+import { rollPose, blast } from "./combat/roll";
 import { blastView } from "./combat/blast-view";
-import { splodge } from "../render/pixels";
-import { liquid } from "./combat/liquid";
-import { woundHit } from "./combat/wound-hit";
-import { terrainWave } from "./combat/terrain-wave";
 import { uploadInstances } from "../render/shapes";
+import { terrainWave } from "./combat/terrain-wave";
 import { spraying, sprayTime, sweeping } from "./combat/spray";
 import { loadWinterOutfits, winterOutfit } from "./winter/winter-outfit";
 import { holiday } from "./winter/holiday";
 import { snowfall } from "./winter/winter";
-import { blood, droplets, remains } from "./combat/remains";
-import { barn, flight, width, depth } from "./yard";
+import { impactView } from "./combat/impact-view";
+import { barn } from "./yard";
 import { throatView } from "./combat/throat-view";
-import { headDetail, surface } from "../render/retro";
+import { headDetail } from "../render/retro";
 import { Graphics, raster, worldSamples } from "../render/graphics";
 import * as T from "three";
 import { counterPortraits, reactionShot } from "./reaction-shot";
@@ -49,17 +46,12 @@ import { carryApples } from "./intro/apples";
 import { restingBody, restingFace, sleepMarks } from "./intro/sleep";
 import { pigsty } from "./intro/pigsty";
 import { arrivalView } from "./intro/arrival-view";
-import {
-  landingKick,
-  waveSpeed,
-  waveLags,
-  pullReach,
-  type Boss,
-  beam,
-  zone,
-  clamp,
-} from "./actors";
+import { landingKick, waveSpeed, waveLags, zone, clamp } from "./actors";
 import { Game } from "./sim";
+
+import { effectPool } from "./combat/effect-pool";
+import { attackEffects } from "./combat/attack-effects";
+
 export const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(62, 1, 0.028, 145);
 const mobile = matchMedia("(pointer: coarse)").matches;
@@ -195,229 +187,15 @@ function earth(g: Game, menu: boolean) {
     uploadInstances(stones);
   } else deformGround(boss.x, boss.z, noWaves);
 }
-const sphere = new T.SphereGeometry(1, 7, 5),
-  ridge = new T.CylinderGeometry(1, 0.93, 1, 56, 1, true),
-  pipe = new T.CylinderGeometry(1, 1, 1, 9),
-  ring = new T.RingGeometry(0.93, 1, 56),
-  circle = new T.CircleGeometry(1, 36);
-const pool: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[] = [];
-let count = 0;
-function obj(
-  geo: T.BufferGeometry,
-  c: number,
-  x: number,
-  y: number,
-  z: number,
-  r: number,
-  alpha = 1,
-) {
-  const n = count++;
-  if (!pool[n]) {
-    const m = new T.Mesh(
-      sphere,
-      new T.MeshBasicMaterial({
-        transparent: true,
-        side: T.DoubleSide,
-        depthWrite: false,
-      }),
-    );
-    scene.add(m);
-    pool[n] = m;
-  }
-  const m = pool[n];
-  m.visible = true;
-  m.geometry = geo;
-  // Each planar marker has only one visible side from any viewpoint.
-  m.material.forceSinglePass = geo === ring || geo === circle;
-  m.material.color.setHex(c);
-  m.material.opacity = alpha;
-  m.scale.setScalar(r);
-  m.position.set(x, y, z);
-  m.rotation.set(0, 0, 0);
-  if (geo === ring || geo === circle) m.rotation.x = -Math.PI / 2;
-  return m;
-}
+
+const effects = effectPool(scene);
+const { sphere, ring, circle, obj, line } = effects;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const drawFinale = finaleView(scene, cam);
 const drawBlast = blastView(scene);
 const drawAir = suctionView(scene, cam);
-const up = new V(0, 1, 0);
-const lineDirection = new V();
-const streakStart = new V(),
-  streakEnd = new V();
-function line(a: T.Vector3, b: T.Vector3, c: number, r: number, opacity = 1) {
-  const m = obj(
-    pipe,
-    c,
-    (a.x + b.x) / 2,
-    (a.y + b.y) / 2,
-    (a.z + b.z) / 2,
-    r,
-    opacity,
-  );
-  m.scale.y = a.distanceTo(b);
-  m.quaternion.setFromUnitVectors(
-    up,
-    lineDirection.subVectors(b, a).normalize(),
-  );
-}
-const lane = new T.PlaneGeometry(1, 1);
-const star = new T.Shape();
-for (let i = 0; i < 10; i++) {
-  const a = (i * Math.PI) / 5,
-    r = i % 2 ? 0.48 : 1;
-  const x = r * Math.sin(a),
-    y = r * Math.cos(a);
-  if (i) star.lineTo(x, y);
-  else star.moveTo(x, y);
-}
-const dizzyStar = new T.ShapeGeometry(star);
 
-function chargeEffects(b: Boss) {
-  const { x, z, face, time: t } = b;
-  const running = b.act === "Charge" && t >= 0;
-  const locked = b.act === "Charge" && t >= -corrida.lock && !running;
-  const dazed = b.act === "Dazed";
-  if (dazed) {
-    const fade = clamp((corrida.stun - t) * 3, 0, 1);
-    for (let i = 0; i < 5; i++) {
-      const a = (i * 2 * Math.PI) / 5 + (reduced.matches ? 0 : t * 2.9);
-      const spark = obj(
-        dizzyStar,
-        i % 2 ? 0xffad29 : 0xffe26e,
-        x + 1.9 * Math.sin(a),
-        6.95 + 0.29 * Math.sin(a * 2),
-        z + 1.9 * Math.cos(a),
-        0.38 * fade,
-      );
-      spark.quaternion.copy(cam.quaternion);
-      spark.rotateZ(a * 0.7);
-    }
-  }
-  const sx = Math.sin(face),
-    sz = Math.cos(face);
-  const mark = (v: V, along: number, side: number) =>
-    v.set(x + sx * along + sz * side, 0.081, z + sz * along - sx * side);
-  if (locked) {
-    const length = Math.hypot(b.landing.x - x, b.landing.z - z);
-    const mid = mark(streakStart, length / 2, 0);
-    const floor = obj(lane, 0xf77a1a, mid.x, 0.042, mid.z, 1, 0.14);
-    floor.scale.set(2 * corrida.radius, length, 1);
-    floor.rotation.set(-Math.PI / 2, 0, face);
-    const progress = 1 + t / corrida.lock;
-    for (const side of [-1, 1]) {
-      const edge = side * corrida.radius;
-      line(
-        mark(streakStart, 0, edge),
-        mark(streakEnd, length, edge),
-        0xffbd42,
-        0.055,
-        0.86,
-      );
-      for (let d = 3; d < length - 1; d += 3.2) {
-        const bright = reduced.matches
-          ? 0.7
-          : 0.65 + 0.3 * Math.cos(d * 0.47 - progress * 6.28);
-        line(
-          mark(streakStart, d - 0.8, side * 1.25),
-          mark(streakEnd, d, 0),
-          0xffe486,
-          0.085,
-          bright,
-        );
-      }
-    }
-  }
-  const landing = b.act === "Brake" || dazed;
-  if (landing && t > 0.42) return;
-  // Hooves scrape the dirt before the charge. The wake follows the
-  // actual run, and the skid throws a short fan of soil to either side.
-  const count = reduced.matches ? 5 : running || landing ? 22 : 10;
-  for (let i = 0; i < count; i++) {
-    const seed = i * 0.618;
-    const u = landing ? t / 0.42 : (seed + (t + 3) * 2.5) % 1;
-    const side = (i % 2 ? 1 : -1) * (1.32 + (landing ? u * 3 : u * 1.3));
-    const d = running
-      ? -2.8 - Math.min(t * corrida.speed, u * 8)
-      : landing
-        ? Math.cos(i * 2.4) * 3.1
-        : 2.1 - u * 1.5;
-    const dust = obj(
-      sphere,
-      i % 3 ? 0xc38f58 : 0x71412c,
-      x + sx * d + sz * side,
-      0.1 + u * (1 - u) * (running || landing ? 6 : 2),
-      z + sz * d - sx * side,
-      (running || landing ? 0.48 : 0.23) * (1 + 0.4 * Math.cos(i)),
-      (1 - u) * 0.78,
-    );
-    dust.scale.y *= 0.72;
-  }
-}
-
-// The outer edge stays on the damage boundary throughout the warning.
-function spinDust(x: number, z: number, h: number, face: number) {
-  const age = h - spin.active;
-  if (age < 0) {
-    const wind = h < 0;
-    const r = spin.radius;
-    obj(ring, wind ? 0xffc13e : 0xff672a, x, 0.076, z, r, wind ? 0.9 : 0.53);
-    obj(circle, 0xda4412, x, 0.044, z, r, wind ? 0.11 : 0.055);
-    // Tangential marks distinguish this warning from a jump landing.
-    for (let j = 0; j < 8; j++) {
-      const a = (j * Math.PI) / 4 + (reduced.matches ? 0 : h * 2);
-      const px = x + (r - 0.8) * Math.sin(a);
-      const pz = z + (r - 0.8) * Math.cos(a);
-      const trail = obj(sphere, 0xffe88a, px, 0.097, pz, 1, 0.82);
-      trail.scale.set(0.7, 0.04, 0.1);
-      trail.rotation.y = a;
-    }
-  }
-  if (h < 0) return;
-  if (age < 0.38) {
-    // Two bands of soil follow the hooves, then fall outwards on landing.
-    for (let j = 0; j < (reduced.matches ? 8 : 24); j++) {
-      const u =
-        ((j * 0.618 + Math.min(h, spin.active) * 2.7) % 1) +
-        Math.max(0, age) / 0.38;
-      if (u >= 1) continue;
-      const a = face + j * 2.4 - u * 0.8;
-      const r = 3.2 + 3.55 * u;
-      const size = 0.13 + u * 0.38;
-      const dust = obj(
-        sphere,
-        j % 3 ? 0xcaa877 : 0x7d4929,
-        x + r * Math.sin(a),
-        0.1 + (0.7 + 0.5 * Math.sin(j)) * Math.sin(Math.PI * u),
-        z + r * Math.cos(a),
-        size,
-        (1 - u) * 0.8,
-      );
-      dust.rotation.y = a;
-      dust.scale.x *= 1.65;
-    }
-  }
-  if (age < 0 && !reduced.matches) {
-    const opacity = 0.62 * spinPose(h).spread;
-    for (let j = 0; j < 8; j++) {
-      const a = face + (j * Math.PI) / 4;
-      const r = 4.65 + 0.47 * (j % 2);
-      const y = 1.75 + 0.45 * Math.sin(j * 7 + h * 6);
-      line(
-        streakStart.set(x + r * Math.sin(a), y, z + r * Math.cos(a)),
-        streakEnd.set(
-          x + r * Math.sin(a - 0.44),
-          y - 0.17,
-          z + r * Math.cos(a - 0.44),
-        ),
-        0xffe3ab,
-        0.041,
-        opacity,
-      );
-    }
-  }
-}
-
+const drawAttack = attackEffects(effects, cam, reduced, drawAir);
 const actors = [0, 1, 2].map((i) => pig(scene, i));
 const throats = actors.map(throatView);
 let lastLook: ReturnType<typeof defeatView> | undefined;
@@ -468,358 +246,12 @@ export function setEdition(edition: Edition) {
     render.compile(reactionView.scene, reactionView.camera);
   }
 }
-// Keep wounds on the skin through changes in pose, even when upside down.
-const original = actors.map((a) =>
-  a.mesh.geometry.getAttribute("color").array.slice(),
-);
-// A small cutout with a dark cavity, torn rim and wet lower edge.
-const cut = document.createElement("canvas");
-cut.width = cut.height = 24;
-const brush = cut.getContext("2d")!;
-for (let y = 0; y < 24; y++)
-  for (let x = 0; x < 24; x++) {
-    const r = Math.hypot(x - 11.5, y - 11.5) + Math.sin(x * 27 + y * 17) * 1.48;
-    if (r > 10.2) continue;
-    brush.fillStyle =
-      r < 5
-        ? "#160305"
-        : r < 7
-          ? "#600008"
-          : y > 13 && r < 8.5
-            ? "#e0422e"
-            : "#910e12";
-    brush.fillRect(x, y, 1, 1);
-  }
-const cutMap = surface(new T.CanvasTexture(cut));
-cutMap.colorSpace = T.SRGBColorSpace;
-const holes = new T.InstancedMesh(
-  new T.PlaneGeometry(1, 1),
-  new T.MeshBasicMaterial({
-    map: cutMap,
-    alphaTest: 0.4,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
-  }),
-  64,
-);
-holes.name = "Bullet holes";
-holes.frustumCulled = false;
-holes.count = 0;
-scene.add(holes);
-const patch = new T.Object3D(),
-  triangle = new T.Triangle();
-function sampleTriangle(skin: T.Mesh, indices: number[]) {
-  skin.getVertexPosition(indices[0], triangle.a);
-  skin.getVertexPosition(indices[1], triangle.b);
-  skin.getVertexPosition(indices[2], triangle.c);
-  return triangle;
-}
-const leaks: {
-  id: number;
-  skin: T.Mesh;
-  vertex: number;
-  indices: number[];
-  weights: T.Vector3;
-  size: number;
-  age: number;
-  next: number;
-  duration: number;
-  out: T.Vector3;
-}[] = [];
-const ray = new T.Raycaster();
-const woundStart = new V(),
-  woundOut = new V(),
-  tangent = new V(),
-  bitangent = new V();
-const woundBasis = new T.Matrix4(),
-  normalMatrix = new T.Matrix3();
-const forward = new V(0, 0, 1),
-  mid = new V(),
-  tip = new V(),
-  neck = new V();
-function bleed(g: Game, dt: number) {
-  let updated = 0;
-  for (let j = leaks.length - 1; j >= 0; j--) {
-    const w = leaks[j];
-    w.age += dt;
-    if (g.bs[w.id].dead) {
-      leaks.splice(j, 1);
-      continue;
-    }
-    // Sample all wounds on this pig from one update of its bone hierarchy.
-    const mask = 1 << w.id;
-    if (!(updated & mask)) {
-      actors[w.id].root.updateMatrixWorld(true);
-      updated |= mask;
-    }
-    const tri = sampleTriangle(w.skin, w.indices);
-    const start = woundStart
-      .set(0, 0, 0)
-      .addScaledVector(tri.a, w.weights.x)
-      .addScaledVector(tri.b, w.weights.y)
-      .addScaledVector(tri.c, w.weights.z)
-      .applyMatrix4(w.skin.matrixWorld);
-    const out = tri.getNormal(woundOut);
-    if (!out.lengthSq()) out.copy(w.out);
-    out.applyNormalMatrix(normalMatrix.getNormalMatrix(w.skin.matrixWorld));
-    patch.position.copy(start).addScaledVector(out, 0.016);
-    tangent.subVectors(tri.b, tri.a).transformDirection(w.skin.matrixWorld);
-    if (tangent.lengthSq())
-      patch.quaternion.setFromRotationMatrix(
-        woundBasis.makeBasis(
-          tangent,
-          bitangent.crossVectors(out, tangent),
-          out,
-        ),
-      );
-    else patch.quaternion.setFromUnitVectors(forward, out);
-    patch.scale.setScalar(w.size);
-    patch.updateMatrix();
-    holes.setMatrixAt(holes.count++, patch.matrix);
-    if (w.age >= w.duration) continue;
-    const pressure = 1 - w.age / w.duration;
-    const radius = 0.048 * Math.sqrt(pressure);
-    mid.copy(start).addScaledVector(out, 0.045 + 0.066 * pressure);
-    mid.y -= 0.03;
-    tip.copy(mid).addScaledVector(out, 0.044 * pressure);
-    tip.y -= 0.045 + 0.34 * pressure ** 2 + 0.04 * Math.sin(w.age * 28);
-    line(start, mid, 0x640004, radius * 1.35);
-    neck.copy(mid).lerp(tip, 0.64);
-    neck.x += Math.sin(w.age * 12 + w.vertex) * 0.009;
-    line(mid, neck, 0x740009, radius * 0.92);
-    line(neck, tip, 0x91020a, radius * 0.67);
-    obj(
-      sphere,
-      0x680006,
-      tip.x,
-      tip.y,
-      tip.z,
-      radius * (1.1 + Math.max(0, 1 - (w.next - w.age) * 8) * 0.6),
-    ).scale.y *= 1.44;
-    if (w.age >= w.next && debris.length < 256) {
-      w.next = w.age + 0.092 + 0.86 * (1 - pressure) ** 2;
-      debris.push({
-        p: tip.clone(),
-        v: new V(0, -1.15, 0).addScaledVector(out, 0.44 * pressure),
-        c: 0x9b0307,
-        life: 2,
-        radius: radius * 1.2,
-        chunk: false,
-        landed: false,
-      });
-    }
-  }
-}
-export function mark(
-  id: number,
-  x: number,
-  y: number,
-  z: number,
-  critical: boolean,
-) {
-  const { mesh, pivot } = actors[id];
-  const target = new V(x, y, z),
-    toward = target.clone().sub(cam.position).normalize();
-  ray.set(cam.position, toward);
-  const body = pivot.getObjectByName("hog") as T.SkinnedMesh;
-  const targets: T.Mesh[] = [mesh, body];
-  pivot.traverseVisible((o) => {
-    if (
-      o instanceof T.Mesh &&
-      (o.name === "Santa cheek" || o.userData.winterOutfit)
-    )
-      targets.push(o);
-  });
-  const hit = woundHit(ray, targets);
-  const skin = hit?.object ?? mesh;
-  const point = hit?.point ?? target;
-  const p = skin.worldToLocal(point.clone());
-  const { position, color } = skin.geometry.attributes;
-  let nearest = Infinity,
-    idx = 0;
-  const v = new V();
-  const face = hit?.face;
-  const candidates = face ? [face.a, face.b, face.c] : null;
-  for (let n = 0; n < (candidates?.length ?? position.count); n++) {
-    const j = candidates ? candidates[n] : n;
-    const d = skin.getVertexPosition(j, v).distanceToSquared(p);
-    if (d < nearest) {
-      nearest = d;
-      idx = j;
-    }
-  }
-  // Store barycentric coordinates so the hole follows skinning and facial morphs.
-  const indices = candidates ?? [idx, idx, idx];
-  const weights =
-    sampleTriangle(skin, indices).getBarycoord(p, new V()) ?? new V(1, 0, 0);
-  if (leaks.length >= holes.instanceMatrix.count) leaks.shift();
-  leaks.push({
-    id,
-    skin,
-    vertex: idx,
-    indices,
-    weights,
-    size: critical ? 0.43 : 0.34,
-    age: 0,
-    next: 0.086,
-    duration: critical ? 12 : 8,
-    out: toward.negate().transformDirection(skin.matrixWorld.clone().invert()),
-  });
-  if (skin !== mesh) return point;
-  p.fromBufferAttribute(position, idx);
-  for (let j = 0; j < position.count; j++) {
-    const d =
-      (position.getX(j) - p.x) ** 2 +
-      (position.getY(j) - p.y) ** 2 +
-      (position.getZ(j) - p.z) ** 2;
-    const run = p.y - position.getY(j);
-    const streak =
-      run > 0 &&
-      run < (critical ? 1.18 : 0.72) &&
-      d - run * run < 0.027 * (1 - run * 0.7);
-    if (
-      streak ||
-      d < (critical ? 0.23 : 0.085) + Math.random() * 0.09 ||
-      (d < 1.6 && Math.random() < 0.05)
-    )
-      color.setXYZ(
-        j,
-        d < 0.035 ? 0.035 : 0.14 + Math.random() * 0.34,
-        0.002,
-        0.001,
-      );
-  }
-  color.needsUpdate = true;
-  return point;
-}
-const debris: {
-  p: T.Vector3;
-  v: T.Vector3;
-  c: number;
-  life: number;
-  radius: number;
-  chunk: boolean;
-  landed: boolean;
-}[] = [];
-const drops = droplets(256);
-drops.frustumCulled = false;
-scene.add(drops);
-const tint = new T.Color(),
-  direction = new V();
-const stains = document.createElement("canvas");
-stains.width = stains.height = 1024;
-const paint = stains.getContext("2d")!,
-  map = surface(new T.CanvasTexture(stains));
-map.colorSpace = T.SRGBColorSpace;
-const dirt = new T.Mesh(
-  new T.PlaneGeometry(width * 2, depth * 2),
-  new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
-);
-dirt.rotation.x = -Math.PI / 2;
-dirt.position.y = 0.009;
-dirt.name = "Ground stains";
-scene.add(dirt);
-let lastGame: Game,
-  marked = false,
-  dirty = false;
-function stain(x: number, z: number, c: string, size: number) {
-  paint.fillStyle = c;
-  for (let k = 0; k < 15; k++) {
-    paint.beginPath();
-    paint.arc(
-      512 + (x * 512) / width + (Math.random() - 0.5) * size * 2,
-      512 + (z * 512) / depth + (Math.random() - 0.5) * size * 2,
-      Math.random() * size * (k ? 0.32 : 1),
-      0,
-      7,
-    );
-    paint.fill();
-  }
-  dirty = marked = true;
-}
-const meat = remains(scene, stain);
-const drawLiquid = liquid(scene, (x, z, c, size) => {
-  const u = 512 + (x * 512) / width,
-    v = 512 + (z * 512) / depth;
-  splodge(paint, u, v, size * 0.82, c, 2);
-  for (let j = 0; j < 10; j++)
-    splodge(
-      paint,
-      u + size * Math.sin(j * 4) * 1.3,
-      v + size * Math.cos(j * 7) * 1.1,
-      Math.random() * size * 0.34,
-      c,
-      2,
-    );
-  dirty = marked = true;
-});
-const exploded = new Set<number>();
-export function burst(
-  x: number,
-  y: number,
-  z: number,
-  kind: "dust" | "hit" | "far" | "crit" | "gib" | "ricochet",
-  eye: { x: number; y: number; z: number },
-) {
-  const dust = kind === "dust",
-    gib = kind === "gib",
-    critical = kind === "crit";
-  const small = dust || kind === "ricochet";
-  const count = gib ? 144 : critical ? 62 : small ? 13 : 32;
-  const back = new V(eye.x - x, eye.y + 1.85 - y, eye.z - z).normalize();
-  if (debris.length + count > 256)
-    debris.splice(0, debris.length + count - 256);
-  for (let j = 0; j < count; j++) {
-    if (kind === "ricochet") {
-      const v = new V(
-        (Math.random() - 0.5) * 9,
-        Math.random() * 7,
-        (Math.random() - 0.5) * 9,
-      ).addScaledVector(back, 4 + Math.random() * 5);
-      debris.push({
-        p: new V(x, y, z).addScaledVector(back, 0.42),
-        v,
-        c: j % 2 ? 0xffbe47 : 0xfff6cf,
-        life: 0.16 + Math.random() * 0.1,
-        radius: 0.045,
-        chunk: false,
-        landed: true,
-      });
-      continue;
-    }
-    const chunk = !dust && kind !== "far" && j % (gib ? 3 : 8) === 0;
-    const spread = gib ? 12 : dust ? 3 : j % 3 === 0 ? 6 : 2.5;
-    const v = new V(
-      (Math.random() * 2 - 1) * spread,
-      Math.random() * spread * 1.35,
-      (Math.random() * 2 - 1) * spread,
-    );
-    if (!gib)
-      v.addScaledVector(
-        back,
-        (dust ? 1 : 3) + Math.random() * (critical ? 10 : 6),
-      );
-    debris.push({
-      p: new V(x, y, z),
-      v,
-      c: dust
-        ? 0x95693c
-        : kind === "far"
-          ? 0x190f0c
-          : chunk
-            ? j % 5
-              ? 0x520306
-              : 0xdb9578
-            : blood[j % blood.length],
-      life: dust ? 0.39 : 2.3,
-      radius:
-        (chunk ? 0.105 : 0.024) * (1 + Math.random() * 1.34) * (gib ? 1.45 : 1),
-      chunk,
-      landed: false,
-    });
-  }
-}
+
+let lastGame: Game;
+const impacts = impactView(scene, cam, actors, effects, pose);
+const { meat, exploded } = impacts;
+export const { mark, burst } = impacts;
+
 // The canvas may change size independently of window.innerHeight in Safari.
 // Apply any pending change just before drawing, so a resize can't clear an
 // already painted frame. The camera and drawing buffer use the same CSS box.
@@ -872,19 +304,32 @@ export function menuPose(i: number, t: number, turn = 0) {
 
 // Keep the optional Classic day/night timeline for future cutscenes.
 // Pass 0..1 for morning through moonrise. Omit to use gameplay weather.
+
+type Team = { turns: readonly number[]; shakeStarted: number };
+type Frame = ReturnType<typeof stageFrame>;
+
 export function draw(
   g: Game,
   menu: boolean,
   dt: number,
   reaction?: Reaction,
   cutsceneDay?: number,
-  team?: { turns: readonly number[]; shakeStarted: number },
+  team?: Team,
 ) {
   if (!menu && !snowy && reaction?.active && reactionView) {
     updateViewport(dt, false);
     reactionView.draw(render, cam.aspect, reaction, reduced.matches);
     return;
   }
+
+  const frame = stageFrame(g, menu, dt, cutsceneDay);
+  poseCamera(frame);
+  posePigs(frame, team);
+  drawEffects(frame, team);
+  renderFrame(frame);
+}
+
+function stageFrame(g: Game, menu: boolean, dt: number, cutsceneDay?: number) {
   const p = g.p,
     feeding = menu ? undefined : g.feeding,
     trip = feeding?.arrival,
@@ -942,40 +387,46 @@ export function draw(
     }
   }
   if (g !== lastGame) {
-    actors.forEach(({ mesh }, id) => {
-      const attr = mesh.geometry.attributes.color;
-      attr.array.set(original[id]);
-      attr.needsUpdate = true;
-    });
     lastGame = g;
-    trail.clear();
     weapon.reset();
-    paint.clearRect(0, 0, 1024, 1024);
-    marked = false;
-    dirty = snowy;
-    debris.length = 0;
-    meat.reset();
-    exploded.clear();
-    leaks.length = 0;
+    impacts.reset(snowy);
   }
-  if (
-    dirty &&
-    (!dirt.visible ||
-      g.phase === "won" ||
-      Math.floor(t * 12) !== Math.floor((t - dt) * 12))
-  ) {
-    map.needsUpdate = true;
-    dirty = false;
-  }
-  // Delay drawing the transparent yard-sized plane until the first stain.
-  dirt.visible = !menu && (snowy || marked);
-  count = 0;
+  impacts.updateGround(g, menu, snowy, t, dt);
+  effects.begin();
   earth(g, menu || !!defeat);
   cabinet.update(g, menu || !!duel || !!defeat);
   if (!menu && g.edition === "classic") updatePigsty ??= pigsty(scene);
   updatePigsty?.(g, menu, reduced.matches);
   cover.visible = !menu;
   rotor.rotation.z = t * 0.2;
+
+  return {
+    g,
+    p,
+    menu,
+    dt,
+    t,
+    feeding,
+    trip,
+    duel,
+    defeat,
+    mounted,
+    detonation,
+  };
+}
+function poseCamera({
+  g,
+  p,
+  menu,
+  dt,
+  t,
+  feeding,
+  trip,
+  duel,
+  defeat,
+  mounted,
+  detonation,
+}: Frame) {
   if (menu) {
     const dst = Math.max(19, 25 / cam.aspect);
     cam.fov = 52;
@@ -1106,6 +557,11 @@ export function draw(
   }
   cam.updateProjectionMatrix();
   drawAir.wind.visible = false;
+}
+function posePigs(
+  { g, p, menu, t, feeding, duel, defeat }: Frame,
+  team?: Team,
+) {
   const protectedPig = !menu && g.finale?.bulletproof ? g.finale.boss : null;
   vest.visible = !!protectedPig;
   if (protectedPig) {
@@ -1291,240 +747,15 @@ export function draw(
     }
     if (finish || act === "Idle" || act === "Watch" || act === "Finale")
       continue;
-    if (act === "Charge" || act === "Brake" || act === "Dazed") {
-      chargeEffects(b);
-      continue;
-    }
-    const warn = h < 0;
-    if (act === "Roll" || (act === "Blast" && warn)) {
-      const toward = Math.atan2(p.x - x, p.z - z);
-      const distance = Math.hypot(p.x - x, p.z - z);
-      const charging = act === "Blast";
-      const pullAge = charging ? blast.pullTime + blast.windup + h : h;
-      const heat = T.MathUtils.smoothstep(
-        pullAge,
-        blast.pullTime - 1,
-        blast.pullTime,
-      );
-      const collapse = charging ? 1 + h / blast.windup : 0;
-      const flowClock = snowy
-        ? t * (warn ? 0.57 : 1.15)
-        : 1 + pullAge * (pullAge < 0 ? 0.57 : 1.15);
-      const streams = snowy ? yardStreams : yardStreams + footStreams;
-      for (let j = 0; j < streams; j++) {
-        // Keep the original low sweep toward the pig. The extra lanes
-        // start just beside the player's feet, even at close range.
-        const feet = j >= yardStreams;
-        const u = (j * 0.618 + flowClock) % 1;
-        const radius = feet
-          ? 2 + (1 - u) * Math.max(2, Math.min(pullReach, distance) - 0.75)
-          : 3 + (1 - u) * (j % 2 ? pullReach - 3 : 11);
-        const r = radius * (1 - 0.8 * collapse);
-        const a =
-          toward +
-          (feet
-            ? (j % 2 ? 1 : -1) * (0.12 + 0.12 * Math.sin(j * 13)) + u * 0.11
-            : (j % 2 ? 0.69 * Math.sin(j * 32) : j * 2.4) + u * 0.43);
-        const y = feet
-          ? 0.09 + u * u * (0.6 + 0.4 * Math.cos(j))
-          : 0.14 + (1 + Math.sin(j * 3.1)) * 0.68 * u;
-        const start = streakStart.set(
-          x + r * Math.sin(a),
-          y,
-          z + r * Math.cos(a),
-        );
-        const length = snowy
-          ? 1.6
-          : (2.25 + 0.53 * Math.sin(j * 43)) * (1 - collapse);
-        const end = streakEnd.set(
-          x + (r + length) * Math.sin(a - 0.053),
-          y * (snowy ? 0.86 : 0.57),
-          z + (r + length) * Math.cos(a - 0.053),
-        );
-        const fade = Math.sin(Math.PI * u);
-        if (snowy) line(start, end, 0xe1d6b9, 0.027, fade * 0.64);
-        else
-          drawAir.streak(
-            j,
-            start,
-            end,
-            fade ** 0.6 * (1 - collapse) * (reduced.matches ? 0.48 : 1),
-            heat * (1 - T.MathUtils.smoothstep(r, 3.8, 8.5)),
-          );
-        if (!feet) {
-          const mud = obj(
-            pipe,
-            0x69462b,
-            start.x,
-            y,
-            start.z,
-            (0.108 + 0.053 * Math.sin(j)) *
-              (snowy ? 1 : (1 - collapse) * fade ** 0.35),
-          );
-          mud.rotation.z = t * 9 + j;
-          if (!snowy) mud.rotation.x = j + t * 6;
-        }
-      }
-    }
-    if (act === "Spin") {
-      spinDust(x, z, h, face);
-    } else if (act === "Roll") {
-      if (!snowy) {
-        if (h >= blast.pullTime * 0.5)
-          obj(ring, 0xffcb49, x, 0.063, z, blast.radius, 0.78);
-        continue;
-      }
-      for (const at of contacts) {
-        const age = h - at;
-        if (age < 0 || age > 0.32) continue;
-        const u = age / 0.32;
-        for (let j = 0; j < 14; j++) {
-          const a = b.face + j * 2.4,
-            r = 1.55 + u * (1.5 + Math.sin(j * 31));
-          const px = contactX + r * Math.sin(a),
-            pz = contactZ + r * Math.cos(a);
-          const y = 0.07 + u * (1 - u) * (1.3 + Math.sin(j * 7));
-          const puff = obj(
-            sphere,
-            j % 3 ? 0xb5ab93 : 0x705038,
-            px,
-            y,
-            pz,
-            0.19 + u * 0.36,
-            (1 - u) * 0.55,
-          );
-          puff.scale.y *= 0.54;
-        }
-      }
-    } else if (act === "Blast") {
-      if (warn) {
-        const k = -h / blast.windup;
-        obj(ring, 0xffcb49, x, 0.063, z, blast.radius, 0.9);
-        obj(ring, 0xff891c, x, 0.1, z, 2 + (blast.radius - 2) * k, 0.84);
-        obj(circle, 0xff640c, x, 0.05, z, blast.radius, 0.27 - 0.18 * k);
-      } else if (h < 0.58) {
-        const u = h / 0.58;
-        const radius = 2.7 + (blast.radius - 2.7) * (1 - (1 - u) ** 3);
-        const heat = (1 - u) ** 2;
-        obj(circle, 0xff9218, x, 0.07, z, radius, 0.68 * heat);
-        const shock = obj(ridge, 0xffe6aa, x, 0.46, z, radius, 0.8 * heat);
-        shock.scale.y = 1.15 * (1 - u);
-        obj(ring, 0xffecb2, x, 0.14, z, radius, 1 - u);
-      }
-    } else if (act === "Shockwave" || act === "Slam") {
-      const at = b.landing,
-        slam = act === "Slam";
-      if (warn) {
-        const radius = 7;
-        if (slam) {
-          obj(ring, 0xffcb49, at.x, 0.063, at.z, radius, 0.82);
-          obj(
-            ring,
-            0xff7624,
-            at.x,
-            0.075,
-            at.z,
-            radius * (1 + Math.min(1, -h) * 0.48),
-            0.64,
-          );
-        }
-        if (slam)
-          obj(
-            circle,
-            0xdf3e11,
-            at.x,
-            0.035,
-            at.z,
-            radius,
-            0.105 + 0.055 * Math.cos(h * 14),
-          );
-      } else {
-        // The brown pressure front is cosmetic. Nastya's wave travels through the terrain.
-        if (h < 0.78) {
-          const u = h / 0.78,
-            fade = (1 - u) ** 1.15;
-          const radius = 1.6 + 5.4 * (1 - (1 - u) ** 3);
-          if (slam)
-            for (let j = 0; j < 3; j++) {
-              const r = radius - j * (0.3 + u * 0.88);
-              obj(
-                ring,
-                j === 0 ? 0xffdda4 : 0xad835a,
-                x,
-                0.11 + j * 0.055,
-                z,
-                r,
-                fade * (j === 0 ? 1 : 0.76),
-              );
-              if (j === 0) {
-                const lip = obj(ridge, 0xd4a26b, x, 0.13, z, r, fade * 0.9);
-                lip.scale.y = 0.39 * fade;
-              }
-            }
-          for (let k = 0; k < 22; k++) {
-            const a = k * 2.4,
-              r = radius * (0.86 + 0.12 * Math.sin(k * 57));
-            const cloud = obj(
-              sphere,
-              k % 3 ? 0xab9375 : 0x89765a,
-              x + Math.sin(a) * r,
-              0.11 + u * 0.5,
-              z + Math.cos(a) * r,
-              1,
-              0.48 * fade,
-            );
-            cloud.scale.set(
-              0.86 + u * 1.25,
-              0.17 + u * (1 + 0.45 * Math.sin(k)),
-              0.85 + u,
-            );
-            const f = clamp(h / (0.42 + 0.015 * k), 0, 1);
-            if (f < 1) {
-              const d = 2 + f * (3.3 + 1.5 * Math.sin(k * 35));
-              const clod = obj(
-                pipe,
-                k % 2 ? 0x492c1c : 0x69513a,
-                x + Math.sin(a) * d,
-                4 * f * (1 - f) * (1.7 + 0.9 * Math.cos(k)),
-                z + Math.cos(a) * d,
-                0.065 + 0.08 * Math.abs(Math.sin(k * 9)),
-              );
-              clod.rotation.set(k + f * 9, f * 6, k);
-            }
-          }
-        }
-      }
-    } else if (act === "Acid rain") {
-      for (const path of b.paths) {
-        if (!path.blocked && h < 1.23)
-          obj(ring, 0xdbff16, path.b.x, 0.06, path.b.z, 2.05);
-        if (warn) continue;
-        const u = h / 1.23;
-        if (u <= path.u) {
-          const p = flight(path.start, path.b, u, path.height);
-          obj(sphere, 0xb4ca16, p.x, p.y, p.z, 0.48);
-        } else if (path.blocked && u < path.u + 0.2) {
-          const p = path.impact;
-          obj(sphere, 0x9ca10d, p.x, p.y, p.z, 0.85, 0.66);
-        }
-      }
-    } else if (act === "Laser eyes") {
-      for (const side of [-1, 1]) {
-        const { o, end } = beam(b, side),
-          laser = g.night && side === 1 ? 0x27fa69 : 0xff143c;
-        const start = new V(o.x, 4.26, o.z),
-          stop = new V(end.x, 1.67, end.z);
-        if (warn) {
-          obj(sphere, laser, o.x, start.y, o.z, 0.4 + 0.16 * Math.sin(t * 20));
-          line(start, stop, laser, 0.036, 0.68);
-        } else {
-          line(start, stop, laser, 0.21, 0.95);
-          line(start, stop, 0xfff9bf, 0.084);
-          obj(sphere, laser, stop.x, stop.y, stop.z, 0.55);
-        }
-      }
-    }
+
+    drawAttack(g, b, t, contactX, contactZ, snowy);
   }
+}
+
+function drawEffects(
+  { g, menu, dt, t, feeding, duel, defeat }: Frame,
+  team?: Team,
+) {
   for (const q of g.pools) {
     if (q.kind !== "acid") continue;
     obj(circle, 0x85e015, q.x, 0.035, q.z, q.radius, clamp(q.life, 0, 0.91));
@@ -1533,64 +764,17 @@ export function draw(
   drawFinale(menu ? undefined : g.finale, reduced.matches);
   updateSleepMarks(feeding, cam.position, reduced.matches);
   dress(g, snowy, t, reduced.matches);
-  if (g.night && !menu && g.canMove) effectsNight(g);
-  holes.count = 0;
-  if (!menu && !defeat && leaks.length) {
-    bleed(g, dt);
-    uploadInstances(holes);
-  }
-  drawLiquid(
+
+  impacts.draw(
     g,
+    dt,
+    menu,
+    !!duel,
+    !!defeat,
     scale < 0.9 || render.domElement.height < 340,
-    !menu && !defeat,
     team ? runoff.draw : undefined,
   );
-  meat.draw(dt, !duel && !defeat);
-  if (g.afterFight || duel || defeat) debris.length = 0;
-  drops.count = 0;
-  for (let i = debris.length - 1; i >= 0; i--) {
-    const d = debris[i];
-    d.life -= dt;
-    if (d.life <= 0 || menu) {
-      debris.splice(i, 1);
-      continue;
-    }
-    d.p.addScaledVector(d.v, dt);
-    d.v.y -= 19 * dt;
-    if (d.p.y < 0.035) {
-      if (!d.landed && d.c !== 0x95693c)
-        stain(
-          d.p.x,
-          d.p.z,
-          d.c === 0x190f0c ? "#20120dcc" : "#5a0000de",
-          d.chunk ? 10 : 1 + Math.random() * 2.9,
-        );
-      if (!d.chunk) {
-        debris.splice(i, 1);
-        continue;
-      }
-      d.landed = true;
-      d.p.y = 0.04;
-      d.v.y = Math.abs(d.v.y) * 0.21;
-      d.v.x *= 0.54;
-      d.v.z *= 0.54;
-    }
-    const size = d.radius * Math.min(1, d.life * 6);
-    pose.position.copy(d.p);
-    if (d.chunk) pose.rotation.set(d.life * 9, i, d.life * 5);
-    else
-      pose.quaternion.setFromUnitVectors(up, direction.copy(d.v).normalize());
-    pose.scale.set(
-      size,
-      d.chunk ? size * 1.5 : size * (1 + d.v.length() * 0.34),
-      size * 0.78,
-    );
-    pose.updateMatrix();
-    drops.setMatrixAt(drops.count, pose.matrix);
-    drops.setColorAt(drops.count++, tint.setHex(d.c));
-  }
-  uploadInstances(drops);
-  for (let i = count; i < pool.length; i++) pool[i].visible = false;
+  effects.end();
   snow(
     dt,
     render.domElement.height,
@@ -1598,6 +782,8 @@ export function draw(
     reduced.matches,
     g.night && !g.afterFight ? g.bs.filter((b) => b.dead).length : 0,
   );
+}
+function renderFrame({ g, menu, feeding, trip, duel, defeat, mounted }: Frame) {
   cam.updateWorldMatrix(true, false);
   const view = updateVisibility(cam, graphics.current.groundRange);
   const samples =
@@ -1673,141 +859,5 @@ export function draw(
   if (mounted && optics) {
     optics.finish(render, cam, g, weapon.arm);
     projectMark(g, cam);
-  }
-}
-const paintedFX = new WeakSet<object>();
-const trail = new Map<number, { x: number; z: number; side: number }>();
-function effectsNight(g: Game) {
-  const n = g.night!,
-    p = g.p,
-    t = g.t;
-  for (const [i, a] of [p, ...g.bs].entries()) {
-    if ("dead" in a ? a.dead || a.lift : a.y) continue;
-    const q = trail.get(i);
-    if (q && Math.hypot(q.x - a.x, q.z - a.z) < (i ? 1.3 : 1.05)) continue;
-    if (
-      q &&
-      i &&
-      "hp" in a &&
-      a.hp < 70 &&
-      Math.hypot(q.x - a.x, q.z - a.z) < 3
-    ) {
-      paint.strokeStyle = "#69030490";
-      paint.lineWidth = 5;
-      paint.beginPath();
-      paint.moveTo(512 + (q.x * 512) / width, 512 + (q.z * 512) / depth);
-      paint.lineTo(512 + (a.x * 512) / width, 512 + (a.z * 512) / depth);
-      paint.stroke();
-    }
-    const side = -(q?.side ?? 1),
-      angle = "face" in a ? a.face : -a.yaw;
-    trail.set(i, { x: a.x, z: a.z, side });
-    for (const k of i ? [-1, 1] : [side]) {
-      paint.save();
-      paint.translate(512 + (a.x * 512) / width, 512 + (a.z * 512) / depth);
-      paint.rotate(-angle);
-      paint.fillStyle =
-        i && "hp" in a && a.hp < 110 ? "#610809aa" : "#44323772";
-      paint.fillRect(k * (i ? 16 : 2), 0, i ? 6 : 3, i ? 9 : 5);
-      if (i) paint.fillRect(k * 16, 33, 6, 9);
-      paint.restore();
-      dirty = marked = true;
-    }
-  }
-  // Keep leaving footprints on the walk to the barn. The combat clock
-  // has stopped, so projectiles, tethers and pickups would hang in midair.
-  if (g.afterFight) return;
-  for (const o of n.props)
-    if (o.fire > 0) {
-      for (let j = 0; j < 7; j++) {
-        const u = (t * 2 + j * 0.37) % 1;
-        obj(
-          sphere,
-          o.kind === "wire" ? 0x76ebff : j % 2 ? 0xff4800 : 0xffb528,
-          o.x + Math.sin(j * 7) * o.r,
-          u * 1.7 + 0.3,
-          o.z + Math.cos(j * 7) * o.r,
-          0.45 * (1 - u),
-          0.83,
-        ).scale.y *= 2.6;
-      }
-    }
-  for (const d of n.drops) {
-    obj(sphere, 0xc93232, d.x, 0.48 + 0.11 * Math.sin(t * 5), d.z, 0.48);
-    obj(ring, 0xffcb45, d.x, 0.08, d.z, 0.84);
-  }
-  const from = g.bs[n.caster];
-  const mouth = new V(
-    from.x + 3 * Math.sin(from.face),
-    from.lift + 2.8,
-    from.z + 3 * Math.cos(from.face),
-  );
-  function rope(to: T.Vector3) {
-    let last = mouth;
-    for (let j = 1; j <= 12; j++) {
-      const v = mouth.clone().lerp(to, j / 12);
-      v.y += Math.sin((j * Math.PI) / 12) * (0.24 * Math.cos(t * 7) - 0.65);
-      line(last, v, j % 2 ? 0x850916 : 0xcd5351, 0.15);
-      last = v;
-    }
-  }
-  if (n.pull > 0) rope(new V(p.x, p.y + 1.23, p.z));
-  if (n.wind > 0 && n.turn % 3 === 2)
-    obj(ring, 0xff7744, from.x, 0.08, from.z, 9, 0.63);
-  for (const s of n.shots) {
-    if (s.kind === "gift" || s.kind === "ember") continue;
-    if (s.kind === "guts") rope(new V(s.x, s.y, s.z));
-    const ice = s.kind === "ice" || s.kind === "snow";
-    const m = obj(
-      sphere,
-      ice
-        ? 0xccdeec
-        : s.kind === "turkey"
-          ? 0x9a6047
-          : s.kind === "shard"
-            ? 0xffdf8f
-            : 0xbd1928,
-      s.x,
-      s.y,
-      s.z,
-      s.kind === "ice" ? 1.03 : s.kind === "shard" ? 0.11 : 0.48,
-    );
-    m.rotation.set(t * 9, 0, t * 6);
-    m.scale.y *= 1.24;
-    if (s.kind === "turkey")
-      for (const k of [-1, 1])
-        obj(
-          sphere,
-          0xe8c5a1,
-          s.x + 0.36 * k,
-          s.y + 0.33 * Math.sin(t * 9),
-          s.z + 0.42 * Math.cos(t * 9),
-          0.17,
-        );
-    if (s.kind === "hail") obj(circle, 0x951922, s.x, 0.056, s.z, 0.86, 0.54);
-  }
-  for (const f of n.fx) {
-    const u = f.age / 0.65;
-    if (!paintedFX.has(f)) {
-      paintedFX.add(f);
-      stain(f.x, f.z, f.color === 0xeee7d3 ? "#dceae9" : "#730714be", 14);
-    }
-    for (let j = 0; j < 10; j++) {
-      const r = u * f.r * 0.72,
-        a = j * 2.4;
-      const h = 0.14 + u * (1 - u) * (4 + j);
-      obj(
-        sphere,
-        f.color === 0xeee7d3 && j % 3 === 0
-          ? 0x930b0d
-          : j % 4
-            ? f.color
-            : 0xffcf98,
-        f.x + r * Math.sin(a),
-        h,
-        f.z + r * Math.cos(a),
-        (0.15 + 0.04 * j) * (1 - u),
-      ).scale.y *= 1.4;
-    }
   }
 }
