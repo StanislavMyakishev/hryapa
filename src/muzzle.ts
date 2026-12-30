@@ -6,7 +6,7 @@ export function muzzlePoint(out: T.Vector3, g: Game, extra = 0) {
   if (g.night?.gun === 2)
     return out.set(g.night.barrels ? -0.045 : 0.045, 0.041, -0.75 - extra);
   if (g.night?.gun === 3) return out.set(0, 0.025, -0.595 - extra);
-  return g.slots.prize === "minigun"
+  return g.slots?.prize === "minigun"
     ? out.set(-0.2, 0.007, -0.995 - extra)
     : out.set(0, 0.011, -0.39 - extra);
 }
@@ -89,8 +89,8 @@ export function muzzleFX(scene: T.Scene, arm: T.Group) {
   let stamp = -10;
   return (g: Game, cam: T.Camera, enabled: boolean) => {
     fire.visible = smoke.visible = false;
-    if (!enabled || g.slots.burst) return;
-    const heavy = g.slots.prize === "minigun";
+    if (!enabled || g.slots?.burst) return;
+    const heavy = g.slots?.prize === "minigun";
     const when = g.hand.mount.firedAt;
     const t = g.t - when;
     if (t < 0 || t >= 0.48) return;

@@ -187,7 +187,22 @@ try {
           }
         }
       };
-      const { world, barn } = await import(loaded("/src/yard.ts"));
+      const { world, barn, feedStack } = await import(loaded("/src/yard.ts"));
+      window.barnCover = () => {
+        Object.assign(game.p, {
+          x: feedStack.x + 4 * Math.sin(barn.yaw),
+          z: feedStack.z + 4 * Math.cos(barn.yaw),
+          yaw: -barn.yaw,
+          pitch: 0,
+        });
+        advance();
+        const props = [];
+        scene.traverseVisible((o) => {
+          if (["HOG SPIN", "Hog disco", "Feed crates"].includes(o.name))
+            props.push(o.name);
+        });
+        return props;
+      };
       const { roadSide } = await import(loaded("/src/departure.ts"));
       window.onFarmRoad = () =>
         scene.getObjectByName("Back seat")?.visible &&
@@ -507,7 +522,6 @@ try {
     assert(!audio.has("pig-bells.mp3"));
     assert(!audio.has("violent-night.mp3"));
     await capture("classic");
-    assert.equal(await page.evaluate(() => game.slots.coins.length), 0);
     assert(await page.locator("#slot-hud").isHidden());
     await page.evaluate(() => {
       game.p.hp = 19;
@@ -515,7 +529,6 @@ try {
       atMachine();
       advance(3);
     });
-    assert(await page.locator("#wallet").isHidden());
     assert(await page.locator("#health.critical").isVisible());
     assert.deepEqual(await page.evaluate(() => visibleHands()), [
       "SkeletonL",
@@ -526,7 +539,6 @@ try {
     if (mobile) await page.locator("#spin-btn").tap();
     else await page.keyboard.press("e");
     await page.evaluate(() => advance(4));
-    assert.equal(await page.locator("#coins").textContent(), "0");
     assert.equal(await page.locator("#slot-result").textContent(), "SPINNING");
     await page.keyboard.press("p");
     await wait(() => songs[0].context.state === "suspended");
@@ -764,32 +776,13 @@ try {
       capes: 3,
       accessories: 3,
     });
-    assert.equal(await page.locator("#coins").textContent(), "0");
     assert.equal(await page.locator("#hp").textContent(), "100");
-    assert(await page.locator("#wallet").isVisible());
-    // The eastern spawn square overlaps a destructible snowman. Use three
-    // ground coins we can reach without first shooting through a prop.
-    const pickups = await page.evaluate(() => {
-      const snowmen = game.night.props.filter((o) => o.kind === "snowman");
-      return game.slots.coins
-        .filter(
-          (c) =>
-            !c.high &&
-            snowmen.every(
-              (o) => Math.hypot(c.x - o.x, c.z - o.z) >= o.r + 0.38,
-            ),
-        )
-        .slice(0, 3);
-    });
-    assert.equal(pickups.length, 3);
-    for (const [i, coin] of pickups.entries()) {
-      await page.evaluate(({ x, z }) => {
-        Object.assign(game.p, { x, z });
-        advance();
-      }, coin);
-      assert.equal(await page.locator("#coins").textContent(), String(i + 1));
-    }
-    assert(await page.locator("#boost-time").isHidden());
+    assert.deepEqual(await page.evaluate(() => barnCover()), ["Feed crates"]);
+    if (!mobile) await page.keyboard.press("e");
+    assert(await page.evaluate(() => !game.slots && !game.trySpin()));
+    assert.equal(await page.locator("#wallet, #coins").count(), 0);
+    for (const id of ["spin-btn", "slot-hud", "boost-time", "shield"])
+      assert(await page.locator("#" + id).isHidden());
     await page.evaluate(() => game.damage(game.bs[1], 160));
     await wait(() =>
       songs.some((s) => s.loop && s.loopStart === 16 && s.loopEnd === 32),

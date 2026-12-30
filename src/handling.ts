@@ -9,7 +9,7 @@ const launcher = { ready: 0.15, sights: 0.25, impulse: 0.85, brace: 0.27 };
 const minigun = { ready: 0.167, sights: 0.27, impulse: 0.34, brace: 0.32 };
 
 export function handling(g: Game) {
-  if (g.slots.prize === "minigun") return minigun;
+  if (g.slots?.prize === "minigun") return minigun;
   const gun = g.night?.gun;
   if (!gun) return revolver;
   if (gun === 2) return shotgun;
@@ -24,7 +24,7 @@ export function mountedKick(g: Game) {
     !g.hand.mount.active(g) ||
     age < 0 ||
     age > 0.34 ||
-    g.slots.prize === "minigun"
+    g.slots?.prize === "minigun"
   )
     return 0;
   const profile = handling(g);
@@ -74,7 +74,7 @@ export class Carry {
     this.queued = false;
   }
   step(g: Game, dt: number) {
-    if (g.duel || g.slots.spin || g.slots.burst > 0) return this.reset();
+    if (g.duel || g.slots?.spin || g.slots?.burst) return this.reset();
     // Changing weapons never adds a new gameplay cooldown.
     if (this.draw < 1) {
       this.draw =
@@ -97,7 +97,7 @@ export class Carry {
     // Leave ordinary shots, including the dedicated reel view, to Game.shot.
     if (!this.queued && (!requested || this.lowered <= 1e-6)) return requested;
     const empty =
-      slots.prize !== "minigun" &&
+      slots?.prize !== "minigun" &&
       ((!night?.gun && !p.ammo) ||
         (night?.gun === 2 && !night.barrels) ||
         (night?.gun === 3 && !night.meat));

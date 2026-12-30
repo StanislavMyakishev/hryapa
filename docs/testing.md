@@ -59,11 +59,11 @@ Use `node scripts/test-all.mjs <name>` with a job name to reproduce one CI job o
 | --- | --- | --- |
 | `controls` | `input-1`, `input-2` | Two Playwright shards covering offline desktop and touch preview |
 | `controls` | `devices` | Offline sky, mobile WebKit and the motorcycle race |
-| `controls` | `factory` | Level 5 menus, both mini-games, playback and records |
-| `combat` | `weapons` | Shooting, menu captures, winter audio, wounds, roll, spin, Corrida and last pig |
+| `controls` | `factory` | Level 5 menus, both mini-games, Pie Shift music and effect levels, playback and records |
+| `combat` | `weapons` | Shooting, menu captures, winter audio, wounds, windowed mouse look after Skip Intro, roll, spin, Corrida and last pig |
 | `combat` | `poses` | Desktop and touch jump, impact, roll and shockwave cues |
 | `campaign` | `story` | Liquid attacks, death and barn exit (dev only) |
-| `campaign` | `editions` | Desktop and touch transitions through Classic and Winter, the HOG SPIN reel shot, disco and jackpot (dev only) |
+| `campaign` | `editions` | Desktop and touch transitions through Classic and Winter, Winter HUD and crates, the Classic HOG SPIN reel shot, disco and jackpot (dev only) |
 
 Running `node scripts/test-all.mjs` without a name runs the complete browser suite once. Use `node scripts/ci-matrix.mjs` to validate the assignment and print the CI matrix.
 
@@ -88,7 +88,7 @@ Run `npm run build` first for the offline and production tests. For checks marke
 | Command | Target | What to check |
 | --- | --- | --- |
 | `npm run typecheck` | TypeScript | Source types and module paths |
-| `npm test` | [Simulation](../tests/sim.spec.ts), [display](../tests/display.spec.ts), [slots](../tests/slots.spec.ts), [weapon](../tests/weapon.spec.ts), [movement](../tests/movement.spec.ts) and [music](../tests/music.spec.ts) | Resolution recovery, distant head detail, feeding route, first attack and dodge, coin routes, payouts, hand stages, wrist limits, barrel clearance, sprint stamina, planted feet, trigger timing, lens projection, music transitions and cleanup. All six kill orders, Classic throat timing and damage, Winter armor, range, reload, ordinary play, defeat, reset, jumping, turning, suction, acid, cover and debris collisions |
+| `npm test` | [Simulation](../tests/sim.spec.ts), [display](../tests/display.spec.ts), [slots](../tests/slots.spec.ts), [weapon](../tests/weapon.spec.ts), [movement](../tests/movement.spec.ts) and [music](../tests/music.spec.ts) | Resolution recovery, distant head detail, feeding route, first attack and dodge, Classic drops and payouts, Winter barn cover, hand stages, wrist limits, barrel clearance, sprint stamina, planted feet, trigger timing, lens projection, music transitions and cleanup. All six kill orders, Classic throat timing and damage, Winter armor, range, reload, ordinary play, defeat, reset, jumping, turning, suction, acid, cover and debris collisions |
 | `npm run test:e2e` | [Offline desktop and touch preview](../tests/browser.spec.ts) | Title, fullscreen by icon, mobile manifest and icons, start, move, fire, interrupt a Classic reload after one round, check for unwanted attack captions, zoom, toggle the Classic HUD and switch Fisheye across editions, check stage-specific How to Play tips, resume and return to menu |
 | `node tests/sky.mjs` | Offline | Count black pixels in the sky near the fence. Inspect `sky.png` on failure. |
 | `node tests/webkit.mjs` | Preview | Loading with delayed pig models and Winter outfits, rapid taps, firing, viewport scale, canvas resizing and pause in mobile WebKit |

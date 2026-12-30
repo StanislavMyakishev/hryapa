@@ -1,4 +1,4 @@
-import { blocked, cabinet, cabinetRay, distance, type Pt } from "./yard";
+import { blocked, distance, type Pt } from "./yard";
 import {
   faceHit,
   Jackpot,
@@ -9,26 +9,12 @@ import {
 } from "./sky-spin";
 
 export const slotRules = {
-  ...cabinet,
-  cost: 3,
   heal: 40,
-  boost: 10,
   reach: 5.4,
-  stop: [1.22, 1.72, 2.22],
+  stop: [1.22, 1.72],
   hold: 1.8,
 } as const;
 
-// Centers of six-unit spawn squares. The raised coins require a jump.
-const zones = [
-  { x: -17, z: 14, high: false },
-  { x: 18, z: 13, high: true },
-  { x: -30, z: 1, high: false },
-  { x: 31, z: -6, high: false },
-  { x: -22, z: -20, high: true },
-  { x: -1, z: -23, high: false },
-  { x: -1, z: -5, high: true },
-];
-type Coin = Pt & { high: boolean; cool: number };
 type Player = Pt & { yaw: number; pitch: number; hp: number; y: number };
 type Spin = {
   age: number;
@@ -38,7 +24,7 @@ type Spin = {
   tick: number;
 };
 type Result = {
-  type: "heal" | "power" | "miss" | Prize;
+  type: "heal" | "miss" | Prize;
   gained: number;
   left: number;
 };
@@ -58,14 +44,9 @@ export type SlotSound =
 export type SlotEmitter = (kind: SlotSound, index?: number) => void;
 
 export class HogSlots {
-  wallet = 0;
-  collected = 0;
-  power = 0;
-  flash = 0;
   spin: Spin | null = null;
   result: Result | null = null;
   reels = [0, 2, 1];
-  coins: Coin[];
   drop?: Drop;
   nextDrop = 0;
   shield = 0;
@@ -75,32 +56,26 @@ export class HogSlots {
   turret?: Jackpot;
   spins = 0;
 
-  constructor(
-    public random = Math.random,
-    readonly classic = false,
-  ) {
-    this.coins = classic ? [] : zones.map((_, i) => this.place(i));
+  constructor(public random = Math.random) {
     // The first timer counts down to the whistle, 1.25 s before impact.
-    if (classic) this.nextDrop = 12 + this.random() * 3 - skyRules.fall;
+    this.nextDrop = 12 + this.random() * 3 - skyRules.fall;
   }
 
   get ready() {
-    return this.classic
-      ? !!this.drop &&
-          this.drop.age >= skyRules.boot &&
-          this.drop.breakAge === undefined &&
-          !this.prize
-      : this.wallet >= slotRules.cost;
+    return (
+      !!this.drop &&
+      this.drop.age >= skyRules.boot &&
+      this.drop.breakAge === undefined &&
+      !this.prize
+    );
   }
 
   get aiming() {
-    return this.classic && this.spin?.stops === 2;
+    return this.spin?.stops === 2;
   }
 
   get stopTime() {
-    return this.classic
-      ? slotRules.stop[1] + 8 * skyRules.symbol
-      : slotRules.stop[2];
+    return slotRules.stop[1] + 8 * skyRules.symbol;
   }
 
   // Pigs steer around the reserved site as soon as the whistle sounds.
@@ -198,42 +173,9 @@ export class HogSlots {
       drop.breakAge = 0;
   }
 
-  private place(i: number, player?: Pt): Coin {
-    const { x, z, high } = zones[i];
-    for (let n = 0; n < 16; n++) {
-      const coin = {
-        x: x + (this.random() - 0.5) * 6,
-        z: z + (this.random() - 0.5) * 6,
-        high,
-        cool: 0,
-      };
-      if (!player || distance(player, coin) >= 9) return coin;
-    }
-    // Retry later if the player is still camping in this zone.
-    return { x, z, high, cool: 2 };
-  }
-
-  private collect(dt: number, p: Player, emit: SlotEmitter) {
-    for (const [i, coin] of this.coins.entries()) {
-      if (coin.cool > 0) {
-        coin.cool -= dt;
-        if (coin.cool <= 0) this.coins[i] = this.place(i, p);
-      } else if (
-        distance(p, coin) < (coin.high ? 1.18 : 1.04) &&
-        (!coin.high || p.y >= 0.88)
-      ) {
-        this.wallet++;
-        this.collected++;
-        this.flash = 0.48;
-        coin.cool = 22 + this.random() * 8;
-        emit("coin");
-      }
-    }
-  }
-
   near(p: Player) {
-    const machine = this.drop ?? cabinet;
-    if (this.classic && !this.ready) return false;
+    const machine = this.drop;
+    if (!machine || !this.ready) return false;
     const dx = machine.x - p.x,
       dz = machine.z - p.z,
       dist = Math.hypot(dx, dz);
@@ -242,43 +184,22 @@ export class HogSlots {
       front > 1.08 &&
       front > dist * 0.38 &&
       dist <= slotRules.reach &&
-      (!this.drop || !blocked(p, machine)) &&
+      !blocked(p, machine) &&
       dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw) > dist * 0.74
     );
   }
 
   // The lever is easy to reach, but only hide the reticle over the cabinet.
   focused(p: Player) {
-    if (!this.near(p)) return false;
-    if (this.classic) return !this.spin && !this.result && !!this.hit(p);
-    const d = cabinetRay(p, Math.sin(p.yaw), -Math.cos(p.yaw));
-    if (d >= slotRules.reach + 1) return false;
-    const y = 1.85 + p.y + Math.tan(p.pitch) * d;
-    return y > 0.1 && y < cabinet.height;
+    return this.near(p) && !this.spin && !this.result && !!this.hit(p);
   }
 
   start(p: Player, emit: SlotEmitter) {
-    if (this.spin || this.result || !this.ready || !this.near(p)) return false;
+    if (this.spin || this.result || !this.near(p)) return false;
     this.spins++;
-    if (this.classic) {
-      const roll = this.random();
-      const first = roll < 0.3 ? 0 : roll < 0.6 ? 1 : roll < 0.9 ? 2 : 3;
-      const target = [first, first, Math.floor(4 * this.random())];
-      this.spin = { age: 0, target, stops: 0, tick: 0, from: [...this.reels] };
-      emit("pull");
-      return true;
-    }
-    this.wallet -= slotRules.cost;
     const roll = this.random();
-    // Hearts and lightning pay. A miss must never display a winning line.
-    const target =
-      roll < 0.3
-        ? [0, 0, 0]
-        : roll < 0.55
-          ? [1, 1, 1]
-          : this.reels.map(() => Math.floor(this.random() * 4));
-    if (roll >= 0.55 && target.every((v) => v === target[0]))
-      target[2] = (target[0] + 1 + Math.floor(this.random() * 3)) % 4;
+    const first = roll < 0.3 ? 0 : roll < 0.6 ? 1 : roll < 0.9 ? 2 : 3;
+    const target = [first, first, Math.floor(4 * this.random())];
     this.spin = { age: 0, target, stops: 0, tick: 0, from: [...this.reels] };
     emit("pull");
     return true;
@@ -290,7 +211,7 @@ export class HogSlots {
     const { age, target, from } = this.spin;
     // Two full rotations on the right after the pair locks. The automatic
     // stop and a bullet both resolve the symbol under the same payline.
-    const skill = this.classic && i === 2;
+    const skill = i === 2;
     if (skill && age >= slotRules.stop[1])
       return target[i] + (age - slotRules.stop[1]) / skyRules.symbol;
     const t = age / slotRules.stop[skill ? 1 : i];
@@ -310,15 +231,11 @@ export class HogSlots {
     const type =
       a !== b || b !== c
         ? "miss"
-        : this.classic
-          ? (["heal", "minigun", "disco", "jackpot"] as const)[a]
-          : a === 0
-            ? "heal"
-            : "power";
+        : (["heal", "minigun", "disco", "jackpot"] as const)[a];
     const gained =
       type === "heal" ? Math.max(0, Math.min(slotRules.heal, 100 - p.hp)) : 0;
     p.hp += gained;
-    if (type === "heal" && this.classic)
+    if (type === "heal")
       this.shield = Math.min(
         slotRules.heal,
         this.shield + slotRules.heal - gained,
@@ -329,7 +246,6 @@ export class HogSlots {
       if (type === "minigun" && this.drop) this.drop.breakAge = 0;
       if (type === "jackpot") this.turret = new Jackpot();
     }
-    if (type === "power") this.power = slotRules.boost;
     this.result = { type, gained, left: slotRules.hold };
     this.spin = null;
     emit(type);
@@ -345,17 +261,12 @@ export class HogSlots {
     dt: number,
     p: Player,
     emit: SlotEmitter,
-    collect = true,
+    active = true,
     unsafe: (point: Pt) => boolean = () => false,
     defer = false,
   ) {
-    if (this.classic) {
-      if (collect) this.updateDrop(dt, p, emit, unsafe, defer);
-      else this.clearDrop();
-    }
-    this.flash = Math.max(0, this.flash - dt);
-    this.power -= dt;
-    if (this.power < 1e-8) this.power = 0;
+    if (active) this.updateDrop(dt, p, emit, unsafe, defer);
+    else this.clearDrop();
     if (this.result) {
       const prev = slotRules.hold - this.result.left;
       this.result.left -= dt;
@@ -366,7 +277,6 @@ export class HogSlots {
       }
       if (this.result.left <= 1e-8) this.result = null;
     }
-    if (collect && !this.classic) this.collect(dt, p, emit);
     const spin = this.spin;
     if (!spin) return;
     spin.age += dt;

@@ -841,39 +841,6 @@ function updateViewport(dt: number, menu: boolean) {
   cam.aspect = width / height;
   raster(render, width, height, scale, mobile, !accelerated);
 }
-function chargedTrace(
-  muzzle: T.Vector3,
-  shot: NonNullable<Game["powerShot"]>,
-  age: number,
-  ammo: number,
-) {
-  if (age >= 0.155) return;
-  const impact = new V().copy(shot);
-  if (age < 0.096) {
-    const fade = 1 - age / 0.096;
-    line(muzzle, impact, 0x078aff, 0.022, fade * 0.56);
-    line(muzzle, impact, 0xcfffff, 0.008, fade);
-  }
-  if (!shot.hit || reduced.matches) return;
-  const u = age / 0.155;
-  const radius = Math.min(0.33, 0.041 * impact.distanceTo(cam.position));
-  const start = impact.lerp(cam.position, 0.023);
-  for (let k = 0; k < 4; k++) {
-    const theta = (k * Math.PI) / 2 + 0.24 + ammo * 2.4;
-    const ray = new V(Math.cos(theta), Math.sin(theta), 0.4).applyQuaternion(
-      cam.quaternion,
-    );
-    const tip = start.clone().addScaledVector(ray, radius * (0.5 + u * 0.88));
-    const tail = start.clone().addScaledVector(ray, radius * u * 1.23);
-    line(
-      tail,
-      tip,
-      k % 2 ? 0xd4ffff : 0x45dfff,
-      radius * 0.068 * (1 - u),
-      1 - u,
-    );
-  }
-}
 export function teamHit(clientX: number, clientY: number, fallback: number) {
   const box = canvas.getBoundingClientRect();
   const x = (clientX - box.left) / box.width;
@@ -1034,7 +1001,7 @@ export function draw(
     rideCamera(cam, g.ride, p, reduced.matches);
   } else {
     cam.fov = 72;
-    const drop = g.slots.drop;
+    const drop = g.slots?.drop;
     const impactAge = g.impact ? t - g.impact.time : 0;
     const landed =
       drop &&
@@ -1068,8 +1035,8 @@ export function draw(
     );
     const gun = g.night?.gun ?? 0;
     const shotAge =
-      g.slots.prize === "minigun" ||
-      g.slots.burst ||
+      g.slots?.prize === "minigun" ||
+      g.slots?.burst ||
       (g.night && g.night.lastGun !== gun)
         ? 2
         : Math.max(0, [0.31, 0.47, 0.54, 0.42, 1.23, 0.86][gun] - p.cd);
@@ -1082,7 +1049,7 @@ export function draw(
         (reduced.matches
           ? 0
           : (g.hand.mount.active(g) ? 0 : kick * 0.044) +
-            0.19 * g.slots.burst ** 2),
+            0.19 * (g.slots?.burst ?? 0) ** 2),
       -p.yaw,
       0,
       "YXZ",
@@ -1099,23 +1066,15 @@ export function draw(
     const { arm } = weapon;
     const flash =
       (!gun || gun === 2) && shotAge < 0.066 ? 1 - shotAge / 0.067 : 0;
-    flare.color.setHex(g.powerShot ? 0x4eedff : 0xffac59);
+    flare.color.setHex(0xffac59);
     flare.intensity = reduced.matches ? 0 : flash * (mounted ? 1.38 : 1.9);
-    const rotary = mounted && g.slots.prize === "minigun";
+    const rotary = mounted && g.slots?.prize === "minigun";
     muzzlePoint(flare.position, g, 0.04);
     if (rotary && !reduced.matches)
       flare.intensity = 0.78 * Math.exp(-42 * (g.t - g.hand.mount.firedAt));
     report(g, cam, mounted && !reduced.matches && g.hand.active(g));
-    if (mounted && !gun && p.cd > 0 && g.powerShot)
-      chargedTrace(
-        arm.localToWorld(muzzlePoint(new V(), g)),
-        g.powerShot,
-        shotAge,
-        p.ammo,
-      );
     if (!mounted && p.cd > 0 && shotAge < 0.31 && (!gun || gun === 2)) {
       const f = arm.localToWorld(new V(0, 0.011, -0.37));
-      if (!gun && g.powerShot) chargedTrace(f, g.powerShot, shotAge, p.ammo);
       if (flash > 0) {
         for (let j = 0; j < 6; j++) {
           const a = j * 2.4 + t * 63,
@@ -1126,7 +1085,7 @@ export function draw(
           line(
             f,
             tip,
-            g.powerShot ? (j ? 0x38dcff : 0xe9ffff) : j ? 0xff9030 : 0xfff4bc,
+            j ? 0xff9030 : 0xfff4bc,
             (j ? 0.015 : 0.039) * flash,
             flash,
           );
@@ -1136,7 +1095,7 @@ export function draw(
       for (let j = 0; j < 4; j++)
         obj(
           sphere,
-          g.powerShot ? 0x2dcdff : 0xbfb5ac,
+          0xbfb5ac,
           f.x + 0.055 * u * Math.sin(j * 4),
           f.y + u * (0.21 + j * 0.024),
           f.z - u * j * 0.055,
@@ -1668,7 +1627,7 @@ export function draw(
     if (menuFrames === 8 || menuFrames === 10) {
       const wasVisible = winterProps.visible;
       winterProps.visible = menuFrames === 10;
-      cabinet.world.visible = true;
+      cabinet.world.visible = menuFrames === 8;
       try {
         render.compile(scene, cam);
       } finally {

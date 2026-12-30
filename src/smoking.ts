@@ -138,10 +138,10 @@ export function smokingHand(camera: T.Camera) {
     // Bring the cigarette back during that tail so the end of the timer is seamless.
     const returnTime = 0.26;
     const healing =
-      g.slots.result?.type === "heal" ? g.slots.result.left : undefined;
+      g.slots?.result?.type === "heal" ? g.slots?.result.left : undefined;
     root.visible =
       !!c &&
-      g.slots.prize !== "minigun" &&
+      g.slots?.prize !== "minigun" &&
       (g.phase === "fight" || !!g.feeding) &&
       (healing === undefined || healing < returnTime);
     if (!c || !root.visible) return;
@@ -252,10 +252,10 @@ export function smokingHand(camera: T.Camera) {
     const trail = lit && !inhaling && c.exhale >= cue.trailDelay;
     smoke(c, t, end, trail, wet, reduced);
     // Stow the hand while the reels settle so a healing bottle has priority.
-    const busy = g.slots.spin
-      ? ease(g.slots.spin.age, g.slots.stopTime - 0.32, g.slots.stopTime)
-      : g.slots.result
-        ? ease(g.slots.result.left, slotRules.hold - 0.32, slotRules.hold)
+    const busy = g.slots?.spin
+      ? ease(g.slots?.spin.age, g.slots.stopTime - 0.32, g.slots.stopTime)
+      : g.slots?.result
+        ? ease(g.slots?.result.left, slotRules.hold - 0.32, slotRules.hold)
         : 0;
     const recovering = healing === undefined ? 0 : ease(healing, 0, returnTime);
     const loading = g.loading

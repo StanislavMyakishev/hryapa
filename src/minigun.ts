@@ -179,6 +179,10 @@ export function handCannon(arm: T.Group, camera: T.Camera) {
   fragments.frustumCulled = false;
   return (g: Game, reduced: boolean) => {
     const q = g.slots;
+    if (!q) {
+      root.visible = boom.visible = false;
+      return;
+    }
     const mounted = g.hand.mount.active(g);
     if (q.burst > 0 && root.visible) {
       if (mounted)

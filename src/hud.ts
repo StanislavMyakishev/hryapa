@@ -10,7 +10,6 @@ import {
   waveLags,
   feedingTiming,
 } from "./sim";
-import { slotRules } from "./slots";
 import { skyRules } from "./sky-spin";
 import { makeCockpit, prepareCockpit } from "./cockpit";
 
@@ -26,7 +25,7 @@ let lastGame: Game | undefined,
   previousHP = -1;
 function meters(game: Game) {
   const p = game.p;
-  const { result, power } = game.slots;
+  const result = game.slots?.result;
   health.classList.toggle(
     "drinking",
     result?.type === "heal" && result.left > 0.34,
@@ -40,7 +39,6 @@ function meters(game: Game) {
     previousHP = p.hp;
     lastGame = game;
   }
-  ammo.classList.toggle("charged", power > 0);
   ammo.classList.toggle("loading", p.reload > 0);
   const night = game.night;
   // The revolver shows each cartridge and the reload on its cylinder.
@@ -67,28 +65,22 @@ function meters(game: Game) {
 const action = $("spin-btn") as HTMLButtonElement;
 function slotHud(game: Game, touch: boolean) {
   const { slots, p } = game;
-  const { wallet, flash, spin, result, power } = slots;
-  const { cost, boost } = slotRules;
+  $("slot-hud").hidden = !slots;
+  if (!slots) {
+    action.hidden = $("shield").hidden = true;
+    $("cross").hidden = false;
+    $("cross").classList.remove("on-reel");
+    return;
+  }
+  const { spin, result } = slots;
   const ready = slots.ready,
     near = slots.near(p);
   const busy = !!(spin || result),
     playing = game.phase === "fight";
-  label("coins", String(wallet));
-  $("wallet").hidden = slots.classic;
   $("shield").hidden = !slots.shield;
   if (slots.shield) label("shield", "+" + slots.shield);
-  $("wallet").classList.toggle("collected", flash > 0);
-  $("wallet").classList.toggle("ready", ready);
   action.hidden = !near || busy || !playing;
-  if (action.disabled === ready) action.disabled = !ready;
-  label(
-    "spin-btn",
-    slots.classic
-      ? (touch ? "SPIN" : "[E] SPIN") + " · FREE"
-      : ready
-        ? (touch ? "SPIN · " : "[E] SPIN · ") + cost
-        : "NEED " + (cost - wallet) + " MORE",
-  );
+  label("spin-btn", touch ? "SPIN · FREE" : "[E] SPIN · FREE");
   $("cross").hidden = slots.focused(p);
   $("cross").classList.toggle(
     "on-reel",
@@ -107,7 +99,6 @@ function slotHud(game: Game, touch: boolean) {
         : result?.gained
           ? "+" + result.gained + " HP"
           : "FULL HP",
-      power: "2× DAMAGE",
       minigun: "MINIGUN",
       disco: "HOG DISCO",
       jackpot: "JACKPOT",
@@ -116,7 +107,7 @@ function slotHud(game: Game, touch: boolean) {
     label("slot-result", titles[kind]);
   }
   const offer = $("spin-ready");
-  offer.hidden = !slots.classic || !ready || busy;
+  offer.hidden = !ready || busy;
   if (!offer.hidden && slots.drop) {
     const left = skyRules.boot + skyRules.ready - slots.drop.age;
     offer.classList.toggle("ending", left <= 2 + 1e-8);
@@ -124,32 +115,16 @@ function slotHud(game: Game, touch: boolean) {
     offer.style.setProperty("--time", (100 * left) / skyRules.ready + "%");
   }
   const timer = $("boost-time");
-  if (slots.classic) {
-    const { prize, remaining } = slots;
-    timer.hidden = !prize;
-    if (!prize) return;
-    const title =
-      prize === "minigun" ? "∞" : prize === "disco" ? "DISCO" : "777";
-    timer.classList.toggle("ending", remaining <= 2);
-    label(
-      "boost-time",
-      title + " · " + Math.max(1, Math.ceil(remaining - 1e-8)) + "s",
-    );
-    timer.style.setProperty(
-      "--time",
-      (100 * remaining) / skyRules[prize] + "%",
-    );
-    return;
-  }
-  timer.hidden = power <= 0;
-  if (power > 0) {
-    timer.classList.toggle("ending", power <= 2 + 1e-8);
-    label(
-      "boost-time",
-      "2× DMG · " + Math.max(1, Math.ceil(power - 1e-8)) + "s",
-    );
-    timer.style.setProperty("--time", (power / boost) * 100 + "%");
-  }
+  const { prize, remaining } = slots;
+  timer.hidden = !prize;
+  if (!prize) return;
+  const title = prize === "minigun" ? "∞" : prize === "disco" ? "DISCO" : "777";
+  timer.classList.toggle("ending", remaining <= 2);
+  label(
+    "boost-time",
+    title + " · " + Math.max(1, Math.ceil(remaining - 1e-8)) + "s",
+  );
+  timer.style.setProperty("--time", (100 * remaining) / skyRules[prize] + "%");
 }
 
 $("bosses").innerHTML = names

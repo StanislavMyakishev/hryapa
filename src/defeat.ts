@@ -20,8 +20,8 @@ export class Defeat {
       .sort((a, b) => distance(a) - distance(b));
     this.fromDuel = !!g.duel;
     this.armed =
-      g.slots.prize !== "minigun" &&
-      !g.slots.burst &&
+      g.slots?.prize !== "minigun" &&
+      !g.slots?.burst &&
       !(g.duel && Number.isFinite(g.duel.thrown));
   }
   get done() {

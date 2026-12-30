@@ -421,11 +421,10 @@ function waitForExplore(g: Game) {
 
 test("the barn opens automatically without moving the player or restarting combat", () => {
   const g = winAtBarn();
-  const { x, z, ammo } = g.p;
+  const { ammo } = g.p;
   g.event = (name) => {
     expect(name).not.toBe("shot");
   };
-  g.slots.coins[0] = { x, z, high: false, cool: 0 };
   Object.assign(g.input, { fire: true, z: 1, jump: true });
   expect(g.gateOpening).toBe(0);
   waitForExplore(g);
@@ -434,7 +433,7 @@ test("the barn opens automatically without moving the player or restarting comba
   g.input.fire = true;
   for (let i = 0; i < 120; i++) g.step(1 / 60);
   expect(g.t).toBe(42);
-  expect(g.slots.wallet).toBe(0);
+  expect(g.slots).toBeUndefined();
   expect(g.p.ammo).toBe(ammo);
 });
 
@@ -524,11 +523,10 @@ test("Only the Classic introduction moves the pigs onto the straw", () => {
   for (const pig of classic.bs) expect(pig.x).toBeLessThan(spawns[pig.i].x);
 });
 
-test("Classic · no combat, pickups or timer while the pigs sleep", () => {
+test("Classic · no combat, casino drops or timer while the pigs sleep", () => {
   const g = new Game();
   g.beginFeeding();
   const pig = g.bs[1];
-  g.slots.coins[0] = { x: g.p.x, z: g.p.z, high: false, cool: 0 };
   g.damage(pig, 50);
   g.hurt(25);
   g.shot();
@@ -543,7 +541,7 @@ test("Classic · no combat, pickups or timer while the pigs sleep", () => {
   expect(g.t).toBe(0);
   expect(g.p.hp).toBe(100);
   expect(g.shotsFired).toBe(0);
-  expect(g.slots.wallet).toBe(0);
+  expect(g.slots?.drop).toBeUndefined();
   for (const b of g.bs)
     expect(b).toMatchObject({ act: "Idle", hp: 160, time: 0 });
 });
@@ -1645,6 +1643,19 @@ function winterFixture() {
   };
   return { g, n: g.night!, step };
 }
+test("Winter revolver deals ten damage through 14 m and none beyond", () => {
+  const { g } = winterFixture();
+  const fire = (z: number) => {
+    Object.assign(g.p, { x: 0, z, yaw: 0, pitch: 0 });
+    g.shot();
+    return g.bs[1].hp;
+  };
+  expect(fire(8)).toBe(150);
+  expect(fire(14.01)).toBe(150);
+  expect(fire(14)).toBe(140);
+  expect(g.lastHit.damage).toBe(10);
+});
+
 test("Winter requires a fourth kill outside the barn", () => {
   const { g, n, step } = winterFixture();
   for (const b of g.bs) g.damage(b, 500);
@@ -2173,7 +2184,7 @@ test("A pig's cooldown survives another kill and stays out of Winter", () => {
   expect(winter.b.act).not.toBe("Spin");
 });
 
-test("Spin keeps an exit at the trough, cabinet and fence and skips a boxed corner", () => {
+test("Spin keeps an exit at the trough, crates and fence and skips a boxed corner", () => {
   for (const [pig, player] of [
     [atTrough(0, -8), atTrough(0, -2)],
     [world(-5, 16), world(-5, 10)],
@@ -2428,7 +2439,6 @@ test("Any last Classic pig sweeps four times and accepts a return on each revolu
     expect(g.p.reload).toBe(0);
     expect(events.filter((n) => n === "jet sweep")).toHaveLength(4);
     expect(events).not.toContain("Roll");
-    g.slots.power = 8;
     for (let i = 0; i < 5; i++) {
       const index = i * finale.perTurn;
       // Take the first apple before a later one can cross the sightline.
@@ -2795,10 +2805,8 @@ test("The vest stops bullets from the rise to the last impact, including boosted
   const q = zone(b);
   g.p.yaw = Math.atan2(q.x - g.p.x, g.p.z - q.z);
   g.p.pitch = Math.atan2(q.y - 1.85, dist(g.p, q));
-  g.slots.power = 2;
   g.shot();
   expect(events.filter((e) => e === "ricochet")).toHaveLength(2);
-  expect(g.powerShot?.hit).toBe(false);
   expect(g.lastHit).toEqual(previousHit);
   expect(g.p.ammo).toBe(4);
   expect(b.hp).toBe(150);

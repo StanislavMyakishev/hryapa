@@ -309,7 +309,7 @@ for (const touch of [false, true])
       await expect(help).toContainText("Break the gold spots");
       await expect(help).toContainText("14 m");
       await expect(help).toContainText("VIOLENT NIGHT");
-      await expect(help).toContainText(touch ? "tap SPIN" : "press E");
+      await expect(help).not.toContainText(/HOG SPIN|coins|2× damage/i);
       await closeHelp();
       await expect(lens).toBeInViewport();
       await expect(lens).toHaveAttribute("aria-pressed", "true");
@@ -345,7 +345,6 @@ for (const touch of [false, true])
       );
       await expect(smoke).toBeVisible();
       await expect(page.locator("#ammo")).toBeHidden();
-      await expect(page.locator("#wallet")).toBeHidden();
       await expect(page.locator("#objective")).toHaveText("Feed the pigs");
       await expect(page.locator("#objective-step")).toBeHidden();
       await expect(page.locator("#notice")).toBeHidden();
@@ -408,8 +407,7 @@ for (const touch of [false, true])
       await expect(smoke).toBeVisible({ timeout: 15_000 });
       if (touch) await send("touchEnd", []);
       else await page.keyboard.up("KeyA");
-      await expect(page.locator("#wallet")).toBeHidden();
-      await expect(page.locator("#coins")).toHaveText("0");
+      await expect(page.locator("#coins, #wallet")).toHaveCount(0);
       await checkCigarette("classic", advance);
       // Spend three rounds, then interrupt the first insertion with a tap.
       // The short press closes the drum without firing another shot.

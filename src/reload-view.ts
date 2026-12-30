@@ -80,7 +80,7 @@ export function makeLoader(pistol: T.Group) {
         ? 0
         : ease(stroke, inserted ? 0.18 : 0.055, 0.306);
     // A healing sip occupies the left hand. Keep indexing the drum.
-    reach.visible = u > 0 && g.slots.result?.type !== "heal";
+    reach.visible = u > 0 && g.slots?.result?.type !== "heal";
     if (!reach.visible) return;
     const slide = returning
       ? ease(stroke, 0, 0.095)

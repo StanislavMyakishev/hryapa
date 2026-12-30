@@ -186,22 +186,19 @@ test("both editions share one revolver and Winter can swap in all five extra wea
   const sleeve = arm.getObjectByName("FlannelR")!;
   expect(skin.geometry.hasAttribute("color")).toBe(true);
   const bone = arm.getObjectByName("SkeletonR")!;
-  const chambers = cylinder.getObjectByName("Charged chambers")!;
-  const arcs = pistol.getObjectByName("Lightning")!;
+  expect(pistol.getObjectByName("Charged chambers")).toBeUndefined();
+  expect(pistol.getObjectByName("Lightning")).toBeUndefined();
   const pose = (g: Game, equipped = true) => {
     weapon.pose(g, 0, frame, 0, false);
     const visible = new Set<T.Object3D>();
     arm.traverseVisible((o) => visible.add(o));
     expect(visible.has(pistol)).toBe(equipped);
     expect(visible.has(cylinder)).toBe(equipped);
-    expect(visible.has(chambers)).toBe(equipped && g.slots.power > 0);
-    expect(visible.has(arcs)).toBe(equipped && g.slots.power > 0);
     expect(visible.has(sleeve)).toBe(true);
     expect(visible.has(skin)).toBe(g.p.hp >= 20);
     expect(visible.has(bone)).toBe(g.p.hp < 60);
     return visible;
   };
-  classic.slots.power = winter.slots.power = 4;
   pose(classic);
   const baseline = pose(winter);
   const extras = new Set<T.Object3D>();
@@ -215,7 +212,6 @@ test("both editions share one revolver and Winter can swap in all five extra wea
     extras.add(meshes[0]);
   }
   expect(extras.size).toBe(5);
-  winter.slots.power = 0;
   winter.night!.cycle(winter, 0);
   for (let i = 0; i < 18; i++) winter.hand.stepAim(winter, frame);
   winter.p.hp = 10;
@@ -361,77 +357,72 @@ function occupied(mesh: T.Mesh) {
 }
 
 for (const edition of ["classic", "winter"] as const)
-  for (const boosted of [false, true])
-    test(`${edition} ${boosted ? "charged" : "plain"} rounds fire and reload one at a time`, () => {
-      const { g, draw, mesh } = rig(edition);
-      const cylinder = mesh("Cylinder");
-      const rounds = mesh("Cartridges");
-      const glow = mesh("Charged chambers");
-      if (boosted) g.slots.power = slotRules.boost;
-      const step = (frames: number) => {
-        for (let i = 0; i < frames; i++) g.step(frame);
-        draw(g.t);
-      };
-      const check = (count: number) => {
-        const expected = new Set([2, 3, 4, 5, 0, 1].slice(0, count));
-        const visible = new Set<T.Object3D>();
-        cylinder.traverseVisible((o) => visible.add(o));
-        expect(visible.has(rounds)).toBe(true);
-        expect(occupied(rounds)).toEqual(expected);
-        expect(visible.has(glow)).toBe(boosted);
-        if (boosted) expect(occupied(glow)).toEqual(expected);
-      };
-      step(0);
-      check(6);
-      // Reload manually after two shots, then let an empty drum auto-reload.
-      for (const spent of [2, 6]) {
-        for (let i = 1; i <= spent; i++) {
-          const angle = cylinder.rotation.z;
-          g.input.fire = true;
-          step(1);
-          g.input.fire = i === 6;
-          expect(g.p.ammo).toBe(6 - i);
-          check(6 - i);
-          expect(cylinder.rotation.z).toBeCloseTo(angle);
-          step(Math.ceil(0.31 / frame));
-          expect(cylinder.rotation.z - angle).toBeCloseTo(Math.PI / 3);
-          check(6 - i);
-        }
-        if (spent < 6) {
-          g.input.fire = true;
-          g.input.reload = true;
-          step(1);
-        }
-        const duration = 0.9 + spent * insertTicks * frame;
-        expect(g.p.reload).toBeCloseTo(duration);
-        const shots = g.shotsFired;
+  test(`${edition} rounds fire and reload one at a time`, () => {
+    const { g, draw, mesh } = rig(edition);
+    const cylinder = mesh("Cylinder");
+    const rounds = mesh("Cartridges");
+    const step = (frames: number) => {
+      for (let i = 0; i < frames; i++) g.step(frame);
+      draw(g.t);
+    };
+    const check = (count: number) => {
+      const expected = new Set([2, 3, 4, 5, 0, 1].slice(0, count));
+      const visible = new Set<T.Object3D>();
+      cylinder.traverseVisible((o) => visible.add(o));
+      expect(visible.has(rounds)).toBe(true);
+      expect(occupied(rounds)).toEqual(expected);
+    };
+    step(0);
+    check(6);
+    // Reload manually after two shots, then let an empty drum auto-reload.
+    for (const spent of [2, 6]) {
+      for (let i = 1; i <= spent; i++) {
+        const angle = cylinder.rotation.z;
         g.input.fire = true;
-        // Check every round as it seats in the open drum. Holding fire
-        // must not spend any of them until the reload finishes.
-        let elapsed = 0;
-        for (let loaded = 0; loaded <= spent; loaded++) {
-          const target = 33 + loaded * insertTicks;
-          step(target - elapsed);
-          elapsed = target;
-          expect(cylinder.position.x).toBeLessThan(-0.1);
-          check(6 - spent + loaded);
-          expect(g.p.ammo).toBe(6 - spent + loaded);
-        }
-        const lastFrame = Math.ceil(duration / frame - 1e-8) - 1;
-        step(lastFrame - elapsed);
-        expect(g.p.ammo).toBe(6);
-        expect(g.p.reload).toBeCloseTo(duration - lastFrame * frame);
         step(1);
-        expect(g.shotsFired).toBe(shots);
-        expect(g.p.reload).toBe(0);
-        expect(g.p.ammo).toBe(6);
-        expect(cylinder.position.x).toBeCloseTo(0);
-        check(6);
+        g.input.fire = i === 6;
+        expect(g.p.ammo).toBe(6 - i);
+        check(6 - i);
+        expect(cylinder.rotation.z).toBeCloseTo(angle);
+        step(Math.ceil(0.31 / frame));
+        expect(cylinder.rotation.z - angle).toBeCloseTo(Math.PI / 3);
+        check(6 - i);
       }
+      if (spent < 6) {
+        g.input.fire = true;
+        g.input.reload = true;
+        step(1);
+      }
+      const duration = 0.9 + spent * insertTicks * frame;
+      expect(g.p.reload).toBeCloseTo(duration);
+      const shots = g.shotsFired;
+      g.input.fire = true;
+      // Check every round as it seats in the open drum. Holding fire
+      // must not spend any of them until the reload finishes.
+      let elapsed = 0;
+      for (let loaded = 0; loaded <= spent; loaded++) {
+        const target = 33 + loaded * insertTicks;
+        step(target - elapsed);
+        elapsed = target;
+        expect(cylinder.position.x).toBeLessThan(-0.1);
+        check(6 - spent + loaded);
+        expect(g.p.ammo).toBe(6 - spent + loaded);
+      }
+      const lastFrame = Math.ceil(duration / frame - 1e-8) - 1;
+      step(lastFrame - elapsed);
+      expect(g.p.ammo).toBe(6);
+      expect(g.p.reload).toBeCloseTo(duration - lastFrame * frame);
       step(1);
-      expect(g.p.ammo).toBe(5);
-      check(5);
-    });
+      expect(g.shotsFired).toBe(shots);
+      expect(g.p.reload).toBe(0);
+      expect(g.p.ammo).toBe(6);
+      expect(cylinder.position.x).toBeCloseTo(0);
+      check(6);
+    }
+    step(1);
+    expect(g.p.ammo).toBe(5);
+    check(5);
+  });
 
 test("Classic · leave the car, light up and keep smoke on the left of the apple basket", () => {
   const { g, draw, camera, mesh, weapon } = rig();
@@ -637,7 +628,6 @@ test("healing leaves the revolver usable and both sips clear the sight", () => {
     T.MeshStandardMaterial
   >;
   const margin = 0.14 * Math.tan(T.MathUtils.degToRad(camera.fov / 2));
-  g.slots.power = 4;
   const v = new T.Vector3();
   for (const reduced of [true, false]) {
     for (let i = 0; i < 99; i++) {
@@ -670,7 +660,6 @@ test("healing leaves the revolver usable and both sips clear the sight", () => {
         expect(bottle.visible).toBe(true);
         expect(tonic.scale.y).toBeCloseTo(0.214 * 0.51);
         expect(mesh("Cork").parent!.visible).toBe(false);
-        expect(mesh("Lightning").visible).toBe(true);
       }
     }
     expect(tonic.visible).toBe(false);
@@ -678,31 +667,6 @@ test("healing leaves the revolver usable and both sips clear the sight", () => {
   g.slots.result = null;
   draw();
   expect(bottle.visible).toBe(false);
-});
-
-test("charged chambers follow ammo, and reduced motion stops the pulse and arcs", () => {
-  const { g, draw, mesh } = rig();
-  const arcs = mesh("Lightning");
-  const heads = mesh("Charged chambers").geometry;
-  g.slots.power = 1.5;
-  for (const ammo of [6, 5, 4, 3, 2, 1, 0, 6]) {
-    g.p.ammo = ammo;
-    draw();
-    expect(heads.drawRange.count).toBe((heads.index!.count / 6) * ammo);
-  }
-  const light = (arcs.material as T.MeshBasicMaterial).color;
-  expect(light.r).toBeLessThan(0.65);
-  draw(0.1, true);
-  expect(light.r).toBe(1);
-  const fixed = arcs.geometry.attributes.position.array.slice();
-  draw(0.4, true);
-  expect(arcs.geometry.attributes.position.array).toEqual(fixed);
-  draw(0.4);
-  expect(arcs.geometry.attributes.position.array).not.toEqual(fixed);
-  g.slots.power = 0;
-  draw();
-  expect(arcs.visible).toBe(false);
-  expect(mesh("Charged chambers").parent!.visible).toBe(false);
 });
 
 test("Winter lowers the revolver, supports an early close and reloads the Nutcracker separately", () => {

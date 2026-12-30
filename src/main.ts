@@ -25,7 +25,6 @@ import { printStats } from "./stats";
 import { setupFullscreen } from "./fullscreen";
 import { setupFPS } from "./fps";
 import type { Edition } from "./edition";
-import { slotRules } from "./slots";
 import { Game, names, clamp, controls, range } from "./sim";
 import {
   classicCustomers,
@@ -58,6 +57,25 @@ let g = new Game(edition),
 const keys = new Set<string>(),
   pointers = new Map<number, { id: string; x: number; y: number }>();
 const el = render.domElement;
+let lastUnlock = -Infinity;
+let retryLock = 0;
+let retryOnInput = false;
+
+// Esc can temporarily block a new lock even on a trusted Skip Intro click.
+// Keep mouse look live while unlocked. A fresh input can restore capture
+// in browsers that require another gesture.
+function captureMouse(retry = false) {
+  if (touch || state !== "play" || document.pointerLockElement) return;
+  retryOnInput = retry;
+  try {
+    el.requestPointerLock()?.catch(() => {
+      // Windowed mouse look also works when the browser refuses capture.
+    });
+  } catch {
+    retryOnInput = false;
+  }
+}
+
 const fps = setupFPS();
 const lensPreference = "hryapa.fisheye";
 const lensSwitch = $("fisheye");
@@ -192,7 +210,6 @@ function event(name: string, x = 0, y = 0, z = 0, id = -1) {
       x = impact.x;
       y = impact.y;
       z = impact.z;
-      if (g.powerShot?.hit) Object.assign(g.powerShot, { x, y, z });
       if (Math.hypot(x - g.p.x, z - g.p.z) < (name === "crit" ? 6 : 3.2))
         splat("#670301ac", true);
     }
@@ -271,12 +288,7 @@ function pauseHelp() {
     <p>Back away from rolls, jump waves and dodge rear blasts. The barn blocks lasers and spray. Acid can clear its roof.</p>`
         : `<p><strong>Reload one round at a time.</strong> ${touch ? "Tap RELOAD" : "Press R"} to top up. Once the first round comes up, ${touch ? "tap FIRE" : "click"} to close after the current round. Hold to shoot when ready.</p>`
     }
-    <p><strong>HOG SPIN</strong> · ${
-      g.night
-        ? `Collect ${slotRules.cost} coins. Jump for raised coins. Find the machine just left of the barn doors.
-    Face it and ${touch ? "tap SPIN" : "press E"} for a chance at +${slotRules.heal} HP or 2× damage for ${slotRules.boost}s.`
-        : `Watch for a falling machine. Face it and ${touch ? "tap SPIN" : "press E"} for a free spin. Shoot the right reel to lock your symbol, or let it stop by itself.`
-    }</p>`;
+    ${g.slots ? `<p><strong>HOG SPIN</strong> · Watch for a falling machine. Face it and ${touch ? "tap SPIN" : "press E"} for a free spin. Shoot the right reel to lock your symbol, or let it stop by itself.</p>` : ""}`;
 }
 
 function showPauseHelp(open: boolean) {
@@ -317,7 +329,11 @@ function mode(s: Screen) {
   $("how-to-play").hidden = s !== "pause";
   lensSwitch.hidden = s !== "pause";
   if (s === "play") return;
-  if (document.pointerLockElement) document.exitPointerLock();
+  clearTimeout(retryLock);
+  retryOnInput = false;
+  if (locked || document.pointerLockElement === el)
+    lastUnlock = performance.now();
+  if (document.pointerLockElement === el) document.exitPointerLock();
   locked = false;
   if (s === "menu") {
     setEdition(edition);
@@ -334,7 +350,7 @@ function mode(s: Screen) {
   const score = `<p>${kills} / ${g.night ? 4 : 3} bosses down &nbsp; · &nbsp; ${Math.floor(g.t)} seconds</p>`;
   const info = $("info");
   if (s === "complete") {
-    typing = printStats(info, g.t, g.shotsFired, g.slots, (index) => {
+    typing = printStats(info, g.t, g.shotsFired, g.slots?.spins, (index) => {
       if (!mute) printGrunt(index);
     });
     if (g.photoTaken) {
@@ -367,17 +383,11 @@ function play(fresh = state !== "pause") {
   }
 
   mode("play");
+  captureMouse(true);
+  const cooldown = 1400 - (performance.now() - lastUnlock);
+  if (!touch && cooldown > 0)
+    retryLock = window.setTimeout(() => captureMouse(true), cooldown);
   if (!mute) playAudio(edition, g, fresh);
-  if (touch) return;
-  const hint = () => {
-    if (state === "play" && g.night)
-      message("Right drag to look · Left click to fire");
-  };
-  try {
-    el.requestPointerLock()?.catch(hint);
-  } catch {
-    hint();
-  }
 }
 function pause() {
   if (state === "play") mode("pause");
@@ -489,6 +499,7 @@ $("skip-trip").onpointerdown = (e) => {
   if (state !== "play" || e.button !== 0) return;
   e.preventDefault();
   e.stopPropagation();
+  captureMouse(true);
   g.feeding?.arrival?.skip();
 };
 $("sound").onclick = () => {
@@ -501,8 +512,12 @@ $("sound").onclick = () => {
   $("sound").setAttribute("aria-pressed", String(mute));
 };
 document.onpointerlockchange = () => {
-  if (locked && !document.pointerLockElement) pause();
-  locked = !!document.pointerLockElement;
+  if (document.pointerLockElement === el) {
+    clearTimeout(retryLock);
+    retryOnInput = false;
+    if (state !== "play") return document.exitPointerLock();
+    locked = true;
+  } else if (locked) pause();
 };
 window.onblur = pause;
 document.onvisibilitychange = () => {
@@ -670,7 +685,10 @@ document.onkeydown = (e) => {
     return;
   }
   if (g.feeding?.arrival) {
-    if (!e.repeat && e.code === "Space") g.feeding.arrival.skip();
+    if (!e.repeat && e.code === "Space") {
+      captureMouse(true);
+      g.feeding.arrival.skip();
+    }
     return;
   }
   if (reaction.active) {
@@ -691,6 +709,12 @@ document.onkeydown = (e) => {
       keys.add(e.code);
     return;
   }
+  if (
+    retryOnInput &&
+    !e.repeat &&
+    ["KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)
+  )
+    captureMouse();
   if (!e.repeat && e.code === "KeyE") return interact();
   if (!g.canMove && !g.feeding) return;
   keys.add(e.code);
@@ -714,6 +738,7 @@ document.onkeydown = (e) => {
 document.onkeyup = (e) => keys.delete(e.code);
 let aimMouse = false;
 document.onmousedown = (e) => {
+  if (retryOnInput && e.target === el) captureMouse();
   if (
     state === "play" &&
     e.button === 2 &&
@@ -739,7 +764,11 @@ document.onmouseup = (e) => {
   if (e.button === 2) aimMouse = false;
 };
 document.onmousemove = (e) => {
-  if (!touch && state === "play" && (locked || mouse || e.buttons & 2))
+  if (
+    !touch &&
+    state === "play" &&
+    (locked || e.target === el || mouse || e.buttons & 2)
+  )
     look(e.movementX, e.movementY, 0.0024);
 };
 document.onpointerdown = (e) => {

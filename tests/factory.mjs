@@ -33,6 +33,12 @@ try {
         window.score = value;
       return text.call(this, value, ...args);
     };
+    const levels = new WeakMap();
+    const connect = AudioBufferSourceNode.prototype.connect;
+    AudioBufferSourceNode.prototype.connect = function (target, ...args) {
+      if (target instanceof GainNode) levels.set(this, target.gain.value);
+      return connect.call(this, target, ...args);
+    };
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
       if (this.loop && this.buffer?.duration === 24) {
@@ -48,7 +54,7 @@ try {
       if (this.buffer?.duration === 7 && args[2] === 0.95)
         window.counterCues.push(args[1]);
       if (this.loop && this.loopStart === 0.25) {
-        const pour = { ended: false };
+        const pour = { ended: false, level: levels.get(this) };
         window.pours.push(pour);
         this.addEventListener("ended", () => {
           pour.ended = true;
@@ -151,6 +157,11 @@ try {
   await page.waitForFunction(() => window.pours[0]?.ended, null, {
     timeout: 5000,
   });
+  assert.equal(await page.evaluate(() => window.track.volume), 0.65 * 0.85);
+  assert(
+    Math.abs((await page.evaluate(() => window.pours[0].level)) - 0.9) < 1e-6,
+    "The Pie Shift effect keeps its own gain",
+  );
   await page.keyboard.down("Space");
   await page.waitForTimeout(1700);
   assert.equal(await page.evaluate(() => window.pours[1]?.ended), false);

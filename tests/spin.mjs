@@ -47,7 +47,10 @@ try {
       window.previewCount = 0;
       const shot = Game.prototype.shot;
       Game.prototype.shot = function (preview) {
-        if (preview) window.previewCount++;
+        if (preview) {
+          window.previewCount++;
+          window.fight = this;
+        }
         return shot.call(this, preview);
       };
       window.fieldOfView = () => cam.fov;
@@ -90,9 +93,19 @@ try {
       document.getElementById("classic").click();
       advance(1);
       document.getElementById("pause").click();
+      // Browsers can refuse recapture immediately after Escape.
+      if (!matchMedia("(pointer:coarse)").matches) {
+        window.lockRequests = 0;
+        render.domElement.requestPointerLock = () => {
+          window.lockRequests++;
+          return Promise.reject(new DOMException("Lock unavailable"));
+        };
+      }
       document.getElementById("restart").click();
       advance(1);
     });
+    if (!mobile)
+      assert.equal(await page.evaluate(() => window.lockRequests), 1);
     const touch = mobile ? await page.context().newCDPSession(page) : null;
     const move = async (direction) => {
       if (!touch) {
@@ -119,6 +132,8 @@ try {
         });
     };
     await move(1);
+    if (!mobile)
+      assert.equal(await page.evaluate(() => window.lockRequests), 2);
     await page.evaluate(() => advance(26));
     await move(0);
     const [masked, previews] = await page.evaluate(() => {
@@ -174,6 +189,17 @@ try {
     assert.equal(await page.evaluate(() => plate()), true);
     await page.evaluate(() => advance(11));
     assert.equal(await page.evaluate(() => plate()), false);
+    if (!mobile) {
+      assert.equal(await page.evaluate(() => document.fullscreenElement), null);
+      await page.mouse.move(400, 270);
+      const yaw = await page.evaluate(() => fight.p.yaw);
+      await page.mouse.move(650, 270);
+      assert(
+        (await page.evaluate(() => fight.p.yaw)) - yaw > 0.5,
+        "Look without clicking after Skip Intro",
+      );
+      assert.equal(await page.evaluate(() => fight.shotsFired), 0);
+    }
     assert.deepEqual(errors, []);
     console.log(mobile ? "Touch retreat" : "Desktop knockback", "passed");
     await page.close();

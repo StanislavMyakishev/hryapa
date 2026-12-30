@@ -69,7 +69,7 @@ export function updateSpecialMusic(game?: Game) {
   const clip = duel ? showdown?.clip : disco?.clip;
   let offset = duel
     ? duel.time + (game?.outro ?? 0)
-    : game?.phase === "fight" && game.slots.prize === "disco"
+    : game?.phase === "fight" && game.slots?.prize === "disco"
       ? skyRules.disco - game.slots.remaining
       : undefined;
   if (
@@ -888,15 +888,11 @@ export function sound(
     cue(noise, 0.1, 0.133, 0.024, 5900, 900, 0.28, r, 0.025);
   } else if (type === "shot" || type === "duel shot") {
     if (g.duel) pan.pan.value = type === "duel shot" ? 0.6 : -0.6;
-    if (g.slots.prize === "minigun") {
+    if (g.slots?.prize === "minigun") {
       cue(noise, 0, 0.102, 0.55, 5700, 230);
       cue(null, 0, 0.095, 0.54, 155, 43);
       cue(noise, 0.035, 0.044, 0.17, 8500, 1800);
       return;
-    }
-    if (g.slots.power > 0) {
-      cue(noise, 0, 0.068, 0.18, 6600, 1600);
-      cue(null, 0.024, 0.058, 0.092, 1460, 123);
     }
     if (report) {
       const shot = c.createBufferSource(),
@@ -1227,7 +1223,6 @@ export function slotSound(kind: SlotSound, index = 0) {
     case "heal":
     case "minigun":
     case "jackpot":
-    case "power":
       hit("noise", 0.065, 550, 6300, 0.54, 0.31);
       hit(
         "sine",

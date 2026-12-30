@@ -4,7 +4,7 @@
 
 Bring apples to three sleeping pigs, dodge the ambush and steal away on a motorcycle. Beat them on the farm and they’ll challenge you to a race. For a shorter game, put on the **Level 5** tape straight from the menu.
 
-Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.23](package.json)
+Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.24](package.json)
 
 Contains graphic gore, crude humor, loud gunfire and animal screams.
 
@@ -57,9 +57,7 @@ Before the Classic duel, press **Space** or tap **Skip** to skip the defeat scen
 
 **Try HOG SPIN in Classic.** At the whistle, follow the fiery trail to the machine stuck in the dirt. Once the lights come on, you have seven seconds to face it and press **E** or tap **SPIN** before it breaks apart. The first two reels match. Shoot the highlighted right reel to lock the symbol you want, or let it stop on its own. Three hearts grant Living Water, three bolts equip a minigun, three pigs start a disco and three sevens deploy a turret. [See the drop timing and payout rules](docs/editions.md#how-to-use-hog-spin).
 
-**Play the Winter machine.** Collect three coins and face the machine left of the barn doors. Jump for coins marked with blue arrows. Three hearts restore up to 40 HP, three bolts double damage for 10 seconds, and a mixed row pays nothing.
-
-**Leave through the barn.** After the fight, head through the open barn doors. The optional family photo is on the workbench behind the vehicle. Choose **Keep Photo** to see it alongside your fight time, shots fired and Classic spins or Winter coins. Your character turns the photo face down and slips it into his left breast pocket. Ride out on the motorcycle in Classic or the sleigh in Winter.
+**Leave through the barn.** After the fight, head through the open barn doors. The optional family photo is on the workbench behind the vehicle. Choose **Keep Photo** to see it alongside your fight time and shots fired. Classic also counts your free spins. Your character turns the photo face down and slips it into his left breast pocket. Ride out on the motorcycle in Classic or the sleigh in Winter.
 
 [Compare editions](docs/editions.md) · [Game concept](docs/concept.md)
 
@@ -69,13 +67,13 @@ Before the Classic duel, press **Space** or tap **Skip** to skip the defeat scen
 | --- | --- | --- |
 | Walk | WASD | Left thumb pad |
 | Sprint | Hold Shift while moving | Push the left pad farther out |
-| Look | Mouse, right drag or arrow keys | Drag on the right |
+| Look | Mouse or arrow keys | Drag on the right |
 | Aim with your weapon | Hold right mouse | Tap **Aim** |
 | Lean | Z / X | — |
 | Toggle full HUD / body camera | H / B | — |
 | Shoot | Click or hold the left mouse button | Hold **Fire** and drag to aim |
 | Jump / reload | Space / R | **Jump** / **Reload** |
-| Interact | E | **Take Apples**, **Spin**, **Take Photo**, **Keep Photo** or **Ride** |
+| Interact | E | **Take Apples** or **Spin** in Classic, **Take Photo**, **Keep Photo** or **Ride** in either edition |
 | Switch weapon in Winter | Q or 1–6 | Tap the weapon name |
 | Light a cigarette | C | Cigarette beside the health bar |
 | Take a draw / exhale | Hold / release C | Hold / release the cigarette |
@@ -87,6 +85,8 @@ The upper-right corner shows your current task while feeding the pigs and leavin
 
 In either farm pause menu, switch **Fisheye** off to return to the original 72° field of view with straight edges and a full screen. Weapon movement, camera motion and HUD settings stay the same. The browser remembers the choice for both editions when storage is available.
 
+In a desktop window, moving the mouse over the game turns the camera even if the browser delays mouse capture after **Skip Intro**.
+
 While paused, open [**How to Play**](previews/classic-help.jpg) for controls and a hint for your current stage. **Back** or **Esc** returns to the pause menu.
 
 Check the revolver cylinder for remaining rounds. In either edition, press **R** or tap **Reload** to lower the revolver and top up one round at a time. A full cylinder takes 3.8 seconds. Outside the showdown, an empty cylinder reloads automatically. Clicks during extraction leave the reload running. Once the first cartridge comes up, press **Fire** to close after the current round. Hold to shoot when the cylinder locks. Press **Reload** again before it starts closing to keep filling it. Other Winter weapons keep their ammo display.
@@ -97,7 +97,7 @@ Use the fullscreen and speaker icons in the main menu or on pause. On iPhone, ch
 
 | Classic · Feeding the pigs | Winter Edition · In combat |
 | --- | --- |
-| ![Classic touch controls with the current objective in the upper right and a temporary movement hint in the center](previews/classic-controls.jpg) | ![Winter touch controls with the weapon selector below pause and the coin count beside the cigarette](previews/winter-controls.jpg) |
+| ![Classic touch controls with the current objective in the upper right and a temporary movement hint in the center](previews/classic-controls.jpg) | ![Winter touch controls with the weapon selector below pause and health beside the cigarette](previews/winter-controls.jpg) |
 
 ## Level 2 · Hog Cup
 
@@ -175,11 +175,11 @@ The local runner builds the hosted and offline versions, runs the unit tests and
 | [television.ts](src/television.ts), [factory.ts](src/factory.ts) and [cream-counter.ts](src/cream-counter.ts) | Level 5 tape, Pie Shift and Cream Pie Counter |
 | [race-main.ts](src/ride/race-main.ts), [race.ts](src/ride/race.ts) and [circuit.ts](src/ride/circuit.ts) | Hog Cup controls, race simulation and track layout |
 | [level5-records.ts](src/level5-records.ts) and [cream-shift.ts](src/cream-shift.ts) | Personal bests and timed cream orders |
-| [slots.ts](src/slots.ts), [sky-spin.ts](src/sky-spin.ts), [cabinet.ts](src/cabinet.ts), [meteor.ts](src/meteor.ts) and [slot-art.ts](src/slot-art.ts) | Classic drops, cabinet breakup and shot timing, Winter coins, payouts, 3D cabinet and reel symbols |
+| [slots.ts](src/slots.ts), [sky-spin.ts](src/sky-spin.ts), [cabinet.ts](src/cabinet.ts), [meteor.ts](src/meteor.ts) and [slot-art.ts](src/slot-art.ts) | Classic drops, cabinet breakup, shot timing, payouts and reel symbols |
 | [minigun.ts](src/minigun.ts), [disco.ts](src/disco.ts) and [jackpot.ts](src/jackpot.ts) | The six-barrel gun, disco lights and jackpot turret |
 | [weapon.ts](src/weapon.ts), [classic-hands.ts](src/classic-hands.ts), [smoking.ts](src/smoking.ts) and [lighter.ts](src/lighter.ts) | Revolver, hand models, lighter, cigarette and visible wounds |
 | [reload.ts](src/reload.ts) and [reload-view.ts](src/reload-view.ts) | Revolver timing, early closing, spent cases and cartridge placement |
-| [rewards.ts](src/rewards.ts) | Healing bottle and charged barrel effects |
+| [rewards.ts](src/rewards.ts) | Classic Living Water bottle and drinking animation |
 | [art.ts](src/art.ts), [retro.ts](src/retro.ts) and [rig.ts](src/rig.ts) | Farm, face meshes, rendering and skeletal poses |
 | [view.ts](src/view.ts) and [remains.ts](src/remains.ts) | Camera, ground waves, wounds, debris and collisions |
 | [audio.ts](src/audio.ts) and [music.ts](src/music.ts) | Web Audio effects, the winter loop and Classic playlist |

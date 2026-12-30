@@ -268,7 +268,7 @@ export class Duel {
       if (r.missed) g.event("whistle past");
       else if (!r.enemy) return true;
       else {
-        g.hurt(g.p.hp + g.slots.shield);
+        g.hurt(g.p.hp + (g.slots?.shield ?? 0));
         return false;
       }
     }
