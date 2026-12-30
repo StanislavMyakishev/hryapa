@@ -27,7 +27,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 ## Level 1 · The farm
 
-**Bring the apples.** In Classic, press **Space** or tap **Skip** to leave the car. Take the basket just inside the barn doors. Walk around to the front of the long trough, face it and press **E** or tap **Feed Pigs**. All three rush in for the same basket. The sun sets and the moon rises over about two minutes. You can stay and finish feeding after dark.
+**Bring the apples.** In Classic, press **Space** or tap **Skip** to leave the car. Take the basket just inside the barn doors. Face the shared trough and press **E** or tap **Feed Pigs**. Hold the left mouse button and drag up, or swipe up from the basket on touch. Release over the trough. All three pigs rush in when the third apple lands. The sun sets and the moon rises over about two minutes. You can stay and finish feeding after dark.
 
 **Start the fight.** In this Day 1 preview, pause and choose **Skip Intro** to enter combat. Sidestep the first jet as the revolver comes up. A retry after defeat starts at the ambush.
 
@@ -76,6 +76,7 @@ Before the Classic duel, press **Space** or tap **Skip** to skip the defeat scen
 | Shoot | Click or hold the left mouse button | Hold **Fire** and drag to aim |
 | Jump / reload | Space / R | **Jump** / **Reload** |
 | Interact | E | **Take Apples**, **Feed Pigs** or **Spin** in Classic, **Take Photo**, **Keep Photo** or **Ride** in either edition |
+| Place an apple | Hold left click, drag up and release | Drag up from the basket and release |
 | Switch weapon in Winter | Q or 1–6 | Tap the weapon name |
 | Light a cigarette | C | Cigarette beside the health bar |
 | Take a draw / exhale | Hold / release C | Hold / release the cigarette |
@@ -171,7 +172,8 @@ The runner builds both hosted and offline versions, runs the unit tests and play
 | [finale.ts](src/farm/combat/finale.ts), [finale-view.ts](src/farm/combat/finale-view.ts) and [vest.ts](src/farm/combat/vest.ts) | The last Classic pig's rotating jets, airborne apples, landing shadows and bulletproof vest |
 | [duel.ts](src/farm/duel/duel.ts), [duel-run.ts](src/farm/duel/duel-run.ts), [duel-view.ts](src/farm/duel/duel-view.ts), [duel-impact.ts](src/farm/duel/duel-impact.ts) and [gun-drop.ts](src/farm/duel/gun-drop.ts) | Classic barn run, showdown, dodges, X-ray and dropped revolver |
 | [barn.ts](src/farm/barn/barn.ts) and [photo.ts](src/farm/barn/photo.ts) | Door reveal, vehicle lighting and the family photo |
-| [apples.ts](src/farm/intro/apples.ts), [keepsake.ts](src/farm/barn/keepsake.ts) and [photo-pose.ts](src/farm/barn/photo-pose.ts) | Basket handling and the first-person family photo scene |
+| [apple-placement.ts](src/farm/intro/apple-placement.ts) and [apples.ts](src/farm/intro/apples.ts) | Day 1 feeding controls, hand poses and apples in the shared trough |
+| [keepsake.ts](src/farm/barn/keepsake.ts) and [photo-pose.ts](src/farm/barn/photo-pose.ts) | First-person family photo scene |
 | [departure.ts](src/farm/barn/departure.ts), [road.ts](src/farm/world/road.ts) and [cockpit.ts](src/farm/barn/cockpit.ts) | Farm exit, route and pixel-art riding view |
 | [main.ts](src/main.ts), [hud.ts](src/farm/hud.ts) and [style.css](src/style.css) | Frame loop, edition selection, HUD, ordered styles and replay |
 | [farm-input.ts](src/ui/farm-input.ts), [pointer-lock.ts](src/ui/pointer-lock.ts), [pause.ts](src/ui/pause.ts) and [team.ts](src/ui/team.ts) | Keyboard, touch, mouse capture and menus |

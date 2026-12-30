@@ -98,6 +98,11 @@ try {
           .find((e) => new URL(e.name).pathname === path).name;
       const { Game } = await import(loaded("/src/farm/sim.ts"));
       const { scene, cam, render } = await import(loaded("/src/farm/view.ts"));
+      window.basketPose = () => [
+        game.p.yaw,
+        game.p.pitch,
+        ...cam.getObjectByName("HandBasket").matrixWorld.toArray(),
+      ];
       window.visibleHands = (root = cam, camera = cam) => {
         const parts = [];
         const point = cam.position.clone();
@@ -459,7 +464,7 @@ try {
     await page.keyboard.press("p");
     await page.evaluate(() => document.getElementById("how-to-play").click());
     const help = await page.locator("#help-text").innerText();
-    assert.match(help, /the long wooden trough/);
+    assert.match(help, /the wooden trough/);
     await page.keyboard.press("Escape");
     await page.evaluate(() => document.getElementById("ok").click());
     // Neither the drive nor picking up the basket resets the ten-second hint.
@@ -477,14 +482,74 @@ try {
     else await page.keyboard.press("e");
     await page.evaluate(() => advance(7));
     assert(await apples.isHidden());
-    assert.equal(await page.evaluate(() => sleepFrames().length), 2);
-    assert((await page.evaluate(() => visibleHands())).includes("HandBasket"));
-    await capture("pour");
+    const cdp = mobile ? await page.context().newCDPSession(page) : null;
+    const drag = (type, x, y) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchEnd" ? [] : [{ x, y }],
+      });
+    const reach = async () => {
+      if (mobile) await drag("touchStart", 430, 278);
+      else await page.mouse.down();
+      await page.evaluate(() => advance(6));
+    };
+    const release = async () => {
+      if (mobile) await drag("touchEnd");
+      else await page.mouse.up();
+    };
+    await reach();
+    assert.deepEqual(await page.evaluate(() => visibleHands()), [
+      "HandBasket",
+      "HandBottle",
+    ]);
     await page.keyboard.press("p");
+    await release();
     const pausedAt = await page.evaluate(() => game.feeding.farmTime);
     await page.evaluate(() => advance(5));
     assert.equal(await page.evaluate(() => game.feeding.farmTime), pausedAt);
+    // An embedded preview may not grant pointer lock. Moving the cursor
+    // toward the basket before pressing must leave both view and wrist still.
+    if (!mobile)
+      await page.evaluate(() => {
+        document.querySelector("canvas[data-engine]").requestPointerLock = () =>
+          Promise.reject(new DOMException("Lock unavailable"));
+      });
     await page.evaluate(() => document.getElementById("ok").click());
+    const pose = await page.evaluate(() => basketPose());
+    const canvas = page.locator("canvas[data-engine]");
+    if (!mobile) {
+      assert(await page.evaluate(() => !document.pointerLockElement));
+      assert.equal(
+        await canvas.evaluate((el) => getComputedStyle(el).cursor),
+        "none",
+      );
+    }
+    for (const dx of [-75, 0, 75]) {
+      assert.equal(await page.evaluate(() => sleepFrames().length), 3);
+      if (!mobile) {
+        await page.mouse.move(750, 520, { steps: 3 });
+        await page.evaluate(() => advance());
+        assert.deepEqual(await page.evaluate(() => basketPose()), pose);
+      }
+      await reach();
+      if (mobile) await drag("touchMove", 430 + dx, 170);
+      else await page.mouse.move(750 + dx, 378, { steps: 4 });
+      await page.evaluate(() => advance(2));
+      assert.deepEqual(await page.evaluate(() => basketPose()), pose);
+      assert.match(await objective.textContent(), /Release/);
+      if (!dx) await capture("place-apple");
+      await release();
+      await page.evaluate(() => advance(4));
+    }
+    await page.evaluate(() => advance(6));
+    if (!mobile) {
+      assert.notEqual(
+        await canvas.evaluate((el) => getComputedStyle(el).cursor),
+        "none",
+      );
+      await canvas.evaluate((el) => delete el.requestPointerLock);
+    }
+    assert.equal(await page.evaluate(() => sleepFrames().length), 2);
     await page.evaluate(() => advance(15));
     assert(await apples.isHidden());
     assert.equal(await page.evaluate(() => sleepFrames().length), 0);
@@ -511,7 +576,6 @@ try {
       advance(5);
     });
     // Keep a thumb on the stick across the wake-up, then dodge without a retap.
-    const cdp = mobile ? await page.context().newCDPSession(page) : null;
     const stick = await page.locator("#stick").boundingBox();
     const moveStick = (type, offset = 0) =>
       cdp.send("Input.dispatchTouchEvent", {

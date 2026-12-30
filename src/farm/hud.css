@@ -6,6 +6,12 @@
 #stick {
   pointer-events: auto;
 }
+/* A preview can refuse pointer lock. Keep the cursor out of the hand pose
+   without hiding it on the pause screen or in other game modes. */
+body[data-state="play"]:has(#hud[data-placing]) > canvas[data-engine] {
+  cursor: none;
+}
+#hud[data-placing] #smoke,
 #hud[data-phase="reveal"] > :not(#pause),
 #hud[data-phase="arrival"] > :not(#pause, #arrival),
 #hud:not([data-phase="arrival"]) #arrival,

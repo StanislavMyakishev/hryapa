@@ -767,7 +767,7 @@ function drawEffects(
   }
   drawFinale(menu ? undefined : g.finale, reduced.matches);
   updateSleepMarks(feeding, cam.position, reduced.matches);
-  updatePigsty?.(g, menu, reduced.matches, cam);
+  updatePigsty?.(g, menu, reduced.matches);
   dress(g, snowy, t, reduced.matches);
 
   impacts.draw(

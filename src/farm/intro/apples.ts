@@ -1,7 +1,8 @@
 import * as T from "three";
 import { feedingTiming } from "./feeding";
-import { meal, places, tossTime, type DayOne } from "./day-one";
-import { classicHand } from "../../player/classic-hands";
+import { pickup } from "./apple-placement";
+import { meal, places, type DayOne } from "./day-one";
+import { classicHand, appleHand } from "../../player/classic-hands";
 import {
   bake,
   baseMaterial,
@@ -10,7 +11,7 @@ import {
   group,
   shape,
 } from "../../render/shapes";
-import { appleStand } from "../yard";
+import { appleStand, dayTrough } from "../yard";
 import type { Game } from "../sim";
 
 // A dimple for the stalk, broad shoulders and a narrower base.
@@ -91,13 +92,8 @@ function basket(portions = 3) {
       Math.PI / 2;
   }
   cyl(g, 0xc98a49, 0, handleY, -0.04, 0.033, 0.559).rotation.z = Math.PI / 2;
-  for (let i = 0; i < Math.min(portions * 3, 6); i++)
-    apple(g, i, ((i % 3) - 1) * 0.15, 0.003, i < 3 ? -0.083 : 0.085);
-  if (portions === 3) {
-    apple(g, 6, 0.14, 0.101, 0.016);
-    apple(g, 7, -0.14, 0.093, 0.031);
-    apple(g, 8, 0, 0.098, -0.014);
-  }
+  for (let i = 3 - portions; i < 3; i++)
+    apple(g, i, (i - 1) * 0.15, 0.03, 0.078);
   return bake(g);
 }
 
@@ -135,6 +131,80 @@ export function appleCrate(root: T.Group) {
   return { crate, pickup };
 }
 
+// The basket and wrist share the foreground camera. At full reach the fruit
+// has the same screen position and size as its first frame in the trough.
+function feedingHand(cam: T.Camera, load: T.Group) {
+  const grip = group(cam);
+  grip.name = "Apple grip";
+  grip.visible = false;
+  const hand = appleHand(grip);
+  const fruit = places.map((_, i) => {
+    const piece = apple(grip, i, 0, 0, 0);
+    bake(piece);
+    return piece;
+  });
+  const target = new T.Vector3(),
+    start = new T.Vector3();
+  const inverse = new T.Quaternion();
+  const { smoothstep, lerp } = T.MathUtils;
+  return (day: DayOne | undefined) => {
+    const placement = day?.placement;
+    const drag = placement?.grip;
+    grip.visible = !!drag;
+    if (!drag || !placement) return false;
+
+    const reach = smoothstep(drag.age, 0, pickup.reach);
+    const lift = smoothstep(drag.age, pickup.reach, pickup.reach + pickup.lift);
+    const retract = smoothstep(drag.withdraw, 0, pickup.withdraw);
+    const back = drag.returning ? smoothstep(retract, 0, 0.52) : 0;
+    const leave = drag.returning ? smoothstep(retract, 0.52, 1) : retract;
+    const index = placement.apples.length - Number(drag.placed);
+    start
+      .set((index - 1) * 0.15, 0.03, 0.078)
+      .multiply(load.scale)
+      .applyQuaternion(load.quaternion)
+      .add(load.position);
+    target
+      .set(dayTrough.x + drag.x, 1.12, dayTrough.z)
+      .sub(cam.position)
+      .applyQuaternion(inverse.copy(cam.quaternion).invert());
+    const depth = Math.max(0.35, -target.z);
+    const scale = 0.67 / depth;
+    target.multiplyScalar(scale);
+    const stretch = lift * (1 - back);
+    const aim = smoothstep(drag.forward, 0, pickup.overRail);
+    const forward = stretch * aim;
+    grip.position.copy(start);
+    grip.position.x += (0.13 * drag.x - 0.36) * stretch;
+    grip.position.y += 0.16 * stretch;
+    grip.position.z += 0.09 * stretch;
+    grip.position.lerp(target, forward);
+    grip.position.y += 0.045 * Math.sin(stretch * Math.PI);
+    const away = 1 - reach + leave;
+    grip.position.x -= away * 0.38;
+    grip.position.y -= away * 0.57;
+    grip.position.z += away * 0.14;
+    grip.rotation.set(
+      0.46 - 0.28 * stretch,
+      -0.91 + 0.35 * stretch,
+      -0.18 + 0.24 * forward,
+      "YXZ",
+    );
+    grip.scale.setScalar(
+      lerp(0.8, (0.15 / fruit[index].scale.x) * scale, forward),
+    );
+    const taken = drag.age >= pickup.reach && !drag.placed && back < 1;
+    for (let i = 0; i < fruit.length; i++)
+      fruit[i].visible = taken && i === index;
+    const open = Math.max(
+      1 - smoothstep(reach, 0.56, 1),
+      drag.placed ? 1 : leave,
+    );
+    hand.pose(100, open);
+    return taken;
+  };
+}
+
 export function carryApples(cam: T.Camera) {
   const load = group(cam);
   load.name = "Apple basket";
@@ -147,9 +217,9 @@ export function carryApples(cam: T.Camera) {
     carried.geometry,
   ];
   load.add(carried);
-  // BasketGrip is posed around the middle of the horizontal bar (+X).
   const hold = group(load, 0, handleY, -0.04);
   const hand = classicHand(hold, "BasketGrip");
+  const left = feedingHand(cam, load);
   load.visible = false;
   return (g: Game, reduced: boolean) => {
     const f = g.feeding;
@@ -157,7 +227,10 @@ export function carryApples(cam: T.Camera) {
       !!f &&
       (f.stage === "carry" ||
         (f.stage === "wake" && f.age < feedingTiming.rise));
-    if (!load.visible || !f) return;
+    if (!load.visible || !f) {
+      left(undefined);
+      return;
+    }
     const drop = f.stage === "wake" ? f.age / feedingTiming.rise : 0;
     const lift =
       f.stage === "carry" ? T.MathUtils.smoothstep(f.age, 0, 0.36) : 1;
@@ -165,98 +238,68 @@ export function carryApples(cam: T.Camera) {
     const open = reduced ? 0 : Math.max(1 - lift, release);
     hand.pose(100, open);
     hand.position.set(0.03 * open, 0.094 * open, 0.043 * open);
-    const sway = reduced ? 0 : Math.sin(f.time * 2.8);
-    const bob = reduced
-      ? 0
-      : Math.sin(f.time * 9) * Math.min(1, Math.hypot(g.input.x, g.input.z));
-    const pour = f.day?.elapsed ?? -1;
-    const tip =
-      T.MathUtils.smoothstep(pour, 0, 0.5) -
-      T.MathUtils.smoothstep(pour, 1.04, 1.61);
-    // Let the handle turn inside the grip so the elbow stays by the hip.
-    hold.rotation.x = 0.26 + 0.9 * tip;
-    const portions =
-      pour < 0
-        ? 3
-        : 3 -
-          Math.floor(
-            T.MathUtils.clamp((pour - meal.release) / (3 * meal.stagger), 0, 3),
-          );
-    carried.geometry = levels[portions];
-    const empty =
-      portions === 0 ? T.MathUtils.smoothstep(pour, 1.04, meal.pour) : 0;
+    const placement = f.day?.placement;
+    const ready = T.MathUtils.smoothstep(placement?.lift ?? 0, 0, 1);
+    const sway = reduced || ready ? 0 : Math.sin(f.time * 2.8);
+    const bob =
+      reduced || ready
+        ? 0
+        : Math.sin(f.time * 9) * Math.min(1, Math.hypot(g.input.x, g.input.z));
+    hold.rotation.x = 0.26;
+    hold.position.x = 0.137 * ready;
+    const empty = T.MathUtils.smoothstep(f.day?.elapsed ?? -1, 0, 0.6);
     const down = reduced ? 0 : 1 - lift + drop * drop + empty;
     load.position.set(
-      0.279 - 0.005 * sway,
-      -0.383 + 0.008 * bob - down * 0.62 + tip * 0.12,
-      -0.63 - 0.05 * tip,
+      0.279 - 0.005 * sway + 0.036 * ready,
+      -0.383 + 0.008 * bob - down * 0.62 + ready * 0.118,
+      -0.63 - 0.05 * ready,
     );
     load.rotation.set(
-      0.055 - down * 0.44 - tip * 0.73,
+      0.055 - down * 0.44 + 0.29 * ready,
       -0.31,
-      0.09 - 0.016 * sway + tip * 0.32,
+      0.09 - 0.016 * sway,
     );
+    const taken = left(f.day);
+    carried.geometry =
+      levels[3 - (placement?.apples.length ?? 0) - Number(taken)];
   };
 }
 
 export function troughApples(parent: T.Group) {
-  const bunch = new T.Group();
-  const models = meal.bites.map((_, i) => {
-    const piece = apple(bunch, i + 1, 0, 0, 0);
-    return bake(piece);
+  const fruit = places.map((_, i) => {
+    const piece = apple(parent, i, 0, 0, 0);
+    bake(piece);
+    piece.name = "Trough apple " + i;
+    return piece;
   });
-  const portions = places.map(({ x, z, face }) =>
-    models.map((model, i) => {
-      const piece = model.clone();
-      parent.add(piece);
-      const offset = (i - 1) * 0.55;
-      const landing = new T.Vector3(
-        x + offset * Math.cos(face),
-        0.82,
-        z - offset * Math.sin(face) * 0.56,
+  const { smoothstep, lerp, clamp } = T.MathUtils;
+  return (day: DayOne | undefined, reduced: boolean) => {
+    for (let i = 0; i < fruit.length; i++) {
+      const piece = fruit[i];
+      const drop = day?.placement.apples[i];
+      piece.visible = !!drop;
+      if (!drop || !day) continue;
+      const { seat, age, x } = drop;
+      const place = places[seat];
+      const bite = smoothstep(
+        day.ages[seat],
+        meal.bites[0] - 0.19,
+        meal.bites[0] + 0.07,
       );
-      return { piece, landing, face };
-    }),
-  );
-  const { clamp, smoothstep, lerp } = T.MathUtils;
-  return (day: DayOne | undefined, cam: T.Camera, reduced: boolean) => {
-    for (let id = 0; id < portions.length; id++) {
-      const age = day?.ages[id] ?? -1;
-      for (let i = 0; i < meal.bites.length; i++) {
-        const { piece, landing, face } = portions[id][i];
-        const elapsed = (day?.elapsed ?? -1) - tossTime(id, i);
-        const bite = smoothstep(
-          age,
-          meal.bites[i] - 0.19,
-          meal.bites[i] + 0.07,
-        );
-        piece.visible = elapsed >= 0 && bite < 1;
-        if (!piece.visible) continue;
-
-        // The basket is rendered in camera space. Start at its tilted lip
-        // and finish in world space so the player can leave after the pour.
-        const travel = clamp(elapsed / meal.flight, 0, 1);
-        piece.position
-          .set(0.077, -0.28, -0.85)
-          .applyQuaternion(cam.quaternion)
-          .add(cam.position)
-          .lerp(landing, travel);
-        // Lift the fruit past the back board into the open mouth before
-        // hiding it behind the closing jaw.
-        piece.position.y += 0.95 * travel * (1 - travel) + 0.48 * bite;
-        piece.position.x -= Math.sin(face) * bite * 0.55;
-        piece.position.z -= Math.cos(face) * bite * 0.55;
-        const bounce = clamp((elapsed - meal.flight) / 0.21, 0, 1);
-        if (!reduced) piece.position.y += 0.073 * Math.sin(Math.PI * bounce);
-        piece.scale.setScalar(
-          lerp(0.057, 0.17, travel) * (1 - smoothstep(bite, 0.55, 1)),
-        );
-        piece.rotation.set(
-          0.21 + (reduced ? 0 : 5.9 * (1 - travel)),
-          i * 2.4,
-          0.35 * (i - 1),
-        );
-      }
+      piece.visible = bite < 1;
+      if (!piece.visible) continue;
+      const fall = clamp(age / pickup.fall, 0, 1);
+      const roll = smoothstep(age, 0.04, 0.82);
+      const bounce = clamp((age - pickup.fall) / 0.2, 0, 1);
+      piece.position.set(
+        lerp(x, place.x, roll) - 0.55 * Math.sin(place.face) * bite,
+        1.12 - 0.31 * fall * fall + 0.48 * bite,
+        place.z - 0.55 * Math.cos(place.face) * bite,
+      );
+      if (!reduced) piece.position.y += 0.055 * Math.sin(Math.PI * bounce);
+      piece.scale.setScalar(0.15 * (1 - smoothstep(bite, 0.55, 1)));
+      piece.rotation.z =
+        0.15 + (reduced ? 0 : ((place.x - x) * (1 - roll)) / 0.15);
     }
   };
 }

@@ -23,7 +23,7 @@ export const dayTrough = {
   x: pigstyX,
   z: 10.45,
   yaw: 0,
-  length: 8.6,
+  length: 5.4,
 };
 const contactEpsilon = 1e-8;
 function troughLocal(x: number, z: number, site: typeof trough) {

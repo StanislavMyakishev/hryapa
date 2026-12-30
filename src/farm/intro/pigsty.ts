@@ -136,14 +136,14 @@ export function pigsty(scene: T.Scene) {
       delay: 0.06 + random() * 0.27,
     };
   });
-  return (g: Game, menu: boolean, reduced: boolean, cam: T.Camera) => {
+  return (g: Game, menu: boolean, reduced: boolean) => {
     yard.visible = !menu && g.edition === "classic";
     const f = g.feeding;
     const site = f?.day ? dayTrough : trough;
     tub.position.set(site.x, 0, site.z);
     tub.rotation.y = site.yaw;
     tub.scale.x = site.length / trough.length;
-    fruit(yard.visible ? f?.day : undefined, cam, reduced);
+    fruit(yard.visible ? f?.day : undefined, reduced);
     loose.visible =
       !reduced &&
       (f?.stage === "wake" ||

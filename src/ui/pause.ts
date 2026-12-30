@@ -45,13 +45,21 @@ function pauseHelp(g: Game, touch: boolean) {
     : "WASD to walk · Hold Shift to sprint · Mouse or arrows to look";
   if (g.feeding) {
     const { stage, day } = g.feeding;
+    if (day?.placement.active)
+      return (
+        "<p><strong>FEED THE PIGS</strong> · " +
+        (touch
+          ? "Drag up from the basket."
+          : "Hold the left mouse button and drag up.") +
+        " Release above the trough. Step away to leave.</p>"
+      );
     if (stage === "fed")
       return `<p>${walk}</p><p><strong>PIGS FED</strong> · Stay on the farm or choose SKIP INTRO to fight.</p>`;
     const hint =
       stage === "fetch"
         ? "Check the barn."
         : day
-          ? "Bring the apples to the long wooden trough."
+          ? "Bring the apples to the wooden trough."
           : "Follow the snores.";
     return `<p>${walk}${touch ? "" : " · E to interact"}</p>
       <p><strong>FEED THE PIGS</strong> · ${hint}</p>`;

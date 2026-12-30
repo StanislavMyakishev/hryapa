@@ -4,7 +4,11 @@ A new game in **Classic** starts in the back seat of a friend's car. Watch the t
 
 Three pigs sleep on a bed of straw to the left of the barn. Approach the basket just inside the barn doors and press **E** or tap **TAKE APPLES**. You carry the basket in your right hand. You can use your left hand to light a cigarette with **C** or the cigarette button as soon as the feeding task begins.
 
-Bring the apples back to the pigs. Face the long wooden trough from the front or either end. Stand on the ground and press **E** or tap **FEED PIGS** once. The basket empties and the farmer steps back. The closest pig wakes first. All three race over, jostle at the rail, eat and settle back down on the straw. The original ambush is reserved for the planned second day.
+Bring the apples back to the pigs. Face the wooden trough from the front or either end. Stand on the ground and press **E** or tap **FEED PIGS**. The farmer steps up to the middle of the rail. The camera and the right hand holding the basket stay still while you feed the pigs.
+
+Hold the left mouse button to pick up an apple with your left hand. Drag up and release over the trough. On touch, drag up from the basket. Move sideways to choose where to drop the apple. If you release too soon, the hand puts it back. Step away between apples to regain free look. The apples already in the trough stay there.
+
+After the third apple, the farmer steps back. The closest pig wakes first. All three race over, jostle at the rail, eat and settle back down on the straw. The original ambush is reserved for the planned second day.
 
 The first morning starts when you leave the car. Daylight peaks after 26 seconds. Sunset follows around 70 seconds and the farm reaches full moonlight after 118 seconds. Pause freezes this clock. Stay as long as you like after dark. In this preview, feeding all three leaves the farm open for exploration.
 

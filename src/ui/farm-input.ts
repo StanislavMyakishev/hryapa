@@ -53,6 +53,7 @@ export function setupFarmInput(
     const g = host.game;
     aimMouse = false;
     g.hand.cancel();
+    g.feeding?.day?.placement.cancel();
     g.input = controls();
     keys.clear();
     pointers.clear();
@@ -87,7 +88,7 @@ export function setupFarmInput(
     const g = host.game;
     if (!host.playing || host.reacting) return;
     if (g.feeding) {
-      if (!g.takeApples()) g.feedPigs();
+      if (!g.takeApples() && g.feedPigs()) clear();
     } else if (g.phase === "fight") g.trySpin();
     else if (g.phase === "photo") g.keepPhoto();
     else if (g.takePhoto() || g.tryRide()) clear();
@@ -120,7 +121,15 @@ export function setupFarmInput(
   };
   function look(dx: number, dy: number, k: number) {
     const g = host.game;
-    if (!g.canMove || g.duel || host.reacting) return;
+    // Unlocked previews send mouse moves while the player is still reaching
+    // for the basket. Keep the whole serving sequence in the same frame.
+    if (
+      !g.canMove ||
+      g.feeding?.day?.placement.active ||
+      g.duel ||
+      host.reacting
+    )
+      return;
     const free = g.hand.active(g);
     if (free) k *= 1 - g.hand.focus * 0.3;
     const pitch = clamp(g.p.pitch - dy * k, -1.34, 1.34);
@@ -182,7 +191,10 @@ export function setupFarmInput(
       ["KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)
     )
       lock.captureMouse();
-    if (!e.repeat && e.code === "KeyE") return interact();
+    if (!e.repeat && e.code === "KeyE") {
+      if (g.canFeedPigs && lock.retryOnInput) lock.captureMouse(true);
+      return interact();
+    }
     if (!g.canMove && !g.feeding) return;
     keys.add(e.code);
     if (!g.canMove) return;
@@ -219,14 +231,22 @@ export function setupFarmInput(
       !touch &&
       !host.reacting &&
       e.target === el
-    )
+    ) {
+      if (host.game.feeding?.day?.placement.grab()) {
+        mouse = true;
+        return;
+      }
       mouse = tap = true;
+    }
   };
   document.oncontextmenu = (e) => {
     if (host.playing) e.preventDefault();
   };
   document.onmouseup = (e) => {
-    if (e.button === 0) mouse = false;
+    if (e.button === 0) {
+      host.game.feeding?.day?.placement.release();
+      mouse = false;
+    }
     if (e.button === 2) aimMouse = false;
   };
   document.onmousemove = (e) => {
@@ -234,8 +254,11 @@ export function setupFarmInput(
       !touch &&
       host.playing &&
       (lock.locked || e.target === el || mouse || e.buttons & 2)
-    )
-      look(e.movementX, e.movementY, 0.0024);
+    ) {
+      const grip = host.game.feeding?.day?.placement.grip;
+      if (grip) grip.move(e.movementX / innerHeight, e.movementY / innerHeight);
+      else look(e.movementX, e.movementY, 0.0024);
+    }
   };
   document.onpointerdown = (e) => {
     const g = host.game;
@@ -245,8 +268,27 @@ export function setupFarmInput(
       e.preventDefault();
       return interact();
     }
-    if (e.pointerType === "mouse") return;
+    if (e.pointerType === "mouse") {
+      if (
+        target === el &&
+        !lock.locked &&
+        e.button === 0 &&
+        g.feeding?.day?.placement.active
+      )
+        el.setPointerCapture(e.pointerId);
+      return;
+    }
     const id = target.closest("button,#stick")?.id || "look";
+    if (
+      id === "look" &&
+      e.clientX > innerWidth * 0.47 &&
+      e.clientY > innerHeight * 0.48 &&
+      g.feeding?.day?.placement.grab()
+    ) {
+      target.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { id: "apple", x: e.clientX, y: e.clientY });
+      return;
+    }
     if (!g.canMove && !(g.feeding && id === "stick")) return;
     if (id === "pause" || id === "spin-btn") return;
     target.setPointerCapture(e.pointerId);
@@ -262,7 +304,11 @@ export function setupFarmInput(
     if (!q) return;
     const x = e.clientX - q.x,
       y = e.clientY - q.y;
-    if (q.id === "stick") {
+    if (q.id === "apple") {
+      g.feeding?.day?.placement.grip?.move(x / innerHeight, y / innerHeight);
+      q.x = e.clientX;
+      q.y = e.clientY;
+    } else if (q.id === "stick") {
       const r = Math.max(innerHeight * 0.09, Math.hypot(x, y));
       g.input.x = x / r;
       g.input.z = -y / r;
@@ -282,6 +328,15 @@ export function setupFarmInput(
     document.onpointercancel =
       (e) => {
         const g = host.game;
+        if (e.pointerType === "mouse" && e.type === "pointercancel") {
+          g.feeding?.day?.placement.cancel();
+          mouse = false;
+        }
+        if (pointers.get(e.pointerId)?.id === "apple") {
+          const placement = g.feeding?.day?.placement;
+          if (e.type === "pointerup") placement?.release();
+          else placement?.cancel();
+        }
         if (pointers.get(e.pointerId)?.id === "stick") {
           g.input.x = g.input.z = 0;
           g.input.sprint = false;

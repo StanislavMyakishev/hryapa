@@ -127,11 +127,20 @@ function firstMorning() {
   feeding.arrival!.skip();
   wait(1.2);
   expect(game.canMove).toBe(true);
-  return { game, feeding, day: feeding.day!, wait };
+  const day = feeding.day!;
+  const place = (dx = 0) => {
+    const before = day.placement.apples.length;
+    expect(day.placement.grab()).toBe(true);
+    day.placement.grip!.move(dx, -0.23);
+    day.placement.release();
+    wait(0.9);
+    expect(day.placement.apples).toHaveLength(before + 1);
+  };
+  return { game, feeding, day, wait, place };
 }
 
 test("Classic day one · one basket at the shared trough wakes all three without an ambush", () => {
-  const { game: g, feeding, day, wait } = firstMorning();
+  const { game: g, feeding, day, wait, place } = firstMorning();
   const events: string[] = [];
   g.event = (name) => events.push(name);
   expect(g.feedPigs()).toBe(false);
@@ -154,6 +163,13 @@ test("Classic day one · one basket at the shared trough wakes all three without
   expect(g.feedPigs()).toBe(true);
   expect(g.feedPigs()).toBe(false);
   expect(g.canMove).toBe(false);
+  wait(1.15);
+  expect(g.canMove).toBe(true);
+  place(0.22);
+  place();
+  expect(day.elapsed).toBe(-1);
+  place(-0.22);
+  expect(day.placement.apples.map((a) => a.seat)).toEqual([2, 1, 0]);
   wait(0.65);
   expect(day.awake(2)).toBe(true);
   expect(day.awake(0)).toBe(false);
@@ -179,7 +195,7 @@ test("Classic day one · one basket at the shared trough wakes all three without
     );
   }
   wait(12);
-  expect(events.filter((name) => name === "apple plop")).toHaveLength(9);
+  expect(events.filter((name) => name === "apple plop")).toHaveLength(3);
   expect(events.filter((name) => name === "crunch")).toHaveLength(9);
   expect(events).not.toContain("wake");
   expect(g.bs).toMatchObject(pigBeds);
@@ -189,8 +205,50 @@ test("Classic day one · one basket at the shared trough wakes all three without
   expect(g.t).toBe(0);
 });
 
+test("Classic day one · a short drag, a cancel and walking away preserve the apples", () => {
+  const { game, day, wait, place } = firstMorning();
+  Object.assign(game.p, world(0, 5.05), { yaw: -barn.yaw });
+  expect(game.takeApples()).toBe(true);
+  Object.assign(game.p, { x: dayTrough.x, z: dayTrough.z + 2.7, yaw: 0 });
+  expect(game.feedPigs()).toBe(true);
+  wait(1);
+  const hand = day.placement;
+  expect(hand.grab()).toBe(true);
+  expect(hand.grab()).toBe(false);
+  hand.grip!.move(0.1, -0.07);
+  wait(2);
+  expect(game.canMove).toBe(false);
+  expect(hand.apples).toHaveLength(0);
+  hand.release();
+  wait(0.4);
+  expect(game.canMove).toBe(true);
+  expect(hand.apples).toHaveLength(0);
+  place();
+  expect(hand.grab()).toBe(true);
+  hand.grip!.move(0, -0.3);
+  wait(1);
+  expect(hand.grip!.overTrough).toBe(true);
+  hand.cancel();
+  expect(game.canMove).toBe(true);
+  game.input.z = -1;
+  wait(0.24);
+  game.input.z = 0;
+  expect(hand.active).toBe(false);
+  expect(hand.grab()).toBe(false);
+  expect(hand.apples).toHaveLength(1);
+  game.input.z = 1;
+  wait(0.18);
+  game.input.z = 0;
+  expect(game.feedPigs()).toBe(true);
+  wait(1);
+  place();
+  place();
+  expect(new Set(hand.apples.map((a) => a.seat)).size).toBe(3);
+  expect(day.elapsed).toBeGreaterThan(0);
+});
+
 test("Classic day one · sunset never closes the barn or starts a fight", () => {
-  const { game, feeding, wait } = firstMorning();
+  const { game, feeding, wait, place } = firstMorning();
   expect(feeding.daylight).toBeCloseTo(-1);
   wait(32);
   expect(feeding.daylight).toBe(0);
@@ -222,6 +280,10 @@ test("Classic day one · sunset never closes the barn or starts a fight", () => 
   game.hand.reduced = true;
   game.p.pitch = -0.22;
   expect(game.feedPigs()).toBe(true);
+  wait(1.15);
+  place();
+  place();
+  place();
   wait(4);
   expect(game.p.pitch).toBe(-0.22);
   expect(game.p.z).toBeGreaterThan(dayTrough.z + 2.4);
@@ -233,7 +295,7 @@ test("Classic day one · sunset never closes the barn or starts a fight", () => 
 
 test("Classic day one · clear the rail from both ends or right next to the board", () => {
   for (const side of [-1, 0, 1]) {
-    const { game, wait } = firstMorning();
+    const { game, wait, place } = firstMorning();
     Object.assign(game.p, world(0, 5.05), { yaw: -barn.yaw });
     expect(game.takeApples()).toBe(true);
     Object.assign(game.p, {
@@ -247,6 +309,11 @@ test("Classic day one · clear the rail from both ends or right next to the boar
       if (overTrough(game.p, 0.38, dayTrough))
         throw Error("Walked through a trough");
     }
+    expect(game.p.x).toBeCloseTo(dayTrough.x);
+    place();
+    place();
+    place();
+    wait(1.5);
     expect(game.p.z).toBeGreaterThan(dayTrough.z + 5.5);
     if (!side) game.input.z = 1;
     wait(3);

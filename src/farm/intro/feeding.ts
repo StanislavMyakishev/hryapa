@@ -98,11 +98,7 @@ export class Feeding {
     this.age += dt;
     if (this.day) {
       this.day.step(game, dt);
-      if (
-        this.stage === "carry" &&
-        this.day.elapsed >= 0 &&
-        !this.day.pouring
-      ) {
+      if (this.stage === "carry" && this.day.elapsed >= 0 && !this.day.busy) {
         this.stage = "fed";
         this.age = 0;
       }

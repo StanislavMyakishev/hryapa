@@ -23,7 +23,7 @@ are optional. This split and the timings below are proposals.
 
 | Light | A possible visit | Feedback in the yard |
 | --- | --- | --- |
-| Morning | Take the familiar basket into the pen. Approach a pig and tip apples into the wooden trough. | One pig sniffs the basket. The other two crowd in, chew and nudge each other. The basket empties. |
+| Morning | Take the familiar basket into the pen. Place three apples in the shared trough by hand. | The closest pig wakes first. The other two crowd in, chew and nudge each other. |
 | Day | Pick up the broom by the barn door or fill the drinking pan at the pump. | Straw stays where it was pushed. A pig comes over to drink and shakes water off its snout. |
 | Evening | Work on the motorcycle in the barn. Try the string lights by the gate. | The charger needle settles. A section of lights flickers on over the yard. |
 | Night | When ready, walk to the friend's car and choose to leave. | Headlights sweep across the pen. The last glimpse of the barn is the charger lamp behind the door. |
@@ -36,9 +36,10 @@ Keep combat, the revolver, HOG SPIN and the score clock off throughout Day 1.
 
 ### The same basket, two outcomes
 
-The [first playable pass](editions.md) uses one long trough with room for
-three faces. The nearest pig gets a head start. The next two wake 0.21 seconds
-apart and crowd in from the sides. One basket provides nine apples.
+The [first playable pass](editions.md) uses one 5.4 m trough with room for
+three faces. The right hand steadies the basket while the left places one
+apple at a time. The third apple wakes the nearest pig. The next two wake
+0.21 seconds apart and crowd in from the sides.
 
 Use the same barn entrance, pickup and approach to a pig on both days. On Day 1
 the nearest pig wakes gently and leads the others to the trough. One delivery

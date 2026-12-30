@@ -170,6 +170,16 @@ export function supportHand(parent: T.Group) {
   return left;
 }
 
+// The left grip around the tonic bottle is the right diameter for an apple.
+// Keep a separate instance so feeding never reparents the healing animation.
+export function appleHand(parent: T.Group) {
+  const grip = new Hand();
+  grip.install(poses.BottleGrip.children[0].clone());
+  grip.position.y = 0.15;
+  parent.add(grip);
+  return grip;
+}
+
 // Keep the reload independent of the cigarette's current damage and finger spread.
 // The scan is in meters, fingers along +Y.
 export function loadingHand() {

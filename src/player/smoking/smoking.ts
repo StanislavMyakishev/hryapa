@@ -141,6 +141,7 @@ export function smokingHand(camera: T.Camera) {
       g.slots?.result?.type === "heal" ? g.slots?.result.left : undefined;
     root.visible =
       !!c &&
+      !g.feeding?.day?.placement.active &&
       g.slots?.prize !== "minigun" &&
       (g.phase === "fight" || !!g.feeding) &&
       (healing === undefined || healing < returnTime);

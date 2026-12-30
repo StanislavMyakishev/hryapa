@@ -208,7 +208,7 @@ export class Game {
       this.phase === "explore" ||
       (this.phase === "feeding" &&
         !this.feeding?.arrival &&
-        !this.feeding?.day?.pouring &&
+        !this.feeding?.day?.busy &&
         this.feeding?.stage !== "wake")
     );
   }
@@ -402,7 +402,7 @@ export class Game {
   }
 
   smoke() {
-    if (this.duel) return;
+    if (this.duel || this.feeding?.day?.placement.active) return;
     const available = this.feeding
       ? this.canMove
       : this.phase === "fight" && this.drawTime >= feedingTiming.draw;

@@ -144,8 +144,25 @@ function feedingHud(g: Game, touch: boolean) {
   label("warning", "");
   label("notice", "");
 }
-function objective(g: Game) {
+function objective(g: Game, touch: boolean) {
   const panel = $("objective");
+  const placement = g.feeding?.day?.placement;
+  if (placement?.active) {
+    panel.hidden = false;
+    label(
+      "objective-title",
+      "Feed the pigs · " + placement.apples.length + "/3",
+    );
+    label(
+      "objective-step",
+      placement.grip?.overTrough
+        ? "Release"
+        : touch
+          ? "Drag up from the basket"
+          : "Hold LMB · Drag up",
+    );
+    return;
+  }
   panel.hidden = !g.canMove || (g.phase !== "feeding" && g.phase !== "explore");
   if (panel.hidden) return;
   if (g.feeding) {
@@ -179,6 +196,7 @@ function controlTip(g: Game, touch: boolean) {
   tip.hidden =
     remaining <= 1e-8 ||
     g.feeding?.stage === "fed" ||
+    g.feeding?.day?.placement.active === true ||
     !g.canMove ||
     !(g.feeding || (g.night && g.phase === "fight"));
   if (tip.hidden) return;
@@ -300,6 +318,7 @@ export function hud(g: Game, touch: boolean, notice: number) {
   const trip = g.feeding?.arrival;
   const phase = trip ? "arrival" : g.phase;
   if (panel.dataset.phase !== phase) panel.dataset.phase = phase;
+  panel.toggleAttribute("data-placing", !!g.feeding?.day?.placement.active);
   $("skip-fall").hidden = !g.defeat || g.defeat.fromDuel;
   if (g.defeat) {
     const t = g.defeat.time;
@@ -321,7 +340,7 @@ export function hud(g: Game, touch: boolean, notice: number) {
     $("skip-trip").hidden = !trip.inCar;
     return;
   }
-  objective(g);
+  objective(g, touch);
   controlTip(g, touch);
   if (g.feeding) return feedingHud(g, touch);
   if (g.afterFight) return barnHud(g, touch);
