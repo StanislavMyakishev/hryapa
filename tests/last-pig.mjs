@@ -41,6 +41,8 @@ try {
     const { fairLights, fairPhase } = await import(
       loaded("/src/fair-light.ts")
     );
+    const { finishDraw } = await import("/tests/draw.ts");
+    window.finishDraw = finishDraw;
     window.sunset = () => {
       // Sample only the sky, clear of the explosion, trees and camera recoil.
       const sky = scene.children.find((o) => o.material?.uniforms?.orbit);
@@ -63,8 +65,7 @@ try {
       const rgba = new Uint8Array(4);
       const g = new Game();
       for (const b of g.bs) g.damage(b, 160);
-      g.input.fire = true;
-      for (let i = 0; i < 60 * 28 && g.duel; i++) g.step(1 / 60);
+      finishDraw(g);
       return Array.from({ length: 157 }, () => {
         light(fairPhase(g));
         render.render(sky, camera);
@@ -135,7 +136,9 @@ try {
       return prop?.visible ? prop.children[0].position.x : null;
     };
     window.farmerGrip = () =>
-      !!scene.getObjectByName("Farmer six-shooter").getObjectByName("WristR");
+      !!scene
+        .getObjectByName("Farmer six-shooter")
+        .parent.getObjectByName("WristR");
     window.clockShot = () => {
       const watch = scene.getObjectByName("High noon");
       return {
@@ -391,22 +394,29 @@ try {
   await page.setViewportSize({ width: 960, height: 540 });
   const [ours, theirs] = await page.evaluate(() => barrelHeights());
   assert(Math.abs(ours - theirs) < 0.01);
-  await page.mouse.down();
   await step(10);
   assert(await page.locator("#duel-key").isVisible());
+  assert.equal(await page.locator("#your-gun i:not(.spent)").count(), 6);
+  assert.equal(await page.locator("#their-gun i:not(.spent)").count(), 5);
+  assert(await page.locator("#reload").isHidden());
   await page.keyboard.press("Space");
   await step(1);
   assert(await page.locator("#duel-key").isHidden());
   await step(2);
+  assert(await page.evaluate(() => fight.duel.lean > 0.8));
+  await page.mouse.down();
+  await page.evaluate(() => advance(1, 1000 / 60));
+  await page.mouse.up();
   assert(
-    await page.evaluate(
-      () => fight.duel.lean > 0.8 && fight.duel.pigLean > 0.8,
+    await page.evaluate(() =>
+      fight.duel.rounds.some((r) => !r.enemy && r.fromLean > 0.8),
     ),
   );
-  await step(4);
+  await page.evaluate(() => {
+    finishDraw(fight);
+    advance(1);
+  });
   assert.equal(await page.evaluate(() => fight.p.hp), 100);
-  await step(5);
-  await page.mouse.up();
   assert.equal(await page.evaluate(() => fight.phase), "won");
   assert(await page.evaluate(() => showdownVisible()));
   const approach = await page.evaluate(() => impactFrame(0.9));
@@ -449,9 +459,71 @@ try {
   assert(sun[0] > 100 && sun.at(-1) < 60);
   for (let i = 1; i < sun.length; i++)
     assert(sun[i] <= sun[i - 1] + 4, `Sun flashed at frame ${i}`);
+  // Use real clicks for the tiebreaker. Throw immediately and lean under
+  // the hog's gun so both misses lead to the bartender.
+  await page.goto(new URL("/tests/last-pig.html?duel&part=throw", base).href);
+  await page.waitForFunction(
+    () =>
+      document.querySelector("#classic") &&
+      document.body.style.visibility !== "hidden",
+    null,
+    { polling: 100 },
+  );
+  await page.evaluate(async () => {
+    const { scene } = await import(
+      performance
+        .getEntriesByType("resource")
+        .find((r) => new URL(r.name).pathname === "/src/view.ts").name
+    );
+    window.shown = (name) => {
+      const o = scene.getObjectByName(name);
+      for (let node = o; node; node = node.parent)
+        if (!node.visible) return false;
+      return !!o;
+    };
+    advance(3);
+    document.getElementById("classic").click();
+  });
+  await page.waitForFunction(
+    () => {
+      advance(1);
+      return !document.getElementById("duel-key").hidden;
+    },
+    null,
+    { polling: 50 },
+  );
+  assert.equal(await page.locator("#duel-control").innerText(), "LMB");
+  await page.mouse.click(480, 270);
+  await step(5);
+  assert(
+    await page.evaluate(
+      () =>
+        shown("Flying farmer gun") &&
+        shown("Flying hog gun") &&
+        !shown("Farmer six-shooter") &&
+        !shown("Hog six-shooter"),
+    ),
+  );
+  await step(5);
+  assert.equal(await page.locator("#duel-control").innerText(), "SPACE");
+  await page.keyboard.press("Space");
+  await step(48);
+  assert(
+    await page.evaluate(
+      () => shown("Duel saloon") && shown("Barkeep's revolver"),
+    ),
+  );
+  await step(24);
+  assert(
+    await page.evaluate(() => shown("Duel X-ray") && shown("Duel final round")),
+  );
+  await step(43);
+  assert(
+    await page.evaluate(() => shown("Tumbler") && !shown("Barkeep's revolver")),
+  );
   assert.deepEqual(errors, []);
   console.log(
-    "Classic solo attack, vest, apple returns, flood fade, showdown, dodge and moonrise passed",
+    "Classic solo attack, vest, apple returns, flood fade, showdown, dodge, moonrise and saloon ending passed",
   );
 } finally {
   await browser.close();

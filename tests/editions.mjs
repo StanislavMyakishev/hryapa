@@ -611,10 +611,9 @@ try {
           duelScore.loopEnd < duelScore.buffer.duration,
       ),
     );
-    await page.evaluate(() => {
-      game.input.fire = true;
-      for (let i = 0; i < 60 * 32 && game.duel; i++) game.step(1 / 60);
-      game.input.fire = false;
+    await page.evaluate(async () => {
+      const { finishDraw } = await import("/tests/draw.ts");
+      finishDraw(game);
       advance(2);
     });
     assert.equal(await page.evaluate(() => snorts.length), 1);

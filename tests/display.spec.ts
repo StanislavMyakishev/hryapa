@@ -1,3 +1,4 @@
+import { finishDraw } from "./draw";
 import { expect, test } from "@playwright/test";
 import { readFileSync, readdirSync } from "node:fs";
 import { basename } from "node:path";
@@ -433,8 +434,7 @@ test("The last hit requires a duel and starts the moonlit epilogue without a rea
   advance(360);
   g.damage(g.bs[1], 160);
   expect(g.duel?.boss).toBe(g.bs[1]);
-  g.input.fire = true;
-  for (let i = 0; i < 60 * 28 && g.duel; i++) advance(1);
+  finishDraw(g, () => advance(1));
   expect(fairPhase(g)).toBe(1);
   expect(cut.active).toBe(false);
   expect(g.phase).toBe("won");

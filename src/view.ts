@@ -1010,7 +1010,6 @@ export function draw(
       actors[duel.boss.i],
       cam,
       reduced.matches,
-      !!g.loading,
       g.outro,
       g.p.hp,
     );

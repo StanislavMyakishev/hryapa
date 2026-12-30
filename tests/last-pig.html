@@ -20,6 +20,8 @@
       document.body.replaceWith(page.body);
       const id = Number(new URLSearchParams(location.search).get("pig") ?? 1);
       const showdown = new URLSearchParams(location.search).has("duel");
+      const part = new URLSearchParams(location.search).get("part");
+      const { craneStart, drawTime } = await import("/src/duel.ts");
       const step = Game.prototype.step;
       Game.prototype.beginFeeding = Game.prototype.startAmbush = function () {
         this.opening = false;
@@ -34,7 +36,21 @@
           last.level = 2;
           this.nextFinale = Infinity;
           last.hp = 9;
-          this.p.ammo = 6;
+          if (part)
+            this.step = function (dt) {
+              this.step = step;
+              step.call(this, dt);
+              const d = this.duel;
+              if (!d) return;
+              d.time = craneStart - 0.5;
+              if (part === "throw" || part === "bar") {
+                d.time = drawTime + 10;
+                d.fired = 6;
+                this.p.ammo = 0;
+                d.stage = part;
+                d.age = 0;
+              }
+            };
           return;
         }
         this.damage(first, 160);

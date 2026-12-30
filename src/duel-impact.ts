@@ -316,7 +316,7 @@ function burst(parent: T.Group) {
   };
 }
 
-export function duelImpact(stage: T.Group) {
+export function duelImpact(stage: T.Group, gun: T.Group) {
   const space = group(stage);
   space.name = "Duel impact";
   const xray = radiograph(space);
@@ -344,6 +344,9 @@ export function duelImpact(stage: T.Group) {
     }),
   );
   fire.add(heat);
+  const hammer = gun.clone();
+  hammer.name = "Final thrown revolver";
+  space.add(hammer);
   const slug = group(space);
   slug.name = "Duel final round";
   slug.renderOrder = 61;
@@ -411,6 +414,7 @@ export function duelImpact(stage: T.Group) {
     cam: T.PerspectiveCamera,
     time: number,
     reduced: boolean,
+    thrown = false,
   ) => {
     space.visible = time > 0 && time < gunCut;
     if (!space.visible) return;
@@ -420,13 +424,26 @@ export function duelImpact(stage: T.Group) {
     space.updateWorldMatrix(true, false);
     const age = time - splitTime;
     splatter(age);
-    xray(time);
-    slug.visible = age < 0;
+    xray(thrown ? 0 : time);
+    slug.visible = !thrown && age < 0;
+    hammer.visible = thrown && age < 0;
     const fly = Math.min(1, time / impactTime);
     const pierce = smoothstep(time, impactTime + 0.06, splitTime - 0.14);
     slug.position.copy(brow);
     slug.position.z += 0.236 + 2.85 * (1 - fly) - 0.85 * pierce;
-    // The tip of this round is the single source of the fireball.
+    if (thrown) {
+      // The wooden grip hits the brow. Keep the gun outside the skull.
+      slug.position.z += 0.85 * pierce;
+      hammer.position.copy(slug.position);
+      hammer.position.z += 0.28;
+      hammer.rotation.set(
+        0.7 - 2 * Math.PI * fly + 0.3 * pierce,
+        Math.PI,
+        0.24,
+        "YXZ",
+      );
+    }
+    // A single ignition at the point of contact.
     fire.visible = age >= 0 && age < 2.3;
     if (fire.visible) {
       fire.position.copy(slug.position);

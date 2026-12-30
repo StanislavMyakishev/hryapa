@@ -432,6 +432,9 @@ export class Game {
       this.slots.clearDrop();
       this.slots.result = null;
     }
+    this.loading = undefined;
+    this.p.ammo = 6;
+    this.p.cd = this.p.ifr = this.p.reload = this.slots.shield = 0;
     this.duel = new Duel(b);
     this.event("run for gun");
   }
@@ -507,7 +510,15 @@ export class Game {
     this.event("rage");
   }
   shot(preview = false) {
-    if (this.duel && (preview || !this.duel.aiming)) return false;
+    if (
+      this.duel &&
+      (preview ||
+        !this.duel.aiming ||
+        this.duel.stage !== "shoot" ||
+        !this.p.ammo ||
+        this.p.cd > 1e-8)
+    )
+      return false;
     if (this.drawTime < feedingTiming.draw || (!preview && this.loading))
       return false;
     const p = this.p;
@@ -1011,7 +1022,7 @@ export class Game {
       return;
     }
     if (this.phase !== "fight") return;
-    // Keep the gun, reload and both sets of bullets on the same slowed clock.
+    // Keep the gun and both sets of bullets on the same slowed clock.
     if (this.duel?.teaching && !this.input.jump) dt *= 0.2;
     // The standoff has its own clock. Score only the playable exchange.
     if (!this.duel || this.duel.aiming) this.t += dt;
@@ -1035,6 +1046,14 @@ export class Game {
     this.advanceTimers(dt, c.reload ? "reload" : pressed ? "fire" : undefined);
     if (this.phase !== "fight") return; // A jackpot shot can end combat.
     this.advanceCigarette(dt, distance);
+    const duel = this.duel;
+    if (duel) {
+      c.reload = false;
+      if (c.fire || pressed) this.shot();
+      for (const b of this.bs) if (b.dead) b.dead += dt;
+      if (duel.step(this, dt, pressed)) this.defeatLast(duel.boss);
+      return;
+    }
     if (this.slots.prize === "minigun") {
       if (c.fire && p.cd <= 1e-8) this.shot();
     } else if (this.slots.burst > 0) {
@@ -1056,11 +1075,7 @@ export class Game {
     }
     c.reload = false;
     if (this.phase !== "fight") return;
-    if (this.duel) {
-      for (const b of this.bs) if (b.dead) b.dead += dt;
-      if (this.duel.step(this, dt)) this.defeatLast(this.duel.boss);
-      return;
-    }
+    if (this.duel) return;
     const live = this.bs.filter((b) => !b.dead);
     if (
       this.opening &&

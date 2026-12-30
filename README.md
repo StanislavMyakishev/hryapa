@@ -4,7 +4,7 @@
 
 Bring apples to three sleeping pigs, dodge the ambush and steal away on a motorcycle. Beat them on the farm and they’ll challenge you to a race. For a shorter game, put on the **Level 5** tape straight from the menu.
 
-Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.20](package.json)
+Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.21](package.json)
 
 Contains graphic gore, crude humor, loud gunfire and animal screams.
 
@@ -45,7 +45,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 **Jump and return fire.** As the last Classic pig starts spinning, vomit flows in from the fence. Stay inside the foamy circle. The longer you stay outside, the more it hurts. The pig sweeps two low jets up to 22 m across the yard. Jump four times while reloading. The pig then stands on its hind legs, stretches its front legs out and spins five more times, scattering 50 apples inside the circle. While the **BULLETPROOF** vest is on, only returned apples can hurt the pig. Watch for growing shadows and dust. Move clear or shoot an apple back for 20 damage.
 
-**Win the showdown.** At 9 HP or less the last Classic pig runs to the barn for a revolver. Even a critical hit or a returned apple that would finish it leaves 1 HP for the duel. The camera moves to the side and both guns aim automatically. Hold **Fire** for a follow-up while the pig recovers from dodging. Press **Space** or tap **Dodge** as its bullet approaches. You can dodge while reloading. The pig keeps shooting until one of you falls. One shot that lands wins the duel.
+**Win the showdown.** At 9 HP or less the last Classic pig runs to the barn for a revolver. Even a critical hit or a returned apple that would finish it leaves 1 HP for the duel. The camera moves to the side and both guns aim automatically. Each shooter gets six rounds. The first hit kills. Shoot an incoming bullet to break both rounds or press **Space** or tap **Dodge** to lean back. You can fire from the backbend. Save a follow-up shot for when the pig straightens. If both cylinders run dry, dodge the flying gun and press **Fire** again to throw yours.
 
 **Fight the pull.** All three pigs can pull you closer. In Classic, back away when dust starts streaming from your feet toward the pig. The pull gets stronger as the pig spins faster. Orange streaks near the pig warn that the ground is about to explode. Get outside the gold ring before the blast. A hit costs 16 HP. In Winter, back away during the [single roll](previews/roll.mp4) to avoid contact damage. The barn blocks direct [sprays](docs/liquid-spray.md).
 
@@ -77,7 +77,7 @@ The upper-right corner shows your current task while feeding the pigs and leavin
 
 While paused, open [**How to Play**](previews/classic-help.jpg) for controls and a hint for your current stage. **Back** or **Esc** returns to the pause menu.
 
-Check the revolver cylinder for remaining rounds. In Classic, press **R** or tap **Reload** to top up one round at a time. An empty cylinder reloads automatically. Clicks during extraction leave the reload running. Once the first cartridge comes up, press **Fire** to close after the current round. Hold to shoot when the cylinder locks. Press **Reload** again before it starts closing to keep filling it. Other Winter weapons keep their ammo display.
+Check the revolver cylinder for remaining rounds. In Classic, press **R** or tap **Reload** to top up one round at a time. Outside the showdown, an empty cylinder reloads automatically. Clicks during extraction leave the reload running. Once the first cartridge comes up, press **Fire** to close after the current round. Hold to shoot when the cylinder locks. Press **Reload** again before it starts closing to keep filling it. Other Winter weapons keep their ammo display.
 
 A cigarette gives up to three draws. It burns down on its own and burns faster as you move. Your character flicks it away when it runs out.
 

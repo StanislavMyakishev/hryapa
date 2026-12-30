@@ -41,6 +41,7 @@ let showdown: { clip?: AudioBuffer } | undefined;
 let specialSource: AudioBufferSourceNode | undefined;
 let duelVolume: GainNode | undefined;
 let battleGain: GainNode;
+let silentBar = false;
 
 // Eight bars after the draw. Crossfade the lead-in into the final beat
 // once at decode time so Web Audio can loop without another intro.
@@ -78,6 +79,18 @@ export function updateSpecialMusic(game?: Game) {
     specialSource.disconnect();
     specialSource = undefined;
     duelVolume = undefined;
+    battleGain.gain.setTargetAtTime(1, ctx.currentTime, 0.095);
+  }
+  if (duel?.stage === "bar") {
+    if (!silentBar) {
+      silentBar = true;
+      duelVolume?.gain.setTargetAtTime(0, ctx.currentTime, 0.045);
+      battleGain.gain.setTargetAtTime(0, ctx.currentTime, 0.045);
+    }
+    return;
+  }
+  if (silentBar) {
+    silentBar = false;
     battleGain.gain.setTargetAtTime(1, ctx.currentTime, 0.095);
   }
   if (duelVolume && game?.victoryDuel) {
@@ -426,6 +439,10 @@ export function sound(
     src.start(start, offset);
     src.stop(start + d);
   }
+  function polish(start: number) {
+    for (let i = 0; i < 5; i++)
+      cue(noise, start + 0.31 * i, 0.32, 0.052, 1900, 3100, 0, 0.7, 0.095);
+  }
   function squeal(offset: number, rate: number, d: number, level: number) {
     if (hog)
       cue(hog, 0, d, level, 7600, 3800, offset, rate, Math.min(0.22, d * 0.34));
@@ -649,6 +666,8 @@ export function sound(
       cue(null, splitTime, 2.64, 0.61, 106, 23);
       cue(noise, splitTime, 2.68, 0.45, 7200, 94, 0, 0.72);
       cue(noise, splitTime, 2.76, 0.54, 650, 61, 0, 0.38, 0.061);
+      if (g.victoryDuel.stage === "bar") polish(5.6);
+      if (g.victoryDuel.stage !== "shoot") return;
       cue(noise, gunLanding, 0.24, 0.32, 4900, 420);
       cue(null, gunLanding, 0.54, 0.104, 1190, 1130);
       cue(null, gunLanding, 0.25, 0.063, 2740, 2540);
@@ -727,19 +746,7 @@ export function sound(
       cue(noise, bounce, 0.47, 0.12, 3200, 560);
       cue(noise, bounce + 0.065, 0.19, 0.09, 5200, 1100);
     }
-    for (let i = 0; i < 5; i++) {
-      cue(
-        noise,
-        barStart + 0.12 + 0.31 * i,
-        0.32,
-        0.052,
-        1900,
-        3100,
-        0,
-        0.7,
-        0.095,
-      );
-    }
+    polish(barStart + 0.12);
     cue(null, barStart + 1.48, 0.61, 0.066, 2530, 2500);
     cue(null, barStart + 1.48, 0.24, 0.033, 4450, 4380);
     for (const at of [noon - 2, noon - 1, noon]) {
@@ -753,6 +760,22 @@ export function sound(
       cue(null, at + 0.38, 0.13, 0.12, 1360, 460);
       cue(noise, at + 0.4, 0.11, 0.36, 5600, 1350);
     }
+  } else if (type === "six bullets") {
+    pan.pan.value = 0.6;
+    squeal(1.47, 0.64, 1.1, 0.64);
+  } else if (type === "empty gun") {
+    const click = g.duel?.panic ? 0.36 : 0;
+    for (const at of [click, click + 0.11]) {
+      cue(noise, at, 0.055, 0.27, 6800, 1500);
+      cue(null, at, 0.095, 0.14, 1460, 910);
+    }
+  } else if (type === "flip gun" || type === "throw gun") {
+    const flip = type === "flip gun";
+    cue(noise, 0, flip ? 0.5 : 0.85, 0.3, 380, 2700, 0, 0.73, 0.24);
+    if (flip) cue(null, 0.54, 0.2, 0.15, 1900, 1140);
+    else
+      for (const at of [0.21, 0.66, 1.1])
+        cue(noise, at, 0.26, 0.17, 2700, 320, 0, 0.9, 0.06);
   } else if (type === "angry snort") {
     squeal(1.47, 0.72, 0.62, 0.89);
     cue(noise, 0.07, 0.33, 0.21, 850, 150);

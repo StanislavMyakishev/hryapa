@@ -2,6 +2,16 @@ import * as T from "three";
 import type { pig } from "./art";
 import {
   barStart,
+  barrelY,
+  farmerX,
+  gripX,
+  hipX,
+  hogScale,
+  hogThrow,
+  pigPose,
+  playerScale,
+  regrip,
+  size,
   craneStart,
   drawTime,
   glareTime,
@@ -26,13 +36,7 @@ import { bake, box, cyl, group, orb } from "./shapes";
 
 const { smoothstep, lerp } = T.MathUtils;
 const V = T.Vector3;
-const lane = 16,
-  farmerX = -6.2,
-  hipX = 6.5,
-  size = 0.46;
-const barrelY = 2.84,
-  hogScale = 3.14,
-  playerScale = 2.1;
+const lane = 16;
 const red = 0xb4251e,
   denim = 0x184477,
   boots = 0x382122,
@@ -104,10 +108,10 @@ function farmer(stage: T.Group, pistol: T.Group) {
       part.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
     };
   }
-  return (lean: number) => {
-    waist.rotation.z = lean * 1.52;
+  return (lean: number, flinch: number, glance: number) => {
+    waist.rotation.z = lean * 1.52 + flinch * 0.21;
     waist.position.y = 1.44 - lean * 0.56;
-    head.rotation.z = -lean * 0.61;
+    head.rotation.z = -lean * 0.61 - 0.36 * glance + 0.1 * flinch;
     for (const { foot, s, calf, thigh } of legs) {
       const ankle = foot.position.clone().setY(0.31);
       const hip = waist.position.clone().setZ(s * 0.21);
@@ -149,31 +153,9 @@ function farmer(stage: T.Group, pistol: T.Group) {
   };
 }
 
-function pigPose(lean: number, draw = 1) {
-  const pitch = 1.16 + 1.69 * lean,
-    recoil = 2.28 * lean;
-  // Front shoulder and hip anchors in the hog rig are 4.58 m apart.
-  const reach = 3.54 * Math.cos(0.23);
-  const height = 3.54 + 4.58 * Math.sin(pitch) - 0.5 * recoil;
-  const ready = Math.acos(
-    T.MathUtils.clamp(
-      (height - (barrelY - 0.151 * hogScale) / size) / reach,
-      -1,
-      1,
-    ),
-  );
-  const arm = lerp(0.05, ready, draw);
-  const hoof = new V(
-    hipX - size * (4.58 * Math.cos(pitch) + reach * Math.sin(arm)) + 0.17,
-    size * (height - reach * Math.cos(arm)),
-    size * (1.27 + 3.54 * Math.sin(0.23)),
-  );
-  return { pitch, recoil, arm, hoof };
-}
-function gripPoint(enemy: boolean, lean: number, draw = 1) {
-  if (enemy) return pigPose(lean).hoof;
+function gripPoint(lean: number, draw = 1) {
   return new V(
-    farmerX + lerp(0.22, 1.21, draw) - 1.77 * lean,
+    gripX(lean, draw),
     lerp(1.42, barrelY - 0.151 * playerScale, draw),
     0.49,
   );
@@ -185,18 +167,23 @@ function muzzle(enemy: boolean, grip: T.Vector3) {
   const direction = new V(enemy ? -1 : 1, 0, 0);
   const tip = grip.clone().addScaledVector(direction, 0.416 * scale);
   tip.y = barrelY;
-  const target = tip.clone().setX(enemy ? farmerX : hipX - 0.95);
-  return { target, tip, direction };
+  return { tip, direction };
 }
 
 function gun(stage: T.Group, enemy: boolean) {
   const mount = group(stage);
   const { pistol, cylinder, yoke, trigger } = makeRevolver(mount);
-  const hand = enemy ? undefined : copyTriggerHand(pistol);
   yoke.visible = false;
+  const wrist = group(mount);
+  const hand = enemy ? undefined : copyTriggerHand(wrist);
+  const flying = pistol.clone();
+  flying.name = enemy ? "Flying hog gun" : "Flying farmer gun";
+  stage.add(flying);
   pistol.name = enemy ? "Hog six-shooter" : "Farmer six-shooter";
   const scale = enemy ? hogScale : playerScale;
   pistol.scale.setScalar(scale);
+  wrist.scale.setScalar(scale);
+  flying.scale.setScalar(scale);
   const flash = group(stage);
   const fire = new T.MeshBasicMaterial({ color: 0xffedac });
   for (let i = 0; i < 9; i++) {
@@ -213,7 +200,8 @@ function gun(stage: T.Group, enemy: boolean) {
     reduced: boolean,
     hp = 100,
   ) {
-    mount.visible = true;
+    mount.visible = pistol.visible = true;
+    flying.visible = false;
     const { direction, tip } = muzzle(enemy, grip);
     const kick =
       Math.exp(-8 * age) * Math.sin(Math.min(1, age / 0.35) * Math.PI);
@@ -228,6 +216,8 @@ function gun(stage: T.Group, enemy: boolean) {
       .set(0, 0.14, -0.058)
       .multiplyScalar(scale)
       .applyQuaternion(pistol.quaternion);
+    wrist.position.copy(pistol.position);
+    wrist.quaternion.copy(pistol.quaternion);
     cylinder.rotation.z = (Math.PI / 3) * smoothstep(age, 0, 0.18);
     flash.visible = age < 0.16;
     flash.position.copy(tip);
@@ -235,7 +225,47 @@ function gun(stage: T.Group, enemy: boolean) {
       (reduced ? 0.4 : 1) * (enemy ? 1.2 : 0.85) * Math.max(0, 1 - age / 0.16),
     );
   }
-  return { pistol, mount, pose };
+  function flip(d: Duel, outro: number, reduced: boolean) {
+    if (d.stage === "shoot") return;
+    if (d.stage === "bar") {
+      pistol.visible = false;
+      return;
+    }
+    const t = d.age;
+    const turn = smoothstep(t, 0.74, regrip);
+    const release = enemy ? hogThrow : d.thrown;
+    // Rotate about the grip, then catch the barrel in the stationary fist.
+    pistol.visible = t < release - 1e-8;
+    if (pistol.visible) {
+      pistol.rotation.x = Math.PI * turn;
+      pistol.position
+        .set(0, lerp(0.14, 0.015, turn), lerp(-0.058, 0.246, turn))
+        .multiplyScalar(scale)
+        .applyQuaternion(pistol.quaternion);
+      pistol.position.y += (reduced ? 0.12 : 0.66) * Math.sin(turn * Math.PI);
+      return;
+    }
+    const r = d.rounds.find((r) => r.enemy === enemy);
+    if (!r || outro) return;
+    const f = r.age / r.flight;
+    const arc = enemy ? 2.4 : 4.7;
+    const dir = enemy ? -1 : 1;
+    flying.visible = true;
+    flying.position.set(
+      r.x + (dir * 0.246 * scale - (enemy ? 0 : 0.28)) * (1 - f),
+      barrelY -
+        (1 - f) * (0.16 * scale - (enemy ? 0 : 0.39)) +
+        arc * f * (1 - f),
+      enemy ? 1.12 : 0.36,
+    );
+    flying.rotation.set(
+      Math.PI * (1 - (reduced ? 2 : 6) * f),
+      (-dir * Math.PI) / 2,
+      0.18 * Math.sin(f * Math.PI),
+      "YXZ",
+    );
+  }
+  return { pistol, wrist, mount, pose, flip };
 }
 function round(parent: T.Group) {
   const root = group(parent);
@@ -272,7 +302,6 @@ function round(parent: T.Group) {
 export function showdownView(scene: T.Scene) {
   const stage = group(scene, 0, 0, lane);
   stage.name = "Slow draw";
-  const impact = duelImpact(stage);
   const tumble = tumbleweed(stage);
   const bar = saloon(stage);
   const clock = barnClock(stage);
@@ -281,7 +310,19 @@ export function showdownView(scene: T.Scene) {
   const playerGun = gun(laneProps, false),
     pigGun = gun(stage, true);
   const drop = gunDrop(scene, pigGun.pistol);
-  const poseFarmer = farmer(laneProps, playerGun.pistol);
+  const impact = duelImpact(stage, playerGun.pistol);
+  const poseFarmer = farmer(laneProps, playerGun.wrist);
+  const sparks = group(laneProps);
+  sparks.name = "Bullet clash";
+  const sparkMaterial = new T.MeshBasicMaterial({ color: 0xffe994 });
+  for (let i = 0; i < 14; i++) {
+    const ray = new T.Mesh(new T.ConeGeometry(0.054, 0.71, 4), sparkMaterial);
+    const spoke = group(sparks);
+    spoke.rotation.z = (Math.PI * i) / 7;
+    ray.position.y = 0.39;
+    ray.scale.y = i % 2 ? 0.6 : 1;
+    spoke.add(ray);
+  }
   const shots = Array.from({ length: 5 }, () => round(laneProps));
   for (const x of [farmerX, hipX]) {
     const shadow = new T.Mesh(
@@ -303,7 +344,6 @@ export function showdownView(scene: T.Scene) {
     actor: ReturnType<typeof pig>,
     cam: T.PerspectiveCamera,
     reduced: boolean,
-    reloading: boolean,
     outro: number,
     hp: number,
   ) {
@@ -327,7 +367,32 @@ export function showdownView(scene: T.Scene) {
       (1 - smoothstep(t, noon - 0.25, noon + 0.19));
     const anger = smoothstep(t, 0.87, 1.56);
     const breath = Math.sin(d.time * 3.4) * (1 - 0.8 * anger);
-    const { pitch, recoil, arm, hoof } = pigPose(d.pigLean, draw);
+    const peek =
+      d.stage === "throw"
+        ? smoothstep(d.age, 0, 0.28) * (1 - smoothstep(d.age, 0.52, 0.88))
+        : 0;
+    const shiver = reduced ? 0 : Math.sin(t * 35) * 0.07;
+    const playerPanic =
+      d.panic === "player"
+        ? smoothstep(t - d.lastShot, 0.12, 0.45) * (1 - d.lean)
+        : 0;
+    const pigPanic =
+      d.panic === "pig"
+        ? smoothstep(t - d.lastEnemy, 0.12, 0.45) * (1 - d.pigLean)
+        : 0;
+    const release =
+      d.stage === "throw"
+        ? d.age - hogThrow
+        : d.stage === "bar"
+          ? Infinity
+          : -Infinity;
+    const windup =
+      smoothstep(release, -0.46, -0.14) * (1 - smoothstep(release, -0.14, 0));
+    const { pitch, recoil, arm, x, y, z } = pigPose(
+      d.pigLean + pigPanic * (0.1 + shiver * 0.25),
+      draw + 0.46 * windup - 0.49 * smoothstep(release, 0.07, 0.47),
+    );
+    const hoof = new V(x, y, z);
     const { root, head, mesh, rig, pivot, wound, rear } = actor;
     root.visible = outro < splitTime;
     root.position.set(hipX - size * 2.91, 0, lane);
@@ -353,8 +418,8 @@ export function showdownView(scene: T.Scene) {
     head.position.set(0, 0, 2.25);
     head.rotation.set(
       pitch + 0.1 + 0.08 * anger + 0.048 * breath - 0.25 * d.pigLean,
-      0.28,
-      -0.07 * (1 - anger),
+      0.28 + shiver * pigPanic,
+      -0.07 * (1 - anger) + 0.26 * peek,
     );
     if (glance > 0) {
       // Follow the barn roof with the shoulders first, then the head.
@@ -375,33 +440,74 @@ export function showdownView(scene: T.Scene) {
     }
     rear.visible = wound.visible = false;
     const face = mesh.morphTargetInfluences!;
-    face[0] = 0.68 * anger;
-    face[1] = 0.14 + 0.22 * breath + 0.62 * anger;
-    face[2] = anger;
+    const drawAge = t - craneStart;
+    const snarl =
+      smoothstep(drawAge, 0, 0.12) * (1 - smoothstep(drawAge, 0.86, 1.12));
+    face[0] = 0.68 * anger * (1 - pigPanic);
+    face[1] =
+      0.14 +
+      0.22 * breath +
+      0.62 * anger -
+      snarl * (0.39 + 0.21 * Math.sin(drawAge * 18)) -
+      0.45 * pigPanic;
+    face[2] = anger * (1 - pigPanic);
     mesh.material.emissive.setHex(0x2d0502);
-    const grip = gripPoint(false, d.lean, draw);
-    const loading = reloading && t >= drawTime;
-    if (loading) grip.y -= 0.44;
+    const grip = gripPoint(d.lean, draw);
+    const unarmed =
+      d.stage === "bar"
+        ? 1
+        : d.stage === "throw"
+          ? smoothstep(d.age - d.thrown, 0.05, 0.55)
+          : 0;
+    if (d.stage === "throw") {
+      const toss = d.age - d.thrown;
+      const cock =
+        smoothstep(d.age, regrip - 0.42, regrip) *
+        (1 - smoothstep(toss, -0.01, 0.1));
+      grip.x += 0.2 * (1 - unarmed) - 0.48 * cock;
+      grip.y += 0.39 * cock;
+    }
+    grip.x -= 0.34 * playerPanic + 0.32 * unarmed;
+    grip.y += shiver * playerPanic - 0.48 * unarmed;
     playerGun.pose(
       grip,
       t - d.lastShot,
-      loading ? 0.79 : (1 - draw) * 1.48,
+      (1 - draw) * 1.48 + playerPanic * (0.38 + shiver * 1.6) + 0.4 * unarmed,
       reduced,
       hp,
     );
-    poseFarmer(d.lean);
-    pigGun.pose(hoof, t - d.lastEnemy, (1 - draw) * 1.32, reduced);
+    poseFarmer(d.lean, playerPanic, peek);
+    pigGun.pose(
+      hoof,
+      t - d.lastEnemy,
+      (1 - draw) * 1.32 + pigPanic * (0.33 + shiver * 2.1),
+      reduced,
+    );
     pigGun.mount.visible = root.visible;
+    playerGun.flip(d, outro, reduced);
+    pigGun.flip(d, outro, reduced);
+    const clash = d.clashes[0];
+    sparks.visible = !!clash && !outro;
+    if (sparks.visible) {
+      sparks.position.set(clash.x, barrelY, 0.72);
+      sparks.scale.setScalar((reduced ? 0.58 : 1.1) * (1 - clash.age / 0.3));
+      sparks.rotation.z = clash.age;
+    }
     shots.forEach(({ root, trails, streak }, i) => {
       const r = d.rounds[i];
-      root.visible = !outro && !!r && !(!r.missed && r.age >= r.flight);
+      root.visible =
+        d.stage === "shoot" &&
+        !outro &&
+        !!r &&
+        !(!r.missed && r.age >= r.flight);
       if (!root.visible) return;
-      const { tip, target, direction } = muzzle(
-        r.enemy,
-        gripPoint(r.enemy, r.fromLean),
+      const startZ = r.enemy ? 0.96 : 0.49;
+      root.position.set(
+        r.x,
+        barrelY,
+        lerp(startZ, 0.72, smoothstep(r.age, 0, 0.22)),
       );
-      root.position.lerpVectors(tip, target, r.age / r.flight);
-      root.quaternion.setFromUnitVectors(right, direction);
+      root.rotation.y = r.enemy ? Math.PI : 0;
       const color = r.enemy ? 0xff651e : 0x77edff;
       streak.material.color.setHex(color);
       streak.scale.y = Math.min(1, r.age * 6);
@@ -471,7 +577,8 @@ export function showdownView(scene: T.Scene) {
       const arc = 0.54 * (1 - u);
       const swing = reduced ? 0 : Math.sin(Math.max(0, t - drawTime) * 0.61);
       const wide =
-        (2 * Math.atan(Math.max(4.62, 9.96 / cam.aspect) / 12) * 180) / Math.PI;
+        (2 * Math.atan(Math.max(4.62, 10.36 / cam.aspect) / 12) * 180) /
+        Math.PI;
       cam.fov = lerp(Math.max(46, wide), wide, u);
       cam.position.set(
         swing * 1.54 - 10.1 * Math.sin(arc),
@@ -480,8 +587,13 @@ export function showdownView(scene: T.Scene) {
       );
       cam.lookAt(lerp(-1.46, 0.44, u), lerp(2.3, 2.2, u), lane);
     }
-    impact(head, cam, outro, reduced);
-    drop.draw(cam, outro, reduced);
+    if (d.stage === "bar") {
+      bar.prop.visible = true;
+      bar.ending(cam, d.age, outro, reduced);
+    }
+    impact(head, cam, outro, reduced, d.stage === "throw");
+    if (d.stage === "shoot") drop.draw(cam, outro, reduced);
+    else drop.park();
     cam.updateProjectionMatrix();
   }
   return { stage, draw, park: drop.park };
