@@ -6,6 +6,7 @@ import type { Edition } from "../src/edition";
 import { Game } from "../src/sim";
 import { slotRules } from "../src/slots";
 import { revolver } from "../src/weapon";
+import { handheldPose } from "../src/handheld-view";
 import { smokingHand } from "../src/smoking";
 import { carryApples } from "../src/apples";
 import { barn, world } from "../src/yard";
@@ -33,12 +34,12 @@ test("Classic keeps a small wrist turn until the torso reaches its stops", () =>
       g.p.pitch += pitch;
     };
     turn(0.1, 0.05);
-    for (let i = 0; i < 120; i++) h.stepAim(g, frame, 0);
+    for (let i = 0; i < 120; i++) h.stepAim(g, frame);
     expect(h.lead).toBeCloseTo(0.1);
     expect(h.lift).toBeCloseTo(0.05);
     h.mount.fisheye = false;
     h.held = true;
-    for (let i = 0; i < 30; i++) h.stepAim(g, frame, 0);
+    for (let i = 0; i < 30; i++) h.stepAim(g, frame);
     expect(h.focus).toBe(1);
     expect(h.lead).toBeCloseTo(0.1);
     turn(0.2, -0.3);
@@ -60,7 +61,7 @@ test("all six winter weapons track the wrist and keep their original cooldowns",
     hand.turn(g, 0.1, 0.05);
     Object.assign(g.p, { yaw: 0.1, pitch: 0.05 });
     hand.held = true;
-    for (let i = 0; i < 30; i++) hand.stepAim(g, frame, 0);
+    for (let i = 0; i < 30; i++) hand.stepAim(g, frame);
     expect(hand.mount.active(g)).toBe(true);
     expect(hand.focus).toBe(1);
     expect(hand.lead).toBeCloseTo(0.1);
@@ -89,13 +90,13 @@ test("the winter launcher needs meat and does not recoil on an empty trigger", (
 test("folding the barrel at the barn wall blocks a shot without spending it", () => {
   const g = new Game();
   Object.assign(g.p, world(1.3, barn.h + 0.5), { yaw: -barn.yaw, pitch: 0 });
-  g.hand.stepAim(g, frame, 0);
+  g.hand.stepAim(g, frame);
   expect(g.hand.mount.body.fold).toBeGreaterThan(0.01);
   g.shot();
   expect(g.shotsFired).toBe(0);
   expect(g.p.ammo).toBe(6);
   Object.assign(g.p, world(1.3, barn.h + 3));
-  for (let i = 0; i < 30; i++) g.hand.stepAim(g, frame, 0);
+  for (let i = 0; i < 30; i++) g.hand.stepAim(g, frame);
   g.shot();
   expect(g.shotsFired).toBe(1);
   expect(g.p.ammo).toBe(5);
@@ -206,6 +207,7 @@ test("both editions share one revolver and Winter can swap in all five extra wea
   const extras = new Set<T.Object3D>();
   for (let id = 1; id <= 5; id++) {
     winter.night!.cycle(winter, id);
+    for (let i = 0; i < 18; i++) winter.hand.stepAim(winter, frame);
     const meshes = [...pose(winter, false)].filter(
       (o) => o instanceof T.Mesh && !baseline.has(o),
     );
@@ -215,12 +217,111 @@ test("both editions share one revolver and Winter can swap in all five extra wea
   expect(extras.size).toBe(5);
   winter.slots.power = 0;
   winter.night!.cycle(winter, 0);
+  for (let i = 0; i < 18; i++) winter.hand.stepAim(winter, frame);
   winter.p.hp = 10;
   const restored = pose(winter);
   for (const mesh of extras) expect(restored.has(mesh)).toBe(false);
   pose(classic);
   expect(arm.getObjectsByProperty("name", "Cylinder")).toHaveLength(1);
   expect(arm.getObjectsByProperty("name", "HandR")).toHaveLength(1);
+});
+
+test("the mounted grip aligns the sights and reattaches the running hand before firing", () => {
+  const { g, camera, weapon, draw } = rig("winter");
+  const h = g.hand;
+  h.held = true;
+  h.turn(g, 0.1, -0.06);
+  Object.assign(g.p, { yaw: 0.1, pitch: 0.14 });
+  g.input.x = 1;
+  g.opening = false;
+  g.next = g.nextJump = g.nextRoll = 100;
+  const pose = () => {
+    camera.fov = 72;
+    camera.position.set(g.p.x, g.p.y + 1.85, g.p.z);
+    camera.rotation.set(g.p.pitch, -g.p.yaw, 0, "YXZ");
+    draw(g.t);
+    handheldPose(g, camera, weapon.arm, 0, false);
+    camera.updateMatrixWorld(true);
+    // Compare the same authored seam on the upper arm and the skinned cuff.
+    // The pistol and long guns use different scales for the support palm.
+    for (const side of ["L", "R"]) {
+      const upper = camera.getObjectByName("UpperArm" + side)!;
+      const forearm = camera.getObjectByName("Forearm" + side) as T.SkinnedMesh;
+      const seam = new T.Vector3(0.425, -0.455, 0.445);
+      const elbow = upper.localToWorld(seam.clone());
+      const cuff = forearm.skeleton.bones[1].localToWorld(seam);
+      expect(elbow.distanceTo(cuff)).toBeLessThan(0.0001);
+    }
+    const legs = camera.getObjectByName("ClassicLegs") as T.SkinnedMesh;
+    const bones = legs.skeleton.bones;
+    for (const foot of [g.gait.leftFoot, g.gait.rightFoot]) {
+      const first = foot.side < 0 ? 1 : 4;
+      const hip = new T.Vector3(foot.side * 0.151, 0.925, 0.022);
+      const waist = bones[0].localToWorld(hip.clone());
+      expect(bones[first].localToWorld(hip).distanceTo(waist)).toBeLessThan(
+        0.0001,
+      );
+      const knee = new T.Vector3(foot.side * 0.165, 0.545, -0.004);
+      const thigh = bones[first].localToWorld(knee.clone());
+      const shin = bones[first + 1].localToWorld(knee);
+      expect(thigh.distanceTo(shin)).toBeLessThan(0.0001);
+      const ankle = new T.Vector3(foot.side * 0.188, 0.207, 0);
+      const boot = bones[first + 2].localToWorld(ankle.clone());
+      expect(
+        bones[first + 1].localToWorld(ankle).distanceTo(boot),
+      ).toBeLessThan(0.0001);
+      if (foot.planted) {
+        const anchor = new T.Vector3(foot.anchorX, g.p.y + 0.207, foot.anchorZ);
+        expect(boot.distanceTo(anchor)).toBeLessThan(0.0001);
+      }
+    }
+  };
+  for (const [gun, x, y, z] of [
+    [0, 0, 0.084, -0.297],
+    [2, 0, 0.1005, -0.71],
+    [3, 0, 0.17, -0.568],
+  ]) {
+    g.night!.cycle(g, gun);
+    h.mount.tilt = gun === 2 ? -1 : 1;
+    for (let i = 0; i < 22; i++) g.step(frame);
+    pose();
+    const sight = weapon.arm
+      .localToWorld(new T.Vector3(x, y, z))
+      .sub(camera.position)
+      .normalize();
+    const yaw = g.p.yaw + h.x;
+    const target = new T.Vector3(
+      Math.sin(yaw),
+      Math.tan(g.p.pitch + h.y),
+      -Math.cos(yaw),
+    ).normalize();
+    expect(sight.distanceTo(target)).toBeLessThan(0.0001);
+  }
+  const support = weapon.arm.children.find((part) => part.scale.x < 0)!;
+  const braced = support.position.clone();
+  h.held = false;
+  h.mount.tilt = 0;
+  Object.assign(g.input, { x: 0, z: 1, sprint: true });
+  Object.assign(g.p, { x: -24, z: 29 });
+  for (let i = 0; i < 54; i++) g.step(frame);
+  pose();
+  expect(h.carry.amount).toBeGreaterThan(0.98);
+  expect(support.position.distanceTo(braced)).toBeLessThan(0.001);
+  g.night!.cycle(g, 0);
+  for (let i = 0; i < 24; i++) g.step(frame);
+  pose();
+  const grip = new T.Vector3(-0.023, -0.056, -0.052);
+  expect(support.position.distanceTo(grip)).toBeGreaterThan(0.15);
+  g.input.fire = true;
+  for (let i = 0; i < 6; i++) g.step(frame);
+  pose();
+  expect(g.shotsFired).toBe(1);
+  expect(support.position.distanceTo(grip)).toBeLessThan(0.001);
+  g.input.fire = g.input.sprint = false;
+  g.input.z = 0;
+  for (let i = 0; i < 30; i++) g.step(frame);
+  expect(g.gait.leftFoot.planted && g.gait.rightFoot.planted).toBe(true);
+  pose();
 });
 
 test("the trigger and index finger pull and release together on successive shots", () => {

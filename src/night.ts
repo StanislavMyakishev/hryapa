@@ -95,7 +95,6 @@ export class Night {
   meat = 0;
   barrels = 2;
   freeze = 0;
-  step = 0;
   next = 6;
   turn = 0;
   caster = 0;
@@ -115,7 +114,7 @@ export class Night {
       g.bs.some((b) => !b.dead && b.act === "Finish")
     )
       return;
-    if (i !== this.gun) g.hand.mount.firedAt = -10;
+    if (i !== this.gun) g.hand.equip(this.gun);
     this.gun = i;
     g.powerShot = null;
     g.event("equip");
@@ -360,18 +359,14 @@ export class Night {
     if (g.bs.some((b) => !b.dead && b.act === "Finish") && this.gun) {
       // The finishing shot forces a revolver draw, even during a shotgun reload.
       if (this.gun === 2) p.reload = 0;
+      g.hand.equip(this.gun);
       this.gun = 0;
-      g.hand.mount.firedAt = -10;
       g.event("equip");
     }
     if (g.t >= this.call - 6 && g.t - dt < this.call - 6) g.event("cough");
     if (g.t >= this.call) {
       this.call += 24;
       g.event("Merry Christmas, dinner!");
-    }
-    if (!p.y && (g.input.x || g.input.z) && (this.step -= dt) <= 0) {
-      this.step = 0.35;
-      g.event("crunch");
     }
     this.drops = this.drops.filter((o) => {
       if (dist(o, p) > 2.8) return true;

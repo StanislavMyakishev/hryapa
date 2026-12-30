@@ -41,6 +41,7 @@ const matrix = jobs.map((job) => {
     ...[
       "sim",
       "weapon",
+      "movement",
       "display",
       "music",
       "slots",

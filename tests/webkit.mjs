@@ -1,4 +1,5 @@
 import { webkit } from "playwright";
+import { silenceOutput } from "../scripts/silent-audio.mjs";
 import assert from "node:assert/strict";
 const browser = await webkit.launch();
 try {
@@ -7,6 +8,7 @@ try {
     hasTouch: true,
     viewport: { width: 844, height: 390 },
   });
+  await page.addInitScript(silenceOutput);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   // Hold downloads independently so a fast local server cannot hide a new

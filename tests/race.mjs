@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { webkit } from "playwright";
+import { silenceOutput } from "../scripts/silent-audio.mjs";
 
 const browser = await webkit.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 844, height: 475 } });
+  await page.addInitScript(silenceOutput);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {

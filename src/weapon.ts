@@ -32,7 +32,7 @@ export function revolver(cam: T.Camera) {
     if (rapid) cannon ??= handCannon(arm, cam);
     cannon?.(g, reduced);
     arm.visible = g.drawTime >= 0 && !slots.burst;
-    const gun = g.night?.gun ?? 0;
+    const gun = g.hand.carry.visibleGun(g);
     const thrown =
       gun >= 4 &&
       g.hand.mount.active(g) &&

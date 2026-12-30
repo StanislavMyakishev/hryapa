@@ -1,4 +1,5 @@
 import * as T from "three";
+import { lensCurve, lensScale } from "./lens";
 import { muzzlePoint } from "./muzzle";
 import type { Game } from "./sim";
 class DisplayBuffer extends T.WebGLRenderTarget {
@@ -14,7 +15,7 @@ const vertexShader = `
 
 const opticsShader = `
   uniform sampler2D frame,depth;
-  uniform vec2 size;
+  uniform vec2 size, principal;
   uniform vec3 drift;
   uniform vec3 flare;
   uniform float tick;
@@ -32,22 +33,25 @@ const opticsShader = `
     float aspect=size.x/size.y;
     // Lens circle is cropped by the sensor at top and bottom.
     vec2 ratio=vec2(1.,clamp(1./aspect,.5,.75));
-    float rr=dot(p*ratio,p*ratio);
+    vec2 radial=p-principal;
+    float rr=dot(radial*ratio,radial*ratio);
     float r=sqrt(rr);
-    float boundary=fisheye ? length(p*vec2(1.,ratio.y*1.16)) : 0.;
-    float iris=1.-smoothstep(.953,1.06,boundary);
+    // A displaced image circle leaves more room along the sides. The
+    // field curvature and colour fringes follow the same optical centre.
+    float boundary=fisheye ? length(radial*vec2(1.,clamp(ratio.y,.515,.66))) : 0.;
+    float iris=1.-smoothstep(.995,1.078,boundary);
     if(iris<.001){gl_FragColor=vec4(.008,.009,.012,1.);return;}
-    vec2 q=fisheye ? p*(.737+rr*(.145+.063*rr)) : p;
+    vec2 q=fisheye ? ${lensScale}*(principal+radial/(1.-${lensCurve}*rr)) : p;
     vec2 sweep=drift.xy+vec2(q.y/ aspect,-q.x*aspect)*drift.z;
     vec2 center=vec2(.5)+q*.5+.32*p.y*sweep;
     // Reconstruct foreground distance after clearing the world depth.
     float z=texture2D(depth,center).x;
     float near=1.-smoothstep(.61,.96,.028/max(.0001,1.-z));
-    float edge=smoothstep(.57,1.055,r);
+    float edge=fisheye ? smoothstep(.65,1.07,r) : smoothstep(.57,1.055,r);
     float soften=1.77*edge+1.01*near;
     float blurLevel=clamp(soften+log2(max(size.y/620.,.7)),0.,2.55);
     vec2 d=vec2(1.)/size;
-    vec2 lateral=q*(.00032+.00385*rr*rr);
+    vec2 lateral=fisheye ? radial*(.0004+.0057*rr*rr) : q*(.00032+.00385*rr*rr);
     vec2 sm=sweep*(1.0-near*.6);
     vec2 radius=(.28+soften*.77)*d;
     vec3 c=textureLod(frame,center,blurLevel).rgb;
@@ -73,8 +77,9 @@ const opticsShader = `
     vec2 pupil=(center-flare.xy)*vec2(aspect,1.);
     float halo=dot(pupil,pupil);
     c+=vec3(1.,.51,.18)*flare.z*(.24*exp(-8.*halo)+.32*exp(-94.*halo));
-    float ring=1.-smoothstep(.949,1.049,boundary);
-    vec3 v=vec3(1.-smoothstep(.959,1.069,boundary),iris,ring);
+    float ring=1.-smoothstep(.987,1.073,boundary);
+    vec3 v=vec3(1.-smoothstep(1.002,1.083,boundary),iris,ring);
+    v*=1.-.065*smoothstep(.75,1.055,boundary);
     c=c*v+vec3(.008,.009,.012)*(1.-v);
     float seed=floor(tick*38.)*(1.-still);
     float grain=noise(gl_FragCoord.xy+vec2(seed,seed*.194))-.5;
@@ -101,6 +106,7 @@ export function chestOptics() {
     still: { value: 0 },
     fisheye: { value: true },
     size: { value: new T.Vector2() },
+    principal: { value: new T.Vector2() },
     drift: { value: new T.Vector3() },
     flare: { value: new T.Vector3() },
   };
@@ -139,23 +145,30 @@ export function chestOptics() {
         t = g.t,
         dt = t - prevTime;
       const snap = prevTime < 0 || dt < 0 || dt > 0.14;
+      // A 120 Hz display can render the same physics sample twice. Keep
+      // its exposure until the camera moves instead of flickering blur on/off.
       const shutter =
         snap || h.reduced ? 0 : Math.min(0.67, 0.009 / Math.max(0.001, dt));
-      lens.drift.value
-        .set(
-          (-delta(cam.rotation.y - angles.y) *
-            Math.cos(cam.rotation.x) *
-            shutter) /
-            (2 * cam.aspect),
-          delta(cam.rotation.x - angles.x) * shutter * 0.5,
-          delta(cam.rotation.z - angles.z) * shutter * 0.5,
-        )
-        .clampLength(0, 0.026);
-      angles.copy(cam.rotation);
+      if (dt !== 0 || snap || h.reduced) {
+        lens.drift.value
+          .set(
+            (-delta(cam.rotation.y - angles.y) *
+              Math.cos(cam.rotation.x) *
+              shutter) /
+              (2 * cam.aspect),
+            delta(cam.rotation.x - angles.x) * shutter * 0.5,
+            delta(cam.rotation.z - angles.z) * shutter * 0.5,
+          )
+          .clampLength(0, 0.026);
+        angles.copy(cam.rotation);
+      }
       prevTime = t;
       lens.tick.value = t;
       lens.still.value = +h.reduced;
       lens.fisheye.value = h.mount.fisheye;
+      if (h.mount.fisheye && !h.reduced)
+        lens.principal.value.set(h.mount.lensX, h.mount.lensY);
+      else lens.principal.value.set(0, 0);
       const heavy = g.slots.prize === "minigun";
       arm.localToWorld(muzzlePoint(muzzle, g, 0.027)).project(cam);
       const age = t - h.mount.firedAt;

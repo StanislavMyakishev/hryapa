@@ -3,6 +3,7 @@
 import { winterScene } from "./bench-winter.mjs";
 import { build, preview } from "vite";
 import { chromium, webkit } from "playwright";
+import { silenceOutput } from "./silent-audio.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
@@ -84,6 +85,7 @@ try {
         deviceScaleFactor: mobile ? 3 : 1,
       });
       const errors = [];
+      await page.addInitScript(silenceOutput);
       page.on("pageerror", (e) => errors.push(String(e)));
       page.on("console", (m) => {
         if (m.type() === "error") errors.push(m.text().slice(0, 250));

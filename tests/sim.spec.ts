@@ -502,7 +502,12 @@ function deliverApples() {
   expect(g.t).toBe(0);
   expect(g.phase).toBe("fight");
   expect(g.feeding).toBeUndefined();
-  expect(events).toEqual(["apples", "wake", "Rear blast"]);
+  expect(events).toContain("boot");
+  expect(events.filter((name) => name !== "boot")).toEqual([
+    "apples",
+    "wake",
+    "Rear blast",
+  ]);
   expect(pig.act).toBe("Rear blast");
   expect(g.drawTime).toBeLessThan(0);
   return { g, events };
@@ -1026,6 +1031,42 @@ test("Waiting until halfway through suction is too late at the snout", () => {
   expect(g.p.z).toBeLessThan(11);
   expect(g.p.hp).toBe(84);
 });
+test("saving a sprint buys time against suction but cannot skip the pull", () => {
+  for (const turn of [false, true]) {
+    for (const wait of [111, 185, 222]) {
+      const { g, b, step } = spinFixture();
+      g.p.z = 8;
+      g.start(b, "Roll");
+      b.time = 0;
+      step(wait);
+      g.p.yaw = turn ? Math.PI : 0;
+      g.input.z = turn ? 1 : -1;
+      g.input.sprint = true;
+      step(246 - wait);
+      expect(g.runner.energy).toBeLessThan(1);
+      expect(g.p.hp).toBe(wait === 111 ? 100 : 84);
+    }
+  }
+});
+
+test("the barn shields a sprint from the vortex", () => {
+  const run = (pull: boolean) => {
+    const { g, b, step } = spinFixture();
+    Object.assign(g.p, world(0, 7));
+    Object.assign(b, world(0, -7));
+    if (pull) {
+      g.start(b, "Roll");
+      b.time = 2;
+    }
+    g.input.sprint = true;
+    g.input.z = -1;
+    step(24);
+    expect(g.runner.running).toBe(true);
+    return g.p.z;
+  };
+  expect(run(true)).toBeCloseTo(run(false));
+});
+
 test("Cover stops suction, and the blast is skipped in a boxed corner", () => {
   const { g, b, step } = spinFixture();
   Object.assign(g.p, world(0, 7));
@@ -1978,6 +2019,25 @@ test("Classic spin waits for a close player and gives 42 frames to escape", () =
   expect(b.face).toBeCloseTo(b.from);
 });
 
+test("holding Shift into a spin cannot cancel the shove or drain stamina mid-flight", () => {
+  const landing = (sprint: boolean) => {
+    const { g, b, step } = spinFixture();
+    g.start(b, "Spin");
+    step(42);
+    expect(g.p.hp).toBe(90);
+    g.input.z = 1;
+    g.input.sprint = sprint;
+    step(45);
+    expect(g.runner.energy).toBe(1);
+    expect(g.runner.running).toBe(false);
+    const z = g.p.z;
+    step(15);
+    expect(g.runner.running).toBe(sprint);
+    return z;
+  };
+  expect(landing(true)).toBeCloseTo(landing(false));
+});
+
 test("Classic spin can be dodged, hits late entries once and leaves reload running", () => {
   const { g, b, step } = spinFixture();
   step(30);
@@ -2558,16 +2618,21 @@ test("The windup stays dry and the flood reaches 22 m over both rotations", () =
   expect(g.pools).toHaveLength(0);
 });
 
-test("Sprinting from maximum trigger range reaches a flooded fence during the first turn", () => {
-  const { g, b, step, until } = lastPig();
-  g.p.z = b.z + 14;
-  step(36);
-  g.input.z = -1;
-  until(finale.windup + finale.beat);
-  expect(dist(g.p, b)).toBeGreaterThan(22);
-  expect(g.finale!.flooded(g.p)).toBe(true);
-  until(finale.windup + 2 * finale.beat);
-  expect(g.p.hp).toBeLessThan(100);
+test("both walking and sprinting to the fence meet the flood on the first turn", () => {
+  for (const sprint of [false, true]) {
+    const { g, b, step, until } = lastPig();
+    g.p.z = b.z + 14;
+    if (sprint) g.p.ammo = 6; // Otherwise the automatic reload holds the walking pace.
+    step(36);
+    g.input.z = -1;
+    g.input.sprint = sprint;
+    until(finale.windup + finale.beat);
+    expect(g.runner.energy < 1).toBe(sprint);
+    expect(dist(g.p, b)).toBeGreaterThan(22);
+    expect(g.finale!.flooded(g.p)).toBe(true);
+    until(finale.windup + 2 * finale.beat);
+    expect(g.p.hp).toBeLessThan(100);
+  }
 });
 
 test("Hiding in the far corner cannot outlast the apple barrage", () => {

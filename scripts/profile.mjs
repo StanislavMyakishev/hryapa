@@ -1,6 +1,7 @@
 // Local diagnostic only. Render the same views regardless of combat RNG,
 // VSync or adaptive resolution. No test hooks are shipped with the game.
 import { webkit } from "playwright";
+import { silenceOutput } from "./silent-audio.mjs";
 import { createServer } from "vite";
 
 const server = await createServer({
@@ -17,6 +18,7 @@ try {
     hasTouch: true,
   });
   const errors = [];
+  await page.addInitScript(silenceOutput);
   page.on("pageerror", (e) => errors.push(e.message));
   // Hold the normal menu loop. The samples below own the renderer.
   await page.addInitScript(() => {
@@ -31,9 +33,8 @@ try {
   );
   const report = await page.evaluate(async () => {
     const { Game, zone } = await import("/src/sim.ts");
-    const { render, draw, ready, prepareWinter, mark, setEdition } = await import(
-      "/src/view.ts"
-    );
+    const { render, draw, ready, prepareWinter, mark, setEdition } =
+      await import("/src/view.ts");
     const { hud } = await import("/src/hud.ts");
     const { drawSmoke } = await import("/src/smoke.ts");
     await ready;

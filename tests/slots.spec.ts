@@ -510,3 +510,23 @@ test("A jackpot shot triggers the duel before another held shot can fire", () =>
   g.step(dt);
   expect(g.slots.turret).toBeUndefined();
 });
+
+test("bringing up the reel view releases the previous wall pose", () => {
+  const g = new Game();
+  g.opening = false;
+  g.next = g.nextJump = g.trio = g.nextRoll = 100;
+  const q = g.slots;
+  q.drop = { x: 0, z: 23, yaw: 0, tilt: 0, age: 1 };
+  Object.assign(g.p, { x: 1.44, z: 24.36, yaw: -0.64, pitch: 0 });
+  g.step(dt);
+  expect(g.hand.mount.body.fold).toBeGreaterThan(0.01);
+  expect(g.trySpin()).toBe(true);
+  advance(q, g.p, 128);
+  g.p.yaw = Math.atan2(0.595 - 1.44, 1.36 - 0.83);
+  g.p.pitch = -0.1;
+  expect(q.hit(g.p)?.reel).toBe(true);
+  g.input.fire = true;
+  g.step(dt);
+  expect(g.p.ammo).toBe(5);
+  expect(q.aiming).toBe(false);
+});

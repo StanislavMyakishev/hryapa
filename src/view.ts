@@ -1,3 +1,4 @@
+import { mountedKick } from "./handling";
 import { loadClassicHands } from "./classic-hands";
 import { warmClassicTextures } from "./classic-textures";
 import { teamRunoff } from "./team-runoff";
@@ -1073,12 +1074,15 @@ export function draw(
         ? 2
         : Math.max(0, [0.31, 0.47, 0.54, 0.42, 1.23, 0.86][gun] - p.cd);
     const kick =
-      p.cd > 0
+      p.cd > 0 && !g.hand.mount.active(g)
         ? Math.exp(-shotAge * 13) * (1.35 * Math.sin(shotAge * 28) + 0.42)
-        : 0;
+        : mountedKick(g);
     cam.rotation.set(
       p.pitch +
-        (reduced.matches ? 0 : kick * 0.044 + 0.19 * g.slots.burst ** 2),
+        (reduced.matches
+          ? 0
+          : (g.hand.mount.active(g) ? 0 : kick * 0.044) +
+            0.19 * g.slots.burst ** 2),
       -p.yaw,
       0,
       "YXZ",

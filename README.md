@@ -4,7 +4,7 @@
 
 Bring apples to three sleeping pigs, dodge the ambush and steal away on a motorcycle. Beat them on the farm and they’ll challenge you to a race. For a shorter game, put on the **Level 5** tape straight from the menu.
 
-Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.22](package.json)
+Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.23](package.json)
 
 Contains graphic gore, crude humor, loud gunfire and animal screams.
 
@@ -28,6 +28,8 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 ## Level 1 · The farm
 
 **Bring the apples.** In Classic, press **Space** or tap **Skip** to leave the car. Take the basket just inside the barn doors and approach a sleeping pig. When it turns around, sidestep the jet. Your character draws the revolver automatically. To skip both the drive and the errand, pause and choose **Skip Intro**. A retry after defeat starts at the ambush.
+
+**Sprint between attacks.** Hold **Shift** while moving or push the thumb pad farther out. Listen for heavier breathing. After 2.5 seconds at full effort you slow to a walk, so save a burst for dodging. Aiming, firing and reloading bring the gun back up. A quick click during a sprint fires once the grip is ready.
 
 **Aim with the weapon.** In both farm fights, small mouse movements or swipes move the weapon first. Move farther to turn the camera. Raise the sights for a steadier shot. If the barrel folds up against cover, back away to fire. Four short strokes flash on a hit and turn redder as damage increases.
 
@@ -65,9 +67,10 @@ Before the Classic duel, press **Space** or tap **Skip** to skip the defeat scen
 
 | Action | Desktop | Phone |
 | --- | --- | --- |
-| Move | WASD | Left thumb pad |
-| Aim | Mouse, right drag or arrow keys | Drag on the right |
-| Aim with your weapon | Hold right mouse or Shift | Tap **Aim** |
+| Walk | WASD | Left thumb pad |
+| Sprint | Hold Shift while moving | Push the left pad farther out |
+| Look | Mouse, right drag or arrow keys | Drag on the right |
+| Aim with your weapon | Hold right mouse | Tap **Aim** |
 | Lean | Z / X | — |
 | Toggle full HUD / body camera | H / B | — |
 | Shoot | Click or hold the left mouse button | Hold **Fire** and drag to aim |
@@ -156,7 +159,8 @@ The local runner builds the hosted and offline versions, runs the unit tests and
 | Location | Responsibility |
 | --- | --- |
 | [sim.ts](src/sim.ts) and [yard.ts](src/yard.ts) | Fixed-step combat, damage, pathfinding and barn cover |
-| [handheld.ts](src/handheld.ts), [mount.ts](src/mount.ts), [mounted-view.ts](src/mounted-view.ts) and [optics.ts](src/optics.ts) | Weapon aim, camera motion, gun poses and lens in both editions |
+| [runner.ts](src/runner.ts), [gait.ts](src/gait.ts) and [handling.ts](src/handling.ts) | [Sprint, breathing, foot contacts and bringing a weapon up](docs/movement.md) |
+| [handheld.ts](src/handheld.ts), [mount.ts](src/mount.ts), [mounted-view.ts](src/mounted-view.ts), [optics.ts](src/optics.ts) and [lens.ts](src/lens.ts) | Weapon aim, camera motion, gun poses and lens in both editions |
 | [first-person-body.ts](src/first-person-body.ts), [body-motion.ts](src/body-motion.ts) and [weapon-clearance.ts](src/weapon-clearance.ts) | Arms, legs, recoil and contact with cover |
 | [throat-view.ts](src/throat-view.ts) | Classic mouth target, break and swallow animations |
 | [spin.ts](src/spin.ts) | Classic spin timing, hoof movement and safe knockback paths |
