@@ -13,6 +13,13 @@ export const panel = {
     { x: 0.265, y: 0.09 },
   ],
   dial: { x: 0, y: -0.098 },
+  holder: { x: 0, y: 0.087 },
+  fuses: [5, 10, 15].map((amps, i) => ({
+    amps,
+    x: (i - 1) * 0.202,
+    y: -0.122,
+  })),
+  tests: 3,
   low: 0.59,
   high: 0.735,
   hold: 1.15,
@@ -33,6 +40,26 @@ export class Repair {
     snap: 0,
   }));
   opened = 0;
+  readonly rating =
+    panel.fuses[Math.floor(Math.random() * panel.fuses.length)].amps;
+  removed = false;
+  inserted = 0;
+  passed = 0;
+  kick = 0;
+  private cycle = 0;
+  private pulse?: boolean;
+  get testing() {
+    return this.steady === 1 && !this.done;
+  }
+  get socketDistance() {
+    return Math.hypot(
+      this.cursorX - panel.holder.x,
+      this.cursorY - panel.holder.y,
+    );
+  }
+  get rejected() {
+    return this.wrong > 0;
+  }
   dial = 0.08;
   needle = 0;
   steady = 0;
@@ -64,12 +91,19 @@ export class Repair {
   get stage() {
     if (this.done) return "ready";
     if (this.opened < 0.75) return "cover";
+    if (this.inserted < 0.54) return "fuse";
+    if (this.testing) return "test";
     return this.live ? "dial" : "wires";
   }
   get target() {
     if (this.done || (this.opened > 0 && this.opened < 0.75)) return -1;
     const dist = (q: { x: number; y: number }) =>
       Math.hypot(this.cursorX - q.x, this.cursorY - q.y);
+    if (this.stage === "fuse") {
+      if (this.inserted) return -1;
+      if (!this.removed) return this.socketDistance < 0.094 ? 0 : -1;
+      return panel.fuses.findIndex((f) => dist(f) < 0.096);
+    }
     if (this.live) return dist(panel.dial) < 0.137 ? 0 : -1;
     if (this.opened === 0)
       return panel.screws.findIndex(
@@ -92,10 +126,27 @@ export class Repair {
   }
   press() {
     this.grabbed = this.target;
+    if (this.testing && this.grabbed === 0 && this.kick <= 0)
+      this.pulse = this.inBand;
     this.heldX = this.cursorX;
     this.heldDial = this.dial;
   }
   release(game: Game) {
+    if (this.grabbed >= 0 && this.stage === "fuse") {
+      if (!this.removed && this.cursorY > 0.18) {
+        this.removed = true;
+        game.event("unbolt");
+      } else if (this.removed && this.socketDistance < 0.098) {
+        if (panel.fuses[this.grabbed].amps === this.rating) {
+          this.inserted = 0.001;
+          this.wrong = 0;
+          game.event("fuse");
+        } else {
+          this.wrong = 0.76;
+          game.event("starter");
+        }
+      }
+    }
     if (this.grabbed >= 0 && this.stage === "wires") {
       const w = this.wires[this.grabbed];
       if (Math.hypot(w.x - w.endX, w.y - w.endY) < 0.11) {
@@ -123,6 +174,7 @@ export class Repair {
       this.power += dt;
       return;
     }
+    if (this.inserted > 0) this.inserted = Math.min(0.54, this.inserted + dt);
     if (this.bolts.every((n) => n === 1)) {
       this.opened = Math.min(0.75, this.opened + dt);
     } else if (this.grabbed !== -1) {
@@ -142,6 +194,35 @@ export class Repair {
       w.y += (w.homeY - w.y) * 0.23;
     }
     if (!this.live) return;
+    if (this.testing) {
+      this.kick = Math.max(0, this.kick - dt * 3.5);
+      if (this.pulse !== undefined) {
+        const hit = this.pulse;
+        this.pulse = undefined;
+        this.kick = 1;
+        this.cycle = 0;
+        this.needle = 0.045;
+        if (hit) {
+          this.passed++;
+          game.event("plug");
+          if (this.passed === panel.tests) {
+            this.cancel();
+            this.power = dt;
+            game.event("ignition");
+          }
+        } else {
+          this.wrong = 0.48;
+          game.event("starter");
+        }
+        return;
+      }
+      // The relay cycles faster under each added load. One press per
+      // stroke, with a fresh approach to green even after a missed test.
+      this.cycle += dt;
+      this.needle =
+        0.387 - 0.342 * Math.cos(this.cycle * (2.65 + this.passed * 0.6));
+      return;
+    }
     this.duration += dt;
     const tick = Math.round(this.dial * 16);
     if (this.tick !== tick) game.event("ratchet");
@@ -158,8 +239,8 @@ export class Repair {
     );
     if (this.steady === 1) {
       this.cancel();
-      this.power = dt;
-      game.event("ignition");
+      this.needle = 0.045;
+      game.event("ratchet");
     }
   }
 }

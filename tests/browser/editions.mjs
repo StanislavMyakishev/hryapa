@@ -205,6 +205,16 @@ try {
       const { world, barn, feedStack, dayTrough } = await import(
         loaded("/src/farm/yard.ts")
       );
+      const { farmExit } = await import(loaded("/src/farm/barn/departure.ts"));
+      window.atCar = () => {
+        Object.assign(game.p, {
+          x: farmExit.x,
+          z: farmExit.z - 3.1,
+          yaw: Math.PI,
+          pitch: -0.12,
+        });
+        advance();
+      };
       window.atJob = (job) => {
         window.jobs = game.feeding.day.chores;
         const broom = job === "sweep";
@@ -437,8 +447,9 @@ try {
     assert(await page.evaluate(() => snores.length > 0));
     assert.notDeepEqual(await page.evaluate(() => sleepFrames()), sleeping);
     const objective = page.locator("#objective");
-    assert(await objective.isVisible());
-    assert.equal((await objective.textContent()).trim(), "Feed the pigs");
+    const list = page.locator("#day-list");
+    assert(await list.isVisible());
+    assert.match(await list.innerText(), /FEED THE PIGS/i);
     assert.equal(await page.evaluate(() => songs.length), 0);
     const controls = page.locator("#control-tip");
     assert(await controls.isVisible());
@@ -484,7 +495,7 @@ try {
     ]);
     assert.equal(await page.locator("#smoke").getAttribute("data-left"), "3");
     assert(await apples.isHidden());
-    assert.match(await objective.textContent(), /Fill the trough/);
+    assert.match(await list.textContent(), /Fill the trough/);
     await capture("carry");
     await page.keyboard.press("p");
     await page.evaluate(() => document.getElementById("how-to-play").click());
@@ -499,7 +510,7 @@ try {
     assert(await controls.isVisible());
     await page.evaluate(() => advance(8));
     assert(await controls.isHidden());
-    assert(await objective.isVisible());
+    assert(await list.isVisible());
     await page.evaluate(() => atTrough());
     assert(await apples.isVisible());
     assert.match(await apples.textContent(), /FEED PIGS/);
@@ -619,11 +630,13 @@ try {
     }
     assert.equal(await page.evaluate(() => sleepFrames().length), 2);
     await page.evaluate(() => advance(15));
+    assert(await list.isVisible());
+    assert(await page.locator("#day-feed.done").isVisible());
     assert(await apples.isHidden());
     assert.equal(await page.evaluate(() => sleepFrames().length), 0);
     await page.evaluate(() => advance(12));
     await capture("shared-trough");
-    assert.equal((await objective.textContent()).trim(), "Pigs fed");
+    assert(await list.isVisible());
     assert(!(await page.evaluate(() => visibleHands())).includes("HandBasket"));
     await page.evaluate(() => {
       for (let i = 0; i < 12 * 60; i++) game.step(1 / 60);
@@ -634,6 +647,8 @@ try {
     assert.equal(await page.evaluate(() => game.feeding.stage), "fed");
     assert(await objective.isHidden());
     assert.equal(await page.evaluate(() => songs.length), 0);
+    assert(await page.locator("#day-feed").isHidden());
+    assert(await page.locator("#day-bike").isVisible());
     await checkChores(page, mobile, drag, capture);
     // Both chores outlast the first cigarette. The wound and healing checks
     // below need a fresh left-hand pose across the ambush.
@@ -644,10 +659,8 @@ try {
         advance(30);
       }
     });
-    // Exercise the original ambush separately until the second drive exists.
+    // Take the second basket on the next morning.
     await page.evaluate(() => {
-      game.phase = "fight";
-      game.beginFeeding("farm");
       atApples();
       if (!game.takeApples()) throw Error("Missing ambush basket");
       Object.assign(game.p, { x: game.bs[1].x, z: 15, yaw: 0, pitch: 0 });

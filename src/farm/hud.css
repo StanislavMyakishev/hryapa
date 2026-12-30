@@ -28,13 +28,15 @@ body[data-state="play"]:has(#hud[data-placing]) :is(canvas, #hud, #hud *) {
 #hud[data-working] #touch,
 #hud[data-working] #meters,
 #hud[data-placing] #smoke,
+#hud[data-phase="pickup"] > :not(#pause),
+#hud[data-phase="overnight"] > :not(#pause, #ride-home),
 #hud[data-phase="reveal"] > :not(#pause),
 #hud[data-phase="arrival"] > :not(#pause, #arrival),
 #hud:not([data-phase="arrival"]) #arrival,
 #hud[data-phase="keep"] > :not(#pause),
 #hud[data-phase="explore"] > :not(#touch, #pause, #interact, #objective),
 #hud[data-phase="feeding"]
-  > :not(#touch, #pause, #interact, #objective, #captions, #meters),
+  > :not(#touch, #pause, #interact, #objective, #captions, #meters, #day-list),
 #hud[data-phase="feeding"] #ammo,
 #hud[data-phase="photo"] > :not(#pause, #keepsake),
 #hud[data-phase="ride"] > :not(#pause, #cockpit, #ride-fade),
@@ -44,6 +46,7 @@ body[data-state="play"]:has(#hud[data-placing]) :is(canvas, #hud, #hud *) {
 #hud[data-drawing] :is(#cross, #smoke, #fire, #reload, #ammo) {
   display: none !important;
 }
+#hud[data-phase="pickup"],
 #hud[data-phase="reveal"] {
   background: linear-gradient(
     #0b0806 8%,

@@ -339,7 +339,7 @@ export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
     windows(classic, daylight);
     ambient.intensity = classic ? 0.95 + 0.49 * daylight : 0.72;
     fill.intensity = classic ? 0.81 + 0.56 * daylight : 0.78;
-    const jobs = g.feeding?.day?.chores;
+    const jobs = g.feeding?.day?.chores ?? g.feeding?.previousWork;
     loose.visible = !jobs;
     if (jobs) {
       if (!chores) {

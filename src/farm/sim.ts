@@ -14,13 +14,18 @@ import { type Finale, finale } from "./combat/finale";
 import { spin } from "./combat/spin";
 import { Night } from "./winter/night";
 import { Cigarette } from "../player/smoking/cigarette";
-import { Feeding, feedingTiming, type FeedingStart } from "./intro/feeding";
+import {
+  Feeding,
+  feedingTiming,
+  overnightTiming,
+  type FeedingStart,
+} from "./intro/feeding";
 import { blast } from "./combat/roll";
 import { Spray, type Packet } from "./combat/spray";
 import { HogSlots, type SlotEmitter } from "./hog-spin/slots";
 import { approachDistance, skyRules } from "./hog-spin/sky-spin";
 import type { Edition } from "./edition";
-import { Departure, rideTiming } from "./barn/departure";
+import { Departure, farmExit, rideTiming } from "./barn/departure";
 import {
   distance as dist,
   type Pt,
@@ -35,7 +40,7 @@ import {
   world,
   width,
   depth,
-  blocked,
+  coverFor,
 } from "./yard";
 import {
   type Action,
@@ -66,8 +71,8 @@ type Pool = Pt & {
 
 export class Game {
   hand = new Handheld();
-  readonly runner = new Runner();
-  readonly gait = new Gait();
+  runner = new Runner();
+  gait = new Gait();
   night?: Night;
   spray: Spray;
 
@@ -126,6 +131,7 @@ export class Game {
     id?: number,
   ) => void = () => {};
   feeding?: Feeding;
+  overnight?: number;
   private drawAt = -Infinity;
   lastHit = { time: -Infinity, damage: 0 };
 
@@ -146,12 +152,54 @@ export class Game {
   beginFeeding(start: FeedingStart = "farm") {
     if (this.night || this.phase !== "fight" || this.t > 0) return;
     this.phase = "feeding";
-    this.feeding = new Feeding(start);
-    for (const pig of this.bs) Object.assign(pig, pigBeds[pig.i]);
+    this.arrive(new Feeding(start));
+  }
+  private arrive(visit: Feeding) {
+    this.feeding = visit;
+    for (const pig of this.bs)
+      Object.assign(pig, pigBeds[pig.i], { face: 0, stride: 0 });
     Object.assign(this.p, { x: 6, z: 29, yaw: 0.1, pitch: 0 });
   }
+  get canGetIn() {
+    return (
+      !!this.feeding?.day?.waiting &&
+      this.canMove &&
+      !this.p.y &&
+      Math.abs(this.p.x - farmExit.x) <= farmExit.halfWidth + 0.4 &&
+      Math.abs(this.p.z - farmExit.z) <= 4.5
+    );
+  }
+  getInCar() {
+    if (!this.canGetIn) return false;
+    this.overnight = 0;
+    this.event("car door");
+    this.input = controls();
+    return true;
+  }
+  private stepOvernight(dt: number) {
+    if (this.overnight === undefined) return;
+    if (
+      this.overnight < overnightTiming.drive &&
+      this.overnight + dt >= overnightTiming.drive
+    )
+      this.event("drive home");
+    this.overnight += dt;
+    const visit = this.feeding;
+    if (visit?.day && this.overnight >= overnightTiming.morning) {
+      const morning = new Feeding("farm", visit.day.chores);
+      // Snoring and the feeding music share a continuous audio clock.
+      morning.time = visit.time;
+      this.cigarette = undefined;
+      this.litAt = -Infinity;
+      this.runner = new Runner();
+      this.gait = new Gait();
+      Object.assign(this.p, player());
+      this.arrive(morning);
+    }
+    if (this.overnight >= overnightTiming.end) this.overnight = undefined;
+  }
   get canTakeApples() {
-    return this.feeding?.canTake(this.p) ?? false;
+    return this.overnight === undefined && !!this.feeding?.canTake(this.p);
   }
   takeApples() {
     if (!this.feeding || !this.canTakeApples) return false;
@@ -207,6 +255,7 @@ export class Game {
       this.phase === "fight" ||
       this.phase === "explore" ||
       (this.phase === "feeding" &&
+        this.overnight === undefined &&
         !this.feeding?.arrival &&
         !this.feeding?.day?.busy &&
         this.feeding?.stage !== "wake")
@@ -439,8 +488,9 @@ export class Game {
     const intro = this.feeding;
     const fromX = o.x,
       fromZ = o.z;
-    if (intro) move(o, x, z, r, this.edition, (p) => intro.blocks(p, this.bs));
-    else if (this.phase === "explore") move(o, x, z, r, this.edition);
+    if (intro)
+      move(o, x, z, r, this.edition, true, (p) => intro.blocks(p, this.bs));
+    else if (this.phase === "explore") move(o, x, z, r, this.edition, true);
     else if (this.night && dt > 0) this.night.motion(o, x, z, dt, r);
     else if (this.slots?.drop) {
       // A shove can put the player inside the footprint during the flight.
@@ -453,10 +503,11 @@ export class Game {
         x,
         z,
         r,
-        undefined,
+        this.edition,
+        false,
         (p) => slots.blocks(p, o !== this.p) && dist(p, drop) < gap,
       );
-    } else move(o, x, z, r);
+    } else move(o, x, z, r, this.edition);
     if (o !== this.p || this.night || this.p.y >= trough.height) return;
     const slid = slideTrough(
       fromX,
@@ -482,7 +533,8 @@ export class Game {
       if (!pulling && !charging) continue;
       const p = this.p;
       const d = dist(b, p);
-      if (!d || d >= pullReach || blocked(b, p)) continue;
+      if (!d || d >= pullReach || coverFor(this.edition).blocked(b, p))
+        continue;
       const away = ((p.x - b.x) * x + (p.z - b.z) * z) / d;
       const pressure = charging ? 1 : Math.min(1, b.time / blast.pullTime);
       const falloff = Math.min(1, (pullReach - d) / (pullReach - blast.radius));
@@ -691,6 +743,7 @@ export class Game {
       if (this.ride.time >= rideTiming.end) this.phase = "complete";
       return;
     }
+    if (this.overnight !== undefined) return this.stepOvernight(dt);
     if (this.feeding) {
       const distance = this.canMove ? this.walk(dt) : 0;
       this.advanceCigarette(dt, distance);

@@ -92,6 +92,7 @@ export function createEffect(
     offset = 0,
     rate = 1,
     attack = 0.005,
+    sustain = 0,
   ) {
     const start = now + at,
       env = c.createGain(),
@@ -112,6 +113,7 @@ export function createEffect(
     freq.exponentialRampToValueAtTime(end, start + d);
     env.gain.setValueAtTime(0, start);
     env.gain.linearRampToValueAtTime(level, start + attack);
+    if (sustain > 0) env.gain.setValueAtTime(level, start + sustain);
     if (breath) {
       if (type === "puff") inhale = env.gain;
       env.gain.linearRampToValueAtTime(level * 0.72, start + d * 0.7);

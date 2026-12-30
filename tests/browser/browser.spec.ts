@@ -346,13 +346,18 @@ for (const touch of [false, true])
       );
       await expect(smoke).toBeVisible();
       await expect(page.locator("#ammo")).toBeHidden();
-      await expect(page.locator("#objective")).toHaveText("Feed the pigs");
+      const tasks = page.locator("#day-list");
+      await expect(tasks).toBeVisible();
+      await expect(tasks.locator("li")).toHaveCount(3);
+      await expect(tasks).toContainText("Feed the pigs");
+      await expect(tasks).toContainText("Fix the bike");
+      await expect(tasks).toContainText("Sweep the barn");
       await expect(page.locator("#objective-step")).toBeHidden();
       await expect(page.locator("#notice")).toBeHidden();
       const tip = page.locator("#control-tip");
       await expect(tip).toContainText(touch ? "Left pad" : "WASD");
       const { width, height } = page.viewportSize()!;
-      const goal = (await page.locator("#objective").boundingBox())!;
+      const goal = (await tasks.boundingBox())!;
       expect(goal.x + goal.width).toBeGreaterThan(width * 0.9);
       expect(goal.y).toBeLessThan(height * 0.1);
       const hint = (await tip.boundingBox())!;
@@ -391,6 +396,7 @@ for (const touch of [false, true])
       } else await page.keyboard.down("KeyA");
       await advance(12);
       await expectFight("classic");
+      await expect(tasks).toBeHidden();
       await expect(page.locator("#warning")).toBeHidden();
       await expect(page.locator("#notice")).toBeHidden();
       await expect(page.locator("#control-tip")).toBeHidden();

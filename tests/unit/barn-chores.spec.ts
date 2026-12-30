@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { Game } from "../../src/farm/sim";
 import { world, barn } from "../../src/farm/yard";
+import { farmExit } from "../../src/farm/barn/departure";
+import { panel } from "../../src/farm/barn/chores/repair";
 import { aisle } from "../../src/farm/barn/chores/sweeping";
 
 function morning() {
@@ -98,6 +100,26 @@ test("Motorcycle · screws persist, wrong socket rejects, meter must settle", ()
   }
   wait(1);
   expect(b.bolts).toEqual([1, 1]);
+  expect(b.stage).toBe("fuse");
+  const drag = (x: number, y: number, u: number, v: number) => {
+    jobs.point(x, y);
+    jobs.press();
+    jobs.point(u, v);
+    jobs.release(g);
+  };
+  drag(0, 0.39, 0, 0.32);
+  expect(b.removed).toBe(false);
+  drag(0, 0.39, 0, 0.16);
+  expect(b.removed).toBe(true);
+  const correct = panel.fuses.findIndex((f) => f.amps === b.rating);
+  drag(0.27 * (((correct + 1) % 3) - 1), 0.66, 0, 0.39);
+  expect(b.rejected).toBe(true);
+  expect(b.inserted).toBe(0);
+  interact();
+  interact();
+  expect(b.removed).toBe(true);
+  drag(0.27 * (correct - 1), 0.66, 0, 0.39);
+  wait(0.7);
   expect(b.stage).toBe("wires");
   const plug = (from: number, to: number) => {
     jobs.point(0.195 * from, 0.726);
@@ -128,15 +150,71 @@ test("Motorcycle · screws persist, wrong socket rejects, meter must settle", ()
   turn(-0.176);
   wait(0.6);
   expect(b.done).toBe(false);
+  wait(3);
+  expect(b.stage).toBe("test");
+  const trigger = (hit: boolean) => {
+    for (let i = 0; i < 180 && (b.kick > 0 || b.inBand !== hit); i++)
+      wait(1 / 60);
+    jobs.point(0, 0.63);
+    jobs.press();
+    jobs.release(g);
+    wait(1 / 60);
+  };
+  trigger(true);
+  trigger(false);
+  expect(b.passed).toBe(1);
+  expect(b.done).toBe(false);
+  interact();
+  interact();
+  expect(b.passed).toBe(1);
+  trigger(true);
+  trigger(true);
   wait(5);
   expect(b.done).toBe(true);
   expect(b.lid).toBe(0);
   expect(jobs.active).toBeUndefined();
   expect(jobs.nearby(g)).toBeUndefined();
-  expect(events.filter((n) => n === "plug")).toHaveLength(2);
+  expect(events.filter((n) => n === "plug")).toHaveLength(2 + panel.tests);
   expect(events.filter((n) => n === "ignition")).toHaveLength(1);
   at(0, 5.1, 0);
   expect(g.takeApples()).toBe(true);
   expect(g.p.hp).toBe(100);
+  expect(g.t).toBe(0);
+});
+
+test("Day one · friend arrives once after the main jobs and waits for boarding", () => {
+  const { g, jobs, events, wait } = morning();
+  const day = g.feeding!.day!;
+  Object.assign(g.p, { x: farmExit.x, z: farmExit.z - 2 });
+  wait(121);
+  expect(day.pickup).toBe(0);
+  expect(g.getInCar()).toBe(false);
+  jobs.repair.power = 4;
+  wait(8);
+  expect(day.pickup).toBe(0);
+  g.feeding!.stage = "fed";
+  day.elapsed = 8;
+  wait(3);
+  expect(day.showingCar).toBe(true);
+  expect(g.canMove).toBe(false);
+  expect(g.getInCar()).toBe(false);
+  wait(25);
+  expect(day.waiting).toBe(true);
+  expect(events.filter((n) => n === "car horn")).toHaveLength(1);
+  expect(jobs.sweep.done).toBe(false);
+  expect(g.canGetIn).toBe(true);
+  g.p.x += 9;
+  expect(g.getInCar()).toBe(false);
+  g.p.x -= 9;
+  expect(g.getInCar()).toBe(true);
+  expect(g.getInCar()).toBe(false);
+  wait(3);
+  expect(g.canMove).toBe(false);
+  wait(5);
+  expect(g.feeding!.day).toBeUndefined();
+  expect(g.feeding!.stage).toBe("fetch");
+  expect(g.feeding!.previousWork).toBe(jobs);
+  expect(g.canGetIn).toBe(false);
+  expect(g.canMove).toBe(true);
   expect(g.t).toBe(0);
 });

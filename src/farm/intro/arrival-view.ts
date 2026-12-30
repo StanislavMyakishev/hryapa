@@ -1,5 +1,8 @@
 import * as T from "three";
 import type { Arrival } from "./arrival";
+import { carPose } from "./friend-car";
+import { pickupTiming } from "./day-one";
+import { overnightTiming } from "./feeding";
 import {
   bake,
   baseMaterial,
@@ -172,5 +175,31 @@ export function arrivalView(scene: T.Scene) {
     );
     camera.quaternion.premultiply(car.quaternion);
   }
-  return { car, position };
+  function home(camera: T.PerspectiveCamera, time: number, reduced: boolean) {
+    const pos = carPose(pickupTiming.back, time);
+    car.rotation.y = pos.yaw + Math.PI / 2;
+    car.position.set(0.66, 0, 0.43).applyQuaternion(car.quaternion);
+    car.position.x += pos.x;
+    car.position.z += pos.z;
+    upholstery.color.setScalar(1);
+    const turn = T.MathUtils.smoothstep(
+      time,
+      overnightTiming.drive,
+      overnightTiming.fade,
+    );
+    const bob = reduced ? 0 : Math.sin(time * 16) * 0.005 * turn;
+    camera.fov = 64;
+    camera.position
+      .set(0, 1.284 + bob, 0.047 + 0.16 * (1.85 / camera.aspect - 1))
+      .applyQuaternion(car.quaternion)
+      .add(car.position);
+    camera.rotation.set(
+      -0.085,
+      0.08 - (reduced ? 0.08 : 0.22) * turn,
+      bob,
+      "YXZ",
+    );
+    camera.quaternion.premultiply(car.quaternion);
+  }
+  return { car, position, home };
 }

@@ -13,7 +13,7 @@ import {
   waveLags,
   waveSpeed,
 } from "../actors";
-import { distance as dist, blocked, wall, waypoint } from "../yard";
+import { distance as dist, coverFor } from "../yard";
 import { aimAcid, chooseAttack, type AttackPlan } from "./attack-plan";
 import { blast, rollTime } from "./roll";
 import { spraying } from "./spray";
@@ -23,6 +23,7 @@ import { escapeLane, spin, spinPose } from "./spin";
 // planner reads the live group before resolving turns in wait order.
 export function stepBoss(g: Game, b: Boss, dt: number, plan: AttackPlan) {
   const { live, clearing, spinner } = plan;
+  const { blocked, wall, waypoint } = coverFor(g.edition);
   const p = g.p;
   b.flash -= dt;
   if (b === spinner) return; // Show the entire windup before contact.
@@ -104,6 +105,7 @@ export function stepBoss(g: Game, b: Boss, dt: number, plan: AttackPlan) {
           ((b.x - clearing.x) * step) / gap,
           ((b.z - clearing.z) * step) / gap,
           4.6,
+          g.edition,
         );
         b.stride += dist(old, b);
       }
@@ -127,7 +129,7 @@ export function stepBoss(g: Game, b: Boss, dt: number, plan: AttackPlan) {
     for (const o of live)
       if (o !== b && dist(o, b) < 7) {
         const u = Math.atan2(b.x - o.x, b.z - o.z);
-        move(b, Math.sin(u) * dt * 1.4, Math.cos(u) * dt * 1.4, 4.6);
+        move(b, Math.sin(u) * dt * 1.4, Math.cos(u) * dt * 1.4, 4.6, g.edition);
       }
 
     chooseAttack(g, b, plan, d, hidden, delta);
@@ -224,7 +226,12 @@ function advanceAttack(
         if (g.night) g.night.freeze = 1.5;
       }
   } else if (b.act === "Slam") {
-    if (t < 0.2 && dist(b, p) < slam.radius && !blocked(b, p)) g.hurt(17);
+    if (
+      t < 0.2 &&
+      dist(b, p) < slam.radius &&
+      !coverFor(g.edition).blocked(b, p)
+    )
+      g.hurt(17);
   } else if (b.act === "Acid rain") {
     end = 1.48;
     if (prev < 1.23 && t >= 1.23)

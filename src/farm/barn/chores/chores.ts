@@ -1,7 +1,7 @@
 import type { Game } from "../../sim";
 import { clamp, smoothStep } from "../../../shared/math";
 import { barn, local } from "../../yard";
-import { Repair } from "./repair";
+import { panel, Repair } from "./repair";
 import { Sweeping } from "./sweeping";
 
 export type Job = "sweep" | "repair";
@@ -114,6 +114,23 @@ export class Chores {
     switch (bike.stage) {
       case "cover":
         return bike.opened ? "Opening cover" : "Hold each brass screw";
+      case "fuse":
+        if (bike.inserted) return "Fuse seated";
+        if (!bike.removed) return "Pull the burnt fuse up";
+        return (
+          (bike.rejected ? "Try again · " : "") +
+          "Fit the " +
+          bike.rating +
+          "A fuse"
+        );
+      case "test":
+        return (
+          (bike.rejected ? "Missed · " : "") +
+          "Press the button on green · " +
+          bike.passed +
+          "/" +
+          panel.tests
+        );
       case "wires":
         return "Drag plugs to matching sockets";
       case "dial":

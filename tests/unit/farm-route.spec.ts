@@ -1,6 +1,8 @@
 import {
   world,
   wall,
+  hayStack,
+  winterCover,
   local,
   barn,
   inside,
@@ -35,7 +37,9 @@ test("open yard and solid barn", () => {
   b.time = 0.85;
   g.step(1 / 60);
   expect(g.p.hp).toBe(100);
-  expect(blocked(world(7.1, 10), world(7.1, -10))).toBe(false);
+  expect(blocked(world(7.1, 10), world(7.1, -10))).toBe(true);
+  expect(winterCover.blocked(world(7.1, 10), world(7.1, -10))).toBe(false);
+  expect(blocked(world(11.3, 10), world(11.3, -10))).toBe(false);
   expect(blocked(world(6.99, 10), world(6.99, -10))).toBe(true);
 });
 
@@ -685,4 +689,28 @@ test("Classic roll suction stops at the trough but Winter has no invisible obsta
   const beyond = atTrough((41 * 8.8) / 60 - 3, 0);
   expect(winter.p.x).toBeCloseTo(beyond.x);
   expect(winter.p.z).toBeCloseTo(beyond.z);
+});
+
+test("Classic hay protects both columns during chores, combat and departure, with no phantom Winter cover", () => {
+  const { x, z, spacing } = hayStack;
+  for (const mode of ["day", "fight", "explore", "winter"]) {
+    const g = new Game(mode === "winter" ? "winter" : "classic");
+    if (mode === "day") g.beginFeeding("farm");
+    if (mode === "explore") g.phase = "explore";
+    for (const column of [x, x + spacing]) {
+      for (const sign of [-1, 1]) {
+        Object.assign(g.p, world(column, z + sign * 3));
+        const end = walkTo(g, column, z);
+        if (mode === "winter") expect(Math.abs(end.z - z)).toBeLessThan(0.11);
+        else expect((end.z - z) * sign).toBeGreaterThan(1.1);
+      }
+    }
+    Object.assign(g.p, world(13, z));
+    const q = walkTo(g, x + spacing, z);
+    if (mode === "winter") expect(q.x).toBeLessThan(x + spacing + 0.12);
+    else expect(q.x).toBeGreaterThan(11.3);
+  }
+  expect(
+    wall(world(x, 9), -Math.sin(barn.yaw), -Math.cos(barn.yaw)),
+  ).toBeCloseTo(9 - z - hayStack.halfDepth - hayStack.stagger);
 });

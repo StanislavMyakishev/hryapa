@@ -8,18 +8,22 @@ Bring the apples back to the pigs. Face the wooden trough from the front or eith
 
 Move the mouse to guide your open left hand toward any apple in the basket. The nearest apple gets a gold outline when it comes within reach. Hold the left mouse button to take it, drag up and release over the trough. On touch, put your finger on an apple and drag up. Move sideways to choose where to drop the apple. If you release too soon, the hand puts it back. Step away between apples to regain free look. The apples already in the trough stay there.
 
-After the third apple, the farmer steps back. The closest pig wakes first. All three race over, jostle at the rail, eat and settle back down on the straw. The original ambush is reserved for the planned second day.
+After the third apple, the farmer steps back. The closest pig wakes first. All three race over, jostle at the rail, eat and settle back down on the straw. The second morning brings the original ambush.
 
 Two jobs are available in the barn at any time on Day 1. Face the broom by the hay on the left or approach the motorcycle from the right. Press **E** or tap **SWEEP** or **FIX BIKE**. Press **E** again or tap **LEAVE** to stop. The basket returns if you were carrying it. The floor, screws, connections and dial keep their state for the rest of the visit.
 
 - **Broom.** Hold the left mouse button or swipe to push straw into the striped pan. Release to reposition the broom. The last few pieces slide in together. The pan switches sides between the four sections of the aisle.
-- **Motorcycle.** Hold each brass screw to loosen it. Drag the red and blue plugs into their matching sockets under the cover. Slide the dial sideways and watch the needle. When it stays in the green band for just over a second, the cover shuts and the headlight comes on. The motorcycle stays in the barn.
+- **Motorcycle.** Hold each brass screw to loosen it. Pull the burnt fuse up and match the number above the slot with a 5A, 10A or 15A replacement. Connect both plugs to their matching sockets and slide the dial until the needle settles in green. The lightning button lights up. Press it when the needle reaches green on three separate cycles. Each success lights a lamp and speeds up the next cycle. Misses preserve the lit lamps. The cover shuts and the headlight comes on.
 
-The first morning starts when you leave the car. Daylight peaks after 26 seconds. Sunset follows around 70 seconds and the farm reaches full moonlight after 118 seconds. Pause freezes this clock. Stay as long as you like after dark. In this preview, feeding all three leaves the farm open for exploration.
+The three tasks on the right get a check mark and a line through them before they fade out. Feeding the pigs and repairing the bike bring your friend back to the front gate. Sweeping is optional. After two short honks, follow the arrow to the car. Press **E** or tap **GET IN** to ride home. The friend waits for you, even if you stop to finish sweeping.
+
+The first morning starts when you leave the car. Daylight peaks after 26 seconds. Sunset follows around 70 seconds and the farm reaches full moonlight after 118 seconds. Pause freezes this clock. Stay as long as you like after dark. The car can also take you home before sunset.
+
+On Day 2 you start by the gate. The bike and the swept sections of the aisle stay as you left them. Pick up the fresh basket in the barn and approach a pig to start the ambush.
 
 Pause with **Esc**, **P** or the pause icon on a touch screen. Open **How to Play** for controls and tips for the current stage. Choose **Back** or press **Esc** to return to the pause menu.
 
-Choose **Skip Intro** from the pause menu at any point on Day 1 to start the fight. Sidestep the first jet as your character draws the revolver. The score clock starts here. Retrying after a defeat also starts here. **Winter Edition** starts in combat. To change editions, pause and select **Main Menu**.
+Choose **Skip Intro** from the pause menu on either morning or during the ride home to start the fight. Sidestep the first jet as your character draws the revolver. The score clock starts here. Retrying after a defeat also starts here. **Winter Edition** starts in combat. To change editions, pause and select **Main Menu**.
 
 | Feature | Classic | Winter Edition |
 | --- | --- | --- |

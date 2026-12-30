@@ -2,14 +2,8 @@ import { clamp } from "../../shared/math";
 import { type Boss, boss, beam, move, offset } from "../actors";
 import { type Game } from "../sim";
 import { nutcrackerReload } from "../../player/weapon/reload";
-import {
-  distance as dist,
-  type Pt,
-  world,
-  blocked,
-  inside,
-  wall,
-} from "../yard";
+import { distance as dist, type Pt, world, winterCover } from "../yard";
+const { blocked, inside, wall } = winterCover;
 type Aim = Pick<Game["p"], "x" | "y" | "z" | "yaw" | "pitch">;
 export const guns = [
   "Revolver",
@@ -129,7 +123,7 @@ export class Night {
     v.x += (dx / dt - v.x) * k;
     v.z += (dz / dt - v.z) * k;
     this.velocity.set(p, v);
-    move(p, v.x * dt, v.z * dt, r);
+    move(p, v.x * dt, v.z * dt, r, "winter");
     if (r < 1)
       for (const o of this.props) {
         if (o.broken || ["fuel", "ice", "wire"].includes(o.kind)) continue;
@@ -141,6 +135,7 @@ export class Night {
             ((p.x - o.x) * (reach - d)) / d,
             ((p.z - o.z) * (reach - d)) / d,
             r,
+            "winter",
           );
       }
   }
@@ -441,7 +436,7 @@ export class Night {
       this.pull -= dt;
       if (!b.dead && !blocked(p, b) && dist(p, b) > 5) {
         const k = (dt * 12) / dist(p, b);
-        move(p, (b.x - p.x) * k, (b.z - p.z) * k, 0.38);
+        move(p, (b.x - p.x) * k, (b.z - p.z) * k, 0.38, "winter");
       }
     }
     if (this.wind > 0) {
@@ -558,7 +553,7 @@ export class Night {
         s.friendly ? "direct" : "indirect",
       );
       if (s.kind === "turkey" && target) {
-        move(target, s.vx * 0.28, s.vz * 0.28, 4.6);
+        move(target, s.vx * 0.28, s.vz * 0.28, 4.6, "winter");
       }
     }
   }

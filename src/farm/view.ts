@@ -49,6 +49,9 @@ import { restingBody, restingFace, sleepMarks } from "./intro/sleep";
 import { pigsty } from "./intro/pigsty";
 import { bitePose } from "./intro/day-one";
 import { arrivalView } from "./intro/arrival-view";
+import { friendCar } from "./intro/friend-car";
+import { pickupTiming } from "./intro/day-one";
+import { overnightTiming } from "./intro/feeding";
 import { landingKick, waveSpeed, waveLags, zone } from "./actors";
 import type { Game } from "./sim";
 
@@ -141,6 +144,7 @@ let smoke: ReturnType<typeof smokingHand> | undefined;
 let basket: ReturnType<typeof carryApples> | undefined;
 let updatePigsty: ReturnType<typeof pigsty> | undefined;
 let arrival: ReturnType<typeof arrivalView> | undefined;
+let friend: ReturnType<typeof friendCar> | undefined;
 const snow = snowfall(snowCover);
 const cabinet = makeHogCabinet(scene);
 let menuFrames = 0;
@@ -367,14 +371,26 @@ function stageFrame(g: Game, menu: boolean, dt: number, cutsceneDay?: number) {
   )
     matchLight();
   setGate(g.gateOpening);
+  const pickup = feeding?.day?.pickup ?? 0;
+  const home =
+    g.overnight !== undefined &&
+    g.overnight >= overnightTiming.seat &&
+    g.overnight < overnightTiming.morning;
   setExit(
-    trip?.inCar
-      ? T.MathUtils.smoothstep(trip.progress, 0.54, 0.83)
-      : (g.ride?.opening ?? 0),
+    pickup > 0
+      ? 1.56 * T.MathUtils.smoothstep(pickup, 0, pickupTiming.cut)
+      : trip?.inCar
+        ? T.MathUtils.smoothstep(trip.progress, 0.54, 0.83)
+        : (g.ride?.opening ?? 0),
   );
   updateViewport(dt, menu);
-  if (trip?.inCar) arrival ??= arrivalView(scene);
-  if (arrival) arrival.car.visible = !!trip?.inCar;
+  if (trip?.inCar || home) arrival ??= arrivalView(scene);
+  if (arrival) arrival.car.visible = !!trip?.inCar || home;
+  if (pickup > 0) friend ??= friendCar(scene);
+  if (friend) {
+    friend.car.visible = pickup > 0 && !home;
+    if (friend.car.visible) friend.draw(pickup, reduced.matches);
+  }
   if (!menu && g !== lastGame) preparePhoto(snapshot);
   if (!menu && ((trip?.inCar && trip.progress > 0.18) || g.phase === "won")) {
     workshop ??= barnInterior(boards, snapshot);
@@ -446,6 +462,10 @@ function poseCamera({
       g.outro,
       g.p.hp,
     );
+  } else if (feeding?.day?.showingCar && friend) {
+    friend.shot(cam, reduced.matches);
+  } else if (g.overnight !== undefined && arrival && arrival.car.visible) {
+    arrival.home(cam, g.overnight, reduced.matches);
   } else if (trip?.inCar && arrival) {
     arrival.position(cam, trip, reduced.matches);
   } else if (g.phase === "reveal") {
@@ -857,6 +877,8 @@ function renderFrame({ g, menu, feeding, trip, duel, defeat, mounted }: Frame) {
     !defeat &&
     !menu &&
     !g.afterFight &&
+    !feeding?.day?.showingCar &&
+    g.overnight === undefined &&
     (!feeding || feeding.stage !== "fetch" || g.cigarette)
   ) {
     render.autoClear = false;

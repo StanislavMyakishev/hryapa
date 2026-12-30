@@ -1,0 +1,116 @@
+#day-list {
+  position: absolute;
+  right: max(2.4vw, env(safe-area-inset-right));
+  top: var(--hud-top);
+  font-size: clamp(16px, 3.2vh, 30px);
+  text-transform: uppercase;
+  text-shadow: var(--cast);
+  letter-spacing: 0.035em;
+  line-height: 1;
+  width: 8.4em;
+  color: #fff3d4;
+}
+.day-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.36em;
+  color: var(--gold);
+  font-size: 1.15em;
+  margin-bottom: 0.27em;
+}
+.day-heading i {
+  flex: 1;
+  height: max(2px, 0.08em);
+  background: currentColor;
+  box-shadow: 1px 2px var(--ink);
+}
+#day-list ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+#day-list li {
+  --stroke: 0;
+  --collapse: 0;
+  position: relative;
+  padding-left: 1.08em;
+  height: calc(1.29em * (1 - var(--collapse)));
+  opacity: calc(1 - var(--collapse));
+}
+#day-list :is(#day-feed, #day-sweep) {
+  height: calc(2.08em * (1 - var(--collapse)));
+}
+#day-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.15em;
+  width: 0.53em;
+  height: 0.53em;
+  background: #1c120f8c;
+  border: max(1.5px, 0.085em) solid currentColor;
+  box-shadow:
+    0 0 0 1px #21130b,
+    1px 2px #21130b;
+}
+#day-list li.done {
+  color: #ffce71;
+}
+#day-list li.done::after {
+  content: "";
+  position: absolute;
+  left: 0.14em;
+  top: 0.08em;
+  width: 0.62em;
+  height: 0.31em;
+  border: solid currentColor;
+  border-width: 0 0 0.14em 0.14em;
+  transform: rotate(-46deg);
+  filter: drop-shadow(1px 1px 0 #25170d);
+}
+#day-list li span {
+  position: relative;
+}
+#day-list li.done span::after {
+  content: "";
+  position: absolute;
+  inset: 49% -0.15em auto;
+  height: max(2px, 0.1em);
+  background: #ffe291;
+  box-shadow: 0 1px #2c160e;
+  transform-origin: left center;
+  transform: rotate(-2deg) scaleX(var(--stroke));
+}
+#day-list em {
+  display: block;
+  line-height: 1;
+  font-size: 0.8em;
+  font-style: normal;
+  color: #ecd7af;
+  letter-spacing: 0.04em;
+}
+#day-lift {
+  position: relative;
+  padding-left: 1.08em;
+  color: var(--gold);
+}
+#day-lift svg {
+  position: absolute;
+  left: -0.12em;
+  width: 0.95em;
+  filter: drop-shadow(1px 2px 0 #21130b);
+}
+#ride-home {
+  position: absolute;
+  inset: 0;
+  background: #0c0806;
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+  text-transform: uppercase;
+  font-size: clamp(36px, 9vh, 96px);
+  letter-spacing: 0.12em;
+}
+#ride-home span {
+  opacity: var(--title);
+}

@@ -45,7 +45,35 @@ export function farmLight(seconds: number) {
   return smoothStep((seconds - 40) / 78) - (1 - smoothStep(seconds / 26));
 }
 
+export const pickupTiming = { cut: 2, stop: 5.55, horn: 5.72, back: 6.95 };
+
 export class DayOne {
+  pickup = 0;
+
+  get showingCar() {
+    return this.pickup >= pickupTiming.cut && this.pickup < pickupTiming.back;
+  }
+
+  get waiting() {
+    return this.pickup >= pickupTiming.back;
+  }
+
+  callFriend(game: Game, dt: number) {
+    // Let the last check mark clear and the pigs finish eating before the cutaway.
+    if (
+      !this.showingCar &&
+      !this.waiting &&
+      (this.busy || this.elapsed < 7 || game.p.y > 0)
+    )
+      return;
+    const before = this.pickup;
+    this.pickup += dt;
+    if (before < pickupTiming.cut && this.pickup >= pickupTiming.cut)
+      game.event("car arrives");
+    if (before < pickupTiming.horn && this.pickup >= pickupTiming.horn)
+      game.event("car horn");
+  }
+
   readonly ages = pigBeds.map(() => -1);
   readonly placement = new ApplePlacement();
   readonly chores = new Chores();
@@ -55,6 +83,7 @@ export class DayOne {
 
   get busy() {
     return (
+      this.showingCar ||
       !!this.chores.active ||
       this.placement.busy ||
       (this.elapsed >= 0 && this.elapsed < meal.stepBack)

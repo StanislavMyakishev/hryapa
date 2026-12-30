@@ -13,7 +13,43 @@ export function farmCue({
   cue,
   squeal,
 }: Effect): boolean {
-  if (type === "broom") {
+  if (type === "car horn") {
+    // Two short blasts from a pair of detuned diaphragm horns.
+    for (const [at, d] of [
+      [0, 0.17],
+      [0.32, 0.34],
+    ]) {
+      for (const hz of [388, 481]) {
+        for (const n of [1, 2, 3])
+          cue(
+            null,
+            at,
+            d + 0.06,
+            0.046 / n,
+            n * (hz + 4),
+            n * (hz - 6),
+            0,
+            1,
+            0.012,
+            d,
+          );
+      }
+    }
+  } else if (type === "car arrives" || type === "drive home") {
+    const out = type === "drive home";
+    for (let i = 0; i < 13; i++) {
+      const hz = out ? 52 + i * 5 : 105 - i * 4;
+      const gain = out ? 0.067 : 0.025 + 0.004 * i;
+      cue(null, 0.26 * i, 0.63, gain, hz, hz * 0.92, 0, 1, 0.12);
+      cue(noise, 0.26 * i, 0.72, gain, 560, 235, 0, 0.81, 0.11);
+    }
+    if (!out) cue(noise, 3.04, 0.47, 0.105, 2670, 378, 0, 0.7, 0.047);
+  } else if (type === "car door") {
+    cue(noise, 0, 0.14, 0.12, 3200, 620);
+    cue(noise, 0.44, 0.28, 0.35, 730, 178);
+    cue(null, 0.46, 0.39, 0.2, 119, 42);
+    cue(noise, 0.51, 0.092, 0.13, 1350, 772);
+  } else if (type === "broom") {
     cue(noise, 0, 0.29, 0.115, 3700, 530, 0.51, 0.96, 0.041);
     cue(noise, 0.04, 0.17, 0.083, 7300, 2400, 0.61, 1.08, 0.036);
   } else if (type === "dustpan" || type === "sweep done") {
@@ -29,7 +65,7 @@ export function farmCue({
     cue(noise, 0, 0.036, 0.103, 7000, 1950);
     cue(null, 0, 0.032, 0.032, 840, 630);
     if (type === "unbolt") cue(null, 0.055, 0.21, 0.044, 1340, 1190);
-  } else if (type === "plug" || type === "ignition") {
+  } else if (type === "plug" || type === "fuse" || type === "ignition") {
     cue(noise, 0, 0.06, 0.26, 5300, 870);
     cue(null, 0.016, 0.113, 0.088, 292, 138);
     if (type === "ignition") {

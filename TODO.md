@@ -6,8 +6,11 @@ See the [two-day plan](docs/classic-farm-days.md) for the proposed interactions 
 
 - [x] Day 1 — let the player roam from morning through night and feed all three pigs without starting combat. One basket brings all three running to the same trough.
 - [x] Sweep loose straw down the barn aisle with the broom and dustpan.
-- [x] Open the motorcycle's side cover, seat the plugs and tune the charger. Leave the bike charging overnight.
-- [ ] Carry the charged bike and cleaned floor into the following morning.
+- [x] Open the motorcycle's side cover, replace the fuse, seat the plugs, tune the charger and test it under load.
+- [x] Cross off Day 1 tasks and show the way to the friend's car. Keep sweeping optional.
+- [x] Have the friend drive up and honk at the gate. Let the player board and watch the farm recede through the side window.
+- [x] Carry barn progress into the following morning and reconnect the original ambush.
+- [ ] Write the conversation on the ride home.
 - [ ] Try optional jobs such as filling the drinking pan and turning on the yard lights.
 - [ ] Day 2 — have the friend drive the player back to the same farm in fog. Keep the current apple delivery and ambush for now. Revisit the lead-in later.
 

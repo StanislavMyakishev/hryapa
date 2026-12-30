@@ -5,10 +5,9 @@ import {
   acidPath,
   barnBlocked,
   bossSpawns,
-  inside,
+  coverFor,
   width,
   depth,
-  wall,
 } from "./yard";
 import { rollPose } from "./combat/roll";
 import { cannonMouth, spinEnd } from "./combat/finale";
@@ -71,6 +70,7 @@ export const bossHealth = 160;
 export function boss(i: number, edition: Edition = "classic") {
   return {
     i,
+    edition,
     ...bossSpawns[i],
     hp: bossHealth,
     armor: edition === "winter" ? 3 : 0,
@@ -141,12 +141,14 @@ export function move(
   dx: number,
   dz: number,
   r: number,
-  exploring?: Edition,
+  edition: Edition = "classic",
+  exploring = false,
   obstacle?: (p: Pt) => boolean,
 ) {
   const ok = () =>
-    !(exploring ? barnBlocked(o, r, exploring) : inside(o, r)) &&
-    !obstacle?.(o);
+    !(exploring
+      ? barnBlocked(o, r, edition)
+      : coverFor(edition).inside(o, r)) && !obstacle?.(o);
   const x = o.x,
     z = o.z;
   o.x = clamp(x + dx, -width + r, width - r);
@@ -159,6 +161,6 @@ export function beam(b: Boss, side: number) {
   const a =
     b.angle + (clamp(b.time / (b.level ? 1.32 : 1.7), 0, 1) - 0.5) * sweep;
   const o = offset(offset(b, b.face, 4.02), b.face + Math.PI / 2, side * 0.61);
-  const len = wall(o, Math.sin(a), Math.cos(a), 48);
+  const len = coverFor(b.edition).wall(o, Math.sin(a), Math.cos(a), 48);
   return { o, a, len, end: offset(o, a, len) };
 }

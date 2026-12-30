@@ -1,5 +1,5 @@
 import type { Game } from "../../farm/sim";
-import { depth, width, wall, trough, type Pt } from "../../farm/yard";
+import { depth, width, coverFor, trough, type Pt } from "../../farm/yard";
 
 // Distance along a swept barrel. The fence rails have real gaps; the player
 // can aim above them or jump across the trough without hitting an infinite wall.
@@ -100,7 +100,7 @@ function probe(
   const x = p.x - trough.x,
     z = p.z - trough.z;
   return Math.min(
-    wall(p, dx, dz, 2.25, radius),
+    coverFor(winter ? "winter" : "classic").wall(p, dx, dz, 2.25, radius),
     fence(p.x, Math.abs(p.z) - depth, height, dx, dz * Math.sign(p.z), dy),
     fence(p.z, Math.abs(p.x) - width, height, dz, dx * Math.sign(p.x), dy),
     winter

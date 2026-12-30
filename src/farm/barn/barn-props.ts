@@ -35,9 +35,10 @@ export function bale(
   y: number,
   z: number,
   random: () => number,
+  yaw = quarterTurn,
 ) {
   const b = group(stack, x, y, z);
-  b.rotation.y = quarterTurn + (random() - 0.5) * 0.15;
+  b.rotation.y = yaw + (random() - 0.5) * 0.15;
   shape(
     b,
     straw,

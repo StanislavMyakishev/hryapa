@@ -51,7 +51,7 @@ function pauseHelp(g: Game, touch: boolean) {
         "<p>" +
         (day.chores.active === "sweep"
           ? "Sweep in short rows toward the striped pan. It switches sides as you advance. Lift the broom to reposition it."
-          : "Hold each screw to remove it. Drag both plugs into their matching sockets. Slide the dial left or right until the needle settles in the green band.") +
+          : "Hold each screw to remove it. Pull the burnt fuse up. Match the rating on the holder and drag the replacement in. Connect the plugs and tune the dial to green. Press the lightning button on green three times.") +
         "</p><p>" +
         leave +
         " to put the tools down. Your work stays here.</p>"
@@ -65,8 +65,11 @@ function pauseHelp(g: Game, touch: boolean) {
           : "Move your hand to an apple. When it glows, hold the left mouse button and drag up.") +
         " Release above the trough. Step away to leave.</p>"
       );
+    if (g.overnight !== undefined) return "<p>Resume the ride home.</p>";
+    if (day?.waiting || day?.showingCar)
+      return `<p>${walk}</p><p>Your friend is at the front gate. ${touch ? "Tap GET IN" : "Press E"} by the car to go home. Sweeping is optional.</p>`;
     if (stage === "fed")
-      return `<p>${walk}</p><p><strong>PIGS FED</strong> · Sweep by the hay bales or fix the motorcycle from its right side. Choose SKIP INTRO to fight.</p>`;
+      return `<p>${walk}</p><p>${day?.chores.repair.done ? "Your friend is on the way." : "Fix the motorcycle from its right side to call your friend."} The broom by the hay is optional.</p>`;
     const hint =
       stage === "fetch"
         ? "Check the barn."
@@ -74,7 +77,8 @@ function pauseHelp(g: Game, touch: boolean) {
           ? "Bring the apples to the wooden trough."
           : "Follow the snores.";
     return `<p>${walk}${touch ? "" : " · E to interact"}</p>
-      <p><strong>FEED THE PIGS</strong> · ${hint}</p>`;
+      <p><strong>FEED THE PIGS</strong> · ${hint}</p>
+      ${day ? "<p>Feed the pigs and fix the bike to call your friend. Sweeping the barn is optional.</p>" : ""}`;
   }
   if (g.afterFight) {
     if (g.ride)

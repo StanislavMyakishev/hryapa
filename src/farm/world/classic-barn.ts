@@ -86,9 +86,6 @@ const finishes = {
     diffuseColor.rgb*=.55+.45*smoothstep(.03,.54,localPos.y-.19*timber.b);
     diffuseColor.rgb+=smoothstep(.72,.89,timber.b)*vec3(.052,.031,.011);
   `,
-  hay: `
-    diffuseColor.rgb=tileAt(vec2(.5,0.)).rgb*(.22+1.12*vColor.r);
-  `,
   props: `
     diffuseColor.rgb*=.20+.68*timber.g+.43*timber.b;
     diffuseColor.rgb+=vec3(.088,.063,.042)*smoothstep(.72,.89,timber.b);
@@ -114,8 +111,7 @@ export function classicFinish(part: Part) {
   );
   const base = material.onBeforeCompile;
   const outside = part === "doors" || part === "frame" || part === "siding";
-  const painted = outside || part === "hay";
-  const atlas = painted ? classicTexture("barn") : undefined;
+  const atlas = outside ? classicTexture("barn") : undefined;
   material.customProgramCacheKey = () => "classic-" + part;
   material.onBeforeCompile = (shader, renderer) => {
     base.call(material, shader, renderer);
@@ -133,10 +129,10 @@ export function classicFinish(part: Part) {
       grainUV*= ${outside ? ".164" : ".125"};
     `,
       );
-    if (painted) shader.uniforms.fairTile = { value: atlas };
+    if (outside) shader.uniforms.fairTile = { value: atlas };
     shader.fragmentShader =
       varyings +
-      (painted
+      (outside
         ? `
         uniform sampler2D fairTile;
         // Derivatives must be continuous where the atlas tile repeats.
@@ -151,9 +147,9 @@ export function classicFinish(part: Part) {
           vec3 timber=texture2D(map,grainUV).rgb;
           timber=mix(timber,vec3(.5,.60,.5),.30*distant);
           ${
-            painted
+            outside
               ? `
-          vec2 uvTile=grainUV*${part === "hay" ? "3.7" : "1."};
+          vec2 uvTile=grainUV;
           vec2 tileDx=.476*dFdx(uvTile),tileDy=.476*dFdy(uvTile);
           vec2 tileUV=.012+.476*fract(uvTile);
           `

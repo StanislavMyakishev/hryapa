@@ -1,4 +1,5 @@
 import { feedingTiming } from "./intro/feeding";
+import { dayList, rideHome } from "./intro/day-list";
 import { craneStart, glareTime, hogThrow } from "./duel/duel";
 import { guns } from "./winter/night";
 import { setSightRange } from "../player/camera/handheld-view";
@@ -136,17 +137,20 @@ function feedingHud(g: Game, touch: boolean) {
   const feed = g.canFeedPigs;
   const jobs = g.feeding?.day?.chores;
   const job = jobs?.nearby(g);
-  $("interact").hidden = !take && !feed && !job && !jobs?.active;
-  if (take || feed || job || jobs?.active) {
-    const action = jobs?.active
-      ? "LEAVE"
-      : job === "sweep"
-        ? "SWEEP"
-        : job === "repair"
-          ? "FIX BIKE"
-          : take
-            ? "TAKE APPLES"
-            : "FEED PIGS";
+  const board = g.canGetIn;
+  $("interact").hidden = !take && !feed && !job && !jobs?.active && !board;
+  if (take || feed || job || jobs?.active || board) {
+    const action = board
+      ? "GET IN"
+      : jobs?.active
+        ? "LEAVE"
+        : job === "sweep"
+          ? "SWEEP"
+          : job === "repair"
+            ? "FIX BIKE"
+            : take
+              ? "TAKE APPLES"
+              : "FEED PIGS";
     label("interact", (touch ? "" : "[E] ") + action);
   }
   $("spin-btn").hidden = true;
@@ -190,16 +194,20 @@ function objective(g: Game, touch: boolean) {
   panel.hidden = !g.canMove || (g.phase !== "feeding" && g.phase !== "explore");
   if (panel.hidden) return;
   if (g.feeding) {
-    const { day, stage, age } = g.feeding;
-    panel.hidden = stage === "fed" && age > 5;
-    label("objective-title", stage === "fed" ? "Pigs fed" : "Feed the pigs");
+    const { stage, day, previousWork } = g.feeding;
+    if (day) {
+      panel.hidden = true;
+      return;
+    }
+    label(
+      "objective-title",
+      previousWork ? "Day 2 · Feed the pigs" : "Feed the pigs",
+    );
     label(
       "objective-step",
-      day && stage === "carry"
-        ? day.behindRail(g.p)
-          ? "Come around to the front"
-          : "Fill the trough"
-        : "",
+      stage === "carry"
+        ? "Bring the apples to the pigs"
+        : "Take the basket in the barn",
     );
   } else {
     label("objective-title", "Leave the farm");
@@ -340,7 +348,15 @@ export function hud(g: Game, touch: boolean, notice: number) {
     $("duel-hint").hidden = touch;
   }
   const trip = g.feeding?.arrival;
-  const phase = trip ? "arrival" : g.phase;
+  const phase = trip
+    ? "arrival"
+    : g.overnight !== undefined
+      ? "overnight"
+      : g.feeding?.day?.showingCar
+        ? "pickup"
+        : g.phase;
+  dayList(g, phase === "feeding", reduced.matches);
+  rideHome(g.overnight);
   if (panel.dataset.phase !== phase) panel.dataset.phase = phase;
   panel.toggleAttribute("data-working", !!g.feeding?.day?.chores.active);
   panel.toggleAttribute("data-placing", !!g.feeding?.day?.placement.active);
@@ -357,6 +373,7 @@ export function hud(g: Game, touch: boolean, notice: number) {
     "data-drawing",
     !g.feeding && g.drawTime < feedingTiming.draw,
   );
+  if (phase === "pickup" || phase === "overnight") return;
   if (trip) {
     const line = trip.dialogue;
     label("speaker", line?.speaker ?? "");

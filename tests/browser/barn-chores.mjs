@@ -59,6 +59,19 @@ export async function checkChores(page, mobile, drag, capture) {
     await lift();
   }
   await wait(1);
+  assert.equal(await page.evaluate(() => jobs.repair.stage), "fuse");
+  await capture("bike-burnt");
+  await move(0, 0.39, true);
+  await move(0, 0.16);
+  await lift();
+  await wait(0.24);
+  assert(await page.evaluate(() => jobs.repair.removed));
+  await capture("bike-fuses");
+  const which = await page.evaluate(() => jobs.repair.rating / 5 - 2);
+  await move(which * 0.27, 0.66, true);
+  await move(0, 0.39);
+  await lift();
+  await wait(0.72);
   assert.equal(await page.evaluate(() => jobs.repair.stage), "wires");
   for (const side of [-1, 1]) {
     await move(0.195 * side, 0.726, true);
@@ -75,12 +88,64 @@ export async function checkChores(page, mobile, drag, capture) {
   await lift();
   await wait(0.92);
   await capture("bike-meter");
-  await wait(2.82);
+  await wait(0.88);
+  assert.equal(await page.evaluate(() => jobs.repair.stage), "test");
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(() => {
+      for (let j = 0; j < 180 && !jobs.repair.inBand; j++) game.step(1 / 60);
+      advance();
+    });
+    if (!i) await capture("bike-load");
+    await move(0, 0.63, true);
+    await lift();
+    await wait(0.22);
+    assert.equal(await page.evaluate(() => jobs.repair.passed), i + 1);
+  }
+  await wait(2.38);
   await capture("bike-lamp");
-  await wait(2.15);
+  await wait(1.16);
   assert(
     await page.evaluate(
       () => jobs.repair.done && jobs.sweep.done && game.canMove && game.t === 0,
     ),
   );
+
+  await wait(0.6);
+  assert(await page.locator("#day-bike.done").isVisible());
+  await capture("bike-done");
+  await wait(1.12);
+  assert(await page.locator("#day-bike").isHidden());
+  await wait(4.05);
+  assert(
+    await page.evaluate(() => game.feeding.day.showingCar && !game.canMove),
+  );
+  await capture("friend-arrives");
+  await wait(1.63);
+  assert(await page.locator("#day-lift").isVisible());
+  await page.evaluate(() => atCar());
+  assert.match(await button.textContent(), /GET IN/);
+  await capture("friend-waiting");
+  await interact();
+  await wait(0.63);
+  assert(await page.evaluate(() => game.overnight > 1 && !game.canMove));
+  await capture("ride-home");
+  await page.keyboard.press("p");
+  const at = await page.evaluate(() => game.overnight);
+  await page.evaluate(() => advance(5));
+  assert.equal(await page.evaluate(() => game.overnight), at);
+  await page.evaluate(() => document.getElementById("ok").click());
+  await wait(4.53);
+  await capture("tomorrow");
+  await wait(1.5);
+  assert(
+    await page.evaluate(
+      () =>
+        game.feeding.stage === "fetch" &&
+        !game.feeding.day &&
+        game.canMove &&
+        game.t === 0,
+    ),
+  );
+  assert(await page.locator("#day-list").isHidden());
+  assert.match(await page.locator("#objective").textContent(), /Day 2/);
 }

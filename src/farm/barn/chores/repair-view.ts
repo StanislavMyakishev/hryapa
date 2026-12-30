@@ -3,6 +3,7 @@ import { appleHand } from "../../../player/classic-hands";
 import { bake, box, cyl, group } from "../../../render/shapes";
 import { type Chores } from "./chores";
 import { panel, type Repair } from "./repair";
+import { fuseTray } from "./fuse-view";
 
 const wine = 0x791b11,
   red = 0xc6301c,
@@ -149,19 +150,40 @@ function ammeter(root: T.Group) {
   disc(knob, ink, 0, 0, 0.035, 0.041, 0.006);
   box(knob, cream, 0, 0.04, 0.039, 0.009, 0.043, 0.004);
   bake(knob);
+  const button = group(root, 0, y, 0.054);
+  const bezel = group(button);
+  disc(bezel, ink, 0, 0, 0, 0.069, 0.038);
+  disc(bezel, gold, 0, 0, 0.02, 0.061, 0.012);
+  bake(bezel);
+  const key = lamp(button, 0, 0, 0.031, 0.053, red);
+  const bolt = group(button);
+  box(bolt, ink, -0.006, 0.013, 0.043, 0.012, 0.034, 0.003).rotation.z = -0.66;
+  box(bolt, ink, 0, 0, 0.043, 0.041, 0.01, 0.003);
+  box(bolt, ink, 0.006, -0.013, 0.043, 0.012, 0.034, 0.003).rotation.z = -0.66;
+  bake(bolt);
   const lights = [-1, 0, 1].map((i) =>
     lamp(root, i * 0.03, -0.21, 0.028, 0.009, 0x3c3931),
   );
   return (b: Repair) => {
+    button.visible = b.testing;
+    knob.visible = !b.testing;
+    key.material.color.setHex(
+      b.inBand ? 0x65ff70 : b.rejected ? 0xff3a0c : 0xed862d,
+    );
+    button.position.z = 0.054 - 0.024 * b.kick;
     needle.rotation.z = angle(b.needle);
     knob.rotation.z = (0.5 - b.dial) * 4.41;
     for (const [i, l] of lights.entries())
       l.material.color.setHex(
         b.flicker || b.needle > panel.high
           ? 0xff3a0c
-          : b.steady > (i + 0.05) / 3
-            ? 0x65ff70
-            : 0x3b3426,
+          : b.testing
+            ? i < b.passed
+              ? 0x65ff70
+              : 0x3b3426
+            : b.steady > (i + 0.05) / 3
+              ? 0x65ff70
+              : 0x3b3426,
       );
   };
 }
@@ -261,7 +283,8 @@ function tools(root: T.Group) {
   root.add(ring);
   return (b: Repair, visible: boolean) => {
     const cover = b.stage === "cover";
-    const dial = b.stage === "dial";
+    const dial = b.stage === "dial" || b.testing;
+    const fuse = b.stage === "fuse";
     const held = b.grabbed >= 0,
       target = held ? b.grabbed : b.target;
     const near = target !== -1;
@@ -281,14 +304,25 @@ function tools(root: T.Group) {
       return;
     }
     ring.visible = grip.visible && near;
-    const anchor = dial
-      ? panel.dial
-      : cover
-        ? panel.screws[target]
-        : b.wires[target];
+    const anchor = fuse
+      ? held
+        ? { x: b.cursorX, y: b.cursorY }
+        : b.removed
+          ? panel.fuses[target]
+          : panel.holder
+      : dial
+        ? panel.dial
+        : cover
+          ? panel.screws[target]
+          : b.wires[target];
     const p = near ? anchor : { x: b.cursorX, y: b.cursorY };
     ring.position.set(p.x, p.y, dial ? 0.104 : cover ? 0.13 : 0.14);
-    if (held && b.stage === "wires") {
+    if (fuse && held && b.removed) {
+      ring.position.set(panel.holder.x, panel.holder.y, 0.159);
+      ring.material.color.setHex(
+        b.socketDistance < 0.098 ? 0x94ff64 : 0xffe07e,
+      );
+    } else if (held && b.stage === "wires") {
       const wire = b.wires[target];
       ring.position.set(wire.endX, wire.endY, 0.062);
       ring.material.color.setHex(
@@ -297,7 +331,8 @@ function tools(root: T.Group) {
           : 0xffe07e,
       );
     } else ring.material.color.setHex(0xffe07e);
-    ring.scale.setScalar(dial ? 1.42 : 1);
+    ring.scale.setScalar(dial ? 1.42 : fuse ? 1.26 : 1);
+    if (fuse && !held) ring.position.z = 0.155;
     const turn = near && cover ? b.bolts[target] : 0;
     const angle = turn * 3.5 * Math.PI;
     driver.position.set(p.x, p.y, near ? 0.134 + turn * 0.062 : 0.18);
@@ -311,7 +346,7 @@ function tools(root: T.Group) {
       grip.position.set(
         p.x + (held ? 0.04 : 0.098),
         p.y - (held ? 0.026 : 0.05),
-        held ? 0.207 : 0.237,
+        b.testing ? 0.232 - 0.055 * b.kick : fuse ? 0.25 : held ? 0.207 : 0.237,
       );
     }
     grip.rotation.set(
@@ -337,10 +372,12 @@ export function repairView(parent: T.Group, bike: Repair) {
   }
   bake(frame);
   const hatch = group(root);
+  const face = group(hatch),
+    fuses = fuseTray(hatch);
   const lid = cover(root),
-    gauge = ammeter(hatch),
+    gauge = ammeter(face),
     hands = tools(root);
-  const cables = bike.wires.map((w, i) => lead(hatch, w, i));
+  const cables = bike.wires.map((w, i) => lead(face, w, i));
   const light = lamp(parent, 0, 1.653, 1.319, 0.197, 0xfff0ac);
   light.scale.z = 0.058;
   const beamGeometry = new T.CylinderGeometry(0.136, 0.86, 3.8, 24, 1, true);
@@ -387,6 +424,8 @@ export function repairView(parent: T.Group, bike: Repair) {
       // The plugs sit in a spring tray that slides out as the door opens.
       hatch.position.z =
         -0.133 * (1 - T.MathUtils.smoothstep(b.lid, 0.07, 0.48));
+      fuses(b);
+      face.visible = b.inserted > 0.18;
       gauge(b);
       cables.forEach((f, i) =>
         f(b.wires[i], b.grabbed === i && b.stage === "wires", reduced),

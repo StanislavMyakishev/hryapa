@@ -18,9 +18,8 @@ after the first playtest.
 ## Day 1 · Free farm with side activities
 
 The playable first day includes feeding, sweeping and motorcycle repair in any
-order. Try feeding and repair as the two main jobs when the second arrival is
-ready. Keep sweeping optional. The pump, lights and overnight transition in
-the itinerary below are still proposals.
+order. Feeding and repair bring the friend back. Sweeping is optional.
+The pump, lights and foggy second arrival remain proposals.
 
 | Light | A possible visit | Feedback in the yard |
 | --- | --- | --- |
@@ -29,9 +28,8 @@ the itinerary below are still proposals.
 | Evening | Work on the motorcycle in the barn. Try the string lights by the gate. | The charger needle settles. A section of lights flickers on over the yard. |
 | Night | When ready, walk to the friend's car and choose to leave. | Headlights sweep across the pen. The last glimpse of the barn is the charger lamp behind the door. |
 
-These are suggested moments, not time slots. Use the existing morning-to-moonrise
-lighting path on a separate farm clock. Let time pass during play, pause it in
-menus, and let the player bring on dusk once both main jobs are done. The player
+The light changes on a separate farm clock that stops in menus. Players can
+finish the main jobs in daylight and leave immediately. The player
 can stay after dark. No job expires. No waiting for a real-time battery charge.
 Keep combat, the revolver, HOG SPIN and the score clock off throughout Day 1.
 
@@ -73,16 +71,27 @@ and the headlamp flickers. The camera moves in to the cover under the seat.
 
 1. Hold each brass screw for about three quarters of a second. The screwdriver
    turns in the player's hand and the cover swings open on its hinge.
-2. Drag the two dangling plugs to the matching sockets. Each lead bends with
-   the hand. A wrong connection slips back. A seated plug stays put.
-3. Slide the dial sideways. The analog needle lags, overshoots a quick turn
-   and settles. Keep it in the green band for 1.15 seconds to start charging.
-   The cover closes and the lamp lights up the barn floor.
+2. Pull the damaged fuse up. The slot calls for 5A, 10A or 15A. Drag the
+   matching part into it and the fuse tray slides down to reveal the charger.
+3. Drag both plugs to their sockets. A wrong connection slips back.
+4. Slide the dial sideways. The analog needle lags, overshoots a quick turn
+   and settles. Keep it in the green band for 1.15 seconds.
+5. The dial becomes a lightning button. Press on green once per cycle as the
+   needle moves faster. Three lit lamps finish the test. The cover closes and
+   the headlight lights up the barn floor. A miss keeps completed tests.
 
 Both jobs can be interrupted with **E** or **Leave** and resumed on the same
-visit. The motorcycle stays put for the ride after the fight. In the proposed
-overnight transition, charging gives the farmer a reason to take a second
-lift from the friend.
+visit. The motorcycle stays in the barn for the ride after the fight.
+
+### Catch a ride home
+
+The checklist returns after each close-up. The completed item gets a check,
+a line across it and a soft fade. Once feeding and repair are complete, the
+gate opens, the friend pulls up and honks twice. The HUD points to the gate
+and shows the remaining distance. The player can still finish sweeping.
+**Get In** at the gate cuts to the back seat for the ride home. Dialogue on
+this trip is planned for later. The next morning currently starts on foot
+with a new basket and the previous visit's barn work intact.
 
 ## Day 2 · The foggy return
 

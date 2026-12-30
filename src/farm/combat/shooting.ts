@@ -8,7 +8,7 @@ import {
   throatRadius,
   zone,
 } from "../actors";
-import { distance as dist, type Pt, wall } from "../yard";
+import { distance as dist, type Pt, coverFor } from "../yard";
 import { classicRevolverDamage } from "../duel/duel";
 import { feedingTiming } from "../intro/feeding";
 import { skyRules } from "../hog-spin/sky-spin";
@@ -89,7 +89,7 @@ export function fireShot(g: Game, preview: boolean) {
     dy = Math.tan(pitch);
   const cabinet = g.slots?.hit(aim);
   let near = Math.min(
-      wall(p, dx, dz),
+      coverFor(g.edition).wall(p, dx, dz),
       dy < 0 ? -(1.85 + p.y) / dy : 80,
       cabinet?.d ?? Infinity,
     ),

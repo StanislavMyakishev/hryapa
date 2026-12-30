@@ -1,7 +1,7 @@
 import { fogShader } from "./fair-light";
 import * as T from "three";
 import { group, bake, box, orb, cyl, shape, ring } from "../../render/shapes";
-import { barn, world } from "../yard";
+import { barn, hayStack, world } from "../yard";
 import { bale } from "../barn/barn-props";
 import { classicFinish } from "./classic-barn";
 import { bakeSections, plantVisibility } from "./yard-visibility";
@@ -479,21 +479,33 @@ export function fairProps(parent: T.Group, weights: T.Vector3) {
   const props = bakeSections(root);
   const leaves = litter(parent, rand);
   const hay = group(parent);
-  for (const [x, z, angle, layers] of [
-    [7.88, 4.27, barn.yaw, 3],
-    [-13, -33.15, 0, 2],
-    [-29, 33.15, 0, 2],
-    [39.1, -22, 1.57, 2],
+  // Face the bound side toward the yard, as it is in the hayloft.
+  for (const { origin, angle, layers } of [
+    {
+      origin: world(hayStack.x, hayStack.z),
+      angle: barn.yaw,
+      layers: hayStack.layers,
+    },
+    { origin: { x: -13, z: -33.15 }, angle: 0, layers: 2 },
+    { origin: { x: -29, z: 33.15 }, angle: Math.PI, layers: 2 },
+    { origin: { x: 39.1, z: -22 }, angle: -Math.PI / 2, layers: 2 },
   ]) {
-    const origin = layers === 3 ? world(x, z) : { x, z };
     const stack = group(hay, origin.x, 0, origin.z);
     stack.rotation.y = angle;
     for (let i = 0; i < layers; i++) {
-      bale(stack, 0, 0.462 + i * 0.92, 0, rand);
-      if (i + 1 < layers) bale(stack, 1.5, 0.462 + i * 0.92, 0.17, rand);
+      bale(stack, 0, 0.462 + i * 0.92, 0, rand, 0);
+      if (i + 1 < layers)
+        bale(
+          stack,
+          hayStack.spacing,
+          0.462 + i * 0.92,
+          hayStack.stagger,
+          rand,
+          0,
+        );
     }
   }
-  const stacks = bakeSections(hay, classicFinish("hay"));
+  const stacks = bakeSections(hay, classicFinish("props"));
   return {
     cull(view: T.Frustum, eye: T.Vector3, range: number) {
       props(view);

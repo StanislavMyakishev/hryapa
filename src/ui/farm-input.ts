@@ -89,7 +89,11 @@ export function setupFarmInput(
     const g = host.game;
     if (!host.playing || host.reacting) return;
     if (g.feeding) {
-      if (g.feeding.day?.chores.begin(g) || (!g.takeApples() && g.feedPigs()))
+      if (
+        g.getInCar() ||
+        g.feeding.day?.chores.begin(g) ||
+        (!g.takeApples() && g.feedPigs())
+      )
         clear();
     } else if (g.phase === "fight") g.trySpin();
     else if (g.phase === "photo") g.keepPhoto();

@@ -1,6 +1,7 @@
 import { smoothStep } from "../../shared/math";
 import type { Game } from "../sim";
 import { Arrival } from "./arrival";
+import type { Chores } from "../barn/chores/chores";
 import { DayOne, farmLight } from "./day-one";
 import {
   appleSpot,
@@ -24,12 +25,26 @@ function facing(p: Game["p"], q: Pt) {
   return (q.x - p.x) * Math.sin(p.yaw) - (q.z - p.z) * Math.cos(p.yaw);
 }
 
+// The scene switches under black between the two visits.
+export const overnightTiming = {
+  seat: 0.42,
+  drive: 1.1,
+  fade: 4.65,
+  dark: 5.3,
+  morning: 5.75,
+  reveal: 6.42,
+  end: 7.15,
+};
+
 export type FeedingStart = "car" | "farm" | "day-one";
 
 export class Feeding {
   arrival?: Arrival;
   readonly day?: DayOne;
-  constructor(start: FeedingStart) {
+  constructor(
+    start: FeedingStart,
+    readonly previousWork?: Chores,
+  ) {
     if (start !== "farm") this.arrival = new Arrival();
     if (start === "day-one") this.day = new DayOne();
   }
@@ -40,6 +55,10 @@ export class Feeding {
   target = -1;
   private yaw = 0;
   private pitch = 0;
+
+  get readyToLeave() {
+    return this.stage === "fed" && !!this.day?.chores.repair.done;
+  }
 
   get daylight() {
     return this.day ? farmLight(this.farmTime) : undefined;
@@ -99,6 +118,7 @@ export class Feeding {
     this.age += dt;
     if (this.day) {
       this.day.step(game, dt);
+      if (this.readyToLeave) this.day.callFriend(game, dt);
       if (this.stage === "carry" && this.day.elapsed >= 0 && !this.day.busy) {
         this.stage = "fed";
         this.age = 0;

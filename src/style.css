@@ -6,6 +6,7 @@
 @import "./ui/base.css";
 @import "./ui/menu.css";
 @import "./farm/hud.css";
+@import "./farm/intro/day-list.css";
 @import "./ui/pause.css";
 @import "./ui/responsive.css";
 @import "./player/smoking/smoke.css";

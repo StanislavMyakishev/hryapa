@@ -113,6 +113,23 @@ export const appleSpot = world(appleStand.x, appleStand.z);
 const side = -5.34,
   front = barn.h + 1.02;
 export const feedStack = { ...world(side, front), yaw: barn.yaw, height: 4.02 };
+// The other three stacks are beyond the fence. This pair of columns
+// sits flush against the east wall in Classic only.
+export const hayStack = {
+  x: 8.06,
+  z: 4.49,
+  layers: 3,
+  spacing: 2,
+  stagger: 0.1,
+  halfDepth: 0.755,
+  halfWidth: 1,
+};
+const hay = {
+  left: barn.w,
+  right: hayStack.x + hayStack.spacing + hayStack.halfWidth,
+  back: hayStack.z - hayStack.halfDepth,
+  front: hayStack.z + hayStack.stagger + hayStack.halfDepth,
+};
 const building = { left: -barn.w, right: barn.w, back: -barn.h, front: barn.h };
 const stack = {
   left: side - 1.23,
@@ -134,16 +151,15 @@ function contains(rect: typeof building, p: Pt, r: number) {
     p.z < rect.front + r
   );
 }
-export function inside(p: Pt, r = 0) {
-  const l = local(p);
-  return contains(building, l, r) || contains(pallet, l, r);
-}
-
 // Combat retains its solid cover. After the fight the two sliding doors,
 // stacked supplies and parked vehicle define the walkable aisle.
 export function barnBlocked(p: Pt, radius: number, edition: Edition) {
   const q = local(p);
-  if (contains(pallet, q, radius)) return true;
+  if (
+    contains(pallet, q, radius) ||
+    (edition === "classic" && contains(hay, q, radius))
+  )
+    return true;
   if (!contains(building, q, radius)) return false;
   if (q.z > barn.h - 0.45 - radius) return Math.abs(q.x) + radius >= barn.gate;
   if (Math.abs(q.x) + radius > 4.3 || q.z - radius < -3.85) return true;
@@ -165,79 +181,109 @@ function intersect(
   const enter = Math.max(0, Math.min(a, b), Math.min(d, e));
   return enter <= Math.min(Math.max(a, b), Math.max(d, e)) ? enter : Infinity;
 }
-export function wall(p: Pt, dx: number, dz: number, limit = 90, r = 0) {
-  const l = local(p),
-    u = dx * c - dz * s || 1e-10,
-    v = dx * s + dz * c || 1e-10;
-  return Math.min(
-    limit,
-    intersect(building, l, u, v, r),
-    intersect(stack, l, u, v, r),
-  );
-}
 export const distance = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.z - b.z);
-export function blocked(a: Pt, b: Pt, r = 0) {
-  const d = distance(a, b);
-  return d > 0 && wall(a, (b.x - a.x) / d, (b.z - a.z) / d, d, r) < d;
-}
-// Route to a visible corner of the expanded barn. Include the next corner
-// when the opposite long wall hides the target.
-const corners = [
-  [-1, -1],
-  [1, -1],
-  [1, 1],
-  [-1, 1],
-].map(([x, z]) =>
-  world(x * (barn.w + 5.4), z > 0 ? pallet.front + 5.4 : -barn.h - 5.4),
-);
-export function waypoint(a: Pt, b: Pt) {
-  // A player can stand closer to cover than a boss. In that case the last
-  // segment only needs line of sight; movement still enforces the boss radius.
-  const tight = inside(b, 4.6);
-  if (!blocked(a, b, tight ? 0 : 4.6)) return b;
-  let best = Infinity,
-    goal = b;
-  for (const q of corners) {
-    if (distance(q, a) < 0.6 || blocked(a, q, 4.55)) continue;
-    for (const next of corners) {
-      if (blocked(q, next, 4.55) || blocked(next, b, tight ? 0 : 4.55))
-        continue;
-      const length = distance(a, q) + distance(q, next) + distance(next, b);
-      if (length < best) {
-        best = length;
-        goal = q;
+function cover(withHay: boolean) {
+  function inside(p: Pt, r = 0) {
+    const l = local(p);
+    return (
+      contains(building, l, r) ||
+      contains(pallet, l, r) ||
+      (withHay && contains(hay, l, r))
+    );
+  }
+  function wall(p: Pt, dx: number, dz: number, limit = 90, r = 0) {
+    const l = local(p),
+      u = dx * c - dz * s || 1e-10,
+      v = dx * s + dz * c || 1e-10;
+    return Math.min(
+      limit,
+      intersect(building, l, u, v, r),
+      intersect(stack, l, u, v, r),
+      withHay ? intersect(hay, l, u, v, r) : Infinity,
+    );
+  }
+  function blocked(a: Pt, b: Pt, r = 0) {
+    const d = distance(a, b);
+    return d > 0 && wall(a, (b.x - a.x) / d, (b.z - a.z) / d, d, r) < d;
+  }
+  // Route to a visible corner of the expanded barn. Include the next corner
+  // when the opposite long wall hides the target.
+  const corners = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].map(([x, z]) =>
+    world(
+      x * ((withHay && x > 0 ? hay.right : barn.w) + 5.4),
+      z > 0 ? pallet.front + 5.4 : -barn.h - 5.4,
+    ),
+  );
+  function waypoint(a: Pt, b: Pt) {
+    // A player can stand closer to cover than a boss. In that case the last
+    // segment only needs line of sight; movement still enforces the boss radius.
+    const tight = inside(b, 4.6);
+    if (!blocked(a, b, tight ? 0 : 4.6)) return b;
+    let best = Infinity,
+      goal = b;
+    for (const q of corners) {
+      if (distance(q, a) < 0.6 || blocked(a, q, 4.55)) continue;
+      for (const next of corners) {
+        if (blocked(q, next, 4.55) || blocked(next, b, tight ? 0 : 4.55))
+          continue;
+        const length = distance(a, q) + distance(q, next) + distance(next, b);
+        if (length < best) {
+          best = length;
+          goal = q;
+        }
       }
     }
+    return goal;
   }
-  return goal;
+  function acidPath(a: Pt, b: Pt, height: number) {
+    const start = { x: a.x, z: a.z };
+    for (let i = 1; i <= 128; i++) {
+      const u = i / 128,
+        p = flight(start, b, u, height),
+        l = local(p);
+      const roof =
+        barn.ridge - ((barn.ridge - barn.eave) * Math.abs(l.x)) / barn.w;
+      if (
+        (contains(building, l, 0.18) && p.y <= roof + 0.18) ||
+        (contains(stack, l, 0.18) && p.y <= feedStack.height + 0.18) ||
+        (withHay &&
+          contains(hay, l, 0.18) &&
+          p.y <=
+            0.18 +
+              0.92 *
+                (hayStack.layers -
+                  Number(l.x > hayStack.x + hayStack.halfWidth)))
+      )
+        return { start, b, height, u, impact: p, blocked: true };
+    }
+    return {
+      start,
+      b,
+      height,
+      u: 1,
+      impact: flight(start, b, 1, height),
+      blocked: false,
+    };
+  }
+
+  return { inside, wall, blocked, waypoint, acidPath };
 }
+
+const classicCover = cover(true);
+export const winterCover = cover(false);
+export const { inside, wall, blocked, waypoint, acidPath } = classicCover;
+export const coverFor = (edition: Edition) =>
+  edition === "winter" ? winterCover : classicCover;
+
 export function flight(a: Pt, b: Pt, u: number, height: number) {
   return {
     x: a.x + (b.x - a.x) * u,
     z: a.z + (b.z - a.z) * u,
     y: 3 * (1 - u) + 4 * height * u * (1 - u),
-  };
-}
-export function acidPath(a: Pt, b: Pt, height: number) {
-  const start = { x: a.x, z: a.z };
-  for (let i = 1; i <= 128; i++) {
-    const u = i / 128,
-      p = flight(start, b, u, height),
-      l = local(p);
-    const roof =
-      barn.ridge - ((barn.ridge - barn.eave) * Math.abs(l.x)) / barn.w;
-    if (
-      (contains(building, l, 0.18) && p.y <= roof + 0.18) ||
-      (contains(stack, l, 0.18) && p.y <= feedStack.height + 0.18)
-    )
-      return { start, b, height, u, impact: p, blocked: true };
-  }
-  return {
-    start,
-    b,
-    height,
-    u: 1,
-    impact: flight(start, b, 1, height),
-    blocked: false,
   };
 }
