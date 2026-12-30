@@ -48,13 +48,7 @@ export class Mount {
   dz = 0;
   dy = 0;
   active(g: Game) {
-    return (
-      this.enabled &&
-      g.hand.enabled &&
-      !g.night &&
-      g.phase === "fight" &&
-      !g.duel
-    );
+    return this.enabled && g.hand.enabled && g.phase === "fight" && !g.duel;
   }
   tick(g: Game, h: Handheld, dt: number, distance: number) {
     const p = g.p,

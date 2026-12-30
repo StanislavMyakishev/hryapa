@@ -248,8 +248,9 @@ for (const touch of [false, true])
         await expect(page.locator("#ammo")).toHaveText("6 / 6");
       };
       await expectFight("winter");
-      await expect(page.locator("#cross span")).toBeVisible();
-      await expect(page.locator("#cross span")).toHaveCSS("opacity", "0.9");
+      await expect(page.locator("#cross span")).toBeHidden();
+      await expect(page.locator("#sights")).toBeVisible({ visible: touch });
+      await expect(page.locator("#hud[data-mounted]")).toBeVisible();
       await checkCigarette("winter", winterFrames);
       await page.evaluate(() =>
         (window as Window & { resumeFrames(): void }).resumeFrames(),
@@ -310,7 +311,11 @@ for (const touch of [false, true])
       await expect(help).toContainText("VIOLENT NIGHT");
       await expect(help).toContainText(touch ? "tap SPIN" : "press E");
       await closeHelp();
-      await expect(lens).toBeHidden();
+      await expect(lens).toBeInViewport();
+      await expect(lens).toHaveAttribute("aria-pressed", "true");
+      if (touch) await lens.tap();
+      else await lens.click();
+      await expect(lens).toHaveAttribute("aria-pressed", "false");
       await expect(fullscreen).toBeVisible();
       await (touch ? fpsButton.tap() : fpsButton.click());
       await expect(fpsButton).toHaveAttribute("aria-pressed", "true");
@@ -368,12 +373,13 @@ for (const touch of [false, true])
       await expect(help).not.toContainText(/apples|basket/i);
       await expect(help).not.toContainText("VIOLENT NIGHT");
       await closeHelp();
+      // The lens choice carries across the two editions.
       await expect(lens).toBeInViewport();
-      await expect(lens).toHaveAttribute("aria-pressed", "true");
-      if (touch) await lens.tap();
-      else await lens.click();
       await expect(lens).toHaveAttribute("aria-pressed", "false");
       await expect(lens).toContainText("OFF");
+      if (touch) await lens.tap();
+      else await lens.click();
+      await expect(lens).toHaveAttribute("aria-pressed", "true");
       const skip = page.getByRole("button", { name: "SKIP INTRO" });
       const advance = await controlFrames(page);
       if (touch) await skip.tap();
@@ -450,7 +456,7 @@ for (const touch of [false, true])
       await expect(help).not.toContainText("VIOLENT NIGHT");
       await expect(help).not.toContainText("Back away");
       await closeHelp();
-      await expect(lens).toHaveAttribute("aria-pressed", "false");
+      await expect(lens).toHaveAttribute("aria-pressed", "true");
       await page.locator("#back").click();
       await expect(classic).toBeVisible();
       await expect(subtitle).toBeHidden();

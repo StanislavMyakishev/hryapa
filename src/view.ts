@@ -1099,10 +1099,17 @@ export function draw(
     flare.color.setHex(g.powerShot ? 0x4eedff : 0xffac59);
     flare.intensity = reduced.matches ? 0 : flash * (mounted ? 1.38 : 1.9);
     const rotary = mounted && g.slots.prize === "minigun";
-    muzzlePoint(flare.position, rotary, 0.04);
+    muzzlePoint(flare.position, g, 0.04);
     if (rotary && !reduced.matches)
       flare.intensity = 0.78 * Math.exp(-42 * (g.t - g.hand.mount.firedAt));
     report(g, cam, mounted && !reduced.matches && g.hand.active(g));
+    if (mounted && !gun && p.cd > 0 && g.powerShot)
+      chargedTrace(
+        arm.localToWorld(muzzlePoint(new V(), g)),
+        g.powerShot,
+        shotAge,
+        p.ammo,
+      );
     if (!mounted && p.cd > 0 && shotAge < 0.31 && (!gun || gun === 2)) {
       const f = arm.localToWorld(new V(0, 0.011, -0.37));
       if (!gun && g.powerShot) chargedTrace(f, g.powerShot, shotAge, p.ammo);

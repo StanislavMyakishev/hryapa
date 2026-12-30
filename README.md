@@ -29,7 +29,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 **Bring the apples.** In Classic, press **Space** or tap **Skip** to leave the car. Take the basket just inside the barn doors and approach a sleeping pig. When it turns around, sidestep the jet. Your character draws the revolver automatically. To skip both the drive and the errand, pause and choose **Skip Intro**. A retry after defeat starts at the ambush.
 
-**Aim with the weapon.** In Classic combat, small mouse movements or swipes move the weapon first. Move farther to turn the camera. Raise the sights for a steadier shot. If the barrel folds up against cover, back away to fire. Four short strokes flash on a hit and turn redder as damage increases.
+**Aim with the weapon.** In both farm fights, small mouse movements or swipes move the weapon first. Move farther to turn the camera. Raise the sights for a steadier shot. If the barrel folds up against cover, back away to fire. Four short strokes flash on a hit and turn redder as damage increases.
 
 **Pick your last opponent.** Get within 14 m. In Classic, a revolver hit deals 12 damage. Listen for a gasp after a spin, spray, suction blast or Corrida collision. A bullseye pops up inside the mouth for one second. Hit it for 30 damage before the pig snaps its jaws shut. Each kill makes the survivors angrier. In Classic, only a hit in the final duel can finish the last pig. In Winter, break the gold spots for extra damage, shoot the final red target and watch the barn after the third kill. Santa gets a fight of his own.
 
@@ -67,9 +67,9 @@ Before the Classic duel, press **Space** or tap **Skip** to skip the defeat scen
 | --- | --- | --- |
 | Move | WASD | Left thumb pad |
 | Aim | Mouse, right drag or arrow keys | Drag on the right |
-| Raise sights in Classic | Hold right mouse or Shift | Tap **Aim** |
-| Lean in Classic | Z / X | — |
-| Toggle full HUD / body camera in Classic | H / B | — |
+| Aim with your weapon | Hold right mouse or Shift | Tap **Aim** |
+| Lean | Z / X | — |
+| Toggle full HUD / body camera | H / B | — |
 | Shoot | Click or hold the left mouse button | Hold **Fire** and drag to aim |
 | Jump / reload | Space / R | **Jump** / **Reload** |
 | Interact | E | **Take Apples**, **Spin**, **Take Photo**, **Keep Photo** or **Ride** |
@@ -82,11 +82,11 @@ Before the Classic duel, press **Space** or tap **Skip** to skip the defeat scen
 
 The upper-right corner shows your current task while feeding the pigs and leaving the farm. Movement tips fade from the center after ten seconds of play.
 
-In the Classic pause menu, switch **Fisheye** off to return to Classic's 72° field of view with straight edges and a full screen. Weapon movement, camera motion and HUD settings stay the same. The browser remembers the choice when storage is available.
+In either farm pause menu, switch **Fisheye** off to return to the original 72° field of view with straight edges and a full screen. Weapon movement, camera motion and HUD settings stay the same. The browser remembers the choice for both editions when storage is available.
 
 While paused, open [**How to Play**](previews/classic-help.jpg) for controls and a hint for your current stage. **Back** or **Esc** returns to the pause menu.
 
-Check the revolver cylinder for remaining rounds. In Classic, press **R** or tap **Reload** to top up one round at a time. Outside the showdown, an empty cylinder reloads automatically. Clicks during extraction leave the reload running. Once the first cartridge comes up, press **Fire** to close after the current round. Hold to shoot when the cylinder locks. Press **Reload** again before it starts closing to keep filling it. Other Winter weapons keep their ammo display.
+Check the revolver cylinder for remaining rounds. In either edition, press **R** or tap **Reload** to lower the revolver and top up one round at a time. A full cylinder takes 3.8 seconds. Outside the showdown, an empty cylinder reloads automatically. Clicks during extraction leave the reload running. Once the first cartridge comes up, press **Fire** to close after the current round. Hold to shoot when the cylinder locks. Press **Reload** again before it starts closing to keep filling it. Other Winter weapons keep their ammo display.
 
 A cigarette gives up to three draws. It burns down on its own and burns faster as you move. Your character flicks it away when it runs out.
 
@@ -156,7 +156,7 @@ The local runner builds the hosted and offline versions, runs the unit tests and
 | Location | Responsibility |
 | --- | --- |
 | [sim.ts](src/sim.ts) and [yard.ts](src/yard.ts) | Fixed-step combat, damage, pathfinding and barn cover |
-| [handheld.ts](src/handheld.ts), [mount.ts](src/mount.ts), [mounted-view.ts](src/mounted-view.ts) and [optics.ts](src/optics.ts) | Classic weapon aim, camera motion, gun pose and lens |
+| [handheld.ts](src/handheld.ts), [mount.ts](src/mount.ts), [mounted-view.ts](src/mounted-view.ts) and [optics.ts](src/optics.ts) | Weapon aim, camera motion, gun poses and lens in both editions |
 | [first-person-body.ts](src/first-person-body.ts), [body-motion.ts](src/body-motion.ts) and [weapon-clearance.ts](src/weapon-clearance.ts) | Arms, legs, recoil and contact with cover |
 | [throat-view.ts](src/throat-view.ts) | Classic mouth target, break and swallow animations |
 | [spin.ts](src/spin.ts) | Classic spin timing, hoof movement and safe knockback paths |
@@ -174,7 +174,7 @@ The local runner builds the hosted and offline versions, runs the unit tests and
 | [slots.ts](src/slots.ts), [sky-spin.ts](src/sky-spin.ts), [cabinet.ts](src/cabinet.ts), [meteor.ts](src/meteor.ts) and [slot-art.ts](src/slot-art.ts) | Classic drops, cabinet breakup and shot timing, Winter coins, payouts, 3D cabinet and reel symbols |
 | [minigun.ts](src/minigun.ts), [disco.ts](src/disco.ts) and [jackpot.ts](src/jackpot.ts) | The six-barrel gun, disco lights and jackpot turret |
 | [weapon.ts](src/weapon.ts), [classic-hands.ts](src/classic-hands.ts), [smoking.ts](src/smoking.ts) and [lighter.ts](src/lighter.ts) | Revolver, hand models, lighter, cigarette and visible wounds |
-| [reload.ts](src/reload.ts) and [reload-view.ts](src/reload-view.ts) | Classic cylinder timing, early closing, spent cases and cartridge placement |
+| [reload.ts](src/reload.ts) and [reload-view.ts](src/reload-view.ts) | Revolver timing, early closing, spent cases and cartridge placement |
 | [rewards.ts](src/rewards.ts) | Healing bottle and charged barrel effects |
 | [art.ts](src/art.ts), [retro.ts](src/retro.ts) and [rig.ts](src/rig.ts) | Farm, face meshes, rendering and skeletal poses |
 | [view.ts](src/view.ts) and [remains.ts](src/remains.ts) | Camera, ground waves, wounds, debris and collisions |

@@ -7,7 +7,8 @@ import { armory } from "./holiday";
 import * as T from "three";
 import { group } from "./shapes";
 import { chargedBarrel, healingBottle } from "./rewards";
-import { clamp, feedingTiming, reloadTime, type Game } from "./sim";
+import { nutcrackerReload } from "./reload";
+import { clamp, feedingTiming, type Game } from "./sim";
 
 export function revolver(cam: T.Camera) {
   const arm = group(cam);
@@ -32,7 +33,12 @@ export function revolver(cam: T.Camera) {
     cannon?.(g, reduced);
     arm.visible = g.drawTime >= 0 && !slots.burst;
     const gun = g.night?.gun ?? 0;
-    switchGun(gun);
+    const thrown =
+      gun >= 4 &&
+      g.hand.mount.active(g) &&
+      g.night?.lastGun === gun &&
+      p.cd > (gun === 4 ? 0.36 : 0.25);
+    switchGun(thrown ? 0 : gun);
     pistol.visible = !gun && !rapid;
     // Use the shot clock so returning the finger never depends on frame rate.
     const age = 0.31 - p.cd;
@@ -42,16 +48,10 @@ export function revolver(cam: T.Camera) {
           (1 - T.MathUtils.smoothstep(age, 0.085, 0.23))
         : 0;
     trigger.rotation.x = -0.49 * pull;
-    hand.pose(p.hp, rapid ? 1 : pull);
-    const reload = g.night ? 1 - p.reload / reloadTime : 1;
+    hand.pose(p.hp, rapid || gun ? 1 : pull);
     if (pistol.visible) {
-      // Winter keeps its short reload animation. In Classic every visible
-      // primer is a real round, including after an early close.
-      const fill =
-        g.night && p.reload ? clamp((reload - 0.38) / 0.31, 0, 1) : 0;
-      const rounds = p.ammo + Math.round((6 - p.ammo) * fill);
-      showRounds(cartridges, rounds);
-      charge(slots.power, rounds, t, reduced);
+      showRounds(cartridges, p.ammo);
+      charge(slots.power, p.ammo, t, reduced);
     }
     drink(slots.result, p.hp, reduced);
     // Keep the reels in view, but immediately raise the gun when firing.
@@ -63,7 +63,9 @@ export function revolver(cam: T.Camera) {
     const load = loading
       ? T.MathUtils.smoothstep(loading.elapsed, 0, 0.32) *
         T.MathUtils.smoothstep(loading.remaining, 0, 0.25)
-      : Math.sin(reload * Math.PI);
+      : gun === 2
+        ? Math.sin((p.reload / nutcrackerReload) * Math.PI)
+        : 0;
     arm.position.set(
       0.275 - load * 0.045 + lowered * 0.052,
       -0.174 -
@@ -104,9 +106,8 @@ export function revolver(cam: T.Camera) {
         Math.sin(Math.PI * clamp(p.cd / (gun === 4 ? 1.23 : 0.86), 0, 1)) *
         0.68;
     cylinder.rotation.z =
-      ((6 - p.ammo - clamp(p.cd / 0.15, 0, 1)) * Math.PI) / 3 +
-      (g.night ? load * 2 : 0);
-    cylinder.position.x = -0.136 * clamp(load * 2 - 0.48, 0, 1);
+      ((6 - p.ammo - clamp(p.cd / 0.15, 0, 1)) * Math.PI) / 3;
+    cylinder.position.x = 0;
     if (loading) loader ??= makeLoader(pistol);
     loader?.(g, cylinder, reduced);
     if (rapid) {

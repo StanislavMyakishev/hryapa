@@ -212,6 +212,21 @@ try {
         window.game = this;
         return step.call(this, dt);
       };
+      window.aimedWeapon = () => {
+        advance(2);
+        const gun = game.night.gun;
+        const item = cam.getObjectByName(
+          gun ? "Winter weapon " + gun : "Revolver",
+        );
+        return [
+          gun,
+          game.hand.focus,
+          cam.fov,
+          item.visible,
+          cam.getObjectByName("ClassicBody").visible,
+          visibleHands().length,
+        ];
+      };
       window.lighterFrame = (frames) => {
         advance(frames);
         const lighter = cam.getObjectByName("Lighter");
@@ -666,7 +681,41 @@ try {
       startEdition("start");
     });
     await wait(() => window.winterClip && songs.some((s) => s.loop));
-    assert.deepEqual(await page.evaluate(() => visibleHands()), ["HandR"]);
+    // The supporting hand is mirrored from the same Blender grip.
+    assert.deepEqual(await page.evaluate(() => visibleHands()), [
+      "HandR",
+      "HandR",
+    ]);
+    assert.equal(await page.locator("#hud[data-mounted]").count(), 1);
+    if (!mobile) {
+      await page.keyboard.press("b");
+      await page.evaluate(() => advance());
+      const cross = page.locator("#cross span");
+      assert(await cross.isVisible());
+      assert.equal(
+        await cross.evaluate((e) => getComputedStyle(e).opacity),
+        "0.9",
+      );
+      await page.keyboard.press("b");
+      await page.evaluate(() => advance());
+      assert(await cross.isHidden());
+    }
+    if (mobile) await page.locator("#sights").tap();
+    else await page.keyboard.down("Shift");
+    for (const id of [1, 2, 3, 4, 5, 0]) {
+      if (mobile) await page.locator("#arsenal").tap();
+      else await page.keyboard.press("Digit" + (id + 1));
+      assert.deepEqual(await page.evaluate(() => aimedWeapon()), [
+        id,
+        1,
+        80,
+        true,
+        true,
+        [0, 2, 3].includes(id) ? 2 : 1,
+      ]);
+    }
+    if (mobile) await page.locator("#sights").tap();
+    else await page.keyboard.up("Shift");
     assert.equal(await page.evaluate(() => mornings.length), 1);
     assert.equal(await page.evaluate(() => rides.length), 1);
     assert.deepEqual(await page.evaluate(() => sleepFrames()), []);

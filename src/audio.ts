@@ -912,7 +912,7 @@ export function sound(
         0.056,
       );
     }
-  } else if (type === "load" && !g.night) {
+  } else if (type === "load" && g.loading) {
     // The latch, then the spent brass. Only schedule sounds for this stage.
     cue(noise, 0, 0.12, 0.37, 7600, 720);
     cue(null, 0.04, 0.1, 0.17, 510, 146);

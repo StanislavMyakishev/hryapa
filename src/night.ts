@@ -8,7 +8,9 @@ import {
   offset,
   clamp,
 } from "./sim";
+import { nutcrackerReload } from "./reload";
 import { type Pt, world, blocked, inside, wall } from "./yard";
+type Aim = Pick<Game["p"], "x" | "y" | "z" | "yaw" | "pitch">;
 export const guns = [
   "Revolver",
   "Candy crowbar",
@@ -113,6 +115,7 @@ export class Night {
       g.bs.some((b) => !b.dead && b.act === "Finish")
     )
       return;
+    if (i !== this.gun) g.hand.mount.firedAt = -10;
     this.gun = i;
     g.powerShot = null;
     g.event("equip");
@@ -189,6 +192,10 @@ export class Night {
           g.p.hp = Math.min(100, g.p.hp + 25);
           g.event("+25 HP");
         } else if (i % 3 === 2) {
+          // A gift can detonate during a reload. Stop the old cylinder
+          // from writing its partial count over the newly filled chambers.
+          g.loading = undefined;
+          g.p.reload = 0;
           g.p.ammo = 6;
           this.barrels = 2;
           this.meat += 3;
@@ -210,9 +217,8 @@ export class Night {
     }
     o.broken = true;
   }
-  target(g: Game, limit: number) {
-    const p = g.p,
-      dx = Math.sin(p.yaw),
+  target(p: Aim, limit: number) {
+    const dx = Math.sin(p.yaw),
       dz = -Math.cos(p.yaw),
       dy = Math.tan(p.pitch);
     let obj: Prop | undefined;
@@ -234,29 +240,29 @@ export class Night {
     }
     return obj;
   }
-  fire(g: Game) {
-    const p = g.p,
-      i = this.gun;
+  fire(g: Game, p: Aim) {
+    const i = this.gun;
     if (!i) return false;
     if (i === 2 && !this.barrels) {
-      p.reload = 1.28;
+      g.p.reload = nutcrackerReload;
       g.event("load");
       return true;
     }
     if (i === 3 && !this.meat) {
       g.event("Collect meat from kills");
-      p.cd = 0.35;
+      g.p.cd = 0.35;
       return true;
     }
+    if (g.hand.active(g)) g.hand.fired(g);
     if (i === 2 || i === 3) g.shotsFired++;
     this.lastGun = i;
-    p.cd = [0, 0.47, 0.54, 0.42, 1.23, 0.86][i];
+    g.p.cd = [0, 0.47, 0.54, 0.42, 1.23, 0.86][i];
     g.event(i === 2 ? "shot" : "throw");
     if (i <= 2) {
       const range = i === 1 ? 6.5 : 12;
       if (i === 2) this.barrels--;
       const obj = this.target(
-        g,
+        p,
         Math.min(range, wall(p, Math.sin(p.yaw), -Math.cos(p.yaw))),
       );
       if (obj) {
@@ -352,7 +358,10 @@ export class Night {
       return;
     }
     if (g.bs.some((b) => !b.dead && b.act === "Finish") && this.gun) {
+      // The finishing shot forces a revolver draw, even during a shotgun reload.
+      if (this.gun === 2) p.reload = 0;
       this.gun = 0;
+      g.hand.mount.firedAt = -10;
       g.event("equip");
     }
     if (g.t >= this.call - 6 && g.t - dt < this.call - 6) g.event("cough");

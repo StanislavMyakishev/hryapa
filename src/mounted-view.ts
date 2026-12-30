@@ -3,6 +3,7 @@ import { skyRules } from "./sky-spin";
 import { firstPersonBody } from "./first-person-body";
 import { copyTriggerHand } from "./classic-hands";
 import { feedingTiming } from "./feeding";
+import { nutcrackerReload } from "./reload";
 import type { Game } from "./sim";
 const aim = new T.Quaternion(),
   pose = new T.Quaternion(),
@@ -31,7 +32,11 @@ export function mountedPose(
     v = 1 - u;
   const steady = h.active(g),
     t = g.t;
-  const load = g.loading;
+  const load =
+    g.loading ??
+    (g.night?.gun === 2 && g.p.reload > 0
+      ? { elapsed: nutcrackerReload - g.p.reload, remaining: g.p.reload }
+      : undefined);
   const brace = load
     ? 1 -
       smoothstep(load.elapsed, 0, 0.225) * smoothstep(load.remaining, 0, 0.22)
@@ -50,6 +55,8 @@ export function mountedPose(
   cam.rotation.z = m.roll;
   if (!steady || !arm.visible) return;
   const heavy = g.slots.prize === "minigun";
+  const gun = g.night?.gun ?? 0;
+  const long = gun === 2 || gun === 3;
   const b = m.body;
   const fold = smoothstep(b.fold, 0, 1);
   // Free the barrel by shortening the reach first, then pivot up at the wrist.
@@ -107,6 +114,34 @@ export function mountedPose(
       "YXZ",
     ),
   );
+  if (long) {
+    // Match the top of each front post to the same shot ray as the revolver.
+    const height = gun === 2 ? 0.102 : 0.171;
+    wrist.y -= height - 0.084;
+    wrist.z += 0.095;
+    wrist.x += 0.036 * v;
+  } else if (gun) {
+    // Leave the throwing lane visible beside the fist. At release the
+    // arm follows through while the projectile travels independently.
+    const bar = gun === 1;
+    const remaining = g.night?.lastGun === gun ? g.p.cd : 0;
+    const cycle = remaining / (bar ? 0.47 : gun === 4 ? 1.23 : 0.86);
+    const swing = reduced ? 0 : Math.sin(Math.PI * cycle);
+    const strike = bar ? swing : 0;
+    const toss = bar ? 0 : swing;
+    wrist.x += (bar ? 0.163 : 0.145) * u + 0.08 - 0.31 * strike - 0.126 * toss;
+    wrist.y +=
+      (bar ? -0.025 * u : 0.111 - 0.051 * u) - 0.085 * strike + 0.145 * toss;
+    wrist.z += 0.08 * u - 0.13 * swing;
+    pose.setFromEuler(
+      e.set(
+        (bar ? 0.14 - 1.29 * strike : -0.12 + 0.84 * toss) + 0.034 * dip,
+        0.16 + 0.43 * strike,
+        -0.2 - 0.16 * v + 0.55 * strike + 0.27 * toss,
+        "YXZ",
+      ),
+    );
+  }
   if (heavy) {
     const raising = reduced
       ? 0
@@ -159,7 +194,7 @@ export function mountedPose(
   if (!palm) return;
   // The supporting hand releases before the cylinder opens.
   const grip =
-    g.cigarette || g.slots.result?.type === "heal"
+    (gun && !long) || g.cigarette || g.slots.result?.type === "heal"
       ? 0
       : smoothstep(brace, 0.56, 1) * (1 - smoothstep(fold, 0.04, 0.47));
   palm.visible = grip > 0.01;
@@ -168,6 +203,11 @@ export function mountedPose(
     palm.scale.set(-1, 1, 1);
     palm.position.set(-0.4, 0, 0);
     palm.rotation.set(0, 0, 0);
+    palm.pose(g.p.hp, 1);
+  } else if (long && palm.visible) {
+    palm.scale.set(-1, 1, 1);
+    palm.position.set(-0.02, -0.124 - 0.32 * (1 - grip), -0.313);
+    palm.rotation.set(-0.09, 0.095, -0.12);
     palm.pose(g.p.hp, 1);
   } else if (palm.visible) {
     palm.scale.set(-1.03, 1.02, 1.03);

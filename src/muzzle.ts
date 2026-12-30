@@ -2,8 +2,11 @@ import * as T from "three";
 import type { Game } from "./sim";
 
 // Shared by the foreground flame, lens and point light, in hand coordinates.
-export function muzzlePoint(out: T.Vector3, heavy: boolean, extra = 0) {
-  return heavy
+export function muzzlePoint(out: T.Vector3, g: Game, extra = 0) {
+  if (g.night?.gun === 2)
+    return out.set(g.night.barrels ? -0.045 : 0.045, 0.041, -0.75 - extra);
+  if (g.night?.gun === 3) return out.set(0, 0.025, -0.595 - extra);
+  return g.slots.prize === "minigun"
     ? out.set(-0.2, 0.007, -0.995 - extra)
     : out.set(0, 0.011, -0.39 - extra);
 }
@@ -91,12 +94,12 @@ export function muzzleFX(scene: T.Scene, arm: T.Group) {
     const when = g.hand.mount.firedAt;
     const t = g.t - when;
     if (t < 0 || t >= 0.48) return;
-    muzzlePoint(fire.position, heavy, 0.057);
+    muzzlePoint(fire.position, g, 0.057);
     age.value = heavy ? 1.58 * t : t;
     seed.value = g.shotsFired % 19;
     if (stamp !== when) {
       stamp = when;
-      arm.localToWorld(muzzlePoint(origin, heavy));
+      arm.localToWorld(muzzlePoint(origin, g));
       forward.set(0, 0, -1).applyQuaternion(arm.getWorldQuaternion(rot));
     }
     fire.visible = t < 0.065;

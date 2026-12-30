@@ -78,7 +78,9 @@ export class BodyMotion {
     this.right += (right - this.right) * a;
     this.forward += (forward - this.forward) * a;
     const floor =
-      p.y >= trough.height && overTrough(p, 0.38) ? trough.height : 0;
+      !g.night && p.y >= trough.height && overTrough(p, 0.38)
+        ? trough.height
+        : 0;
     const airborne = p.y > floor + 0.01;
     const vy = airborne ? p.vy : 0;
     this.airborne += (Number(airborne) - this.airborne) * a;
@@ -98,9 +100,11 @@ export class BodyMotion {
     // Geometry is unilateral: stop immediately at the wall, ease back out
     // when the player steps away. No camera or aim rotation is accumulated.
     const heavy = g.slots.prize === "minigun";
+    const gun = g.night?.gun;
+    const reach = gun === 2 || gun === 3 ? 1.52 : gun ? 0.85 : 1.2;
     const stop = heavy
       ? unit((1.96 - this.clearance) / 1.71)
-      : unit((1.2 - this.clearance) / 0.95);
+      : unit((reach - this.clearance) / (reach - 0.25));
     this.tuck = Math.max(
       stop,
       this.tuck + (stop - this.tuck) * (1 - Math.exp(-21 * dt)),

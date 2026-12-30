@@ -19,7 +19,12 @@ export function handheldPose(
   const h = g.hand;
   retractSupport();
   bead.visible = false;
-  if (h.active(g) && g.slots.prize !== "minigun" && !g.slots.burst) {
+  if (
+    h.active(g) &&
+    !g.night?.gun &&
+    g.slots.prize !== "minigun" &&
+    !g.slots.burst
+  ) {
     if (!bead.parent) arm.getObjectByName("Revolver")!.add(bead);
     bead.visible = true;
     beadMaterial.color.setHex(g.shot(true) ? 0x64645b : 0xffbd47);

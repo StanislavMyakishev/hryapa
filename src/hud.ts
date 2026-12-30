@@ -1,9 +1,9 @@
 import { craneStart, glareTime, hogThrow } from "./duel";
 import { guns } from "./night";
+import { nutcrackerReload } from "./reload";
 import {
   type Game,
   names,
-  reloadTime,
   throatDamage,
   waveSpeed,
   waveLags,
@@ -59,7 +59,7 @@ function meters(game: Game) {
   if (p.reload && !revolver)
     ammo.style.setProperty(
       "--ready",
-      (1 - p.reload / (game.loading?.duration ?? reloadTime)) * 100 + "%",
+      (1 - p.reload / nutcrackerReload) * 100 + "%",
     );
 }
 

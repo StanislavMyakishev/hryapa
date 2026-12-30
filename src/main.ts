@@ -59,11 +59,13 @@ const keys = new Set<string>(),
   pointers = new Map<number, { id: string; x: number; y: number }>();
 const el = render.domElement;
 const fps = setupFPS();
-const lensPreference = "hryapa.classic.fisheye";
+const lensPreference = "hryapa.fisheye";
 const lensSwitch = $("fisheye");
 let fisheye = true;
 try {
-  fisheye = localStorage.getItem(lensPreference) !== "off";
+  fisheye =
+    (localStorage.getItem(lensPreference) ??
+      localStorage.getItem("hryapa.classic.fisheye")) !== "off";
 } catch {
   // The standalone HTML can run with storage disabled.
 }
@@ -256,11 +258,9 @@ function pauseHelp() {
   const guide = touch
     ? "Left pad to move · Drag right to aim · Hold FIRE and drag to shoot"
     : "WASD to move · Mouse, right drag or arrows to aim · Hold left click to fire<br>Space to jump · R to reload · Esc to pause · F for FPS";
-  const sights = g.night
-    ? ""
-    : touch
-      ? "<br>Tap AIM to raise or lower the sights."
-      : "<br>Hold right mouse or Shift for sights · Z/X to lean · H for HUD · B for camera";
+  const sights = touch
+    ? "<br>Tap AIM for a steadier aim."
+    : "<br>Hold right mouse or Shift to aim · Z/X to lean · H for HUD · B for camera";
   const cigarette = touch ? "the cigarette button" : "C";
   const switchWeapon = touch ? "Tap the weapon name" : "Press Q or 1–6";
   return `<p><strong>CONTROLS</strong> · ${guide}${sights}</p>
@@ -268,6 +268,7 @@ function pauseHelp() {
     ${
       g.night
         ? `<p><strong>VIOLENT NIGHT</strong> · ${switchWeapon} to switch. Collect meat after kills. Shoot presents, tanks and the tree trunk. ${touch ? "Tap the cigarette" : "Press C"} again to flick it into fuel early. Watch the barn after the third kill.</p>
+    <p><strong>Revolver</strong> · Reload one round at a time. Fire during insertion to close after that round.</p>
     <p><strong>Break the gold spots</strong> within ${range} m for extra damage. Hit the final red target to win.</p>
     <p>Back away from rolls, jump waves and dodge rear blasts. The barn blocks lasers and spray. Acid can clear its roof.</p>`
         : `<p><strong>Reload one round at a time.</strong> ${touch ? "Tap RELOAD" : "Press R"} to top up. Once the first round comes up, ${touch ? "tap FIRE" : "click"} to close after the current round. Hold to shoot when ready.</p>`
@@ -316,7 +317,7 @@ function mode(s: Screen) {
   $("panel-main").hidden = false;
   $("pause-help").hidden = true;
   $("how-to-play").hidden = s !== "pause";
-  lensSwitch.hidden = s !== "pause" || edition !== "classic";
+  lensSwitch.hidden = s !== "pause";
   if (s === "play") return;
   if (document.pointerLockElement) document.exitPointerLock();
   locked = false;
@@ -695,15 +696,11 @@ document.onkeydown = (e) => {
   keys.add(e.code);
   if (!g.canMove) return;
   if (!e.repeat && e.code === "Space") g.input.jump = true;
-  if (
-    !e.repeat &&
-    e.code === "KeyB" &&
-    !g.night &&
-    !g.duel &&
-    g.phase === "fight"
-  ) {
+  if (!e.repeat && e.code === "KeyB" && !g.duel && g.phase === "fight") {
     g.hand.mount.enabled = !g.hand.mount.enabled;
-    message(g.hand.mount.enabled ? "BODYCAM" : "FREE AIM");
+    message(
+      g.hand.mount.enabled ? "BODYCAM" : g.night ? "CROSSHAIR" : "FREE AIM",
+    );
   }
   if (!e.repeat && e.code === "KeyH" && g.hand.mount.active(g)) {
     g.hand.mount.minimal = !g.hand.mount.minimal;

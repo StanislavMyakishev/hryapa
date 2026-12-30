@@ -32,7 +32,7 @@ export class Handheld {
   active(g: Game) {
     return (
       this.enabled &&
-      !g.night &&
+      (!g.night || this.mount.enabled) &&
       !g.duel &&
       g.phase === "fight" &&
       !g.slots.spin &&
@@ -77,7 +77,8 @@ export class Handheld {
       return;
     }
     const heavy = g.slots.prize === "minigun";
-    const wish = (this.held || this.latched) && !g.loading ? 1 : 0;
+    const wish =
+      (this.held || this.latched) && !g.loading && !g.p.reload ? 1 : 0;
     this.raise = this.reduced
       ? wish
       : Math.max(
@@ -136,12 +137,15 @@ export class Handheld {
     if (this.mount.enabled) this.mount.body.tick(g, dt);
   }
   fired(g: Game) {
-    this.mount.firedAt = g.t;
+    const gun = g.night?.gun ?? 0;
+    const manual = gun === 1 || gun >= 4;
+    if (!manual) this.mount.firedAt = g.t;
     this.markX = this.lead + this.x;
     this.markY = this.lift + this.y;
     this.markPitch = g.p.pitch + this.y;
     this.markYaw = g.p.yaw + this.x;
     this.markTime = g.t;
+    if (manual) return;
     this.chain =
       1 +
       Math.min(

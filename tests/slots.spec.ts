@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { Game, player, reloadTime } from "../src/sim";
+import { Game, player } from "../src/sim";
 import { HogSlots, slotRules, type SlotEmitter } from "../src/slots";
 import { landing, skyRules } from "../src/sky-spin";
 import {
@@ -183,7 +183,9 @@ test("Winter victory freezes score and pickups while the paid spin, drink and re
     q = (g.slots = new HogSlots(() => 0.1));
   g.p = atMachine();
   g.p.ammo = 2;
-  g.p.reload = reloadTime;
+  g.input.reload = true;
+  g.step(dt);
+  expect(g.loading?.initial).toBe(2);
   const { x, z } = g.p;
   q.wallet = 3;
   g.t = 32;

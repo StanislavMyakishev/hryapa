@@ -89,24 +89,33 @@ function fence(
 
 const ct = Math.cos(trough.yaw),
   st = Math.sin(trough.yaw);
-function probe(p: Pt, height: number, dx: number, dy: number, dz: number) {
+function probe(
+  p: Pt,
+  height: number,
+  dx: number,
+  dy: number,
+  dz: number,
+  winter: boolean,
+) {
   const x = p.x - trough.x,
     z = p.z - trough.z;
   return Math.min(
     wall(p, dx, dz, 2.25, radius),
     fence(p.x, Math.abs(p.z) - depth, height, dx, dz * Math.sign(p.z), dy),
     fence(p.z, Math.abs(p.x) - width, height, dz, dx * Math.sign(p.x), dy),
-    boxEntry(
-      x * ct - z * st,
-      height - trough.height / 2,
-      x * st + z * ct,
-      dx * ct - dz * st,
-      dy,
-      dx * st + dz * ct,
-      trough.length / 2 + radius,
-      trough.height / 2 + radius,
-      trough.width / 2 + radius,
-    ),
+    winter
+      ? Infinity
+      : boxEntry(
+          x * ct - z * st,
+          height - trough.height / 2,
+          x * st + z * ct,
+          dx * ct - dz * st,
+          dy,
+          dx * st + dz * ct,
+          trough.length / 2 + radius,
+          trough.height / 2 + radius,
+          trough.width / 2 + radius,
+        ),
   );
 }
 
@@ -130,13 +139,14 @@ export function weaponClearance(g: Game) {
     dy = Math.sin(pitch),
     dz = -cos * forward;
   const gap = Math.min(
-    probe({ x, z }, height - 0.055, dx, dy, dz),
+    probe({ x, z }, height - 0.055, dx, dy, dz, !!g.night),
     probe(
       { x: x + side * cos, z: z + side * sin },
       height - (heavy ? 0.205 : 0.08) - 0.09 * (1 - h.focus),
       dx,
       dy,
       dz,
+      !!g.night,
     ),
   );
   const cabinet =

@@ -1,6 +1,6 @@
 import { Handheld } from "./handheld";
 import { Defeat } from "./defeat";
-import { CylinderReload, type ReloadRequest } from "./reload";
+import { CylinderReload, nutcrackerReload, type ReloadRequest } from "./reload";
 import { Corrida, corrida } from "./corrida";
 import { classicRevolverDamage, Duel, duelOutro } from "./duel";
 import { cannonMouth, Finale, finale, spinEnd, type Apple } from "./finale";
@@ -42,7 +42,6 @@ export const reveal = { start: 0.4, open: 2.65, end: 4.3 };
 export const keepDuration = 3.8;
 const gravity = 22;
 const photo = world(photoSpot.x, photoSpot.z);
-export const reloadTime = 1.28;
 const walkSpeed = 8.8;
 const attackWindup = 1.18;
 const slam = { radius: 7, leap: 9 };
@@ -238,7 +237,11 @@ export class Game {
     this.slots = new HogSlots(Math.random, edition === "classic");
     this.spray = new Spray(edition);
     this.bs = [0, 1, 2].map((i) => boss(i, edition));
-    if (edition === "winter") this.night = new Night();
+    if (edition === "winter") {
+      this.night = new Night();
+      // Keep weapon ammo, coin progress and winter health visible by default.
+      this.hand.mount.minimal = false;
+    }
   }
   travel(o: Pt, x: number, z: number, r: number, dt: number) {
     const intro = this.feeding;
@@ -599,8 +602,11 @@ export class Game {
     const hand = this.hand.active(this) ? this.hand : undefined;
     // Keep the round in the cylinder while the muzzle is folded up against cover.
     if (hand && m.active(this) && m.body.fold > 0.01) return false;
+    const yaw = p.yaw + (hand?.x ?? 0),
+      pitch = p.pitch + (hand?.y ?? 0);
+    const aim = hand ? { ...p, yaw, pitch } : p;
+    if (this.night?.gun) return preview ? false : this.night.fire(this, aim);
     if (!preview) hand?.fired(this);
-    if (this.night?.gun) return preview ? false : this.night.fire(this);
     if (!preview) {
       if (this.night) this.night.lastGun = 0;
       if (!rapid) this.p.ammo--;
@@ -613,12 +619,10 @@ export class Game {
         return;
       }
     }
-    const yaw = p.yaw + (hand?.x ?? 0),
-      pitch = p.pitch + (hand?.y ?? 0);
     const dx = Math.sin(yaw),
       dz = -Math.cos(yaw),
       dy = Math.tan(pitch);
-    const cabinet = this.slots.hit(hand ? { ...p, yaw, pitch } : p);
+    const cabinet = this.slots.hit(aim);
     let near = Math.min(
         wall(p, dx, dz),
         dy < 0 ? -(1.85 + p.y) / dy : 80,
@@ -741,7 +745,7 @@ export class Game {
       if (!preview) this.slots.stopReel(p, this.slotSound);
       return false;
     }
-    const prop = this.night?.target(this, near);
+    const prop = this.night?.target(aim, near);
     if (prop) {
       if (!preview) this.night!.break(this, prop);
       return false;
@@ -969,10 +973,7 @@ export class Game {
       }
     } else if (p.reload > 0) {
       p.reload = Math.max(0, p.reload - dt);
-      if (!p.reload) {
-        p.ammo = 6;
-        if (this.night) this.night.barrels = 2;
-      }
+      if (!p.reload && this.night) this.night.barrels = 2;
     }
     const slots = this.slots;
     const rapid = slots.prize === "minigun";
@@ -1163,8 +1164,12 @@ export class Game {
             (c.reload || (!p.ammo && p.cd <= 0)) &&
             p.ammo < 6
       ) {
-        if (!this.night) this.loading = new CylinderReload(p.ammo);
-        p.reload = this.loading?.duration ?? reloadTime;
+        if (this.night?.gun === 2) {
+          p.reload = nutcrackerReload;
+        } else {
+          this.loading = new CylinderReload(p.ammo);
+          p.reload = this.loading.duration;
+        }
         this.event("load");
       } else if (c.fire && p.cd <= 0 && (p.ammo || this.night?.gun))
         this.shot();

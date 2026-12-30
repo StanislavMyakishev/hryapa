@@ -157,7 +157,7 @@ export function chestOptics() {
       lens.still.value = +h.reduced;
       lens.fisheye.value = h.mount.fisheye;
       const heavy = g.slots.prize === "minigun";
-      arm.localToWorld(muzzlePoint(muzzle, heavy, 0.027)).project(cam);
+      arm.localToWorld(muzzlePoint(muzzle, g, 0.027)).project(cam);
       const age = t - h.mount.firedAt;
       lens.flare.value.set(
         muzzle.x * 0.5 + 0.5,
