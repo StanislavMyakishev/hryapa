@@ -2,7 +2,6 @@ import * as T from "three";
 import { group } from "../render/shapes";
 import { roadPoint } from "./cars";
 import type { Ride } from "./course";
-import { flight } from "./collision";
 
 const smooth = T.MathUtils.smoothstep;
 const vec = () => new T.Vector3();
@@ -302,50 +301,4 @@ export function makeWreck(
     return ground;
   }
   return { update, riderMeshes };
-}
-
-// Pull alongside the rider without placing the camera behind the oncoming
-// vehicle. The reduced motion path keeps a fixed chase angle and no shake.
-export function followCrash(
-  r: Ride,
-  cam: T.PerspectiveCamera,
-  aim: T.Vector3,
-  eye: T.Vector3,
-  motion: number,
-) {
-  const c = r.crash!;
-  const t = c.travel,
-    b = c.slide;
-  const pan = smooth(c.age, 0.04, 0.62);
-  const turn = smooth(c.age, 0.05, 1.97) * motion;
-  const angle = turn * 1.75;
-  const radius = 5.13 - 1.42 * turn;
-  const side = r.side + c.lateral;
-  const shake =
-    0.084 *
-    motion *
-    (1 -
-      smooth(c.age, 0.08, 0.36) +
-      0.5 * (1 - smooth(Math.abs(c.age - flight), 0.015, 0.17)));
-  const lateral = T.MathUtils.clamp(
-    side + c.sign * (radius * Math.sin(angle) + 1.15 * Math.sin(Math.PI * t)),
-    -5.22,
-    5.22,
-  );
-  roadPoint(r, c.forward - Math.cos(angle) * radius, lateral, eye);
-  eye.y +=
-    2.42 +
-    0.42 * Math.sin(Math.PI * t) -
-    0.87 * turn +
-    0.63 * b +
-    shake * Math.sin(c.age * 112);
-  roadPoint(r, c.forward - 0.11, side, aim);
-  aim.y += 0.39 + c.rise * 0.84 + 0.25 * b;
-  cam.position.lerp(eye, pan);
-  cam.lookAt(aim);
-  cam.rotateY(0.226 * smooth(b, 0.16, 1) * smooth(cam.aspect, 1, 1.52));
-  cam.rotateZ(
-    shake * 0.69 * Math.cos(c.age * 84) +
-      motion * c.sign * 0.072 * Math.sin(Math.PI * t),
-  );
 }

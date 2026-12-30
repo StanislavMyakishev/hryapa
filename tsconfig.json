@@ -4,6 +4,8 @@
     "moduleResolution": "Bundler",
     "module": "ESNext",
     "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "skipLibCheck": true
   },
   "include": ["src"]

@@ -28,7 +28,6 @@ export { distance as dist } from "./yard";
 export const clamp = (n: number, a: number, b: number) =>
   Math.max(a, Math.min(b, n));
 export const names = ["Nastya", "Stas", "Dilyara"];
-export const hues = [0xffad48, 0xff4444, 0xc0fa40];
 export const specials = ["Shockwave", "Laser eyes", "Acid rain"];
 export const player = () => ({
   x: 0,
