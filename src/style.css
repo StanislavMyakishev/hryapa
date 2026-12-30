@@ -618,6 +618,22 @@ small {
   font: 400 23px monospace;
   text-shadow: var(--cast);
 }
+#cross:not(.on-reel) span {
+  opacity: 0.9;
+}
+#cross:has(#hit-mark:not([hidden])) span {
+  visibility: hidden;
+}
+#hit-mark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: clamp(27px, 4vmin, 32px);
+  transform: translate(-50%, -50%) scale(var(--size));
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+}
 #captions {
   position: absolute;
   left: 50%;
@@ -711,6 +727,19 @@ h2 {
 }
 [data-state="pause"] #ok {
   margin: min(1.4vh, 12px) 0;
+}
+#fisheye span {
+  display: inline-block;
+  min-width: 2em;
+  color: #dec8a4;
+  border: 2px solid currentColor;
+  margin-left: 0.18em;
+  line-height: 1;
+  background: #271f1a;
+}
+#fisheye[aria-pressed="true"] span {
+  color: #b7ed87;
+  background: #19210f;
 }
 #pause-help {
   display: flex;
@@ -1301,4 +1330,46 @@ body:has(#team[open]) :is(#menu, #options, #fps) {
   text-shadow: none;
   background: url("./neuroslop.svg") center / contain no-repeat;
   filter: drop-shadow(1px 2px 0 var(--ink));
+}
+#cross.free-aim span {
+  display: none;
+}
+#touch #sights {
+  bottom: calc(var(--controls-bottom) + 19vh);
+  right: calc(max(6vw, env(safe-area-inset-right)) + 24vh);
+}
+#touch #sights[aria-pressed="true"] {
+  border-color: #ffd483;
+  color: #ffe4ad;
+  background: #4d361be8;
+}
+body:has(#hud[data-mounted]) > canvas[data-engine] {
+  image-rendering: auto;
+}
+[data-state="play"]:has(#hud[data-mounted]) #shade {
+  background: none;
+}
+#hud[data-clean] #bosses,
+#hud[data-clean]:not([data-danger]) #meters {
+  opacity: 0;
+  pointer-events: none;
+}
+#hud[data-clean][data-danger] #meters {
+  transition: opacity 0.12s linear;
+}
+#hud[data-clean] #meters #smoke {
+  display: none;
+}
+/* Use Classic's caption face. Only the range cue sits below the grip. */
+#hud[data-mounted]
+  #captions:has(> #distance:not([hidden])):has(> #spin-btn[hidden]):has(
+    > #control-tip[hidden]
+  ):has(> #warning:empty):has(> #notice:empty) {
+  bottom: max(4.5vh, calc(env(safe-area-inset-bottom) + 6px));
+}
+#hud[data-mounted] #distance {
+  padding-left: 0.08em;
+}
+#hud[data-clean] #meters button {
+  pointer-events: none;
 }

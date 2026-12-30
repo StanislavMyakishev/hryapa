@@ -167,6 +167,10 @@
           <canvas id="slot-line" width="110" height="46"></canvas
           ><span id="slot-result" role="status"></span>
         </div>
+        <div id="spin-ready" role="timer" hidden>
+          <div>HOG SPIN <span id="spin-seconds"></span></div>
+          <div class="bar" aria-hidden="true"><i></i></div>
+        </div>
         <div id="boost-time" hidden></div>
       </div>
       <div id="bosses"></div>
@@ -176,7 +180,15 @@
           <path d="M4 3h4v14H4zM12 3h4v14h-4z" />
         </svg>
       </button>
-      <div id="cross">+</div>
+      <div id="cross" aria-hidden="true">
+        <span>+</span>
+        <svg id="hit-mark" viewBox="-16 -16 32 32" hidden>
+          <path
+            d="M4 4 13 13 M-4 4-13 13 M4-4 13-13 M-4-4-13-13"
+            vector-effect="non-scaling-stroke"
+          />
+        </svg>
+      </div>
       <div id="objective" role="status" hidden>
         <strong id="objective-title"></strong>
         <span id="objective-step"></span>
@@ -293,6 +305,7 @@
       </div>
       <div id="touch">
         <div id="stick"><i></i></div>
+        <button id="sights" hidden>AIM</button>
         <button id="fire">FIRE</button><button id="jump">JUMP</button
         ><button id="reload">RELOAD</button>
       </div>
@@ -353,6 +366,8 @@
         <button class="primary" id="next-level" hidden>CONTINUE TO LEVEL 2</button>
         <button class="primary" id="ok"></button
         ><button id="restart" hidden>FIGHT AGAIN</button
+        ><button id="fisheye" aria-pressed="true" hidden>
+          FISHEYE <span aria-hidden="true">ON</span></button
         ><button id="how-to-play" aria-controls="pause-help" hidden>HOW TO PLAY</button
         ><button id="back">MAIN MENU</button>
       </section>

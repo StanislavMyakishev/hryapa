@@ -129,6 +129,7 @@ for (const touch of [false, true])
         document.dispatchEvent(new Event("fullscreenerror")),
       );
       await expect(screenNote).toBeVisible();
+      const lens = page.getByRole("button", { name: "FISHEYE" });
       const how = page.getByRole("button", { name: "HOW TO PLAY" });
       const help = page.locator("#pause-help");
       const openHelp = async () => {
@@ -247,6 +248,8 @@ for (const touch of [false, true])
         await expect(page.locator("#ammo")).toHaveText("6 / 6");
       };
       await expectFight("winter");
+      await expect(page.locator("#cross span")).toBeVisible();
+      await expect(page.locator("#cross span")).toHaveCSS("opacity", "0.9");
       await checkCigarette("winter", winterFrames);
       await page.evaluate(() =>
         (window as Window & { resumeFrames(): void }).resumeFrames(),
@@ -307,6 +310,7 @@ for (const touch of [false, true])
       await expect(help).toContainText("VIOLENT NIGHT");
       await expect(help).toContainText(touch ? "tap SPIN" : "press E");
       await closeHelp();
+      await expect(lens).toBeHidden();
       await expect(fullscreen).toBeVisible();
       await (touch ? fpsButton.tap() : fpsButton.click());
       await expect(fpsButton).toHaveAttribute("aria-pressed", "true");
@@ -364,6 +368,12 @@ for (const touch of [false, true])
       await expect(help).not.toContainText(/apples|basket/i);
       await expect(help).not.toContainText("VIOLENT NIGHT");
       await closeHelp();
+      await expect(lens).toBeInViewport();
+      await expect(lens).toHaveAttribute("aria-pressed", "true");
+      if (touch) await lens.tap();
+      else await lens.click();
+      await expect(lens).toHaveAttribute("aria-pressed", "false");
+      await expect(lens).toContainText("OFF");
       const skip = page.getByRole("button", { name: "SKIP INTRO" });
       const advance = await controlFrames(page);
       if (touch) await skip.tap();
@@ -379,6 +389,16 @@ for (const touch of [false, true])
       await expect(page.locator("#notice")).toBeHidden();
       await expect(page.locator("#control-tip")).toBeHidden();
       await expect(page.locator("#objective")).toBeHidden();
+      await expect(page.locator("#hud[data-mounted]")).toBeVisible();
+      await expect(page.locator("#cross span")).toBeHidden();
+      await expect(page.locator("#sights")).toBeVisible({ visible: touch });
+      if (!touch) {
+        await expect(smoke).toBeHidden();
+        await expect(page.locator("#bosses")).toHaveCSS("opacity", "0");
+        await page.keyboard.press("KeyH");
+        await advance(1);
+        await expect(page.locator("#bosses")).toHaveCSS("opacity", "1");
+      }
       await expect(smoke).toBeVisible({ timeout: 15_000 });
       if (touch) await send("touchEnd", []);
       else await page.keyboard.up("KeyA");
@@ -430,6 +450,7 @@ for (const touch of [false, true])
       await expect(help).not.toContainText("VIOLENT NIGHT");
       await expect(help).not.toContainText("Back away");
       await closeHelp();
+      await expect(lens).toHaveAttribute("aria-pressed", "false");
       await page.locator("#back").click();
       await expect(classic).toBeVisible();
       await expect(subtitle).toBeHidden();

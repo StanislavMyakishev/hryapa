@@ -266,10 +266,13 @@ function frame(g: T.Group) {
     box(g, oxide, 16 * s, 74, 15, 11, 12, 12);
     box(g, brass, 16 * s, 76, 21.5, 6, 5, 1.5);
   }
-  // Hammer spur and coarse thumb serrations.
-  box(bridge, steel, 0, 55, 81, 17, 59, 22).rotation.x = 0.27;
-  box(bridge, iron, 0, 56, 93, 11, 52, 4).rotation.x = 0.27;
-  const spur = group(bridge, 0, 80, 89);
+  // Angle the hammer back to clear the sight picture.
+  const hammer = group(bridge, 0, 29, 76);
+  hammer.rotation.x = 0.71;
+  const lever = group(hammer, 0, -29, -76);
+  box(lever, steel, 0, 55, 81, 17, 59, 22).rotation.x = 0.27;
+  box(lever, iron, 0, 56, 93, 11, 52, 4).rotation.x = 0.27;
+  const spur = group(lever, 0, 80, 89);
   spur.rotation.x = 0.16;
   box(spur, steel, 0, 0, 0, 32, 12, 37);
   box(spur, edge, 0, 4, 19, 32, 3, 2);

@@ -480,7 +480,8 @@ try {
     await page.evaluate(() => advance(11));
     assert.equal(await page.evaluate(() => game.p.hp), 100);
     assert(await page.locator("#ammo").isHidden());
-    assert(await page.locator("#smoke").isVisible());
+    assert.equal(await page.locator("#smoke").isVisible(), mobile);
+    assert.equal(await page.locator("#hud[data-clean]").count(), +!mobile);
     await wait(() => songs.length === 4);
     assert.equal(await page.evaluate(() => songs.every((s) => !s.loop)), true);
     const songsLoaded = [...audio].filter((f) => f.startsWith("battle-"));

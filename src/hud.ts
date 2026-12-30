@@ -4,6 +4,7 @@ import {
   type Game,
   names,
   reloadTime,
+  throatDamage,
   waveSpeed,
   waveLags,
   feedingTiming,
@@ -113,28 +114,29 @@ function slotHud(game: Game, touch: boolean) {
     };
     label("slot-result", titles[kind]);
   }
+  const offer = $("spin-ready");
+  offer.hidden = !slots.classic || !ready || busy;
+  if (!offer.hidden && slots.drop) {
+    const left = skyRules.boot + skyRules.ready - slots.drop.age;
+    offer.classList.toggle("ending", left <= 2 + 1e-8);
+    label("spin-seconds", Math.max(1, Math.ceil(left - 1e-8)) + "s");
+    offer.style.setProperty("--time", (100 * left) / skyRules.ready + "%");
+  }
   const timer = $("boost-time");
   if (slots.classic) {
-    const { prize, remaining, drop } = slots;
-    timer.hidden = !prize && (!ready || busy);
-    if (timer.hidden) return;
-    const left = prize ? remaining : skyRules.boot + skyRules.ready - drop!.age;
+    const { prize, remaining } = slots;
+    timer.hidden = !prize;
+    if (!prize) return;
     const title =
-      prize === "minigun"
-        ? "∞"
-        : prize === "disco"
-          ? "DISCO"
-          : prize === "jackpot"
-            ? "777"
-            : "HOG SPIN";
-    timer.classList.toggle("ending", left <= 2);
+      prize === "minigun" ? "∞" : prize === "disco" ? "DISCO" : "777";
+    timer.classList.toggle("ending", remaining <= 2);
     label(
       "boost-time",
-      title + " · " + Math.max(1, Math.ceil(left - 1e-8)) + "s",
+      title + " · " + Math.max(1, Math.ceil(remaining - 1e-8)) + "s",
     );
     timer.style.setProperty(
       "--time",
-      (100 * left) / (prize ? skyRules[prize] : skyRules.ready) + "%",
+      (100 * remaining) / skyRules[prize] + "%",
     );
     return;
   }
@@ -239,8 +241,32 @@ function cylinder(id: string) {
 const yourGun = cylinder("your-gun"),
   theirGun = cylinder("their-gun");
 
-export function hud(g: Game, touch: boolean, hit: number, notice: number) {
+const marker = $("hit-mark");
+function hitMarker(game: Game, now: number) {
+  const { time, damage } = game.lastHit;
+  const age = now - time;
+  const strength = Math.min(1, damage / throatDamage);
+  const duration = 0.15 + 0.085 * strength;
+  const active = age < duration;
+  marker.toggleAttribute("hidden", !active);
+  if (!active) return;
+  marker.style.setProperty("--size", String(0.7 + 0.3 * strength));
+  marker.style.color = `rgb(255, ${Math.round(247 - 199 * strength ** 1.5)}, ${Math.round(217 - 185 * strength)})`;
+  marker.style.opacity = String(Math.min(1, (duration - age) / 0.075));
+}
+
+export function hud(g: Game, touch: boolean, notice: number) {
   const panel = $("hud");
+  const camera = g.hand.mount;
+  panel.toggleAttribute("data-mounted", camera.active(g));
+  panel.toggleAttribute(
+    "data-clean",
+    !touch && camera.active(g) && camera.minimal,
+  );
+  panel.toggleAttribute(
+    "data-danger",
+    g.p.hp < 30 || g.p.ifr > 0 || !!g.loading,
+  );
   panel.toggleAttribute("data-duel", !!g.duel || !!g.victoryDuel);
   panel.toggleAttribute(
     "data-draw",
@@ -324,9 +350,24 @@ export function hud(g: Game, touch: boolean, hit: number, notice: number) {
   const p = g.p;
   $("shade").style.boxShadow =
     p.ifr > 0 ? "inset 0 0 15vh rgba(255,0,0," + p.ifr + ")" : "";
+  const h = g.hand,
+    free = h.active(g);
+  $("cross").classList.toggle("free-aim", free);
+  $("sights").hidden = !touch || !free;
+  $("sights").setAttribute("aria-pressed", String(h.latched));
   $("distance").hidden = !g.shot(true);
+  if (free && h.markTime === g.lastHit.time && g.t - h.markTime < 0.26) {
+    const focus = h.focus;
+    const fov = h.reduced ? 72 - 10 * focus : 77 - 17 * focus;
+    const focal = (innerHeight * 0.5) / Math.tan((fov * Math.PI) / 360);
+    marker.style.left =
+      Math.cos(h.markPitch) * Math.tan(h.markX) * focal + "px";
+    marker.style.top = -Math.tan(h.markY) * focal + "px";
+  } else {
+    marker.style.left = marker.style.top = "";
+  }
   const now = g.t + g.outro;
-  label("cross", hit > now ? "×" : "+");
+  hitMarker(g, now);
   if (now > notice) label("notice", "");
   let danger = "";
   for (const b of g.bs) {

@@ -42,6 +42,7 @@ import {
   graphics,
 } from "./view";
 const $ = (id: string) => document.getElementById(id)!;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const touch = matchMedia("(pointer:coarse)").matches;
 type Screen = "menu" | "play" | "pause" | "lost" | "complete";
 let state: Screen = "menu";
@@ -51,7 +52,6 @@ let reaction = new Reaction();
 let g = new Game(edition),
   mute = false,
   notice = 0,
-  hit = 0,
   tap = false,
   mouse = false,
   locked = false;
@@ -59,6 +59,28 @@ const keys = new Set<string>(),
   pointers = new Map<number, { id: string; x: number; y: number }>();
 const el = render.domElement;
 const fps = setupFPS();
+const lensPreference = "hryapa.classic.fisheye";
+const lensSwitch = $("fisheye");
+let fisheye = true;
+try {
+  fisheye = localStorage.getItem(lensPreference) !== "off";
+} catch {
+  // The standalone HTML can run with storage disabled.
+}
+function updateLens() {
+  g.hand.mount.fisheye = fisheye;
+  lensSwitch.setAttribute("aria-pressed", String(fisheye));
+  lensSwitch.querySelector("span")!.textContent = fisheye ? "ON" : "OFF";
+}
+lensSwitch.onclick = () => {
+  fisheye = !fisheye;
+  updateLens();
+  try {
+    localStorage.setItem(lensPreference, fisheye ? "on" : "off");
+  } catch {
+    // The in-memory choice still survives retries and edition switches.
+  }
+};
 const smear = document.createElement("canvas");
 smear.id = "smear";
 smear.width = 900;
@@ -171,13 +193,11 @@ function event(name: string, x = 0, y = 0, z = 0, id = -1) {
       y = impact.y;
       z = impact.z;
       if (g.powerShot?.hit) Object.assign(g.powerShot, { x, y, z });
-      hit = g.t + 0.14;
       if (Math.hypot(x - g.p.x, z - g.p.z) < (name === "crit" ? 6 : 3.2))
         splat("#670301ac", true);
     }
     burst(x, y, z, name, g.p);
   }
-  if (name === "return apple") hit = g.t + 0.14;
   if (name === "lose" && g.defeat) {
     endAudio(false);
     clear();
@@ -207,6 +227,8 @@ function event(name: string, x = 0, y = 0, z = 0, id = -1) {
   if (!mute) sound(name, g, x, id >= 0 ? id : y, z, y);
 }
 function clear() {
+  aimMouse = false;
+  g.hand.cancel();
   g.input = controls();
   keys.clear();
   pointers.clear();
@@ -234,9 +256,14 @@ function pauseHelp() {
   const guide = touch
     ? "Left pad to move · Drag right to aim · Hold FIRE and drag to shoot"
     : "WASD to move · Mouse, right drag or arrows to aim · Hold left click to fire<br>Space to jump · R to reload · Esc to pause · F for FPS";
+  const sights = g.night
+    ? ""
+    : touch
+      ? "<br>Tap AIM to raise or lower the sights."
+      : "<br>Hold right mouse or Shift for sights · Z/X to lean · H for HUD · B for camera";
   const cigarette = touch ? "the cigarette button" : "C";
   const switchWeapon = touch ? "Tap the weapon name" : "Press Q or 1–6";
-  return `<p><strong>CONTROLS</strong> · ${guide}</p>
+  return `<p><strong>CONTROLS</strong> · ${guide}${sights}</p>
     <p><strong>CIGARETTE</strong> · ${touch ? "Tap" : "Press"} ${cigarette} to light up. Hold to inhale. Release to exhale. Moving burns it faster.</p>
     ${
       g.night
@@ -289,6 +316,7 @@ function mode(s: Screen) {
   $("panel-main").hidden = false;
   $("pause-help").hidden = true;
   $("how-to-play").hidden = s !== "pause";
+  lensSwitch.hidden = s !== "pause" || edition !== "classic";
   if (s === "play") return;
   if (document.pointerLockElement) document.exitPointerLock();
   locked = false;
@@ -329,11 +357,12 @@ function play(fresh = state !== "pause") {
       if (state === "lost" || state === "pause") g.startAmbush();
       else g.beginFeeding("car");
     }
+    updateLens();
     g.event = event;
     g.slotSound = (kind, index) => {
       if (!mute) slotSound(kind, index);
     };
-    acc = notice = hit = 0;
+    acc = notice = 0;
     if (g.night) message("Break the gold spots");
     else $("notice").textContent = "";
   }
@@ -486,8 +515,12 @@ addEventListener("resize", () => {
 });
 function look(dx: number, dy: number, k: number) {
   if (!g.canMove || g.duel || reaction.active) return;
+  const free = g.hand.active(g);
+  if (free) k *= 1 - g.hand.focus * 0.3;
+  const pitch = clamp(g.p.pitch - dy * k, -1.34, 1.34);
+  if (free) g.hand.turn(g, dx * k, pitch - g.p.pitch);
   g.p.yaw += dx * k;
-  g.p.pitch = clamp(g.p.pitch - dy * k, -1.34, 1.34);
+  g.p.pitch = pitch;
 }
 $("game-version").textContent = "v" + version;
 const team = $("team") as HTMLDialogElement;
@@ -662,6 +695,19 @@ document.onkeydown = (e) => {
   keys.add(e.code);
   if (!g.canMove) return;
   if (!e.repeat && e.code === "Space") g.input.jump = true;
+  if (
+    !e.repeat &&
+    e.code === "KeyB" &&
+    !g.night &&
+    !g.duel &&
+    g.phase === "fight"
+  ) {
+    g.hand.mount.enabled = !g.hand.mount.enabled;
+    message(g.hand.mount.enabled ? "BODYCAM" : "FREE AIM");
+  }
+  if (!e.repeat && e.code === "KeyH" && g.hand.mount.active(g)) {
+    g.hand.mount.minimal = !g.hand.mount.minimal;
+  }
   if (!e.repeat && e.code === "KeyR") g.input.reload = true;
   if (!e.repeat && e.code === "KeyQ") g.night?.cycle(g);
   if (!e.repeat && /^Digit[1-6]$/.test(e.code))
@@ -669,7 +715,16 @@ document.onkeydown = (e) => {
   if (!e.repeat && e.code === "KeyC") g.smoke();
 };
 document.onkeyup = (e) => keys.delete(e.code);
+let aimMouse = false;
 document.onmousedown = (e) => {
+  if (
+    state === "play" &&
+    e.button === 2 &&
+    !touch &&
+    !reaction.active &&
+    e.target === el
+  )
+    aimMouse = true;
   if (
     state === "play" &&
     e.button === 0 &&
@@ -682,9 +737,12 @@ document.onmousedown = (e) => {
 document.oncontextmenu = (e) => {
   if (state === "play") e.preventDefault();
 };
-document.onmouseup = () => (mouse = false);
+document.onmouseup = (e) => {
+  if (e.button === 0) mouse = false;
+  if (e.button === 2) aimMouse = false;
+};
 document.onmousemove = (e) => {
-  if (!touch && state === "play" && (locked || mouse || e.buttons === 2))
+  if (!touch && state === "play" && (locked || mouse || e.buttons & 2))
     look(e.movementX, e.movementY, 0.0024);
 };
 document.onpointerdown = (e) => {
@@ -700,6 +758,7 @@ document.onpointerdown = (e) => {
   if (id === "pause" || id === "spin-btn") return;
   target.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { id, x: e.clientX, y: e.clientY });
+  if (id === "sights") g.hand.latched = !g.hand.latched;
   if (id === "fire") tap = true;
   if (id === "jump") g.input.jump = true;
   if (id === "reload") g.input.reload = true;
@@ -717,7 +776,7 @@ document.onpointermove = (e) => {
       "style",
       "transform:translate(" + (x / r) * 70 + "%," + (y / r) * 70 + "%)",
     );
-  } else if (q.id === "look" || q.id === "fire") {
+  } else if (q.id === "look" || q.id === "fire" || q.id === "sights") {
     look(x, y, 2 / innerHeight);
     q.x = e.clientX;
     q.y = e.clientY;
@@ -754,6 +813,10 @@ function frame(now: number) {
       g.input.x = +keys.has("KeyD") - +keys.has("KeyA");
       g.input.z = +keys.has("KeyW") - +keys.has("KeyS");
     }
+    g.hand.mount.tilt = +keys.has("KeyX") - +keys.has("KeyZ");
+    g.hand.reduced = reducedMotion.matches;
+    g.hand.held =
+      !touch && (aimMouse || keys.has("ShiftLeft") || keys.has("ShiftRight"));
     g.input.fire = tap || mouse;
     g.input.firePressed = tap;
     g.input.smoke = keys.has("KeyC");
@@ -775,7 +838,7 @@ function frame(now: number) {
     if (!mute) updateSpecialMusic(reaction.active ? undefined : g);
     if (g.feeding) updateFeedingAudio(g);
     if (g.phase === "ride") updateRideAudio(g, mute);
-    hud(g, touch, hit, notice);
+    hud(g, touch, notice);
     if (!g.afterFight && !g.defeat) drawSmoke(g);
     if (g.phase === "lost" && (!g.defeat || g.defeat.done)) {
       if (g.defeat) stopEffects();
@@ -802,8 +865,7 @@ Promise.all([ready, document.fonts.load('18px "Jersey 10"').catch(() => {})])
     requestAnimationFrame((now) => {
       frame(now);
       const loading = $("farm-loading");
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches)
-        loading.remove();
+      if (reducedMotion.matches) loading.remove();
       else {
         const fade = loading.animate([{ opacity: 1 }, { opacity: 0 }], {
           duration: 200,

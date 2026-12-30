@@ -36,6 +36,13 @@ try {
       .getEntriesByType("resource")
       .find((r) => new URL(r.name).pathname === "/src/view.ts");
     const { scene } = await import(view.name);
+    window.throats = () => {
+      let count = 0;
+      scene.traverseVisible((o) => {
+        if (o.name === "Throat target") count++;
+      });
+      return count;
+    };
     window.markers = () =>
       scene.children.filter(
         (m) =>
@@ -80,7 +87,12 @@ try {
   await advance(8);
   assert.equal(await page.evaluate(() => stars()), 10);
   assert.equal(await page.locator("#hp").textContent(), "100");
-  await advance(40);
+  await advance(5);
+  assert.equal(await page.evaluate(() => throats()), 2);
+  await advance(10);
+  assert.equal(await page.evaluate(() => throats()), 0);
+  assert.equal(await page.evaluate(() => stars()), 10);
+  await advance(25);
   assert.equal(await page.evaluate(() => stars()), 0);
   // Replay the same alignment, but let the second pig hit the player.
   await page.evaluate(() => {
@@ -98,6 +110,7 @@ try {
   await advance(14);
   assert.equal(await page.locator("#hp").textContent(), "86");
   assert.equal(await page.evaluate(() => stars()), 0);
+  assert.equal(await page.evaluate(() => throats()), 0);
   assert.deepEqual(errors, []);
   console.log(
     "Classic reaction, locked lanes, pause, two dodges, clash, recovery and braking on a hit passed",

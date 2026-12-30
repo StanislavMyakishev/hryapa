@@ -22,6 +22,53 @@ test.beforeAll(async () => {
   );
 });
 
+test("Classic keeps a small wrist turn until the torso reaches its stops", () => {
+  for (const heavy of [false, true]) {
+    const g = new Game();
+    if (heavy) g.slots.prize = "minigun";
+    const h = g.hand;
+    const turn = (yaw: number, pitch: number) => {
+      h.turn(g, yaw, pitch);
+      g.p.yaw += yaw;
+      g.p.pitch += pitch;
+    };
+    turn(0.1, 0.05);
+    for (let i = 0; i < 120; i++) h.stepAim(g, frame, 0);
+    expect(h.lead).toBeCloseTo(0.1);
+    expect(h.lift).toBeCloseTo(0.05);
+    h.mount.fisheye = false;
+    h.held = true;
+    for (let i = 0; i < 30; i++) h.stepAim(g, frame, 0);
+    expect(h.focus).toBe(1);
+    expect(h.lead).toBeCloseTo(0.1);
+    turn(0.2, -0.3);
+    expect(h.lead).toBeCloseTo(Math.PI / 18);
+    expect(h.lift).toBeCloseTo(-Math.PI / 30);
+    const heading = g.p.yaw - h.lead;
+    turn(-0.02, 0);
+    expect(g.p.yaw - h.lead).toBeCloseTo(heading);
+  }
+  const winter = new Game("winter");
+  winter.hand.turn(winter, 0.1, 0.05);
+  expect(winter.hand.mount.active(winter)).toBe(false);
+  expect(winter.hand.lead).toBe(0);
+});
+
+test("folding the barrel at the barn wall blocks a shot without spending it", () => {
+  const g = new Game();
+  Object.assign(g.p, world(1.3, barn.h + 0.5), { yaw: -barn.yaw, pitch: 0 });
+  g.hand.stepAim(g, frame, 0);
+  expect(g.hand.mount.body.fold).toBeGreaterThan(0.01);
+  g.shot();
+  expect(g.shotsFired).toBe(0);
+  expect(g.p.ammo).toBe(6);
+  Object.assign(g.p, world(1.3, barn.h + 3));
+  for (let i = 0; i < 30; i++) g.hand.stepAim(g, frame, 0);
+  g.shot();
+  expect(g.shotsFired).toBe(1);
+  expect(g.p.ammo).toBe(5);
+});
+
 test("a wound query poses each shared vertex once and releases the pose immediately", () => {
   const plane = new T.PlaneGeometry(2, 2);
   const weights = new T.Float32BufferAttribute(new Float32Array(16), 4);

@@ -42,7 +42,27 @@ try {
         performance
           .getEntriesByType("resource")
           .find((r) => new URL(r.name).pathname === path).name;
-      const { scene } = await import(loaded("/src/view.ts"));
+      const { scene, render } = await import(loaded("/src/view.ts"));
+      window.corner = () => {
+        // Read in the same frame, before the browser clears the back buffer.
+        const gl = render.getContext();
+        const pixel = new Uint8Array(4);
+        // A dark tree can cover the upper left at the end of the approach.
+        const luminance = (x, y) => {
+          gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+          return pixel[0] + pixel[1] + pixel[2];
+        };
+        const right = gl.drawingBufferWidth - 6;
+        const top = gl.drawingBufferHeight - 6;
+        return Math.max(
+          luminance(5, top),
+          luminance(right, top),
+          luminance(5, 5),
+          luminance(right, 5),
+        );
+      };
+      window.plate = () =>
+        scene.getObjectsByProperty("name", "Throat target")[1].visible;
       window.spinRing = () =>
         scene.children.some(
           (m) =>
@@ -93,19 +113,28 @@ try {
     await move(1);
     await page.evaluate(() => advance(26));
     await move(0);
-    await page.evaluate(() => advance(5));
+    const masked = await page.evaluate(() => {
+      advance(5);
+      return corner();
+    });
+    assert(masked < 15, "Fisheye masks the corner");
+    assert.equal(await page.evaluate(() => plate()), false);
     const warning = page.locator("#warning");
     assert(await page.evaluate(() => spinRing()));
     assert(await warning.isHidden());
     assert(await page.locator("#notice").isHidden());
     const hp = async () => Number(await page.locator("#hp").textContent());
     const before = await hp();
-    await page.evaluate(() => {
+    const open = await page.evaluate(() => {
       document.getElementById("pause").click();
+      document.getElementById("fisheye").click();
       advance(12);
       document.getElementById("ok").click();
       advance(1);
+      return corner();
     });
+    assert(open > 30, "Disabling fisheye reveals the farm in the corners");
+    assert.equal(await page.locator("#hud[data-mounted]").count(), 1);
     assert.equal(await hp(), before);
     assert(await page.evaluate(() => spinRing()));
     assert(await warning.isHidden());
@@ -126,6 +155,9 @@ try {
     assert(
       (await page.evaluate(() => shoulders())).every((z) => Math.abs(z) < 0.3),
     );
+    assert.equal(await page.evaluate(() => plate()), true);
+    await page.evaluate(() => advance(11));
+    assert.equal(await page.evaluate(() => plate()), false);
     assert.deepEqual(errors, []);
     console.log(mobile ? "Touch retreat" : "Desktop knockback", "passed");
     await page.close();

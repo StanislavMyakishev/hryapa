@@ -135,6 +135,28 @@ export function handCannon(arm: T.Group, camera: T.Camera) {
   }
   bake(grip);
   const left = supportHand(root);
+  // Fixed iron sights on a stationary collar clear the rotating barrels.
+  const sight = group(root);
+  const band = new T.Mesh(
+    new T.TorusGeometry(0.141, 0.009, 6, 24),
+    new T.MeshStandardMaterial({ color: gunmetal }),
+  );
+  band.position.z = -0.55;
+  sight.add(band);
+  const post = group(sight);
+  box(post, iron, 0, 0.172, -0.55, 0.026, 0.067, 0.028);
+  for (const s of [-1, 1]) {
+    box(post, black, 0.046 * s, 0.19, 0.102, 0.018, 0.052, 0.041);
+    box(post, steel, 0.046 * s, 0.216, 0.102, 0.018, 0.004, 0.041);
+  }
+  bake(post);
+  const bead = new T.Mesh(
+    new T.BoxGeometry(0.012, 0.012, 0.018),
+    new T.MeshBasicMaterial({ color: 0xffcb54 }),
+  );
+  bead.position.set(0, 0.204, -0.542);
+  bead.name = "Rotary sight";
+  sight.add(bead);
   const heat = new T.Mesh(
     new T.BoxGeometry(0.094, 0.017, 0.006),
     new T.MeshBasicMaterial(),
@@ -157,13 +179,27 @@ export function handCannon(arm: T.Group, camera: T.Camera) {
   fragments.frustumCulled = false;
   return (g: Game, reduced: boolean) => {
     const q = g.slots;
+    const mounted = g.hand.mount.active(g);
+    if (q.burst > 0 && root.visible) {
+      if (mounted)
+        boom.position
+          .copy(root.position)
+          .applyQuaternion(arm.quaternion)
+          .add(arm.position);
+      else boom.position.set(0.06, -0.23, -0.65);
+    }
     root.visible = q.prize === "minigun";
+    sight.visible = mounted;
+    if (left) left.visible = !mounted;
     boom.visible = q.burst > 0;
     if (root.visible) {
-      left?.pose(g.p.hp, 1);
+      if (!mounted) left?.pose(g.p.hp, 1);
+      if (mounted)
+        bead.material.color.setHex(g.shot(true) ? 0x64645b : 0xffcb54);
       const firing = g.p.cd > 0 && g.p.cd <= skyRules.shot;
       barrel.rotation.z = g.t * (reduced ? 1.5 : 6) + g.shotsFired * 0.79;
-      flash.visible = !reduced && firing && g.p.cd > skyRules.shot * 0.49;
+      flash.visible =
+        !mounted && !reduced && firing && g.p.cd > skyRules.shot * 0.49;
       flash.rotation.z = g.shotsFired;
       heat.material.color.setHex(q.remaining > 2 ? 0x59fbff : 0xff3e05);
       heat.scale.x = q.remaining / skyRules.minigun;

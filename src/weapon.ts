@@ -81,9 +81,11 @@ export function revolver(cam: T.Camera) {
       const flick = reduced
         ? 0
         : Math.sin(Math.PI * clamp((loading.elapsed - 0.19) / 0.28, 0, 1));
-      arm.position.y += (0.025 + 0.018 * flick) * load;
+      arm.position.y -= (0.03 - 0.018 * flick) * load;
       arm.position.z += 0.041 * load;
-      arm.rotation.x -= (0.16 + 0.215 * flick) * load;
+      // Tip the whole grip, including the loader, about 18 degrees below
+      // level while seating rounds. The ejection adds one short wrist dip.
+      arm.rotation.x -= (0.55 + 0.135 * flick) * load;
       arm.rotation.y -= 0.087 * load;
       arm.rotation.z -= (0.41 - 0.12 * flick) * load;
     }

@@ -166,6 +166,8 @@ export class Corrida {
       b.time += dt;
       const aim = bearing(b, g.p);
       if (b.act !== "Charge") {
+        // Give both snouts time to turn back toward the player after impact.
+        if (b.act === "Dazed" && prev < 0.4 && b.time >= 0.4) g.gasp(b);
         const d = aim - b.face;
         b.face += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 3);
         continue;

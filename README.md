@@ -4,7 +4,7 @@
 
 Bring apples to three sleeping pigs, dodge the ambush and steal away on a motorcycle. Beat them on the farm and they’ll challenge you to a race. For a shorter game, put on the **Level 5** tape straight from the menu.
 
-Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.21](package.json)
+Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.22](package.json)
 
 Contains graphic gore, crude humor, loud gunfire and animal screams.
 
@@ -29,7 +29,9 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 **Bring the apples.** In Classic, press **Space** or tap **Skip** to leave the car. Take the basket just inside the barn doors and approach a sleeping pig. When it turns around, sidestep the jet. Your character draws the revolver automatically. To skip both the drive and the errand, pause and choose **Skip Intro**. A retry after defeat starts at the ambush.
 
-**Pick your last opponent.** Get within 14 m and shoot the gold spots to break their armor. In Classic the revolver deals 9 damage per hit, or 18 on an exposed gold spot. Each kill makes the survivors angrier. In Classic, only a hit in the final duel can finish the last pig. In Winter, shoot the pulsing red target and watch the barn after the third kill. Santa gets a fight of his own.
+**Aim with the weapon.** In Classic combat, small mouse movements or swipes move the weapon first. Move farther to turn the camera. Raise the sights for a steadier shot. If the barrel folds up against cover, back away to fire. Four short strokes flash on a hit and turn redder as damage increases.
+
+**Pick your last opponent.** Get within 14 m. In Classic, a revolver hit deals 12 damage. Listen for a gasp after a spin, spray, suction blast or Corrida collision. A bullseye pops up inside the mouth for one second. Hit it for 30 damage before the pig snaps its jaws shut. Each kill makes the survivors angrier. In Classic, only a hit in the final duel can finish the last pig. In Winter, break the gold spots for extra damage, shoot the final red target and watch the barn after the third kill. Santa gets a fight of his own.
 
 | Pig | What to watch for |
 | --- | --- |
@@ -45,7 +47,7 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 **Jump and return fire.** As the last Classic pig starts spinning, vomit flows in from the fence. Stay inside the foamy circle. The longer you stay outside, the more it hurts. The pig sweeps two low jets up to 22 m across the yard. Jump four times while reloading. The pig then stands on its hind legs, stretches its front legs out and spins five more times, scattering 50 apples inside the circle. While the **BULLETPROOF** vest is on, only returned apples can hurt the pig. Watch for growing shadows and dust. Move clear or shoot an apple back for 20 damage.
 
-**Win the showdown.** At 9 HP or less the last Classic pig runs to the barn for a revolver. Even a critical hit or a returned apple that would finish it leaves 1 HP for the duel. The camera moves to the side and both guns aim automatically. Each shooter gets six rounds. The first hit kills. Shoot an incoming bullet to break both rounds or press **Space** or tap **Dodge** to lean back. You can fire from the backbend. Save a follow-up shot for when the pig straightens. If both cylinders run dry, dodge the flying gun and press **Fire** again to throw yours.
+**Win the showdown.** At 12 HP or less the last Classic pig runs to the barn for a revolver. Even a critical hit or a returned apple that would finish it leaves 1 HP for the duel. The camera moves to the side and both guns aim automatically. Each shooter gets six rounds. The first hit kills. Shoot an incoming bullet to break both rounds or press **Space** or tap **Dodge** to lean back. You can fire from the backbend. Save a follow-up shot for when the pig straightens. If both cylinders run dry, dodge the flying gun and press **Fire** again to throw yours.
 
 Before the Classic duel, press **Space** or tap **Skip** to skip the defeat scene. A loss in the duel plays the full scene. **Fight Again** restarts the three-pig fight.
 
@@ -65,6 +67,9 @@ Before the Classic duel, press **Space** or tap **Skip** to skip the defeat scen
 | --- | --- | --- |
 | Move | WASD | Left thumb pad |
 | Aim | Mouse, right drag or arrow keys | Drag on the right |
+| Raise sights in Classic | Hold right mouse or Shift | Tap **Aim** |
+| Lean in Classic | Z / X | — |
+| Toggle full HUD / body camera in Classic | H / B | — |
 | Shoot | Click or hold the left mouse button | Hold **Fire** and drag to aim |
 | Jump / reload | Space / R | **Jump** / **Reload** |
 | Interact | E | **Take Apples**, **Spin**, **Take Photo**, **Keep Photo** or **Ride** |
@@ -76,6 +81,8 @@ Before the Classic duel, press **Space** or tap **Skip** to skip the defeat scen
 | Show or hide FPS | F | **FPS** in the menu or on pause |
 
 The upper-right corner shows your current task while feeding the pigs and leaving the farm. Movement tips fade from the center after ten seconds of play.
+
+In the Classic pause menu, switch **Fisheye** off to straighten the image and fill the screen. Weapon movement, camera motion and HUD settings stay the same. The browser remembers the choice when storage is available.
 
 While paused, open [**How to Play**](previews/classic-help.jpg) for controls and a hint for your current stage. **Back** or **Esc** returns to the pause menu.
 
@@ -149,6 +156,9 @@ The local runner builds the hosted and offline versions, runs the unit tests and
 | Location | Responsibility |
 | --- | --- |
 | [sim.ts](src/sim.ts) and [yard.ts](src/yard.ts) | Fixed-step combat, damage, pathfinding and barn cover |
+| [handheld.ts](src/handheld.ts), [mount.ts](src/mount.ts), [mounted-view.ts](src/mounted-view.ts) and [optics.ts](src/optics.ts) | Classic weapon aim, camera motion, gun pose and lens |
+| [first-person-body.ts](src/first-person-body.ts), [body-motion.ts](src/body-motion.ts) and [weapon-clearance.ts](src/weapon-clearance.ts) | Arms, legs, recoil and contact with cover |
+| [throat-view.ts](src/throat-view.ts) | Classic mouth target, break and swallow animations |
 | [spin.ts](src/spin.ts) | Classic spin timing, hoof movement and safe knockback paths |
 | [corrida.ts](src/corrida.ts) | Shared Classic charge, escape routes and recovery after a collision |
 | [finale.ts](src/finale.ts), [finale-view.ts](src/finale-view.ts) and [vest.ts](src/vest.ts) | The last Classic pig's rotating jets, airborne apples, landing shadows and bulletproof vest |
