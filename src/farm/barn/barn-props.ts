@@ -1,6 +1,7 @@
 import * as T from "three";
-import { bake, box, cyl, group, shape, tip } from "../../render/shapes";
+import { bake, box, cyl, group, ring, shape, tip } from "../../render/shapes";
 
+import { photoSpot } from "../yard";
 const steel = 0x9daca7,
   iron = 0x46464a,
   rust = 0x803520,
@@ -35,9 +36,10 @@ export function bale(
   y: number,
   z: number,
   random: () => number,
+  yaw = quarterTurn,
 ) {
   const b = group(stack, x, y, z);
-  b.rotation.y = quarterTurn + (random() - 0.5) * 0.15;
+  b.rotation.y = yaw + (random() - 0.5) * 0.15;
   shape(
     b,
     straw,
@@ -225,6 +227,113 @@ function fuelCan(parent: T.Group, x: number, y: number, z: number) {
   cyl(can, iron, -0.234, 0.818, 0, 0.08, 0.063);
 }
 
+// The cabinet sits behind the same aisle boundary as the bench.
+function cabinet(parent: T.Group) {
+  const c = group(parent, photoSpot.x, 0, -4.57);
+  const teal = 0x375955,
+    dark = 0x203633;
+  for (const s of [-1, 1]) {
+    for (const z of [-0.39, 0.39])
+      box(c, dark, s * 0.794, 0.133, z, 0.13, 0.266, 0.13);
+    box(c, teal, s * 0.838, 0.648, 0, 0.093, 0.998, 1.016);
+  }
+  box(c, dark, 0, 0.636, 0, 1.64, 1.017, 0.948);
+  for (let i = 0; i < 3; i++) {
+    const y = 0.335 + i * 0.32;
+    box(c, teal, 0, y, 0.491, 1.555, 0.296, 0.081);
+    box(c, 0x446a63, 0, y, 0.538, 1.458, 0.223, 0.015);
+    box(c, 0x825431, 0, y, 0.551, 0.244, 0.124, 0.027);
+    box(c, 0xe5ca89, 0, y, 0.568, 0.176, 0.064, 0.009);
+    for (const s of [-1, 1]) {
+      const x = s * 0.535;
+      for (const d of [-1, 1])
+        box(c, 0x734522, x + d * 0.109, y, 0.585, 0.03, 0.048, 0.087);
+      box(c, 0xc58a44, x, y, 0.623, 0.254, 0.036, 0.035);
+    }
+  }
+  box(c, 0x563325, 0, photoSpot.y - 0.09, 0, 1.886, 0.12, 1.15);
+  for (let i = 0; i < 5; i++)
+    box(
+      c,
+      i % 2 ? oak : 0xa77142,
+      0,
+      photoSpot.y - 0.019,
+      (i - 2) * 0.229,
+      1.91,
+      0.038,
+      0.226,
+    );
+  // A folded linen runner beneath the frame.
+  box(c, 0x8c3324, 0, photoSpot.y + 0.006, 0.14, 1.245, 0.012, 0.886);
+  box(c, 0x8c3324, 0, photoSpot.y - 0.096, 0.581, 1.245, 0.211, 0.014);
+  for (const y of [0.147, 0.17])
+    box(c, 0xe6bc7e, 0, photoSpot.y - y, 0.59, 1.245, 0.012, 0.008);
+}
+
+function toolBoard(parent: T.Group) {
+  const rack = group(parent, 0, 2.447, -5.192);
+  box(rack, 0x422a22, 0, 0, 0, 4.38, 1.55, 0.1);
+  for (let j = 0; j < 7; j++)
+    box(
+      rack,
+      j % 2 ? 0x815134 : 0x724031,
+      0,
+      (j - 3) * 0.21,
+      0.058,
+      4.23,
+      0.201,
+      0.035,
+    );
+  for (let i = 0; i < 6; i++) {
+    const x = -1.783 + 0.292 * i,
+      len = 0.788 - 0.083 * i;
+    const spanner = group(rack, x, 0.437, 0.139);
+    spanner.rotation.z = ((i % 3) - 1) * 0.045;
+    box(spanner, steel, 0, -len / 2, 0, 0.072, len, 0.036);
+    box(spanner, iron, 0, -len / 2, 0.019, 0.025, len - 0.149, 0.006);
+    for (const y of [0, -len]) {
+      ring(spanner, steel, 0, y, 0, 0.092, 0.029);
+    }
+    cyl(rack, iron, x, 0.49, 0.146, 0.028, 0.135).rotation.x = quarterTurn;
+  }
+  for (let i = 0; i < 5; i++) {
+    const x = 0.154 + i * 0.168;
+    cyl(rack, steel, x, -0.133, 0.15, 0.019, 0.616);
+    cyl(rack, i % 2 ? rust : 0xd9a350, x, 0.245, 0.15, 0.061, 0.296);
+  }
+  box(rack, iron, 0.49, 0.084, 0.154, 0.941, 0.064, 0.167);
+  const cog = group(rack, 1.486, -0.01, 0.129);
+  for (let i = 0; i < 18; i++) {
+    const a = (2 * Math.PI * i) / 18;
+    box(
+      cog,
+      iron,
+      0.398 * Math.cos(a),
+      0.398 * Math.sin(a),
+      0,
+      0.11,
+      0.066,
+      0.054,
+    ).rotation.z = a;
+    if (i % 3 === 0)
+      box(
+        cog,
+        steel,
+        0.206 * Math.cos(a),
+        0.206 * Math.sin(a),
+        0,
+        0.34,
+        0.057,
+        0.052,
+      ).rotation.z = a;
+  }
+  ring(cog, iron, 0, 0, 0, 0.352, 0.06);
+  ring(cog, steel, 0, 0, 0.039, 0.363, 0.016);
+  ring(cog, iron, 0, 0, 0, 0.099, 0.032);
+  box(rack, iron, 0, 0.862, 0.121, 2.613, 0.148, 0.271);
+  box(rack, 0xffedb5, 0, 0.799, 0.212, 2.492, 0.061, 0.123);
+}
+
 function bench(parent: T.Group) {
   const b = group(parent, 0, 0, -4.61);
   for (const s of [-1, 1]) {
@@ -265,7 +374,7 @@ function bench(parent: T.Group) {
   cyl(vise, steel, 0.3, 0.22, 0, 0.059, 0.245).rotation.z = quarterTurn;
   cyl(vise, iron, 0.392, 0.22, 0, 0.022, 0.365);
   for (let i = 0; i < 3; i++) {
-    const x = 1.09 - i * 0.295,
+    const x = 1.47 - i * 0.295,
       h = 0.34 - 0.057 * i;
     cyl(b, [0x945123, 0x788f86, 0x565e4a][i], x, 1.09 + h / 2, -0.31, 0.119, h);
     cyl(b, steel, x, 1.101 + h, -0.31, 0.124, 0.022);
@@ -285,7 +394,7 @@ function bench(parent: T.Group) {
 
 // A soft footprint shared by the whole interior. Its center stays dark
 // underneath furniture and fades out beyond contact with the floor.
-function contactMaterial() {
+export function contactMaterial() {
   const size = 48,
     data = new Uint8Array(size * size * 4);
   for (let i = 0; i < size * size; i++) {
@@ -328,14 +437,14 @@ export function barnProps(parent: T.Object3D) {
   crate(props, -5.53, 1.1, -3.94, -0.173);
   shade(-5.54, -3.94, 2.19, 2.14);
 
-  // The open space above the work surface belongs to the back wall.
   bench(props);
+  toolBoard(props);
   shade(0, -4.58, 6.65, 2.13);
   for (const s of [-1, 1]) {
     shade(2.18 * s, -4.2, 1.08, 1.03);
     shade(3.43 * s, -4.59, 2.04, 2.01);
   }
-  drum(props, -3.43, -4.59, 0x44665d);
+  cabinet(props);
   crate(props, 3.43, 0, -4.59, -0.116);
   fuelCan(props, 3.43, 1.1, -4.59);
 
@@ -362,12 +471,13 @@ export function barnProps(parent: T.Object3D) {
   }
   shade(5.62, 2.91, 2.31, 2.28);
 
+  const loose = group(parent);
   // A trail of loose straw thins towards the bike. Keep the aisle clear.
   for (let i = 0; i < 155; i++) {
     const x = -4.89 + random() ** 2 * 2.83;
     const z = random() * 8.02 - 3.63;
     const blade = shape(
-      props,
+      loose,
       card,
       stalks[i % 4],
       x,
@@ -382,5 +492,5 @@ export function barnProps(parent: T.Object3D) {
   const mesh = bake(props);
   mesh.name = "Barn props";
   bake(shadows, contactMaterial()).name = "Barn contact shadows";
-  return mesh;
+  return { mesh, loose: bake(loose) };
 }

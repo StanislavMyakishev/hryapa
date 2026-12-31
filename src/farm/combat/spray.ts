@@ -1,5 +1,5 @@
 import { clamp } from "../../shared/math";
-import { depth, wall, width, type Pt } from "../yard";
+import { depth, coverFor, width, type Pt } from "../yard";
 import { finale, spinEnd } from "./finale";
 import { rollPose } from "./roll";
 import type { Boss } from "../actors";
@@ -205,7 +205,7 @@ export class Spray {
         height > 0 &&
         height < 2.03 + q.r &&
         Math.hypot(p.x - q.x - dx, p.z - q.z - dz) < 0.98 + q.r &&
-        wall(q, dx / d, dz / d, 90, q.r * 0.65) > d
+        coverFor(this.edition).wall(q, dx / d, dz / d, 90, q.r * 0.65) > d
       );
     });
   }
@@ -250,7 +250,13 @@ export class Spray {
       const length = Math.hypot(dx, dz);
       // Peak height stays below the lowest eave even on the longest shot.
       const building =
-        wall(q, dx / length, dz / length, 90, q.r * 0.65) / length;
+        coverFor(this.edition).wall(
+          q,
+          dx / length,
+          dz / length,
+          90,
+          q.r * 0.65,
+        ) / length;
       const floor =
         q.skim !== undefined
           ? (q.skim - q.distance) / length

@@ -2,9 +2,11 @@ import * as T from "three";
 import { bake, box, cyl, group, shape } from "../../render/shapes";
 import { photoSpot } from "../yard";
 
-// A brass reading lamp stays on the bench after the photo has been taken.
+// A brass reading lamp stays on the cabinet after the photo has been taken.
 function readingLamp(root: T.Group) {
-  const lamp = group(root, 0.79, 1.09, -4.43);
+  const lamp = group(root, photoSpot.x - 0.744, photoSpot.y, -4.771);
+  lamp.rotation.y = Math.PI;
+  lamp.scale.setScalar(0.885);
   const brass = 0xc89243,
     enamel = 0x226051;
   cyl(lamp, 0x352421, 0, 0.033, 0, 0.224, 0.066);
@@ -34,7 +36,7 @@ function readingLamp(root: T.Group) {
   bake(lamp);
   lamp.add(bulb);
   const glow = new T.PointLight(0xffcf78, 3.2, 3.4, 2);
-  glow.position.set(-0.66, 0.93, 0.11);
+  glow.position.set(-0.57, 0.964, -0.14);
   lamp.add(glow);
 }
 
@@ -61,7 +63,10 @@ export function preparePhoto(map: T.Texture) {
 
 export function familyPhoto(root: T.Group, map: T.Texture) {
   readingLamp(root);
-  const frame = group(root, photoSpot.x, 1.09, photoSpot.z);
+  const frame = group(root, photoSpot.x, photoSpot.y + 0.011, photoSpot.z);
+  frame.rotation.y = 0.156;
+  frame.scale.setScalar(0.855);
+  frame.name = "Framed photo";
   frame.rotation.x = -0.15;
   box(frame, 0x522d20, 0, 0.515, 0, 1.44, 1.03, 0.086);
   box(frame, 0xe9a954, 0, 0.515, 0.048, 1.39, 0.98, 0.04);

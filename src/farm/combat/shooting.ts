@@ -8,7 +8,7 @@ import {
   throatRadius,
   zone,
 } from "../actors";
-import { distance as dist, type Pt, wall } from "../yard";
+import { distance as dist, type Pt, coverFor } from "../yard";
 import { classicRevolverDamage } from "../duel/duel";
 import { feedingTiming } from "../intro/feeding";
 import { skyRules } from "../hog-spin/sky-spin";
@@ -52,7 +52,12 @@ export function fireShot(g: Game, preview: boolean) {
       g.p.cd > 1e-8)
   )
     return false;
-  if (g.drawTime < feedingTiming.draw || (!preview && g.loading)) return false;
+  if (
+    g.practice?.leaving ||
+    g.drawTime < feedingTiming.draw ||
+    (!preview && g.loading)
+  )
+    return false;
   const m = g.hand.mount;
   const p =
     m.active(g) && !g.slots?.spin
@@ -75,7 +80,7 @@ export function fireShot(g: Game, preview: boolean) {
   if (!preview) {
     if (g.night) g.night.lastGun = 0;
     if (!rapid) g.p.ammo--;
-    g.shotsFired++;
+    if (!g.practice) g.shotsFired++;
     g.p.cd = rapid ? skyRules.shot : 0.31;
     g.event("shot");
     if (g.duel) {
@@ -84,12 +89,16 @@ export function fireShot(g: Game, preview: boolean) {
       return;
     }
   }
+  if (g.practice) {
+    if (!preview) g.practice.shoot(g, aim);
+    return false;
+  }
   const dx = Math.sin(yaw),
     dz = -Math.cos(yaw),
     dy = Math.tan(pitch);
   const cabinet = g.slots?.hit(aim);
   let near = Math.min(
-      wall(p, dx, dz),
+      coverFor(g.edition).wall(p, dx, dz),
       dy < 0 ? -(1.85 + p.y) / dy : 80,
       cabinet?.d ?? Infinity,
     ),

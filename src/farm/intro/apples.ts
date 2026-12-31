@@ -1,6 +1,9 @@
 import * as T from "three";
 import { feedingTiming } from "./feeding";
+import { pickup } from "./apple-placement";
+import { meal, places, type DayOne } from "./day-one";
 import { classicHand } from "../../player/classic-hands";
+import { farmHandPart } from "../../player/farm-hands";
 import {
   bake,
   baseMaterial,
@@ -9,7 +12,7 @@ import {
   group,
   shape,
 } from "../../render/shapes";
-import { appleStand } from "../yard";
+import { appleStand, dayTrough } from "../yard";
 import type { Game } from "../sim";
 
 // A dimple for the stalk, broad shoulders and a narrower base.
@@ -60,7 +63,11 @@ export function apple(
 
 const handleY = 0.235;
 
-function basket() {
+function basketApple(root: T.Group, i: number) {
+  return apple(root, i, (i - 1) * 0.15, 0.03, 0.078);
+}
+
+function basket(full = true) {
   const g = new T.Group();
   box(g, 0x552c1d, 0, -0.097, 0, 0.476, 0.124, 0.334);
   for (const sign of [-1, 1]) {
@@ -90,10 +97,7 @@ function basket() {
       Math.PI / 2;
   }
   cyl(g, 0xc98a49, 0, handleY, -0.04, 0.033, 0.559).rotation.z = Math.PI / 2;
-  for (let i = 0; i < 6; i++)
-    apple(g, i, ((i % 3) - 1) * 0.15, 0.003, i < 3 ? -0.083 : 0.085);
-  apple(g, 6, 0.075, 0.091, 0.016);
-  apple(g, 7, -0.073, 0.079, 0.05);
+  if (full) places.forEach((_, i) => basketApple(g, i));
   return bake(g);
 }
 
@@ -131,23 +135,152 @@ export function appleCrate(root: T.Group) {
   return { crate, pickup };
 }
 
-export function carryApples(cam: T.Camera) {
+// The basket and wrist share the foreground camera. At full reach the fruit
+// has the same screen position and size as its first frame in the trough.
+function feedingHand(cam: T.PerspectiveCamera, load: T.Group) {
+  const grip = group(cam);
+  grip.name = "Apple grip";
+  grip.visible = false;
+  const hand = farmHandPart("AppleReach");
+  const sleeve = farmHandPart("BenchFlannel");
+  sleeve.position.set(0, 0.012, 0);
+  hand.add(sleeve);
+  grip.add(hand);
+  const skin = hand.getObjectByName("HandAppleReach") as T.Mesh;
+  const nails = hand.getObjectByName("NailsAppleReach") as T.Mesh;
+  const tip = new T.Vector3(-0.071, -0.252, 0.01);
+  const palm = new T.Vector3(0, -0.134, 0.077);
+  function pose(close: number, reach: number, roll: number) {
+    hand.position.lerpVectors(tip, palm, reach);
+    hand.rotation.set(
+      -0.18 - reach * 0.05,
+      -0.24 - reach * 1.14,
+      -0.95 + roll,
+      "ZYX",
+    );
+    hand.position.applyQuaternion(hand.quaternion);
+    skin.morphTargetInfluences![0] = nails.morphTargetInfluences![0] = close;
+  }
+  // Keep the apples separate so grabbing the middle one leaves a gap.
+  const glow = baseMaterial.clone();
+  glow.emissive.setHex(0x932700);
+  const gold = new T.MeshBasicMaterial({ color: 0xffdc77, side: T.BackSide });
+  const contents = places.map((_, i) => {
+    const piece = basketApple(load, i);
+    piece.name = "Basket apple " + i;
+    const mesh = bake(piece);
+    const held = piece.clone();
+    held.position.set(0, 0, 0);
+    grip.add(held);
+    const rim = new T.Mesh(fruit, gold);
+    rim.name = "Apple highlight " + i;
+    rim.scale.setScalar(1.09);
+    piece.add(rim);
+    return { piece, mesh, held, rim };
+  });
+  const idle = new T.Vector3();
+  const target = new T.Vector3(),
+    start = new T.Vector3();
+  const inverse = new T.Quaternion();
+  const { smoothstep, lerp } = T.MathUtils;
+  return (day: DayOne | undefined) => {
+    const placement = day?.placement;
+    const drag = placement?.grip;
+    grip.visible = !!placement?.active;
+    const hover = placement?.hovered ?? -1;
+    const reach = smoothstep(drag?.age ?? 0, 0, pickup.reach);
+    const retract = smoothstep(drag?.withdraw ?? 0, 0, pickup.withdraw);
+    const back = drag?.returning ? smoothstep(retract, 0, 0.52) : 0;
+    const leave = drag?.returning ? smoothstep(retract, 0.52, 1) : retract;
+    for (let i = 0; i < contents.length; i++) {
+      const { piece, held, mesh, rim } = contents[i];
+      held.visible =
+        drag?.index === i && reach === 1 && !drag.placed && back < 1;
+      piece.visible =
+        !held.visible && !placement?.apples.some((a) => a.index === i);
+      rim.visible = i === hover;
+      mesh.material = rim.visible ? glow : baseMaterial;
+    }
+    if (!placement?.active) return;
+
+    // The fingertips follow the pointer. Keep the palm closer to the camera
+    // and off to the left so the highlighted apple stays visible.
+    const depthAtRest = 0.5;
+    const height =
+      2 * depthAtRest * Math.tan(T.MathUtils.degToRad(cam.fov / 2));
+    const x = drag && !drag.withdraw ? drag.startX : placement.handX;
+    const y = drag && !drag.withdraw ? drag.startY : placement.handY;
+    idle.set(x * height, (0.5 - y) * height, -depthAtRest);
+    const roll = 0.59 * (1 - smoothstep(y, 0.38, 0.75));
+    if (!drag) {
+      grip.position.copy(idle);
+      grip.scale.setScalar(0.68);
+      pose(0, 0, roll);
+      return;
+    }
+    const lift = smoothstep(drag.age, pickup.reach, pickup.reach + pickup.lift);
+    const piece = contents[drag.index].piece;
+    start
+      .copy(piece.position)
+      .multiply(load.scale)
+      .applyQuaternion(load.quaternion)
+      .add(load.position);
+    target
+      .set(dayTrough.x + drag.x, 1.12, dayTrough.z)
+      .sub(cam.position)
+      .applyQuaternion(inverse.copy(cam.quaternion).invert());
+    const depth = Math.max(0.35, -target.z);
+    const scale = 0.67 / depth;
+    target.multiplyScalar(scale);
+    const stretch = lift * (1 - back);
+    const aim = smoothstep(drag.forward, 0, pickup.overRail);
+    const forward = stretch * aim;
+    grip.position.copy(start);
+    grip.position.x += (0.13 * drag.x - 0.36) * stretch;
+    grip.position.y += 0.16 * stretch;
+    grip.position.z += 0.09 * stretch;
+    grip.position.lerp(target, forward);
+    grip.position.y += 0.045 * Math.sin(stretch * Math.PI);
+    const free = 1 - reach + leave;
+    if (drag.placed && placement.apples.length === contents.length)
+      idle.set(-0.15, -0.62, -0.45);
+    grip.position.lerp(idle, free);
+    grip.scale.setScalar(
+      lerp(lerp(0.8, (0.15 / piece.scale.x) * scale, forward), 0.68, free),
+    );
+    const close = smoothstep(
+      drag.age,
+      pickup.reach - 0.035,
+      pickup.reach + 0.07,
+    );
+    const release = drag.placed
+      ? smoothstep(retract, 0, 0.38)
+      : smoothstep(leave, 0, 0.55);
+    pose(close * (1 - release), 1 - free, roll * free);
+  };
+}
+
+export function carryApples(cam: T.PerspectiveCamera) {
   const load = group(cam);
   load.name = "Apple basket";
   load.scale.setScalar(0.8);
-  load.add((model ??= basket()).clone());
-  // BasketGrip is posed around the middle of the horizontal bar (+X).
+  load.add(basket(false));
   const hold = group(load, 0, handleY, -0.04);
-  hold.rotation.x = 0.26;
   const hand = classicHand(hold, "BasketGrip");
+  const left = feedingHand(cam, load);
   load.visible = false;
   return (g: Game, reduced: boolean) => {
     const f = g.feeding;
     load.visible =
       !!f &&
+      !g.practice &&
+      !f.day?.chores.active &&
       (f.stage === "carry" ||
         (f.stage === "wake" && f.age < feedingTiming.rise));
-    if (!load.visible || !f) return;
+    if (!load.visible || !f) {
+      left(undefined);
+      return;
+    }
     const drop = f.stage === "wake" ? f.age / feedingTiming.rise : 0;
     const lift =
       f.stage === "carry" ? T.MathUtils.smoothstep(f.age, 0, 0.36) : 1;
@@ -155,16 +288,66 @@ export function carryApples(cam: T.Camera) {
     const open = reduced ? 0 : Math.max(1 - lift, release);
     hand.pose(100, open);
     hand.position.set(0.03 * open, 0.094 * open, 0.043 * open);
-    const sway = reduced ? 0 : Math.sin(f.time * 2.8);
-    const bob = reduced
-      ? 0
-      : Math.sin(f.time * 9) * Math.min(1, Math.hypot(g.input.x, g.input.z));
-    const down = reduced ? 0 : 1 - lift + drop * drop;
+    const placement = f.day?.placement;
+    const ready = T.MathUtils.smoothstep(placement?.lift ?? 0, 0, 1);
+    const sway = reduced || ready ? 0 : Math.sin(f.time * 2.8);
+    const bob =
+      reduced || ready
+        ? 0
+        : Math.sin(f.time * 9) * Math.min(1, Math.hypot(g.input.x, g.input.z));
+    hold.rotation.x = 0.26;
+    hold.position.x = 0.137 * ready;
+    const empty = T.MathUtils.smoothstep(f.day?.elapsed ?? -1, 0, 0.6);
+    const down = reduced ? 0 : 1 - lift + drop * drop + empty;
     load.position.set(
-      0.279 - 0.005 * sway,
-      -0.383 + 0.008 * bob - down * 0.62,
-      -0.63,
+      0.279 - 0.005 * sway + 0.036 * ready,
+      -0.383 + 0.008 * bob - down * 0.62 + ready * 0.118,
+      -0.63 - 0.05 * ready,
     );
-    load.rotation.set(0.055 - down * 0.44, -0.31, 0.09 - 0.016 * sway);
+    load.rotation.set(
+      0.055 - down * 0.44 + 0.29 * ready,
+      -0.31,
+      0.09 - 0.016 * sway,
+    );
+    left(f.day);
+  };
+}
+
+export function troughApples(parent: T.Group) {
+  const fruit = places.map((_, i) => {
+    const piece = apple(parent, i, 0, 0, 0);
+    bake(piece);
+    piece.name = "Trough apple " + i;
+    return piece;
+  });
+  const { smoothstep, lerp, clamp } = T.MathUtils;
+  return (day: DayOne | undefined, reduced: boolean) => {
+    for (let i = 0; i < fruit.length; i++) {
+      const piece = fruit[i];
+      const drop = day?.placement.apples.find((a) => a.index === i);
+      piece.visible = !!drop;
+      if (!drop || !day) continue;
+      const { seat, age, x } = drop;
+      const place = places[seat];
+      const bite = smoothstep(
+        day.ages[seat],
+        meal.bites[0] - 0.19,
+        meal.bites[0] + 0.07,
+      );
+      piece.visible = bite < 1;
+      if (!piece.visible) continue;
+      const fall = clamp(age / pickup.fall, 0, 1);
+      const roll = smoothstep(age, 0.04, 0.82);
+      const bounce = clamp((age - pickup.fall) / 0.2, 0, 1);
+      piece.position.set(
+        lerp(x, place.x, roll) - 0.55 * Math.sin(place.face) * bite,
+        1.12 - 0.31 * fall * fall + 0.48 * bite,
+        place.z - 0.55 * Math.cos(place.face) * bite,
+      );
+      if (!reduced) piece.position.y += 0.055 * Math.sin(Math.PI * bounce);
+      piece.scale.setScalar(0.15 * (1 - smoothstep(bite, 0.55, 1)));
+      piece.rotation.z =
+        0.15 + (reduced ? 0 : ((place.x - x) * (1 - roll)) / 0.15);
+    }
   };
 }

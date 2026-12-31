@@ -44,10 +44,49 @@ function pauseHelp(g: Game, touch: boolean) {
     ? "Left pad to walk · Drag farther to sprint · Drag right to look"
     : "WASD to walk · Hold Shift to sprint · Mouse or arrows to look";
   if (g.feeding) {
+    const { stage, day } = g.feeding;
+    if (g.practice)
+      return (
+        "<p><strong>SHOOTING RANGE</strong> · " +
+        (touch
+          ? "AIM to steady the revolver. Drag FIRE to shoot. Tap RELOAD or LEAVE."
+          : "Hold right click to aim. Left click shoots. R reloads. E leaves the range.") +
+        "</p><p>Practice as long as you like. You can see where your shots landed on the boards.</p>"
+      );
+    if (day?.chores.active) {
+      const leave = touch ? "Tap LEAVE" : "Press E";
+      return (
+        "<p>" +
+        (day.chores.active === "sweep"
+          ? "Sweep in short rows toward the striped pan. It switches sides as you advance. Lift the broom to reposition it."
+          : "Hold to test compression before and after the repair. Drag up on a bolt to loosen it, down to tighten it. Move back and forth for more turns. Drag parts to the outlined spot. Scrub the valve seat in circles and roll the lapping stick side to side. Oil the stem end to end. Press around the gasket. Release the dial wrench in the orange band.") +
+        "</p><p>" +
+        leave +
+        " to put the tools down. Your work stays here.</p>"
+      );
+    }
+    if (day?.placement.active)
+      return (
+        "<p><strong>FEED THE PIGS</strong> · " +
+        (touch
+          ? "Touch an apple and drag up."
+          : "Move your hand to an apple. When it glows, hold the left mouse button and drag up.") +
+        " Release above the trough. Step away to leave.</p>"
+      );
+    if (g.overnight !== undefined) return "<p>Resume the ride home.</p>";
+    if (day?.waiting || day?.showingCar)
+      return `<p>${walk}</p><p>Your friend is at the front gate. ${touch ? "Tap GET IN" : "Press E"} by the car to go home. Sweeping is optional.</p>`;
+    if (stage === "fed")
+      return `<p>${walk}</p><p>${day?.chores.repair.done ? "Your friend is on the way." : "Fix the motorcycle from its right side to call your friend."} The broom by the hay is optional.</p>`;
     const hint =
-      g.feeding.stage === "fetch" ? "Check the barn." : "Follow the snores.";
+      stage === "fetch"
+        ? "Check the barn."
+        : day
+          ? "Bring the apples to the wooden trough."
+          : "Follow the snores.";
     return `<p>${walk}${touch ? "" : " · E to interact"}</p>
-      <p><strong>FEED THE PIGS</strong> · ${hint}</p>`;
+      <p><strong>FEED THE PIGS</strong> · ${hint}</p>
+      ${day ? "<p>Feed the pigs and fix the bike to call your friend. Sweeping and the shooting range behind the barn are optional.</p>" : ""}`;
   }
   if (g.afterFight) {
     if (g.ride)

@@ -1,4 +1,5 @@
 import { smoothStep } from "../shared/math";
+import { atTable } from "./range/gallery";
 import { Gait } from "../player/gait";
 import { Handheld } from "../player/camera/handheld";
 import { Runner, walkSpeed } from "../player/runner";
@@ -14,19 +15,25 @@ import { type Finale, finale } from "./combat/finale";
 import { spin } from "./combat/spin";
 import { Night } from "./winter/night";
 import { Cigarette } from "../player/smoking/cigarette";
-import { Feeding, feedingTiming } from "./intro/feeding";
+import {
+  Feeding,
+  feedingTiming,
+  overnightTiming,
+  type FeedingStart,
+} from "./intro/feeding";
 import { blast } from "./combat/roll";
 import { Spray, type Packet } from "./combat/spray";
 import { HogSlots, type SlotEmitter } from "./hog-spin/slots";
 import { approachDistance, skyRules } from "./hog-spin/sky-spin";
 import type { Edition } from "./edition";
-import { Departure, rideTiming } from "./barn/departure";
+import { Departure, farmExit, rideTiming } from "./barn/departure";
 import {
   distance as dist,
   type Pt,
   local,
   barn,
   pigBeds,
+  dayTrough,
   trough,
   slideTrough,
   overTrough,
@@ -34,7 +41,7 @@ import {
   world,
   width,
   depth,
-  blocked,
+  coverFor,
 } from "./yard";
 import {
   type Action,
@@ -65,8 +72,8 @@ type Pool = Pt & {
 
 export class Game {
   hand = new Handheld();
-  readonly runner = new Runner();
-  readonly gait = new Gait();
+  runner = new Runner();
+  gait = new Gait();
   night?: Night;
   spray: Spray;
 
@@ -125,6 +132,7 @@ export class Game {
     id?: number,
   ) => void = () => {};
   feeding?: Feeding;
+  overnight?: number;
   private drawAt = -Infinity;
   lastHit = { time: -Infinity, damage: 0 };
 
@@ -139,18 +147,110 @@ export class Game {
     }
   }
 
+  get practice() {
+    return this.feeding?.day?.gallery.session;
+  }
+  get handlingGun() {
+    return (
+      this.phase === "fight" || (!!this.practice && !this.practice.mounting)
+    );
+  }
+  get weaponTime() {
+    return this.practice?.time ?? this.t;
+  }
+  get canPractice() {
+    return (
+      !!this.feeding?.day && this.canMove && !this.practice && atTable(this.p)
+    );
+  }
+  toggleRange() {
+    const gallery = this.feeding?.day?.gallery;
+    if (!gallery) return false;
+    if (gallery.session && !gallery.session.mounting) {
+      gallery.session.leave();
+      this.hand.cancel();
+      this.input = controls();
+      return true;
+    }
+    if (gallery.session) this.putAwayRevolver();
+    else {
+      if (!this.canPractice) return false;
+      gallery.start(this.p);
+      this.input = controls();
+    }
+    return true;
+  }
+  private putAwayRevolver() {
+    const gallery = this.feeding?.day?.gallery;
+    if (!gallery) return;
+    gallery.session = undefined;
+    // Recoil and hand springs use the practice clock. Keep user preferences.
+    const { enabled, minimal, fisheye } = this.hand.mount;
+    const reduced = this.hand.reduced;
+    this.hand = new Handheld();
+    Object.assign(this.hand.mount, { enabled, minimal, fisheye });
+    this.hand.reduced = reduced;
+    this.firing = false;
+    this.input = controls();
+    this.loading = undefined;
+    Object.assign(this.p, { cd: 0, ammo: 6, reload: 0 });
+    this.lastHit.time = -Infinity;
+  }
   get drawTime() {
+    if (this.practice) return this.practice.drawTime;
     return this.feeding ? -Infinity : this.t - this.drawAt;
   }
-  beginFeeding(start: "car" | "farm" = "farm") {
+  beginFeeding(start: FeedingStart = "farm") {
     if (this.night || this.phase !== "fight" || this.t > 0) return;
     this.phase = "feeding";
-    this.feeding = new Feeding(start);
-    for (const pig of this.bs) Object.assign(pig, pigBeds[pig.i]);
+    this.arrive(new Feeding(start));
+  }
+  private arrive(visit: Feeding) {
+    this.feeding = visit;
+    for (const pig of this.bs)
+      Object.assign(pig, pigBeds[pig.i], { face: 0, stride: 0 });
     Object.assign(this.p, { x: 6, z: 29, yaw: 0.1, pitch: 0 });
   }
+  get canGetIn() {
+    return (
+      !!this.feeding?.day?.waiting &&
+      this.canMove &&
+      !this.p.y &&
+      Math.abs(this.p.x - farmExit.x) <= farmExit.halfWidth + 0.4 &&
+      Math.abs(this.p.z - farmExit.z) <= 4.5
+    );
+  }
+  getInCar() {
+    if (!this.canGetIn) return false;
+    this.overnight = 0;
+    this.event("car door");
+    this.input = controls();
+    return true;
+  }
+  private stepOvernight(dt: number) {
+    if (this.overnight === undefined) return;
+    if (
+      this.overnight < overnightTiming.drive &&
+      this.overnight + dt >= overnightTiming.drive
+    )
+      this.event("drive home");
+    this.overnight += dt;
+    const visit = this.feeding;
+    if (visit?.day && this.overnight >= overnightTiming.morning) {
+      const morning = new Feeding("car", visit.day.chores);
+      // Snoring and the feeding music share a continuous audio clock.
+      morning.time = visit.time;
+      this.cigarette = undefined;
+      this.litAt = -Infinity;
+      this.runner = new Runner();
+      this.gait = new Gait();
+      Object.assign(this.p, player());
+      this.arrive(morning);
+      this.overnight = undefined;
+    }
+  }
   get canTakeApples() {
-    return this.feeding?.canTake(this.p) ?? false;
+    return this.overnight === undefined && !!this.feeding?.canTake(this.p);
   }
   takeApples() {
     if (!this.feeding || !this.canTakeApples) return false;
@@ -161,6 +261,17 @@ export class Game {
   }
   get feedTarget() {
     return this.feeding?.nearest(this) ?? -1;
+  }
+  get canFeedPigs() {
+    return (
+      this.feeding?.stage === "carry" && !!this.feeding.day?.canServe(this.p)
+    );
+  }
+  feedPigs() {
+    if (!this.feeding?.day || !this.canFeedPigs) return false;
+    this.input.jump = false;
+    this.feeding.day.serve(this.p);
+    return true;
   }
   startAmbush() {
     if (
@@ -195,7 +306,9 @@ export class Game {
       this.phase === "fight" ||
       this.phase === "explore" ||
       (this.phase === "feeding" &&
+        this.overnight === undefined &&
         !this.feeding?.arrival &&
+        !this.feeding?.day?.busy &&
         this.feeding?.stage !== "wake")
     );
   }
@@ -296,8 +409,9 @@ export class Game {
   }
   confirmHit(damage: number) {
     // One blast can catch several pigs on the same tick.
-    if (this.lastHit.time === this.t && this.lastHit.damage >= damage) return;
-    this.lastHit.time = this.t;
+    if (this.lastHit.time === this.weaponTime && this.lastHit.damage >= damage)
+      return;
+    this.lastHit.time = this.weaponTime;
     this.lastHit.damage = damage;
   }
   damage(
@@ -389,7 +503,8 @@ export class Game {
   }
 
   smoke() {
-    if (this.duel) return;
+    if (this.duel || this.practice || this.feeding?.day?.placement.active)
+      return;
     const available = this.feeding
       ? this.canMove
       : this.phase === "fight" && this.drawTime >= feedingTiming.draw;
@@ -414,7 +529,11 @@ export class Game {
     // At full walking speed the ember burns twice as fast. A blocked
     // step or a turn in place adds no airflow.
     cigarette.smoulder(dt + Math.min(dt, distance / walkSpeed));
-    const done = cigarette.tick(dt, this.input.smoke, this.event);
+    const done = cigarette.tick(
+      dt,
+      !this.practice && this.input.smoke,
+      this.event,
+    );
     if (cigarette.released && Number.isFinite(this.litAt)) {
       this.litAt = -Infinity;
       this.night?.flick(this);
@@ -426,8 +545,9 @@ export class Game {
     const intro = this.feeding;
     const fromX = o.x,
       fromZ = o.z;
-    if (intro) move(o, x, z, r, this.edition, (p) => intro.blocks(p, this.bs));
-    else if (this.phase === "explore") move(o, x, z, r, this.edition);
+    if (intro)
+      move(o, x, z, r, this.edition, true, (p) => intro.blocks(p, this.bs));
+    else if (this.phase === "explore") move(o, x, z, r, this.edition, true);
     else if (this.night && dt > 0) this.night.motion(o, x, z, dt, r);
     else if (this.slots?.drop) {
       // A shove can put the player inside the footprint during the flight.
@@ -440,12 +560,19 @@ export class Game {
         x,
         z,
         r,
-        undefined,
+        this.edition,
+        false,
         (p) => slots.blocks(p, o !== this.p) && dist(p, drop) < gap,
       );
-    } else move(o, x, z, r);
+    } else move(o, x, z, r, this.edition);
     if (o !== this.p || this.night || this.p.y >= trough.height) return;
-    const slid = slideTrough(fromX, fromZ, o, r);
+    const slid = slideTrough(
+      fromX,
+      fromZ,
+      o,
+      r,
+      intro?.day ? dayTrough : trough,
+    );
     if (slid && intro?.blocks(o, this.bs)) {
       o.x = fromX;
       o.z = fromZ;
@@ -463,7 +590,8 @@ export class Game {
       if (!pulling && !charging) continue;
       const p = this.p;
       const d = dist(b, p);
-      if (!d || d >= pullReach || blocked(b, p)) continue;
+      if (!d || d >= pullReach || coverFor(this.edition).blocked(b, p))
+        continue;
       const away = ((p.x - b.x) * x + (p.z - b.z) * z) / d;
       const pressure = charging ? 1 : Math.min(1, b.time / blast.pullTime);
       const falloff = Math.min(1, (pullReach - d) / (pullReach - blast.radius));
@@ -494,9 +622,10 @@ export class Game {
       speed *= u * u;
       if (u >= 1) this.shove = undefined;
     }
+    const site = this.feeding?.day ? dayTrough : trough;
     const grounded =
       p.y === 0 ||
-      (!this.night && p.y === trough.height && overTrough(p, 0.38));
+      (!this.night && p.y === trough.height && overTrough(p, 0.38, site));
     const moveX = f * c.x + s * c.z,
       moveZ = s * c.x - f * c.z;
     const requested = this.runner.speed(
@@ -522,7 +651,7 @@ export class Game {
       Math.max(1e-8, stride * Math.hypot(c.x, c.z));
     this.runner.advance(this, dt, progress);
     const floor =
-      !this.night && p.y >= trough.height && overTrough(p, 0.38)
+      !this.night && p.y >= trough.height && overTrough(p, 0.38, site)
         ? trough.height
         : 0;
     if (c.jump && p.y === floor) p.vy = 9;
@@ -578,7 +707,7 @@ export class Game {
       if (!p.reload && this.night) this.night.barrels = 2;
     }
     const slots = this.slots;
-    if (!slots) return;
+    if (!slots || this.practice) return;
     const rapid = slots.prize === "minigun";
     slots.tick(
       dt,
@@ -671,6 +800,30 @@ export class Game {
       if (this.ride.time >= rideTiming.end) this.phase = "complete";
       return;
     }
+    if (this.overnight !== undefined) return this.stepOvernight(dt);
+    if (this.feeding && this.practice) {
+      const session = this.practice;
+      session.step(this, dt);
+      this.advanceCigarette(dt, 0);
+      this.runner.advance(this, dt, 0);
+      this.gait.tick(this, dt, 0, 0);
+      if (session.leaving) {
+        this.p.cd -= dt;
+        this.hand.held = this.hand.latched = false;
+        this.hand.stepAim(this, dt);
+        if (session.fade >= 1) this.putAwayRevolver();
+      } else if (session.drawTime >= 0) {
+        const { pressed, reloading } = this.stepTrigger(dt);
+        this.hand.stepAim(this, dt);
+        this.advanceWeapon(pressed, reloading);
+      } else {
+        this.input.reload = false;
+        this.firing = this.input.fire;
+        this.input.firePressed = false;
+      }
+      this.feeding.step(this, dt);
+      return;
+    }
     if (this.feeding) {
       const distance = this.canMove ? this.walk(dt) : 0;
       this.advanceCigarette(dt, distance);
@@ -702,13 +855,8 @@ export class Game {
       if (last) this.beginDuel(last);
     }
     const distance = this.duel ? 0 : this.walk(dt);
-    const p = this.p,
-      c = this.input;
-    const reloading = p.reload > 0;
-    const pressed = c.firePressed || (c.fire && !this.firing);
-    this.firing = c.fire;
-    c.firePressed = false;
-    this.advanceTimers(dt, c.reload ? "reload" : pressed ? "fire" : undefined);
+    const c = this.input;
+    const { pressed, reloading } = this.stepTrigger(dt);
     if (this.phase !== "fight") return; // A jackpot shot can end combat.
     this.advanceCigarette(dt, distance);
     this.hand.stepAim(this, dt);
@@ -724,6 +872,16 @@ export class Game {
     this.advanceWeapon(pressed, reloading);
     if (this.phase !== "fight" || this.duel) return;
     this.advanceBosses(dt);
+  }
+
+  private stepTrigger(dt: number) {
+    const { p, input: c } = this;
+    const reloading = p.reload > 0;
+    const pressed = c.firePressed || (c.fire && !this.firing);
+    this.firing = c.fire;
+    c.firePressed = false;
+    this.advanceTimers(dt, c.reload ? "reload" : pressed ? "fire" : undefined);
+    return { pressed, reloading };
   }
 
   private advanceWeapon(pressed: boolean, reloading: boolean) {

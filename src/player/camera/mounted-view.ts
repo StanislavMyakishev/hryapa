@@ -5,6 +5,7 @@ import { firstPersonBody } from "../first-person-body";
 import { copyTriggerHand } from "../classic-hands";
 import { feedingTiming } from "../../farm/intro/feeding";
 import { nutcrackerReload } from "../weapon/reload";
+import { followReloadAim } from "../weapon/reload-view";
 import type { Game } from "../../farm/sim";
 const aim = new T.Quaternion(),
   pose = new T.Quaternion(),
@@ -33,7 +34,7 @@ export function mountedPose(
     u = h.focus,
     v = 1 - u;
   const steady = h.active(g),
-    t = g.t;
+    t = g.weaponTime;
   const load =
     g.loading ??
     (g.night?.gun === 2 && g.p.reload > 0
@@ -214,6 +215,7 @@ export function mountedPose(
   wrist.z += (0.39 + 0.1 * u) * tuck;
   wrist.applyQuaternion(local);
   pose.premultiply(local);
+  if (g.loading) followReloadAim(arm, local);
   arm.position.lerp(wrist, brace);
   arm.quaternion.slerp(pose, brace);
   if (tuck > 0.0001) {
@@ -286,7 +288,7 @@ export function mountedPose(
 const ray = new T.Vector3();
 export function projectMark(g: Game, cam: T.PerspectiveCamera) {
   const h = g.hand;
-  if (g.lastHit.time !== h.markTime || g.t - h.markTime > 0.26) return;
+  if (g.lastHit.time !== h.markTime || g.weaponTime - h.markTime > 0.26) return;
   const yaw = h.markYaw,
     pitch = h.markPitch;
   ray

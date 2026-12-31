@@ -53,6 +53,8 @@ export function setupFarmInput(
     const g = host.game;
     aimMouse = false;
     g.hand.cancel();
+    g.feeding?.day?.placement.cancel();
+    g.feeding?.day?.chores.cancel();
     g.input = controls();
     keys.clear();
     pointers.clear();
@@ -86,8 +88,15 @@ export function setupFarmInput(
   function interact() {
     const g = host.game;
     if (!host.playing || host.reacting) return;
-    if (g.feeding) g.takeApples();
-    else if (g.phase === "fight") g.trySpin();
+    if (g.feeding) {
+      if (
+        g.toggleRange() ||
+        g.getInCar() ||
+        g.feeding.day?.chores.begin(g) ||
+        (!g.takeApples() && g.feedPigs())
+      )
+        clear();
+    } else if (g.phase === "fight") g.trySpin();
     else if (g.phase === "photo") g.keepPhoto();
     else if (g.takePhoto() || g.tryRide()) clear();
   }
@@ -119,7 +128,16 @@ export function setupFarmInput(
   };
   function look(dx: number, dy: number, k: number) {
     const g = host.game;
-    if (!g.canMove || g.duel || host.reacting) return;
+    // Unlocked previews send mouse moves while the player is still reaching
+    // for the basket. Keep the whole serving sequence in the same frame.
+    if (
+      !g.canMove ||
+      g.practice?.mounting ||
+      g.feeding?.day?.placement.active ||
+      g.duel ||
+      host.reacting
+    )
+      return;
     const free = g.hand.active(g);
     if (free) k *= 1 - g.hand.focus * 0.3;
     const pitch = clamp(g.p.pitch - dy * k, -1.34, 1.34);
@@ -181,7 +199,11 @@ export function setupFarmInput(
       ["KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)
     )
       lock.captureMouse();
-    if (!e.repeat && e.code === "KeyE") return interact();
+    if (!e.repeat && e.code === "KeyE") {
+      if ((g.canFeedPigs || g.canPractice) && lock.retryOnInput)
+        lock.captureMouse(true);
+      return interact();
+    }
     if (!g.canMove && !g.feeding) return;
     keys.add(e.code);
     if (!g.canMove) return;
@@ -202,6 +224,19 @@ export function setupFarmInput(
     if (!e.repeat && e.code === "KeyC") g.smoke();
   };
   document.onkeyup = (e) => keys.delete(e.code);
+  // Absolute positions in an unlocked preview and touch coordinates share
+  // the same origin. A captured mouse moves the hand by relative deltas.
+  function pointAtTask(e: MouseEvent) {
+    const day = host.game.feeding?.day;
+    if (!day) return;
+    const task = day.chores.active ? day.chores : day.placement;
+    const box = el.getBoundingClientRect();
+    if (!box.height) return;
+    task.point(
+      (e.clientX - box.left - box.width / 2) / box.height,
+      (e.clientY - box.top) / box.height,
+    );
+  }
   document.onmousedown = (e) => {
     if (lock.retryOnInput && e.target === el) lock.captureMouse();
     if (
@@ -218,14 +253,36 @@ export function setupFarmInput(
       !touch &&
       !host.reacting &&
       e.target === el
-    )
+    ) {
+      const day = host.game.feeding?.day;
+      if (day?.chores.active) {
+        if (!lock.locked) pointAtTask(e);
+        day.chores.press();
+        mouse = true;
+        return;
+      }
+      const placement = day?.placement;
+      if (placement?.active) {
+        if (!lock.locked) pointAtTask(e);
+        mouse = placement.grab();
+        return;
+      }
       mouse = tap = true;
+    }
   };
   document.oncontextmenu = (e) => {
     if (host.playing) e.preventDefault();
   };
   document.onmouseup = (e) => {
-    if (e.button === 0) mouse = false;
+    if (e.button === 0) {
+      host.game.feeding?.day?.chores.release(host.game);
+      const placement = host.game.feeding?.day?.placement;
+      if (placement?.grip) {
+        placement.release();
+        if (!lock.locked) pointAtTask(e);
+      }
+      mouse = false;
+    }
     if (e.button === 2) aimMouse = false;
   };
   document.onmousemove = (e) => {
@@ -233,8 +290,26 @@ export function setupFarmInput(
       !touch &&
       host.playing &&
       (lock.locked || e.target === el || mouse || e.buttons & 2)
-    )
-      look(e.movementX, e.movementY, 0.0024);
+    ) {
+      const day = host.game.feeding?.day;
+      if (day?.chores.active) {
+        if (lock.locked) {
+          const height = el.getBoundingClientRect().height;
+          if (height)
+            day.chores.point(e.movementX / height, e.movementY / height, true);
+        } else pointAtTask(e);
+        return;
+      }
+      const placement = day?.placement;
+      if (!placement?.active) return look(e.movementX, e.movementY, 0.0024);
+      const dx = e.movementX / innerHeight,
+        dy = e.movementY / innerHeight;
+      if (placement.grip && !placement.grip.released)
+        placement.grip.move(dx, dy);
+      else if (lock.locked)
+        placement.point(placement.handX + dx, placement.handY + dy);
+      else pointAtTask(e);
+    }
   };
   document.onpointerdown = (e) => {
     const g = host.game;
@@ -244,8 +319,39 @@ export function setupFarmInput(
       e.preventDefault();
       return interact();
     }
-    if (e.pointerType === "mouse") return;
+    if (e.pointerType === "mouse") {
+      if (
+        target === el &&
+        !lock.locked &&
+        e.button === 0 &&
+        (g.feeding?.day?.placement.active || g.feeding?.day?.chores.active)
+      )
+        el.setPointerCapture(e.pointerId);
+      return;
+    }
     const id = target.closest("button,#stick")?.id || "look";
+    const chores = g.feeding?.day?.chores;
+    if (id === "look" && chores?.active) {
+      if (Array.from(pointers.values()).some((p) => p.id === "tool")) return;
+      pointAtTask(e);
+      chores.press();
+      target.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { id: "tool", x: e.clientX, y: e.clientY });
+      return;
+    }
+    const placement = g.feeding?.day?.placement;
+    if (
+      id === "look" &&
+      placement?.active &&
+      !placement.grip &&
+      !Array.from(pointers.values()).some((p) => p.id === "apple")
+    ) {
+      pointAtTask(e);
+      placement.grab();
+      target.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { id: "apple", x: e.clientX, y: e.clientY });
+      return;
+    }
     if (!g.canMove && !(g.feeding && id === "stick")) return;
     if (id === "pause" || id === "spin-btn") return;
     target.setPointerCapture(e.pointerId);
@@ -261,7 +367,19 @@ export function setupFarmInput(
     if (!q) return;
     const x = e.clientX - q.x,
       y = e.clientY - q.y;
-    if (q.id === "stick") {
+    if (q.id === "tool") {
+      if (g.feeding?.day?.chores.active) pointAtTask(e);
+    } else if (q.id === "apple") {
+      const placement = g.feeding?.day?.placement;
+      if (placement?.grip)
+        placement.grip.move(x / innerHeight, y / innerHeight);
+      else if (placement?.active) {
+        pointAtTask(e);
+        placement.grab();
+      }
+      q.x = e.clientX;
+      q.y = e.clientY;
+    } else if (q.id === "stick") {
       const r = Math.max(innerHeight * 0.09, Math.hypot(x, y));
       g.input.x = x / r;
       g.input.z = -y / r;
@@ -281,6 +399,21 @@ export function setupFarmInput(
     document.onpointercancel =
       (e) => {
         const g = host.game;
+        if (e.pointerType === "mouse" && e.type === "pointercancel") {
+          g.feeding?.day?.placement.cancel();
+          g.feeding?.day?.chores.cancel();
+          mouse = false;
+        }
+        if (pointers.get(e.pointerId)?.id === "tool") {
+          const chores = g.feeding?.day?.chores;
+          if (e.type === "pointerup") chores?.release(g);
+          else chores?.cancel();
+        }
+        if (pointers.get(e.pointerId)?.id === "apple") {
+          const placement = g.feeding?.day?.placement;
+          if (e.type === "pointerup") placement?.release();
+          else placement?.cancel();
+        }
         if (pointers.get(e.pointerId)?.id === "stick") {
           g.input.x = g.input.z = 0;
           g.input.sprint = false;

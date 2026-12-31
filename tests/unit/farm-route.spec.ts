@@ -1,17 +1,24 @@
 import {
   world,
   wall,
+  hayStack,
+  winterCover,
   local,
   barn,
   inside,
   blocked,
   pigBeds,
+  photoSpot,
+  dayTrough,
+  overTrough,
   trough,
 } from "../../src/farm/yard";
 import { farmExit, roadSide } from "../../src/farm/barn/departure";
 import type { Edition } from "../../src/farm/edition";
 import { test, expect } from "@playwright/test";
 import { keepDuration, Game } from "../../src/farm/sim";
+import { basketSpots } from "../../src/farm/intro/apple-placement";
+import { farmLight } from "../../src/farm/intro/day-one";
 import { winDuel, atTrough } from "./farm-fixtures";
 
 test("open yard and solid barn", () => {
@@ -31,7 +38,9 @@ test("open yard and solid barn", () => {
   b.time = 0.85;
   g.step(1 / 60);
   expect(g.p.hp).toBe(100);
-  expect(blocked(world(7.1, 10), world(7.1, -10))).toBe(false);
+  expect(blocked(world(7.1, 10), world(7.1, -10))).toBe(true);
+  expect(winterCover.blocked(world(7.1, 10), world(7.1, -10))).toBe(false);
+  expect(blocked(world(11.3, 10), world(11.3, -10))).toBe(false);
   expect(blocked(world(6.99, 10), world(6.99, -10))).toBe(true);
 });
 
@@ -111,6 +120,222 @@ function followRoute(g: Game, route: [number, number][]) {
     expect(Math.hypot(p.x - x, p.z - z)).toBeLessThan(0.1);
   }
 }
+
+function firstMorning() {
+  const game = new Game("classic");
+  game.beginFeeding("day-one");
+  const feeding = game.feeding!;
+  const wait = (seconds: number) => {
+    for (let i = 0; i < Math.round(seconds * 60); i++) game.step(1 / 60);
+  };
+  wait(5);
+  expect(feeding.farmTime).toBe(0);
+  feeding.arrival!.skip();
+  wait(1.2);
+  expect(game.canMove).toBe(true);
+  const day = feeding.day!;
+  const place = (dx = 0, index = day.placement.apples.length) => {
+    const before = day.placement.apples.length;
+    const { x, y } = basketSpots[index];
+    day.placement.point(x, y);
+    expect(day.placement.hovered).toBe(index);
+    expect(day.placement.grab()).toBe(true);
+    day.placement.grip!.move(dx, -0.23);
+    day.placement.release();
+    wait(0.9);
+    expect(day.placement.apples).toHaveLength(before + 1);
+  };
+  return { game, feeding, day, wait, place };
+}
+
+test("Classic day one · one basket at the shared trough wakes all three without an ambush", () => {
+  const { game: g, feeding, day, wait, place } = firstMorning();
+  const events: string[] = [];
+  g.event = (name) => events.push(name);
+  expect(g.feedPigs()).toBe(false);
+  followRoute(g, [
+    [0, 8.5],
+    [0, 5.05],
+  ]);
+  g.p.yaw = -barn.yaw;
+  expect(g.takeApples()).toBe(true);
+  followRoute(g, [[0, 8.5]]);
+  const corner = local({ x: dayTrough.x + 7, z: dayTrough.z + 2.7 });
+  const spot = local({ x: dayTrough.x + 3, z: dayTrough.z + 2.7 });
+  followRoute(g, [
+    [corner.x, corner.z],
+    [spot.x, spot.z],
+  ]);
+  g.p.yaw = Math.PI;
+  expect(g.feedPigs()).toBe(false);
+  g.p.yaw = 0;
+  expect(g.feedPigs()).toBe(true);
+  expect(g.feedPigs()).toBe(false);
+  expect(g.canMove).toBe(false);
+  wait(1.15);
+  expect(g.canMove).toBe(true);
+  expect(day.placement.hovered).toBe(-1);
+  expect(day.placement.grab()).toBe(false);
+  place(0.22, 1);
+  expect(day.placement.hovered).toBe(-1);
+  expect(day.placement.grab()).toBe(false);
+  place(0, 2);
+  expect(day.elapsed).toBe(-1);
+  place(-0.22, 0);
+  expect(day.placement.apples.map((a) => a.index)).toEqual([1, 2, 0]);
+  expect(day.placement.apples.map((a) => a.seat)).toEqual([2, 1, 0]);
+  wait(0.65);
+  expect(day.awake(2)).toBe(true);
+  expect(day.awake(0)).toBe(false);
+  wait(0.5);
+  expect(g.bs.every((b) => day.awake(b.i))).toBe(true);
+  wait(0.9);
+  expect(g.canMove).toBe(true);
+  expect(g.feedPigs()).toBe(false);
+  expect(feeding.stage).toBe("fed");
+  expect(g.takeApples()).toBe(false);
+  for (let frame = 0; frame < 100; frame++) {
+    g.step(1 / 60);
+    for (let i = 1; i < 3; i++) {
+      const dx = g.bs[i].x - g.bs[i - 1].x;
+      if (dx < 4.6) throw Error("Pigs crossed paths at the rail");
+    }
+  }
+  for (const b of g.bs) {
+    expect(b.z).toBeGreaterThan(pigBeds[b.i].z + 4);
+    expect(b.z + Math.cos(b.face) * 3.7).toBeCloseTo(dayTrough.z);
+    expect(Math.abs(b.x + Math.sin(b.face) * 3.7 - dayTrough.x)).toBeLessThan(
+      dayTrough.length / 2,
+    );
+  }
+  wait(12);
+  expect(events.filter((name) => name === "apple plop")).toHaveLength(3);
+  expect(events.filter((name) => name === "crunch")).toHaveLength(9);
+  expect(events).not.toContain("wake");
+  expect(g.bs).toMatchObject(pigBeds);
+  expect(g.bs.every((b) => !day.awake(b.i) && b.face === 0)).toBe(true);
+  expect(g.gateOpening).toBe(1);
+  expect(g.phase).toBe("feeding");
+  expect(g.t).toBe(0);
+});
+
+test("Classic day one · a short drag, a cancel and walking away preserve the apples", () => {
+  const { game, day, wait, place } = firstMorning();
+  Object.assign(game.p, world(0, 5.05), { yaw: -barn.yaw });
+  expect(game.takeApples()).toBe(true);
+  Object.assign(game.p, { x: dayTrough.x, z: dayTrough.z + 2.7, yaw: 0 });
+  expect(game.feedPigs()).toBe(true);
+  wait(1);
+  const hand = day.placement;
+  hand.point(basketSpots[0].x, basketSpots[0].y);
+  expect(hand.grab()).toBe(true);
+  expect(hand.grab()).toBe(false);
+  hand.grip!.move(0.1, -0.07);
+  wait(2);
+  expect(game.canMove).toBe(false);
+  expect(hand.apples).toHaveLength(0);
+  hand.release();
+  wait(0.4);
+  expect(game.canMove).toBe(true);
+  expect(hand.apples).toHaveLength(0);
+  place();
+  hand.point(basketSpots[1].x, basketSpots[1].y);
+  expect(hand.grab()).toBe(true);
+  hand.grip!.move(0, -0.3);
+  wait(1);
+  expect(hand.grip!.overTrough).toBe(true);
+  hand.cancel();
+  expect(game.canMove).toBe(true);
+  game.input.z = -1;
+  wait(0.24);
+  game.input.z = 0;
+  expect(hand.active).toBe(false);
+  expect(hand.grab()).toBe(false);
+  expect(hand.apples).toHaveLength(1);
+  game.input.z = 1;
+  wait(0.18);
+  game.input.z = 0;
+  expect(game.feedPigs()).toBe(true);
+  wait(1);
+  place();
+  place();
+  expect(new Set(hand.apples.map((a) => a.seat)).size).toBe(3);
+  expect(day.elapsed).toBeGreaterThan(0);
+});
+
+test("Classic day one · sunset never closes the barn or starts a fight", () => {
+  const { game, feeding, wait, place } = firstMorning();
+  expect(feeding.daylight).toBeCloseTo(-1);
+  wait(32);
+  expect(feeding.daylight).toBe(0);
+  wait(38);
+  expect(feeding.daylight).toBeCloseTo(1 / 3, 1);
+  wait(65);
+  expect(feeding.daylight).toBe(1);
+  expect(farmLight(900)).toBe(1);
+  Object.assign(game.p, world(0, 5.05), { yaw: -barn.yaw });
+  expect(game.takeApples()).toBe(true);
+  Object.assign(game.p, { x: dayTrough.x, z: dayTrough.z + 2.9, yaw: 0 });
+  game.input.z = 1;
+  wait(1);
+  expect(overTrough(game.p, 0.38, dayTrough)).toBe(false);
+  expect(game.p.z).toBeGreaterThan(dayTrough.z);
+  expect(game.p.z).toBeLessThan(dayTrough.z + 1.1);
+  game.input.jump = true;
+  wait(0.2);
+  expect(game.feedPigs()).toBe(false);
+  game.input.z = 0;
+  wait(1);
+  expect(game.p.y).toBeCloseTo(trough.height);
+  expect(game.feedPigs()).toBe(false);
+  game.input.z = -1;
+  wait(0.32);
+  game.input.z = 0;
+  wait(0.4);
+  expect(game.p.y).toBe(0);
+  game.hand.reduced = true;
+  game.p.pitch = -0.22;
+  expect(game.feedPigs()).toBe(true);
+  wait(1.15);
+  place();
+  place();
+  place();
+  wait(4);
+  expect(game.p.pitch).toBe(-0.22);
+  expect(game.p.z).toBeGreaterThan(dayTrough.z + 2.4);
+  expect(game.phase).toBe("feeding");
+  expect(game.slots?.drop).toBeUndefined();
+  expect(game.t).toBe(0);
+  expect(game.p.hp).toBe(100);
+});
+
+test("Classic day one · clear the rail from both ends or right next to the board", () => {
+  for (const side of [-1, 0, 1]) {
+    const { game, wait, place } = firstMorning();
+    Object.assign(game.p, world(0, 5.05), { yaw: -barn.yaw });
+    expect(game.takeApples()).toBe(true);
+    Object.assign(game.p, {
+      x: dayTrough.x + side * 4.95,
+      z: dayTrough.z + (side ? -2.35 : 1),
+      yaw: -side * 1.65,
+    });
+    expect(game.feedPigs()).toBe(true);
+    for (let frame = 0; frame < 120; frame++) {
+      game.step(1 / 60);
+      if (overTrough(game.p, 0.38, dayTrough))
+        throw Error("Walked through a trough");
+    }
+    expect(game.p.x).toBeCloseTo(dayTrough.x);
+    place();
+    place();
+    place();
+    wait(1.5);
+    expect(game.p.z).toBeGreaterThan(dayTrough.z + 5.5);
+    if (!side) game.input.z = 1;
+    wait(3);
+    expect(game.p.z).toBeGreaterThan(dayTrough.z + 2.5);
+  }
+});
 
 function deliverApples() {
   const g = new Game("classic");
@@ -279,10 +504,11 @@ for (const edition of ["classic", "winter"] as const) {
       [0, 2.85],
       [-3.2, 2.85],
       [-3.2, -2.85],
-      [-0.35, -3.1],
+      [photoSpot.x, -3.1],
     ]);
-    // Both the frame and vehicle are in reach when facing along the bench.
-    g.p.yaw = Math.PI / 2 - barn.yaw;
+    g.p.yaw = Math.PI - barn.yaw;
+    expect(g.canTakePhoto).toBe(false);
+    g.p.yaw = -barn.yaw;
     expect(g.canTakePhoto).toBe(true);
     expect(g.canRide).toBe(false);
     expect(g.tryRide()).toBe(false);
@@ -315,7 +541,9 @@ for (const edition of ["classic", "winter"] as const) {
     expect(g.canMove).toBe(true);
     expect(g.photoTaken).toBe(true);
     expect(g.canTakePhoto).toBe(false);
-    expect(g.canRide).toBe(true);
+    expect(g.canRide).toBe(false);
+    followRoute(g, [[-0.35, -3.1]]);
+    expect(g.canTakePhoto).toBe(false);
     g.p.yaw = -barn.yaw;
     expect(g.canRide).toBe(false);
     g.p.yaw += Math.PI;
@@ -465,4 +693,28 @@ test("Classic roll suction stops at the trough but Winter has no invisible obsta
   const beyond = atTrough((41 * 8.8) / 60 - 3, 0);
   expect(winter.p.x).toBeCloseTo(beyond.x);
   expect(winter.p.z).toBeCloseTo(beyond.z);
+});
+
+test("Classic hay protects both columns during chores, combat and departure, with no phantom Winter cover", () => {
+  const { x, z, spacing } = hayStack;
+  for (const mode of ["day", "fight", "explore", "winter"]) {
+    const g = new Game(mode === "winter" ? "winter" : "classic");
+    if (mode === "day") g.beginFeeding("farm");
+    if (mode === "explore") g.phase = "explore";
+    for (const column of [x, x + spacing]) {
+      for (const sign of [-1, 1]) {
+        Object.assign(g.p, world(column, z + sign * 3));
+        const end = walkTo(g, column, z);
+        if (mode === "winter") expect(Math.abs(end.z - z)).toBeLessThan(0.11);
+        else expect((end.z - z) * sign).toBeGreaterThan(1.1);
+      }
+    }
+    Object.assign(g.p, world(13, z));
+    const q = walkTo(g, x + spacing, z);
+    if (mode === "winter") expect(q.x).toBeLessThan(x + spacing + 0.12);
+    else expect(q.x).toBeGreaterThan(11.3);
+  }
+  expect(
+    wall(world(x, 9), -Math.sin(barn.yaw), -Math.cos(barn.yaw)),
+  ).toBeCloseTo(9 - z - hayStack.halfDepth - hayStack.stagger);
 });

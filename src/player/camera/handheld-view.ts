@@ -1,6 +1,7 @@
 import * as T from "three";
 import type { Game } from "../../farm/sim";
 import { mountedPose, retractSupport } from "./mounted-view";
+import { followReloadAim } from "../weapon/reload-view";
 
 const q = new T.Quaternion(),
   e = new T.Euler(0, 0, 0, "YXZ");
@@ -54,8 +55,7 @@ export function handheldPose(
     cam.rotation.z = h.roll;
     cam.position.y += 0.022 * bounce * Math.sin(2 * step);
   }
-  if (!settle) return;
-  const t = g.t;
+  const t = g.weaponTime;
 
   const pivot = reduced ? 0 : Math.sin(t * 3.3) * 0.002;
   base.set(
@@ -85,6 +85,7 @@ export function handheldPose(
   );
   base.applyQuaternion(q);
   axis.premultiply(q);
+  if (load) followReloadAim(arm, q);
   arm.position.lerp(base, settle);
   arm.quaternion.slerp(axis, settle);
 }

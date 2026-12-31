@@ -8,6 +8,15 @@ import type { Game } from "../../farm/sim";
 const { smoothstep: ease } = T.MathUtils;
 const sector = Math.PI / 3;
 
+const turn = new T.Quaternion();
+// The open cylinder stays closer to the chest. Move both hands and the
+// cartridge as one before the normal grip blends back in.
+export function followReloadAim(arm: T.Group, aim: T.Quaternion) {
+  turn.identity().slerp(aim, 0.4);
+  arm.position.applyQuaternion(turn);
+  arm.quaternion.premultiply(turn);
+}
+
 // Local +Z points toward the player. The origin is the primer at the rear.
 function brass(live: boolean) {
   const part = new T.Group();

@@ -6,13 +6,55 @@
 #stick {
   pointer-events: auto;
 }
+/* A preview can refuse pointer lock. Keep the cursor out of the hand pose
+   without hiding it on the pause screen or in other game modes. */
+body[data-state="play"]:has(#hud[data-phase="feeding"], #hud[data-phase="range"]) > canvas[data-engine],
+html:has(body[data-state="play"] #hud[data-placing]),
+body[data-state="play"]:has(#hud[data-placing]),
+body[data-state="play"]:has(#hud[data-placing]) :is(canvas, #hud, #hud *) {
+  cursor: none !important;
+}
+#hud[data-at-range] #interact {
+  bottom: max(3vh,env(safe-area-inset-bottom));
+}
+#hud[data-working]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #100b08;
+  opacity: var(--bench-cut, 0);
+}
+#hud[data-phase="range"] #interact,
+#hud[data-working] #interact {
+  left: auto;
+  right: max(2.4vw,env(safe-area-inset-right));
+  bottom: max(3vh,env(safe-area-inset-bottom));
+  transform: none;
+  min-height: 0;
+  background: #27170ed9;
+  box-shadow: none;
+  border: 1px solid #ffe3b68c;
+  font-size: clamp(17px,3.3vh,30px);
+}
+#hud[data-phase="range"] #interact {
+  left: max(2.4vw,env(safe-area-inset-left));
+  right: auto;
+}
+#hud[data-phase="range"] > :not(#touch, #pause, #interact, #cross),
+#hud[data-phase="range"] :is(#stick, #jump),
+#hud[data-working] #touch,
+#hud[data-working] #meters,
+#hud[data-placing] #smoke,
+#hud[data-phase="pickup"] > :not(#pause),
+#hud[data-phase="overnight"] > :not(#pause, #ride-home),
 #hud[data-phase="reveal"] > :not(#pause),
 #hud[data-phase="arrival"] > :not(#pause, #arrival),
 #hud:not([data-phase="arrival"]) #arrival,
 #hud[data-phase="keep"] > :not(#pause),
 #hud[data-phase="explore"] > :not(#touch, #pause, #interact, #objective),
 #hud[data-phase="feeding"]
-  > :not(#touch, #pause, #interact, #objective, #captions, #meters),
+  > :not(#touch, #pause, #interact, #objective, #captions, #meters, #day-list),
 #hud[data-phase="feeding"] #ammo,
 #hud[data-phase="photo"] > :not(#pause, #keepsake),
 #hud[data-phase="ride"] > :not(#pause, #cockpit, #ride-fade),
@@ -22,6 +64,7 @@
 #hud[data-drawing] :is(#cross, #smoke, #fire, #reload, #ammo) {
   display: none !important;
 }
+#hud[data-phase="pickup"],
 #hud[data-phase="reveal"] {
   background: linear-gradient(
     #0b0806 8%,

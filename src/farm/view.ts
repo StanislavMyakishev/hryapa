@@ -1,6 +1,7 @@
 import { clamp } from "../shared/math";
 import { mountedKick } from "../player/weapon/handling";
 import { loadClassicHands } from "../player/classic-hands";
+import { loadFarmHands } from "../player/farm-hands";
 import { warmClassicTextures } from "./world/classic-textures";
 import { teamRunoff } from "../ui/team-runoff";
 import type { Edition } from "./edition";
@@ -33,6 +34,7 @@ import { duelOutro, splitTime } from "./duel/duel";
 import { fairPhase } from "./world/fair-light";
 import { worldTarget } from "../render/world-target";
 import { farm, pig } from "./art";
+import { choreCamera } from "./barn/chores/camera";
 import { barnInterior, revealBarn, rideCamera } from "./barn/barn";
 import { keepScene, lookDown } from "./barn/keepsake";
 import { photoTexture, preparePhoto } from "./barn/photo";
@@ -46,7 +48,13 @@ import { smokingHand } from "../player/smoking/smoking";
 import { carryApples } from "./intro/apples";
 import { restingBody, restingFace, sleepMarks } from "./intro/sleep";
 import { pigsty } from "./intro/pigsty";
+import { bitePose } from "./intro/day-one";
 import { arrivalView } from "./intro/arrival-view";
+import { galleryView } from "./range/gallery-view";
+import { strapView } from "./range/strap-view";
+import { friendCar } from "./intro/friend-car";
+import { pickupTiming } from "./intro/day-one";
+import { overnightTiming } from "./intro/feeding";
 import { landingKick, waveSpeed, waveLags, zone } from "./actors";
 import type { Game } from "./sim";
 
@@ -139,6 +147,9 @@ let smoke: ReturnType<typeof smokingHand> | undefined;
 let basket: ReturnType<typeof carryApples> | undefined;
 let updatePigsty: ReturnType<typeof pigsty> | undefined;
 let arrival: ReturnType<typeof arrivalView> | undefined;
+let friend: ReturnType<typeof friendCar> | undefined;
+let range: ReturnType<typeof galleryView> | undefined;
+let strap: ReturnType<typeof strapView> | undefined;
 const snow = snowfall(snowCover);
 const cabinet = makeHogCabinet(scene);
 let menuFrames = 0;
@@ -210,6 +221,7 @@ const updateSleepMarks = sleepMarks(actors);
 const { draw: dress, sideHeads, root: winterProps } = holiday(scene, actors);
 export const ready = Promise.all([
   loadClassicHands(),
+  loadFarmHands(),
   menuMaps,
   ...actors.map((actor) => actor.rig.ready),
 ]);
@@ -360,19 +372,38 @@ function stageFrame(g: Game, menu: boolean, dt: number, cutsceneDay?: number) {
         : duel || defeat?.fromDuel
           ? 0.14 +
             0.86 * T.MathUtils.smootherstep(g.outro, splitTime, duelOutro)
-          : cutsceneDay,
+          : (cutsceneDay ?? feeding?.daylight),
     )
   )
     matchLight();
   setGate(g.gateOpening);
+  const pickup = feeding?.day?.pickup ?? 0;
+  const home =
+    g.overnight !== undefined &&
+    g.overnight >= overnightTiming.seat &&
+    g.overnight < overnightTiming.morning;
   setExit(
-    trip?.inCar
-      ? T.MathUtils.smoothstep(trip.progress, 0.54, 0.83)
-      : (g.ride?.opening ?? 0),
+    pickup > 0
+      ? 1.56 * T.MathUtils.smoothstep(pickup, 0, pickupTiming.cut)
+      : trip?.inCar
+        ? T.MathUtils.smoothstep(trip.progress, 0.54, 0.83)
+        : (g.ride?.opening ?? 0),
   );
   updateViewport(dt, menu);
-  if (trip?.inCar) arrival ??= arrivalView(scene);
-  if (arrival) arrival.car.visible = !!trip?.inCar;
+  if (trip?.inCar || home) arrival ??= arrivalView(scene);
+  if (arrival) arrival.car.visible = !!trip?.inCar || home;
+  if (feeding?.day && !trip?.inCar) {
+    range ??= galleryView(scene, weapon.pistol);
+    range.root.visible = true;
+    range.draw(feeding.day.gallery, feeding.farmTime, reduced.matches);
+  } else if (range) range.root.visible = false;
+  if (g.practice?.mounting) strap ??= strapView(cam);
+  if (strap) strap.shot.visible = !menu && !!g.practice?.mounting;
+  if (pickup > 0) friend ??= friendCar(scene);
+  if (friend) {
+    friend.car.visible = pickup > 0 && !home;
+    if (friend.car.visible) friend.draw(pickup, reduced.matches);
+  }
   if (!menu && g !== lastGame) preparePhoto(snapshot);
   if (!menu && ((trip?.inCar && trip.progress > 0.18) || g.phase === "won")) {
     workshop ??= barnInterior(boards, snapshot);
@@ -381,7 +412,7 @@ function stageFrame(g: Game, menu: boolean, dt: number, cutsceneDay?: number) {
       render.compile(workshop.scene, cam);
       render.shadowMap.enabled = false;
     }
-    // Upload the print separately from the first view of the workbench.
+    // Upload the print separately from the first view of the cabinet.
     if (!photoUploaded && snapshot.version && (!trip || trip.progress > 0.4)) {
       render.initTexture(snapshot);
       photoUploaded = true;
@@ -397,7 +428,6 @@ function stageFrame(g: Game, menu: boolean, dt: number, cutsceneDay?: number) {
   earth(g, menu || !!defeat);
   cabinet.update(g, menu || !!duel || !!defeat);
   if (!menu && g.edition === "classic") updatePigsty ??= pigsty(scene);
-  updatePigsty?.(g, menu, reduced.matches);
   cover.visible = !menu;
   rotor.rotation.z = t * 0.2;
 
@@ -445,6 +475,10 @@ function poseCamera({
       g.outro,
       g.p.hp,
     );
+  } else if (feeding?.day?.showingCar && friend) {
+    friend.shot(cam, reduced.matches);
+  } else if (g.overnight !== undefined && arrival && arrival.car.visible) {
+    arrival.home(cam, g.overnight, reduced.matches);
   } else if (trip?.inCar && arrival) {
     arrival.position(cam, trip, reduced.matches);
   } else if (g.phase === "reveal") {
@@ -511,6 +545,22 @@ function poseCamera({
     }
     weapon.pose(g, t, dt, kick, reduced.matches);
     handheldPose(g, cam, weapon.arm, kick, reduced.matches);
+    if (g.practice?.leaving) {
+      // Return the chest camera to eye height as the gun clears the frame.
+      const fade = g.practice.fade;
+      cam.fov += (72 - cam.fov) * fade;
+      cam.position.x += (p.x - cam.position.x) * fade;
+      cam.position.y += (p.y + 1.85 - cam.position.y) * fade;
+      cam.position.z += (p.z - cam.position.z) * fade;
+      cam.rotation.x += (p.pitch - cam.rotation.x) * fade;
+      cam.rotation.y += (-p.yaw - cam.rotation.y) * fade;
+      cam.rotation.z *= 1 - fade;
+      weapon.arm.position.y -= fade * 0.88;
+      weapon.arm.rotateX(-fade * 0.68);
+    }
+    if (g.practice?.mounting) strap?.draw(g.practice.time, reduced.matches);
+    if (feeding?.day?.chores.active)
+      choreCamera(cam, feeding.day.chores, reduced.matches);
     if (feeding?.stage === "carry") basket ??= carryApples(cam);
     basket?.(g, reduced.matches);
     if (g.cigarette) smoke ??= smokingHand(cam);
@@ -611,6 +661,7 @@ function posePigs(
     pivot.position.set(motion.side, 3.37 - motion.drop, 0);
     const contactX = x + motion.side * Math.cos(b.face),
       contactZ = z - motion.side * Math.sin(b.face);
+    const bite = feeding?.day ? bitePose(feeding.day.ages[i]) : undefined;
     const bend = rig.animate(
       b.stride,
       b.lift,
@@ -620,6 +671,8 @@ function posePigs(
       motion,
       act === "Spin" ? spinPose(h).spread : 0,
       act === "Charge" ? pawStroke(h) : 0,
+      0,
+      0.85 * (bite?.dip ?? 0),
     );
     if (snowy) outfits[i]?.pose(bend, motion.brace, motion.impact);
     head.position.y = -0.38 * bend + 0.045 * Math.sin(t * 3 + i);
@@ -687,7 +740,7 @@ function posePigs(
     if (!snowy && !menu && !feeding && alive && !duel && b !== protectedPig)
       throats[i].draw(b, g.t, reduced.matches);
     else throats[i].hide();
-    if (feeding) restingFace(actors[i], i, feeding, reduced.matches);
+    if (feeding) restingFace(actors[i], i, feeding, reduced.matches, bite);
     const glow = snowy ? (b.level ? 0x4d0800 : 0) : 0;
     const hit = snowy ? 0x380304 : 0x303030;
     mesh.material.emissive.setHex(b.flash > 0 ? hit : glow);
@@ -764,6 +817,7 @@ function drawEffects(
   }
   drawFinale(menu ? undefined : g.finale, reduced.matches);
   updateSleepMarks(feeding, cam.position, reduced.matches);
+  updatePigsty?.(g, menu, reduced.matches);
   dress(g, snowy, t, reduced.matches);
 
   impacts.draw(
@@ -850,7 +904,9 @@ function renderFrame({ g, menu, feeding, trip, duel, defeat, mounted }: Frame) {
     !defeat &&
     !menu &&
     !g.afterFight &&
-    (!feeding || feeding.stage !== "fetch" || g.cigarette)
+    !feeding?.day?.showingCar &&
+    g.overnight === undefined &&
+    (!feeding || feeding.stage !== "fetch" || g.cigarette || g.practice)
   ) {
     render.autoClear = false;
     render.clearDepth();

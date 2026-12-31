@@ -1,5 +1,6 @@
 import { stepFrames } from "../support/frames.mjs";
 import { launchChromium } from "../support/chromium.mjs";
+import { checkChores } from "../support/barn-chores.mjs";
 import assert from "node:assert/strict";
 
 // Exercise the real render loop and controls. Only placement and payout are
@@ -98,6 +99,35 @@ try {
           .find((e) => new URL(e.name).pathname === path).name;
       const { Game } = await import(loaded("/src/farm/sim.ts"));
       const { scene, cam, render } = await import(loaded("/src/farm/view.ts"));
+      window.benchTip = () => {
+        const index = workshop.getObjectByName("BenchOpen");
+        const p = index
+          .localToWorld(cam.position.clone().set(-0.071, 0.252, -0.01))
+          .project(cam);
+        return [(p.x * cam.aspect) / 2, p.y / 2];
+      };
+      window.appleCurl = () =>
+        cam.getObjectByName("HandAppleReach").morphTargetInfluences[0];
+      window.basketCenters = () =>
+        [0, 1, 2].map((i) => {
+          const piece = cam.getObjectByName("Basket apple " + i);
+          const center = piece
+            .getWorldPosition(cam.position.clone())
+            .project(cam);
+          return {
+            x: Math.round(((1 + center.x) * innerWidth) / 2),
+            y: Math.round(((1 - center.y) * innerHeight) / 2),
+          };
+        });
+      window.highlighted = () =>
+        [0, 1, 2].filter(
+          (i) => cam.getObjectByName("Apple highlight " + i).visible,
+        );
+      window.basketPose = () => [
+        game.p.yaw,
+        game.p.pitch,
+        ...cam.getObjectByName("HandBasket").matrixWorld.toArray(),
+      ];
       window.visibleHands = (root = cam, camera = cam) => {
         const parts = [];
         const point = cam.position.clone();
@@ -181,9 +211,35 @@ try {
           }
         }
       };
-      const { world, barn, feedStack } = await import(
+      const { world, barn, feedStack, dayTrough } = await import(
         loaded("/src/farm/yard.ts")
       );
+      const { farmExit } = await import(loaded("/src/farm/barn/departure.ts"));
+      const { lane } = await import(loaded("/src/farm/range/gallery.ts"));
+      window.atTable = () => {
+        Object.assign(game.p, { x: lane.x, z: lane.line, yaw: 0, pitch: 0 });
+        advance();
+      };
+      window.galleryVisible = () =>
+        scene.getObjectByName("Shooting range")?.visible;
+      window.atCar = () => {
+        Object.assign(game.p, {
+          x: farmExit.x,
+          z: farmExit.z - 3.1,
+          yaw: Math.PI,
+          pitch: -0.12,
+        });
+        advance();
+      };
+      window.atJob = (job) => {
+        window.jobs = game.feeding.day.chores;
+        const broom = job === "sweep";
+        Object.assign(game.p, broom ? world(-1.85, 5) : world(2.84, 1.34), {
+          yaw: -barn.yaw - 1.02,
+          pitch: -0.32,
+        });
+        advance();
+      };
       window.barnCover = () => {
         Object.assign(game.p, {
           x: feedStack.x + 4 * Math.sin(barn.yaw),
@@ -274,6 +330,16 @@ try {
       };
       window.atApples = () =>
         Object.assign(game.p, world(0, 5.35), { yaw: -barn.yaw, pitch: -0.3 });
+      window.atTrough = () => {
+        const tub = dayTrough;
+        Object.assign(game.p, {
+          x: tub.x,
+          z: tub.z + 2.7,
+          yaw: 0,
+          pitch: -0.15,
+        });
+        advance();
+      };
       window.atMachine = () => {
         game.slots.drop = { x: -23, z: 0, yaw: 0, tilt: 0.17, age: 1 };
         Object.assign(game.p, {
@@ -394,11 +460,19 @@ try {
     assert(await page.evaluate(() => pigsty()));
     await page.evaluate(() => advance(44));
     assert.equal(await page.evaluate(() => mornings.length), 1);
-    assert(await page.evaluate(() => snores.length > 0));
+    assert.deepEqual(
+      await page.evaluate(() =>
+        Array.from(
+          new Set(snores.map((s) => Number(s.playbackRate.value.toFixed(1)))),
+        ).sort(),
+      ),
+      [0.8, 0.9, 1],
+    );
     assert.notDeepEqual(await page.evaluate(() => sleepFrames()), sleeping);
     const objective = page.locator("#objective");
-    assert(await objective.isVisible());
-    assert.equal((await objective.textContent()).trim(), "Feed the pigs");
+    const list = page.locator("#day-list");
+    assert(await list.isVisible());
+    assert.match(await list.innerText(), /FEED THE PIGS/i);
     assert.equal(await page.evaluate(() => songs.length), 0);
     const controls = page.locator("#control-tip");
     assert(await controls.isVisible());
@@ -444,13 +518,12 @@ try {
     ]);
     assert.equal(await page.locator("#smoke").getAttribute("data-left"), "3");
     assert(await apples.isHidden());
-    assert.equal((await objective.textContent()).trim(), "Feed the pigs");
+    assert.match(await list.textContent(), /Fill the trough/);
     await capture("carry");
     await page.keyboard.press("p");
     await page.evaluate(() => document.getElementById("how-to-play").click());
     const help = await page.locator("#help-text").innerText();
-    assert.match(help, /Follow the snores\./);
-    assert.doesNotMatch(help, /apples|basket|barn/i);
+    assert.match(help, /the wooden trough/);
     await page.keyboard.press("Escape");
     await page.evaluate(() => document.getElementById("ok").click());
     // Neither the drive nor picking up the basket resets the ten-second hint.
@@ -460,9 +533,167 @@ try {
     assert(await controls.isVisible());
     await page.evaluate(() => advance(8));
     assert(await controls.isHidden());
-    assert(await objective.isVisible());
-    // Keep a thumb on the stick across the wake-up, then dodge without a retap.
+    assert(await list.isVisible());
+    await page.evaluate(() => atTrough());
+    assert(await apples.isVisible());
+    assert.match(await apples.textContent(), /FEED PIGS/);
+    if (mobile) await apples.tap();
+    else await page.keyboard.press("e");
+    await page.evaluate(() => advance(7));
+    assert(await apples.isHidden());
     const cdp = mobile ? await page.context().newCDPSession(page) : null;
+    const drag = (type, x, y) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchEnd" ? [] : [{ x, y }],
+      });
+    const centers = await page.evaluate(() => basketCenters());
+    const reach = async (index) => {
+      const { x, y } = centers[index];
+      if (mobile) await drag("touchStart", x, y);
+      else {
+        if (await page.evaluate(() => !!document.pointerLockElement)) {
+          await page.evaluate(
+            ({ x, y }) => {
+              const hand = game.feeding.day.placement;
+              document.dispatchEvent(
+                new MouseEvent("mousemove", {
+                  movementX: x - innerWidth / 2 - hand.handX * innerHeight,
+                  movementY: y - hand.handY * innerHeight,
+                }),
+              );
+            },
+            { x, y },
+          );
+        } else await page.mouse.move(x, y, { steps: 3 });
+        await page.evaluate(() => advance());
+        assert.deepEqual(await page.evaluate(() => highlighted()), [index]);
+        if (index === 2) await capture("choose-apple");
+        await page.mouse.down();
+      }
+      await page.evaluate(() => advance(6));
+      assert.equal(
+        await page.evaluate(() => game.feeding.day.placement.grip?.index),
+        index,
+      );
+    };
+    const release = async () => {
+      if (mobile) await drag("touchEnd");
+      else await page.mouse.up();
+    };
+    assert.deepEqual(await page.evaluate(() => highlighted()), []);
+    assert.deepEqual(await page.evaluate(() => visibleHands()), [
+      "HandAppleReach",
+      "HandBasket",
+    ]);
+    assert.equal(await page.evaluate(() => appleCurl()), 0);
+    await capture("open-hand");
+    await reach(0);
+    assert.equal(await page.evaluate(() => appleCurl()), 1);
+    assert.deepEqual(await page.evaluate(() => visibleHands()), [
+      "HandAppleReach",
+      "HandBasket",
+    ]);
+    await page.keyboard.press("p");
+    await release();
+    const pausedAt = await page.evaluate(() => game.feeding.farmTime);
+    await page.evaluate(() => advance(5));
+    assert.equal(await page.evaluate(() => game.feeding.farmTime), pausedAt);
+    // An embedded preview may not grant pointer lock. Moving the cursor
+    // toward the basket before pressing must leave both view and wrist still.
+    if (!mobile)
+      await page.evaluate(() => {
+        document.querySelector("canvas[data-engine]").requestPointerLock = () =>
+          Promise.reject(new DOMException("Lock unavailable"));
+      });
+    await page.evaluate(() => document.getElementById("ok").click());
+    const pose = await page.evaluate(() => basketPose());
+    const canvas = page.locator("canvas[data-engine]");
+    if (!mobile) {
+      assert(await page.evaluate(() => !document.pointerLockElement));
+      assert.equal(
+        await canvas.evaluate((el) => getComputedStyle(el).cursor),
+        "none",
+      );
+    }
+    for (const index of [1, 2, 0]) {
+      assert.equal(await page.evaluate(() => sleepFrames().length), 3);
+      if (!mobile) {
+        await page.mouse.move(1040, 105, { steps: 3 });
+        await page.evaluate(() => advance());
+        assert.deepEqual(await page.evaluate(() => visibleHands()), [
+          "HandAppleReach",
+          "HandBasket",
+        ]);
+        assert.deepEqual(await page.evaluate(() => highlighted()), []);
+        assert.deepEqual(await page.evaluate(() => basketPose()), pose);
+      }
+      await reach(index);
+      const { x, y } = centers[index];
+      if (mobile) await drag("touchMove", x - 65, y - 110);
+      else await page.mouse.move(x - 100, y - 142, { steps: 4 });
+      await page.evaluate(() => advance(2));
+      assert.deepEqual(await page.evaluate(() => basketPose()), pose);
+      assert.match(await objective.textContent(), /Release/);
+      if (index === 1) await capture("place-apple");
+      await release();
+      await page.evaluate(() => advance(4));
+    }
+    assert.deepEqual(
+      await page.evaluate(() =>
+        game.feeding.day.placement.apples.map((a) => a.index),
+      ),
+      [1, 2, 0],
+    );
+    await page.evaluate(() => advance(6));
+    if (!mobile) {
+      assert.notEqual(
+        await page.evaluate(() => getComputedStyle(document.body).cursor),
+        "none",
+      );
+      await canvas.evaluate((el) => delete el.requestPointerLock);
+    }
+    assert.equal(await page.evaluate(() => sleepFrames().length), 2);
+    await page.evaluate(() => advance(15));
+    assert(await list.isVisible());
+    assert(await page.locator("#day-feed.done").isVisible());
+    assert(await apples.isHidden());
+    assert.equal(await page.evaluate(() => sleepFrames().length), 0);
+    await page.evaluate(() => advance(12));
+    await capture("shared-trough");
+    assert(await list.isVisible());
+    assert(!(await page.evaluate(() => visibleHands())).includes("HandBasket"));
+    await page.evaluate(() => {
+      for (let i = 0; i < 12 * 60; i++) game.step(1 / 60);
+      advance();
+    });
+    assert.equal(await page.evaluate(() => sleepFrames().length), 3);
+    assert.equal(await page.evaluate(() => game.t), 0);
+    assert.equal(await page.evaluate(() => game.feeding.stage), "fed");
+    assert(await objective.isHidden());
+    assert.equal(await page.evaluate(() => songs.length), 0);
+    assert(await page.locator("#day-feed").isHidden());
+    assert(await page.locator("#day-bike").isVisible());
+    await checkChores(page, mobile, drag, capture);
+    // Both chores outlast the first cigarette. The wound and healing checks
+    // below need a fresh left-hand pose across the ambush.
+    await page.evaluate(() => {
+      if (game.cigarette?.phase === "toss") advance(12);
+      if (!game.cigarette) {
+        game.smoke();
+        advance(30);
+      }
+    });
+    // Take the second basket on the next morning.
+    await page.evaluate(() => {
+      atApples();
+      if (!game.takeApples()) throw Error("Missing ambush basket");
+      Object.assign(game.p, { x: game.bs[1].x, z: 15, yaw: 0, pitch: 0 });
+      advance(5);
+    });
+    assert(await controls.isHidden());
+    assert.equal(await objective.innerText(), "FEED THE PIGS");
+    // Keep a thumb on the stick across the wake-up, then dodge without a retap.
     const stick = await page.locator("#stick").boundingBox();
     const moveStick = (type, offset = 0) =>
       cdp.send("Input.dispatchTouchEvent", {
@@ -764,7 +995,7 @@ try {
     if (mobile) await page.locator("#sights").tap();
     else await page.mouse.up({ button: "right" });
     assert.equal(await page.evaluate(() => mornings.length), 1);
-    assert.equal(await page.evaluate(() => rides.length), 1);
+    assert.equal(await page.evaluate(() => rides.length), 2);
     assert.deepEqual(await page.evaluate(() => sleepFrames()), []);
     assert.equal(await page.evaluate(() => pigsty()), false);
     assert.equal(await page.evaluate(() => snowVisible()), true);

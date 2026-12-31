@@ -189,6 +189,23 @@
           />
         </svg>
       </div>
+      <aside id="day-list" aria-label="Day 1 to do" hidden>
+        <div class="day-heading">Day 1 <i></i> To do</div>
+        <ul>
+          <li id="day-feed"><span>Feed the pigs</span><em id="feed-hint"></em></li>
+          <li id="day-bike"><span>Fix the bike</span></li>
+          <li id="day-sweep"><span>Sweep the barn</span><em>Optional</em></li>
+          <li id="day-range"><span>Shooting range</span><em>Behind barn · Optional</em></li>
+        </ul>
+        <div id="day-lift" role="status" hidden>
+          <svg viewBox="-10 -10 20 20" aria-hidden="true">
+            <path d="M0 -9 L8 8 L0 4 L-8 8 Z" fill="currentColor"/>
+          </svg>
+          <div id="lift-action"></div>
+          <em id="lift-distance"></em>
+        </div>
+      </aside>
+      <div id="ride-home" hidden><span>Day 2</span></div>
       <div id="objective" role="status" hidden>
         <strong id="objective-title"></strong>
         <span id="objective-step"></span>

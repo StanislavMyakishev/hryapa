@@ -11,15 +11,7 @@ import {
   slam,
   specials,
 } from "../actors";
-import {
-  distance as dist,
-  acidPath,
-  blocked,
-  depth,
-  inside,
-  wall,
-  width,
-} from "../yard";
+import { distance as dist, coverFor, depth, width } from "../yard";
 import { blast } from "./roll";
 import { closeSpinner, spin } from "./spin";
 import { Corrida, corrida } from "./corrida";
@@ -28,6 +20,7 @@ import { Finale } from "./finale";
 const attackWindup = 1.18;
 
 export function startAttack(g: Game, b: Boss, act: Action, leap = false) {
+  const { blocked, inside } = coverFor(g.edition);
   // Let a finished gulp settle through the next windup.
   if (catchingBreath(b, g.t)) b.gaspAt = b.chokeAt = -Infinity;
   b.act = act;
@@ -109,6 +102,7 @@ export function startAttack(g: Game, b: Boss, act: Action, leap = false) {
 }
 
 export function aimAcid(b: Boss) {
+  const { blocked, acidPath } = coverFor(b.edition);
   const high = blocked(b, b.aim) || b.level > 0;
   b.paths = [-1, 0, 1].map((k) =>
     acidPath(b, offset(b.aim, b.face + Math.PI / 2, k * 4), high ? 14 : 6),
@@ -118,6 +112,7 @@ export function aimAcid(b: Boss) {
 // Sample reachable lanes before combining a special with lingering hazards.
 function hasExit(g: Game, b: Boss, act: Action) {
   const p = g.p;
+  const { inside, wall } = coverFor(g.edition);
   // Acid follows the player during windup. A patch that dries before
   // aim locks leaves the entire flight time available to cross it.
   const pools =
@@ -168,6 +163,7 @@ function hasExit(g: Game, b: Boss, act: Action) {
 // The order here determines which openings take priority.
 export function planAttacks(g: Game, dt: number) {
   const p = g.p;
+  const { blocked } = coverFor(g.edition);
   const live = g.bs.filter((b) => !b.dead);
   for (const b of live) {
     if (throatOpen(b, g.t - dt) && !throatOpen(b, g.t))
@@ -292,6 +288,7 @@ export function chooseAttack(
   hidden: boolean,
   delta: number,
 ) {
+  const { blocked } = coverFor(g.edition);
   const { live } = plan;
   const p = g.p;
   if (

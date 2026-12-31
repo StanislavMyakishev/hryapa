@@ -2,7 +2,8 @@ import * as T from "three";
 import { group } from "../../render/shapes";
 import { surface } from "../../render/retro";
 import { feedingTrough } from "../world/trough";
-import { pigBeds, pigstyX, trough } from "../yard";
+import { dayTrough, pigBeds, pigstyX, trough } from "../yard";
+import { troughApples } from "./apples";
 import type { Game } from "../sim";
 
 const straw = ["#835427", "#c1883b", "#aa6e2d", "#d9a64d", "#986029"];
@@ -69,14 +70,6 @@ function bedding(parent: T.Group, random: () => number) {
       }
     }
   }
-  oval(
-    trough.x,
-    trough.z,
-    trough.length / 2 + 0.55,
-    trough.width / 2 + 0.345,
-    -trough.yaw,
-    "#180e0a96",
-  );
   const map = surface(new T.CanvasTexture(ground));
   map.colorSpace = T.SRGBColorSpace;
   const pad = new T.Mesh(
@@ -98,6 +91,21 @@ export function pigsty(scene: T.Scene) {
   const tub = group(yard, trough.x, 0, trough.z);
   tub.rotation.y = trough.yaw;
   feedingTrough(tub);
+  const shadow = new T.Mesh(
+    new T.CircleGeometry(1, 24),
+    new T.MeshBasicMaterial({
+      color: 0x180e0a,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+    }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.014;
+  shadow.scale.set(trough.length / 2 + 0.55, trough.width / 2 + 0.345, 1);
+  shadow.renderOrder = -1;
+  tub.add(shadow);
+  const fruit = troughApples(yard);
 
   // Raised stalks catch the light between the pigs.
   const blade = new T.PlaneGeometry();
@@ -122,7 +130,7 @@ export function pigsty(scene: T.Scene) {
   const chaff = Array.from({ length: loose.count }, (_, i) => {
     loose.setColorAt(i, palette[i % palette.length]);
     return {
-      bed: pigBeds[i % pigBeds.length],
+      id: i % pigBeds.length,
       angle: random() * turn,
       velocity: 2 + random() * 4,
       delay: 0.06 + random() * 0.27,
@@ -131,11 +139,20 @@ export function pigsty(scene: T.Scene) {
   return (g: Game, menu: boolean, reduced: boolean) => {
     yard.visible = !menu && g.edition === "classic";
     const f = g.feeding;
-    loose.visible = !reduced && f?.stage === "wake";
+    const site = f?.day ? dayTrough : trough;
+    tub.position.set(site.x, 0, site.z);
+    tub.rotation.y = site.yaw;
+    tub.scale.x = site.length / trough.length;
+    fruit(yard.visible ? f?.day : undefined, reduced);
+    loose.visible =
+      !reduced &&
+      (f?.stage === "wake" ||
+        !!f?.day?.ages.some((age) => age >= 0.75 && age < 2.1));
     if (!yard.visible || !loose.visible || !f) return;
     loose.count = 0;
-    for (const { bed, angle, velocity, delay } of chaff) {
-      const t = f.age - delay;
+    for (const { id, angle, velocity, delay } of chaff) {
+      const bed = pigBeds[id];
+      const t = (f.day ? f.day.ages[id] - 0.75 : f.age) - delay;
       const y = t * (velocity - 6 * t);
       if (t < 0 || y <= 0) continue;
       pose.position.set(

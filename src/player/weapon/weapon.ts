@@ -127,6 +127,7 @@ export function revolver(cam: T.Camera) {
   }
   return {
     arm,
+    pistol,
     pose,
     reset() {
       lowered = 0;

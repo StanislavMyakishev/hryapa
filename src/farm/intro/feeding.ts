@@ -1,6 +1,9 @@
 import { smoothStep } from "../../shared/math";
 import type { Game } from "../sim";
+import { blocksLane } from "../range/gallery";
 import { Arrival } from "./arrival";
+import type { Chores } from "../barn/chores/chores";
+import { DayOne, farmLight } from "./day-one";
 import {
   appleSpot,
   barn,
@@ -23,18 +26,42 @@ function facing(p: Game["p"], q: Pt) {
   return (q.x - p.x) * Math.sin(p.yaw) - (q.z - p.z) * Math.cos(p.yaw);
 }
 
+// The scene switches under black between the two visits.
+export const overnightTiming = {
+  seat: 0.42,
+  drive: 1.1,
+  fade: 4.65,
+  dark: 5.3,
+  morning: 6.42,
+};
+
+export type FeedingStart = "car" | "farm" | "day-one";
+
 export class Feeding {
   arrival?: Arrival;
-  constructor(start: "car" | "farm") {
-    if (start === "car") this.arrival = new Arrival();
+  readonly day?: DayOne;
+  constructor(
+    start: FeedingStart,
+    readonly previousWork?: Chores,
+  ) {
+    if (start !== "farm") this.arrival = new Arrival(!!previousWork);
+    if (start === "day-one") this.day = new DayOne();
   }
-  stage: "fetch" | "carry" | "wake" = "fetch";
+  stage: "fetch" | "carry" | "fed" | "wake" = "fetch";
   age = 0;
   time = 0;
   farmTime = 0; // Excludes the drive and continues across the basket pickup.
   target = -1;
   private yaw = 0;
   private pitch = 0;
+
+  get readyToLeave() {
+    return this.stage === "fed" && !!this.day?.chores.repair.done;
+  }
+
+  get daylight() {
+    return this.day ? farmLight(this.farmTime) : undefined;
+  }
 
   get gateOpening() {
     return this.stage === "wake"
@@ -45,6 +72,7 @@ export class Feeding {
   canTake(p: Game["p"]) {
     return (
       !this.arrival &&
+      !this.day?.chores.active &&
       this.stage === "fetch" &&
       !p.y &&
       local(p).z < barn.h &&
@@ -55,12 +83,14 @@ export class Feeding {
 
   blocks(point: Pt, pigs: Pt[]) {
     return (
+      (!!this.day && blocksLane(point)) ||
       distance(point, appleSpot) < 0.95 ||
       pigs.some((pig) => distance(point, pig) < 4.8)
     );
   }
 
   nearest({ p, bs }: Game) {
+    if (this.day) return -1;
     // Leave room to shut the doors without trapping the player at the sill.
     if (this.stage !== "carry" || p.y || inside(p, 2)) return -1;
     let target = -1,
@@ -86,6 +116,15 @@ export class Feeding {
     }
     this.farmTime += dt;
     this.age += dt;
+    if (this.day) {
+      this.day.step(game, dt);
+      if (this.readyToLeave) this.day.callFriend(game, dt);
+      if (this.stage === "carry" && this.day.elapsed >= 0 && !this.day.busy) {
+        this.stage = "fed";
+        this.age = 0;
+      }
+      return;
+    }
     const { p, bs } = game;
     if (this.stage !== "wake") {
       this.target = this.nearest(game);

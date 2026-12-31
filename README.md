@@ -4,7 +4,7 @@
 
 Bring apples to three sleeping pigs, dodge the ambush and steal away on a motorcycle. Beat them on the farm and they’ll challenge you to a race. For a shorter game, put on the **Level 5** tape straight from the menu.
 
-Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.24](package.json)
+Single-player · WebGL 2 · Desktop and landscape phones · [v0.0.25](package.json)
 
 Contains graphic gore, crude humor, loud gunfire and animal screams.
 
@@ -14,7 +14,7 @@ Contains graphic gore, crude humor, loud gunfire and animal screams.
 
 | Choose | What happens |
 | --- | --- |
-| **Classic** | Start Level 1 in a friend’s car. Feed the pigs, win the fight and ride out of the barn to reach **Hog Cup**. |
+| **Classic** | Feed the pigs, fix the motorcycle and catch a ride home. Sweeping the barn and practicing with the revolver are optional. Bring the pigs a second basket the next morning. Win and ride out of the barn to reach **Hog Cup**. |
 | **Winter Edition** | Start in combat with six weapons, ice, explosive presents and a fourth boss. The run ends with a sleigh ride. [Winter guide](docs/violent-night.md) |
 | **Level 5** | Play **Pie Shift** or **Cream Pie Counter**. Both bonus games are available on your first visit. |
 | **[Our Team](previews/our-team.jpg)** | Drag a pig to turn it. Tap near Nastya’s or Stas’s head for a spray or near the tail for a rear blast. Dilyara shakes her head either way. |
@@ -27,7 +27,19 @@ The loading screen stays up until the first Classic frame is ready. Winter costu
 
 ## Level 1 · The farm
 
-**Bring the apples.** In Classic, press **Space** or tap **Skip** to leave the car. Take the basket just inside the barn doors and approach a sleeping pig. When it turns around, sidestep the jet. Your character draws the revolver automatically. To skip both the drive and the errand, pause and choose **Skip Intro**. A retry after defeat starts at the ambush.
+**Bring the apples.** In Classic, press **Space** or tap **Skip** to leave the car. Take the basket just inside the barn doors. Face the shared trough and press **E** or tap **Feed Pigs**. Move your left hand toward any apple. When a gold outline appears, hold the left mouse button, drag up and release over the trough. On touch, drag an apple up from the basket. All three pigs rush in when the third apple lands. The sun sets and the moon rises over about two minutes. You can stay and finish feeding after dark.
+
+**Sweep the barn (optional).** Face the broom by the hay bales on the left and press **E** or tap **Sweep**. Hold the left mouse button and push the straw toward the striped dustpan. Release to lift the broom. The pan changes sides as you work your way down the aisle.
+
+**Fix the motorcycle.** Approach from the right and press **E** or tap **Fix Bike**. Hold the left mouse button or touch the screen to crank the engine. Low compression takes you to the workbench. Aim with the tip of your index finger. White outlines turn orange when you can grab a part or release it in place. Drag up on a bolt to loosen it. Slide back and repeat for more turns. Drag parts to the outlined spot, compress the exhaust spring and move the keepers into the tray. Turn the head over, find the chipped valve and replace it. Scrub all the way around the seat and roll the lapping stick left and right. Run the oiler along the clean valve stem. Reassemble the head and press the gasket into its groove all the way around. Snug the cover bolts diagonally. On the final pass, pull down until the needle enters the orange band and release. Crank again to test the repair.
+
+Try the jobs in any order. Press **E** or tap **Leave** to put the tools down. You can pick up where you left off during the same visit. While the head is off, resume at the motorcycle or at the workbench on the back wall.
+
+**Practice with the revolver (optional).** Walk around the right side of the barn. Face the table by the two wooden silhouettes and the round target. Press **E** or tap **Take Revolver**. The first time, the farmer clips on a body camera before picking up the gun. Hold right click to aim, left click to fire and press **R** to reload. On touch, use **Aim**, **Fire** and **Reload**. Press **E** or tap **Leave** to set down the gun and inspect the holes.
+
+**Catch a ride home.** The list on the right crosses off each completed task. Once the pigs are fed and the bike is fixed, your friend pulls up at the front gate and honks twice. Follow the arrow and press **E** or tap **Get In** to end Day 1. You can leave before dark or stay and finish sweeping.
+
+**Start the fight.** Your friend drives you back through the fog on Day 2. Read the warning or press **Space** or tap **Skip** to leave the car. Take the fresh basket from the barn and walk toward a pig. To jump straight to combat, pause and choose **Skip Intro**. Sidestep the first jet as the revolver comes up. A retry after defeat starts at the ambush.
 
 **Sprint between attacks.** Hold **Shift** while moving or push the thumb pad farther out. Listen for heavier breathing. After 2.5 seconds at full effort you slow to a walk, so save a burst for dodging. Aiming, firing and reloading bring the gun back up. A quick click during a sprint fires once the grip is ready.
 
@@ -57,7 +69,7 @@ Before the Classic duel, press **Space** or tap **Skip** to skip the defeat scen
 
 **Try HOG SPIN in Classic.** At the whistle, follow the fiery trail to the machine stuck in the dirt. Once the lights come on, you have seven seconds to face it and press **E** or tap **SPIN** before it breaks apart. The first two reels match. Shoot the highlighted right reel to lock the symbol you want, or let it stop on its own. Three hearts grant Living Water, three bolts equip a minigun, three pigs start a disco and three sevens deploy a turret. [See the drop timing and payout rules](docs/editions.md#how-to-use-hog-spin).
 
-**Leave through the barn.** After the fight, head through the open barn doors. The optional family photo is on the workbench behind the vehicle. Choose **Keep Photo** to see it alongside your fight time and shots fired. Classic also counts your free spins. Your character turns the photo face down and slips it into his left breast pocket. Ride out on the motorcycle in Classic or the sleigh in Winter.
+**Leave through the barn.** After the fight, head through the open barn doors. The optional family photo is on the green cabinet to the left of the workbench. Choose **Keep Photo** to see it alongside your fight time and shots fired. Classic also counts your free spins. Your character turns the photo face down and slips it into his left breast pocket. Ride out on the motorcycle in Classic or the sleigh in Winter.
 
 [Compare editions](docs/editions.md) · [Game concept](docs/concept.md)
 
@@ -73,7 +85,10 @@ Before the Classic duel, press **Space** or tap **Skip** to skip the defeat scen
 | Toggle full HUD / body camera | H / B | — |
 | Shoot | Click or hold the left mouse button | Hold **Fire** and drag to aim |
 | Jump / reload | Space / R | **Jump** / **Reload** |
-| Interact | E | **Take Apples** or **Spin** in Classic, **Take Photo**, **Keep Photo** or **Ride** in either edition |
+| Interact | E | **Take Apples**, **Feed Pigs**, **Get In** or **Spin** in Classic, **Take Photo**, **Keep Photo** or **Ride** in either edition |
+| Place an apple | Hover until the apple glows, hold left click, drag up and release | Touch an apple, drag up and release |
+| Start or leave a barn job | E | **Sweep**, **Fix Bike** or **Leave** |
+| Move the broom or use the tools | Hold left click and drag | Hold and drag |
 | Switch weapon in Winter | Q or 1–6 | Tap the weapon name |
 | Light a cigarette | C | Cigarette beside the health bar |
 | Take a draw / exhale | Hold / release C | Hold / release the cigarette |
@@ -81,7 +96,7 @@ Before the Classic duel, press **Space** or tap **Skip** to skip the defeat scen
 | Pause | P or Esc | Pause button |
 | Show or hide FPS | F | **FPS** in the menu or on pause |
 
-The upper-right corner shows your current task while feeding the pigs and leaving the farm. Movement tips fade from the center after ten seconds of play.
+The upper-right corner shows your current task while feeding the pigs, working in the barn and leaving the farm. Movement tips fade after ten seconds on the first day and in Winter. On the second morning, the only objective is **Feed the pigs**.
 
 In either farm pause menu, switch **Fisheye** off to return to the original 72° field of view with straight edges and a full screen. Weapon movement, camera motion and HUD settings stay the same. The browser remembers the choice for both editions when storage is available.
 
@@ -169,7 +184,11 @@ The runner builds both hosted and offline versions, runs the unit tests and play
 | [finale.ts](src/farm/combat/finale.ts), [finale-view.ts](src/farm/combat/finale-view.ts) and [vest.ts](src/farm/combat/vest.ts) | The last Classic pig's rotating jets, airborne apples, landing shadows and bulletproof vest |
 | [duel.ts](src/farm/duel/duel.ts), [duel-run.ts](src/farm/duel/duel-run.ts), [duel-view.ts](src/farm/duel/duel-view.ts), [duel-impact.ts](src/farm/duel/duel-impact.ts) and [gun-drop.ts](src/farm/duel/gun-drop.ts) | Classic barn run, showdown, dodges, X-ray and dropped revolver |
 | [barn.ts](src/farm/barn/barn.ts) and [photo.ts](src/farm/barn/photo.ts) | Door reveal, vehicle lighting and the family photo |
-| [apples.ts](src/farm/intro/apples.ts), [keepsake.ts](src/farm/barn/keepsake.ts) and [photo-pose.ts](src/farm/barn/photo-pose.ts) | Basket handling and the first-person family photo scene |
+| [apple-placement.ts](src/farm/intro/apple-placement.ts) and [apples.ts](src/farm/intro/apples.ts) | Day 1 feeding controls, hand poses and apples in the shared trough |
+| [Day list](src/farm/intro/day-list.ts) and [friend's car](src/farm/intro/friend-car.ts) | Checklist, pickup at the gate and the ride home |
+| [Shooting range](src/farm/range/) | Day 1 practice, body camera close-up, target geometry and bullet holes |
+| [Barn jobs](src/farm/barn/chores/) | Day 1 broom strokes, dustpan, cylinder head overhaul, compression tests and close-up cameras |
+| [keepsake.ts](src/farm/barn/keepsake.ts) and [photo-pose.ts](src/farm/barn/photo-pose.ts) | First-person family photo scene |
 | [departure.ts](src/farm/barn/departure.ts), [road.ts](src/farm/world/road.ts) and [cockpit.ts](src/farm/barn/cockpit.ts) | Farm exit, route and pixel-art riding view |
 | [main.ts](src/main.ts), [hud.ts](src/farm/hud.ts) and [style.css](src/style.css) | Frame loop, edition selection, HUD, ordered styles and replay |
 | [farm-input.ts](src/ui/farm-input.ts), [pointer-lock.ts](src/ui/pointer-lock.ts), [pause.ts](src/ui/pause.ts) and [team.ts](src/ui/team.ts) | Keyboard, touch, mouse capture and menus |

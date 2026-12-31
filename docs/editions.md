@@ -2,13 +2,30 @@
 
 A new game in **Classic** starts in the back seat of a friend's car. Watch the trees go by as your friend asks about the pigs. The conversation appears in English subtitles only. When the car door slams, the view fades in on the farm. Press **Space** or tap **Skip** on your phone to go straight to the feeding task.
 
-Three pigs sleep together on a single bed of straw to the left of the barn. Walk around the wooden trough or jump over it. Approach the basket just inside the barn doors and press **E** or tap **TAKE APPLES**. You carry the basket in your right hand. You can use your left hand to light a cigarette with **C** or the cigarette button as soon as the feeding task begins.
+Three pigs sleep on a bed of straw to the left of the barn. Approach the basket just inside the barn doors and press **E** or tap **TAKE APPLES**. You carry the basket in your right hand. You can use your left hand to light a cigarette with **C** or the cigarette button as soon as the feeding task begins.
 
-Bring the apples back to the pigs. Face one as you approach. When it turns around, sidestep the jet. Your character draws the revolver automatically. The clock on the results screen starts when the fight begins.
+Bring the apples back to the pigs. Face the wooden trough from the front or either end. Stand on the ground and press **E** or tap **FEED PIGS**. The farmer steps up to the middle of the rail. The camera and the right hand holding the basket stay still while you feed the pigs.
+
+Move the mouse to guide your open left hand toward any apple in the basket. The nearest apple gets a gold outline when it comes within reach. Hold the left mouse button to take it, drag up and release over the trough. On touch, put your finger on an apple and drag up. Move sideways to choose where to drop the apple. If you release too soon, the hand puts it back. Step away between apples to regain free look. The apples already in the trough stay there.
+
+After the third apple, the farmer steps back. The closest pig wakes first. All three race over, jostle at the rail, eat and settle back down on the straw. The second morning brings the original ambush.
+
+Two jobs are available in the barn at any time on Day 1. Face the broom by the hay on the left or approach the motorcycle from the right. Press **E** or tap **SWEEP** or **FIX BIKE**. Press **E** again or tap **LEAVE** to stop. The basket returns if you were carrying it. The floor, partially turned bolts, loose parts and clean patches keep their state for the rest of the visit. You can resume at the bike or at the bench while the head is off.
+
+- **Broom.** Hold the left mouse button or swipe to push straw into the striped pan. Release to reposition the broom. The last few pieces slide in together. The pan switches sides between the four sections of the aisle.
+- **Motorcycle.** Hold to crank the starter. Check the reading and service the front cylinder head at the bench. Pull the ratchet up to loosen a bolt, then slide it back to reset. Move the cover and rockers to the right. Compress the spring before removing or replacing the keepers. Flip the head, replace the burnt exhaust valve and clean its seat. Oil the full stem, reassemble the head and press the gasket flat. Snug the cover, then release the dial wrench in the orange band on each bolt. Check compression again. See the [overhaul sequence](classic-farm-days.md#motorcycle-repair-minigame) for the controls.
+
+On Day 1, walk around the right side of the barn to practice with the revolver. Stand on the barn side of the table facing the two wooden silhouettes and the round target. Press **E** or tap **TAKE REVOLVER**. The farmer clips a camera to the chest harness on the first visit. The gun uses the same sights, recoil and six-round reload as combat. A single hit checks off the activity. Keep practicing as long as you like. Press **E** or tap **LEAVE** to set the gun down, even during a reload. The field of view returns to normal over 0.6 seconds. The last 36 holes stay in the wood until you leave the farm. Practice shots never hurt the pigs or count toward combat statistics.
+
+The four tasks on the right get a check mark and a line through them before they fade out. Feeding the pigs and repairing the bike bring your friend back to the front gate. Sweeping and target practice are optional. After two short honks, follow the arrow to the car. Press **E** or tap **GET IN** to ride home. The friend waits for you, even if you stop to finish sweeping.
+
+The first morning starts when you leave the car. Daylight peaks after 26 seconds. Sunset follows around 70 seconds and the farm reaches full moonlight after 118 seconds. Pause freezes this clock. Stay as long as you like after dark. The car can also take you home before sunset.
+
+Day 2 starts in the car. The fog is already visible as your friend mentions a news report about a neighboring farm and the apples its owner fed the pigs. Press **Space** or tap **Skip** to go straight to the gate. The fog persists through the ambush. The bike and the swept sections of the aisle stay as you left them. Pick up the fresh basket in the barn and approach a pig to start the ambush.
 
 Pause with **Esc**, **P** or the pause icon on a touch screen. Open **How to Play** for controls and tips for the current stage. Choose **Back** or press **Esc** to return to the pause menu.
 
-Choose **Skip Intro** from the pause menu to skip both the drive and the feeding task and go straight to the first jet. Retrying after a defeat also starts there. **Winter Edition** starts in combat. To change editions, pause and select **Main Menu**.
+Choose **Skip Intro** from the pause menu on either morning or during the ride home to start the fight. Sidestep the first jet as your character draws the revolver. The score clock starts here. Retrying after a defeat also starts here. **Winter Edition** starts in combat. To change editions, pause and select **Main Menu**.
 
 | Feature | Classic | Winter Edition |
 | --- | --- | --- |
@@ -66,16 +83,16 @@ In both editions, press **R** or tap **Reload** to lower the revolver and open i
 
 During the first 0.55 seconds, extra clicks leave the reload running. Once insertion begins, a fresh press of **Fire** closes the cylinder after the current round. Press **Reload** again before closing starts to continue filling without restarting the animation. Reload takes priority if both buttons are pressed together. Holding fire through extraction lets the full reload finish and fires when the cylinder locks. The Winter Nutcracker reloads both barrels in 1.28 seconds.
 
-Classic starts in sunshine. While the pigs wake and the barn doors close, the sky clouds over and fog rolls across the farm. Regular combat keeps the same light and fog regardless of health, deaths or elapsed time. The clock, hazards and controls wait during each 1.5-second reaction. Skipping the introduction or retrying starts directly in the fog. HOG SPIN disco temporarily brings out the moon. The duel starts at high noon and fades to night after the final explosion.
+Classic starts at sunrise. Regular combat keeps the same light and fog regardless of health, deaths or elapsed time. The clock, hazards and controls wait during each 1.5-second reaction. Skipping the introduction or retrying starts directly in the fog. HOG SPIN disco temporarily brings out the moon. The duel starts at high noon and fades to night after the final explosion.
 
 **Keep the full day/night cycle for future Classic cutscenes. Do not remove it.**
-Pass the cutscene's progress as the fifth argument to `draw` in `src/farm/view.ts`. It runs from morning (0) through sunset and blue hour to moonlight (1). Omit the argument to restore the current gameplay weather. Keep this timeline independent of pig health.
+Pass the cutscene's progress as the fifth argument to `draw` in `src/farm/view.ts`. The farm timeline runs from sunrise (−1) to noon (0), then through sunset and blue hour to moonlight (1). Omit the argument to restore the current gameplay weather. Keep this timeline independent of pig health.
 
 The cigarette sits beside the health bar. Press **C** on desktop or tap the cigarette on touch screens. Hold to inhale and release to exhale. Watch the paper shorten as the ember moves toward the filter. Once in hand, an untouched cigarette lasts 45 seconds standing still or about 22.5 seconds at full walking speed. Turning in place or pushing against a fence adds no extra burn. A spent cigarette is thrown automatically.
 
 Press **F** or use **FPS** in the main menu or pause menu to toggle the frame counter. It measures browser animation frames in both editions. The graph adds one bar roughly every quarter second, with the newest on the right. **MIN** is the lowest sample in the last five seconds. Green means at least 50 FPS, amber means 30–49 and red means below 30. Pausing or hiding the tab resets the sample window.
 
-In Classic, you hear quiet music and snoring while the pigs sleep. Combat music starts when they wake up. The game shuffles the three tracks and avoids playing the same track twice in a row, even across shuffles. After the first kill the drums and bass get heavier. The last pig brings in the full arrangement. Each transition starts on a beat and takes three beats, keeping the pig grunts in time. The third kill fades the music over four beats. In both editions, pausing the game also pauses the audio.
+In Classic, you hear quiet music throughout Day 1. Sleeping pigs snore and the ones eating crunch their apples. Combat music starts at the ambush. The game shuffles the three tracks and avoids playing the same track twice in a row, even across shuffles. After the first kill the drums and bass get heavier. The last pig brings in the full arrangement. Each transition starts on a beat and takes three beats, keeping the pig grunts in time. The third kill fades the music over four beats. In both editions, pausing the game also pauses the audio.
 
 In Winter, bells and guitar carry the melody while the pigs grunt on the beat. The first kill adds low strings and brass. With one pig left the melody turns minor. The blackout plays Santa’s entrance once, then the organ and choir join the band for his fight. The victory chord plays only after you defeat Santa.
 
@@ -108,7 +125,7 @@ The last hit stops the clock unless the bartender has already taken over. Winter
 
 Defeat all three pigs in Classic. In Winter Edition, the third kill brings out [Santa](violent-night.md), the fourth boss. Once you win, the camera shows the barn doors opening and then returns to your view. Enter the barn. Under the lamp you'll find a motorcycle in Classic or a sleigh in Winter Edition.
 
-There's a family photo on the workbench behind the vehicle. Walk up to it and press **E** or tap **TAKE PHOTO**. To keep it, press **E** again, choose **KEEP PHOTO** or tap the photo itself. Your character wipes away a tear, looks down, turns the photo face down and slips it into his left breast pocket. Control returns automatically. The photo appears on the results screen.
+There's a family photo on the green cabinet to the left of the workbench. Walk up to it and press **E** or tap **TAKE PHOTO**. To keep it, press **E** again, choose **KEEP PHOTO** or tap the photo itself. Your character wipes away a tear, looks down, turns the photo face down and slips it into his left breast pocket. Control returns automatically. The photo appears on the results screen.
 
 You can leave without the photo. Walk up to the vehicle and press **E** or tap **RIDE**. Your character climbs aboard, rides out of the barn and heads through the opening gates on the road into the woods.
 

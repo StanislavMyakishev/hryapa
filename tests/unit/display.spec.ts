@@ -623,6 +623,17 @@ test("Classic cutscenes can play the full day/night cycle and return to fog", ()
     rim.intensity,
     ...rim.position.toArray(),
   ];
+  light(0, -1);
+  expect(orbit.x).toBeGreaterThan(0);
+  expect(twilight.x).toBeGreaterThan(0);
+  for (let frame = 1; frame <= 60; frame++) {
+    const sunrise = orbit.y;
+    light(0, frame / 60 - 1);
+    expect(orbit.y).toBeGreaterThan(sunrise);
+    expect(orbit.w).toBe(0);
+    expect(weights.x + twilight.x).toBeCloseTo(1, 8);
+  }
+  expect(orbit.x).toBeLessThan(0);
   light(1, 0);
   expect(weights.toArray()).toEqual([1, 0, 0]);
   expect(orbit.y).toBeGreaterThan(0);

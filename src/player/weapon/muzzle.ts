@@ -92,7 +92,7 @@ export function muzzleFX(scene: T.Scene, arm: T.Group) {
     if (!enabled || g.slots?.burst) return;
     const heavy = g.slots?.prize === "minigun";
     const when = g.hand.mount.firedAt;
-    const t = g.t - when;
+    const t = g.weaponTime - when;
     if (t < 0 || t >= 0.48) return;
     muzzlePoint(fire.position, g, 0.057);
     age.value = heavy ? 1.58 * t : t;

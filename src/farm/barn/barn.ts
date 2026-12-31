@@ -8,6 +8,8 @@ import { motorcycle } from "./motorcycle";
 import { barnProps } from "./barn-props";
 import { sleigh } from "./sleigh";
 import { familyPhoto } from "./photo";
+import { broomView } from "./chores/broom-view";
+import { repairView } from "./chores/repair-view";
 import { appleCrate } from "../intro/apples";
 import { gateDistance, rideTiming, type Departure } from "./departure";
 
@@ -270,11 +272,17 @@ function lamp(root: T.Group) {
 export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
   const scene = new T.Scene();
   const root = group(scene, barn.x, 0.085, barn.z);
+  const taskLight = new T.PointLight(0xffedcd, 2.4, 3.5, 2);
+  taskLight.position.set(-0.37, 2.947, -4.508);
+  root.add(taskLight);
   root.rotation.y = barn.yaw;
   const vehicles: Partial<Record<Edition, T.Group>> = {};
   let parked: T.Group | undefined;
+  let cylinder: T.Object3D | undefined;
   function vehicle(edition: Edition) {
     const model = edition === "winter" ? sleigh(root) : motorcycle(root);
+    if (edition === "classic")
+      cylinder = model.getObjectByName("Front cylinder head");
     model.rotation.y = -Math.PI / 2;
     model.visible = false;
     model.traverse((o) => {
@@ -288,13 +296,26 @@ export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
   let photo: ReturnType<typeof familyPhoto>;
   let apples: ReturnType<typeof appleCrate>;
   let light: ReturnType<typeof lamp>;
+  let loose: T.Mesh;
+  let chores:
+    | {
+        root: T.Group;
+        sweep: ReturnType<typeof broomView>;
+        repair: ReturnType<typeof repairView>;
+      }
+    | undefined;
   const finishes = barnFinishes();
   let windows: ReturnType<typeof workshopGlass>;
   const batches = [
     () => {
       windows = carpentry(root, boards, finishes);
     },
-    () => finishes.add(barnProps(root), "props"),
+    () => {
+      const props = barnProps(root);
+      loose = props.loose;
+      finishes.add(props.mesh, "props");
+      finishes.add(loose, "props");
+    },
     () => {
       photo = familyPhoto(root, snapshot);
       apples = appleCrate(root);
@@ -318,16 +339,38 @@ export function barnInterior(boards: T.Texture, snapshot: T.Texture) {
     while (batches.length) prepareStep(g.edition);
     const classic = g.edition === "classic";
     finishes.classic(classic);
-    windows(classic, !!g.feeding);
-    ambient.intensity = classic ? (g.feeding ? 1.44 : 0.95) : 0.72;
-    fill.intensity = classic ? (g.feeding ? 1.37 : 0.81) : 0.78;
+    const daylight = g.feeding
+      ? 1 - T.MathUtils.smoothstep(g.feeding.daylight ?? 0, 0.18, 0.9)
+      : 0;
+    windows(classic, daylight);
+    ambient.intensity = classic ? 0.95 + 0.49 * daylight : 0.72;
+    fill.intensity = classic ? 0.81 + 0.56 * daylight : 0.78;
+    const jobs = g.feeding?.day?.chores ?? g.feeding?.previousWork;
+    loose.visible = !jobs;
+    if (jobs) {
+      if (!chores) {
+        const tools = group(root);
+        tools.name = "Day one tools";
+        chores = {
+          root: tools,
+          sweep: broomView(tools),
+          repair: repairView(tools),
+        };
+      }
+      chores.root.visible = true;
+      chores.sweep(jobs, reduced);
+      chores.repair(jobs, reduced);
+    } else if (chores) chores.root.visible = false;
     apples.crate.visible = !!g.feeding;
     apples.pickup.visible = g.feeding?.stage === "fetch";
     const next =
       !g.ride || g.ride.boarding
         ? (vehicles[g.edition] ??= vehicle(g.edition))
         : undefined;
-    const changed = parked !== next;
+    const attached = !jobs?.repair.onBench;
+    const changed =
+      parked !== next || (!!cylinder && cylinder.visible !== attached);
+    if (cylinder) cylinder.visible = attached;
     if (changed) {
       if (parked) parked.visible = false;
       parked = next;

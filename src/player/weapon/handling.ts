@@ -19,7 +19,7 @@ export function handling(g: Game) {
 // The muzzle stays on the ray at ignition. Lift peaks about two frames
 // later, followed by a small return below level as the elbows settle.
 export function mountedKick(g: Game) {
-  const age = g.t - g.hand.mount.firedAt;
+  const age = g.weaponTime - g.hand.mount.firedAt;
   if (
     !g.hand.mount.active(g) ||
     age < 0 ||

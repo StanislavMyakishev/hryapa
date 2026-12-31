@@ -13,7 +13,106 @@ export function farmCue({
   cue,
   squeal,
 }: Effect): boolean {
-  if (type === "hiss") {
+  if (type === "camera clip") {
+    cue(noise, 0, 0.07, 0.24, 2850, 530);
+    cue(noise, 0.07, 0.055, 0.16, 1950, 480);
+    cue(null, 0.18, 0.11, 0.062, 1120, 1120);
+  } else if (type === "wood hit") {
+    cue(noise, 0.026, 0.095, 0.18, 1750, 620);
+    cue(null, 0.03, 0.12, 0.14, 280, 112);
+  } else if (type === "car horn") {
+    // Two short blasts from a pair of detuned diaphragm horns.
+    for (const [at, d] of [
+      [0, 0.17],
+      [0.32, 0.34],
+    ]) {
+      for (const hz of [388, 481]) {
+        for (const n of [1, 2, 3])
+          cue(
+            null,
+            at,
+            d + 0.06,
+            0.046 / n,
+            n * (hz + 4),
+            n * (hz - 6),
+            0,
+            1,
+            0.012,
+            d,
+          );
+      }
+    }
+  } else if (type === "car arrives" || type === "drive home") {
+    const out = type === "drive home";
+    for (let i = 0; i < 13; i++) {
+      const hz = out ? 52 + i * 5 : 105 - i * 4;
+      const gain = out ? 0.067 : 0.025 + 0.004 * i;
+      cue(null, 0.26 * i, 0.63, gain, hz, hz * 0.92, 0, 1, 0.12);
+      cue(noise, 0.26 * i, 0.72, gain, 560, 235, 0, 0.81, 0.11);
+    }
+    if (!out) cue(noise, 3.04, 0.47, 0.105, 2670, 378, 0, 0.7, 0.047);
+  } else if (type === "car door") {
+    cue(noise, 0, 0.14, 0.12, 3200, 620);
+    cue(noise, 0.44, 0.28, 0.35, 730, 178);
+    cue(null, 0.46, 0.39, 0.2, 119, 42);
+    cue(noise, 0.51, 0.092, 0.13, 1350, 772);
+  } else if (type === "broom") {
+    cue(noise, 0, 0.29, 0.115, 3700, 530, 0.51, 0.96, 0.041);
+    cue(noise, 0.04, 0.17, 0.083, 7300, 2400, 0.61, 1.08, 0.036);
+  } else if (type === "dustpan" || type === "sweep done") {
+    cue(noise, 0, 0.26, 0.11, 3400, 570, 0.42);
+    cue(null, 0.03, 0.22, 0.046, 469, 332);
+    cue(noise, 0.1, 0.3, 0.078, 7400, 1500, 0.7);
+  } else if (type === "crank") {
+    cue(noise, 0, 0.33, 0.1, 1710, 536);
+    cue(null, 0, 0.31, 0.084, 205, 83);
+    cue(noise, 0.17, 0.16, 0.065, 800, 208);
+  } else if (type === "starter") {
+    for (const t of [0, 0.12, 0.25]) {
+      cue(noise, t, 0.064, 0.14, 1860, 450);
+      cue(null, t, 0.1, 0.071, 111, 46);
+    }
+  } else if (type === "ratchet" || type === "unbolt") {
+    cue(noise, 0, 0.036, 0.103, 7000, 1950);
+    cue(null, 0, 0.032, 0.032, 840, 630);
+    if (type === "unbolt") cue(null, 0.055, 0.21, 0.044, 1340, 1190);
+  } else if (type === "brush" || type === "cloth") {
+    const metal = type === "brush";
+    cue(
+      noise,
+      0,
+      0.155,
+      metal ? 0.077 : 0.065,
+      metal ? 5200 : 1850,
+      1010,
+      0.6,
+      0.93,
+      0.026,
+    );
+  } else if (type === "torque" || type === "part" || type === "head down") {
+    const heavy = type === "head down";
+    cue(noise, 0, 0.07, 0.16, heavy ? 890 : 4230, 512);
+    cue(
+      null,
+      0.016,
+      heavy ? 0.34 : 0.14,
+      0.091,
+      heavy ? 156 : 385,
+      heavy ? 59 : 159,
+    );
+    if (type === "torque") cue(noise, 0.047, 0.049, 0.18, 3430, 1460);
+  } else if (type === "ignition") {
+    cue(noise, 0, 0.24, 0.27, 2010, 342);
+    cue(null, 0.1, 0.32, 0.11, 119, 51);
+    // Offset exhaust pulses catch, settle to idle, then cut out.
+    for (let i = 0; i < 9; i++) {
+      const t = 0.21 + i * 0.166 + 0.07 * Math.sin(i * 0.38);
+      for (const beat of [0, 0.067]) {
+        cue(null, t + beat, 0.18, 0.084, 108 + 16 * Math.sin(i * 0.48), 42);
+        cue(noise, t + beat, 0.107, 0.047, 510, 163);
+      }
+    }
+  } else if (type === "hiss") {
     cue(noise, 0, 0.54, 0.42, 10500, 1800);
     cue(noise, 0.055, 0.17, 0.22, 3500, 400);
   } else if (type === "lighter-open" || type === "lighter-close") {
@@ -92,6 +191,22 @@ export function farmCue({
     cue(noise, 0, 0.32, 0.28, 1800, 420);
     cue(null, 0.06, 0.14, 0.12, 340, 128);
     cue(null, 0.16, 0.09, 0.085, 510, 210);
+  } else if (type === "trot") {
+    cue(null, 0, 0.14, 0.14, 93, 34);
+    cue(noise, 0.014, 0.13, 0.13, 970, 124);
+    cue(noise, 0.086, 0.07, 0.095, 2300, 680, 0.3);
+  } else if (type === "apple plop") {
+    cue(null, 0, 0.12, 0.09, 220, 76);
+    cue(noise, 0, 0.09, 0.18, 2400, 370);
+    cue(null, 0.09, 0.08, 0.04, 360, 170);
+  } else if (type === "crunch") {
+    cue(noise, 0, 0.12, 0.24, 7700, 1350);
+    cue(noise, 0.056, 0.16, 0.19, 3600, 410, 0.2);
+    cue(null, 0.04, 0.15, 0.09, 158, 80);
+    for (const t of [0.26, 0.52]) {
+      cue(noise, t, 0.1, 0.11, 2800, 700, t);
+      cue(null, t + 0.04, 0.09, 0.058, 240, 108);
+    }
   } else if (type === "wake") {
     squeal(1.47, 1.05, 0.86, 0.78);
     cue(noise, 0.12, 0.64, 0.38, 720, 140);
