@@ -197,15 +197,14 @@ function objective(g: Game, touch: boolean) {
       panel.hidden = true;
       return;
     }
-    label(
-      "objective-title",
-      previousWork ? "Day 2 · Feed the pigs" : "Feed the pigs",
-    );
+    label("objective-title", "Feed the pigs");
     label(
       "objective-step",
-      stage === "carry"
-        ? "Bring the apples to the pigs"
-        : "Take the basket in the barn",
+      previousWork
+        ? ""
+        : stage === "carry"
+          ? "Bring the apples to the pigs"
+          : "Take the basket in the barn",
     );
   } else {
     label("objective-title", "Leave the farm");
@@ -225,6 +224,7 @@ function controlTip(g: Game, touch: boolean) {
   const remaining = tipDuration - elapsed;
   tip.hidden =
     remaining <= 1e-8 ||
+    !!g.feeding?.previousWork ||
     g.canPractice ||
     g.feeding?.stage === "fed" ||
     g.feeding?.day?.placement.active === true ||

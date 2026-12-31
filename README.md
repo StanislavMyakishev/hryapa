@@ -96,7 +96,7 @@ Before the Classic duel, press **Space** or tap **Skip** to skip the defeat scen
 | Pause | P or Esc | Pause button |
 | Show or hide FPS | F | **FPS** in the menu or on pause |
 
-The upper-right corner shows your current task while feeding the pigs, working in the barn and leaving the farm. Movement tips fade from the center after ten seconds of play.
+The upper-right corner shows your current task while feeding the pigs, working in the barn and leaving the farm. Movement tips fade after ten seconds on the first day and in Winter. On the second morning, the only objective is **Feed the pigs**.
 
 In either farm pause menu, switch **Fisheye** off to return to the original 72° field of view with straight edges and a full screen. Weapon movement, camera motion and HUD settings stay the same. The browser remembers the choice for both editions when storage is available.
 

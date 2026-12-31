@@ -691,6 +691,8 @@ try {
       Object.assign(game.p, { x: game.bs[1].x, z: 15, yaw: 0, pitch: 0 });
       advance(5);
     });
+    assert(await controls.isHidden());
+    assert.equal(await objective.innerText(), "FEED THE PIGS");
     // Keep a thumb on the stick across the wake-up, then dodge without a retap.
     const stick = await page.locator("#stick").boundingBox();
     const moveStick = (type, offset = 0) =>

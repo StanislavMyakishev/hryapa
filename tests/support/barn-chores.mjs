@@ -395,5 +395,6 @@ export async function checkChores(page, mobile, drag, capture) {
     ),
   );
   assert(await page.locator("#day-list").isHidden());
-  assert.match(await page.locator("#objective").textContent(), /Day 2/);
+  assert(await page.locator("#control-tip").isHidden());
+  assert.equal(await page.locator("#objective").innerText(), "FEED THE PIGS");
 }
