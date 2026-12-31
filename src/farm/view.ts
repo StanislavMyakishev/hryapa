@@ -1,6 +1,7 @@
 import { clamp } from "../shared/math";
 import { mountedKick } from "../player/weapon/handling";
 import { loadClassicHands } from "../player/classic-hands";
+import { loadFarmHands } from "../player/farm-hands";
 import { warmClassicTextures } from "./world/classic-textures";
 import { teamRunoff } from "../ui/team-runoff";
 import type { Edition } from "./edition";
@@ -220,6 +221,7 @@ const updateSleepMarks = sleepMarks(actors);
 const { draw: dress, sideHeads, root: winterProps } = holiday(scene, actors);
 export const ready = Promise.all([
   loadClassicHands(),
+  loadFarmHands(),
   menuMaps,
   ...actors.map((actor) => actor.rig.ready),
 ]);

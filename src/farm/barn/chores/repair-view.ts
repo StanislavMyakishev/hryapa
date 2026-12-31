@@ -4,6 +4,10 @@ import { type Chores } from "./chores";
 import { type Repair } from "./repair";
 import {
   bench,
+  bead,
+  torqueBand,
+  stem,
+  restingValve,
   center,
   deck,
   depthScale,
@@ -39,6 +43,7 @@ import {
 import { compressionView } from "./compression-view";
 import { contactMaterial } from "../barn-props";
 import { benchTools } from "./bench-tools";
+import { ratchetArc } from "./ratchet";
 
 function worktop(parent: T.Group) {
   const g = group(parent);
@@ -133,6 +138,63 @@ function valveSeat(parent: T.Group) {
   };
 }
 
+function surfaceDetail(valve: T.Group, seal: T.Group) {
+  // Coat the stem itself, so the oil follows the valve back into the guide.
+  const film = stem.map((p) => {
+    const g = group(valve, 0, 0, restingValve.x - p.x);
+    disc(g, 0xb96914, 0, 0, 0, 0.013, 0.0192);
+    box(g, 0xffdb79, 0.011, 0.005, 0, 0.004, 0.004, 0.0192);
+    bake(g);
+    return g;
+  });
+  // One continuous rubber lip. Sink it into the groove under the finger.
+  const path = new T.CatmullRomCurve3(
+    bead.map((p) => new T.Vector3(p.x, p.y, 0)),
+    true,
+  );
+  const lip = new T.TubeGeometry(path, bead.length, 0.009, 6, true);
+  const positions = lip.getAttribute("position");
+  const rest = positions.clone();
+  const colors = new T.BufferAttribute(
+    new Float32Array(positions.count * 3),
+    3,
+  );
+  lip.setAttribute("color", colors);
+  const rim = new T.Mesh(
+    lip,
+    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 }),
+  );
+  seal.add(rim);
+  const light = new T.Color(0xffcb70),
+    dark = new T.Color(0x482217),
+    tint = new T.Color();
+  let last = -1;
+  return (b: Repair) => {
+    if (valve.visible) {
+      for (let i = 0; i < film.length; i++) {
+        const amount = b.oil.coverage[i];
+        film[i].visible = amount > 0 && !b.reached("upright");
+        film[i].scale.z = amount;
+      }
+    }
+    if (!seal.visible) return;
+    const value =
+      b.stage === "gasket" ? 0 : b.stage === "seatSeal" ? b.progress : 1;
+    if (last === value) return;
+    last = value;
+    for (let i = 0; i <= bead.length; i++) {
+      const press = b.gasket.coverage[i % bead.length];
+      tint.lerpColors(light, dark, press);
+      for (let j = 0; j <= 6; j++) {
+        const k = i * 7 + j;
+        positions.setZ(k, 0.014 + rest.getZ(k) - press * 0.012);
+        colors.setXYZ(k, tint.r, tint.g, tint.b);
+      }
+    }
+    positions.needsUpdate = colors.needsUpdate = true;
+  };
+}
+
 function mountedParts(root: T.Group) {
   const shade = contactMaterial();
   const surface = new T.PlaneGeometry();
@@ -161,9 +223,7 @@ function mountedParts(root: T.Group) {
   const spring = valveSpring(root),
     locks = keepers(root);
   const studs = Array.from({ length: 6 }, () => fastener(root));
-  const drop = group(root);
-  disc(drop, 0xbc6c1a, 0, 0, 0, 0.016, 0.005);
-  bake(drop);
+  const finish = surfaceDetail(fresh, sealStrip);
   const movable = [
     cover,
     bridge,
@@ -194,6 +254,11 @@ function mountedParts(root: T.Group) {
   return (b: Repair, reduced: boolean) => {
     const f = b.flipped,
       arc = f === 1 ? 0 : Math.sin(f * Math.PI);
+    const op = b.op;
+    const engaged =
+      op.kind === "wrench" && b.grabbed >= 0
+        ? studs[b.grabbed + (op.bolts.length === 2 ? 4 : 0)]
+        : undefined;
     body.rotation.x = -f * Math.PI;
     body.position.z = deck + 0.108 * arc;
     marks(b);
@@ -227,7 +292,12 @@ function mountedParts(root: T.Group) {
         ? b.stage === "unbolt" || b.stage === "secure"
         : b.stage === "uncover" || b.stage === "snug" || b.stage === "torque";
       const index = isShaft ? i - 4 : i;
-      const off = current ? b.turns[index] : 0;
+      const measuring = b.stage === "torque" && !isShaft && index === b.grabbed;
+      const off = measuring
+        ? Math.min(1, b.stroke / torqueBand.low)
+        : current
+          ? b.turns[index]
+          : 0;
       const removing = b.stage === "uncover" || b.stage === "unbolt";
       const raise = removing
         ? off * 0.048
@@ -248,7 +318,13 @@ function mountedParts(root: T.Group) {
           { x: center.x + sx, y: center.y + sy },
           (isShaft ? 0.27 : 0.283) + (current ? raise : 0),
         );
-        bolt.rotation.z = off * (removing ? 1 : -1) * Math.PI * 4;
+        if (current && op.kind === "wrench")
+          bolt.rotation.z =
+            op.direction *
+            off *
+            (b.stage === "torque"
+              ? torqueBand.low * 1.8
+              : op.travel * ratchetArc);
       }
     }
     const packOut = b.reached("invert") && !b.reached("squeeze");
@@ -269,12 +345,7 @@ function mountedParts(root: T.Group) {
     if (extracted) put(old, scrap, 0.084, 0.18);
     fresh.visible = extracted;
     if (!newIn) {
-      put(
-        fresh,
-        { x: spare.x - 0.088, y: spare.y + 0.018 },
-        0.104,
-        Math.PI / 2,
-      );
+      put(fresh, restingValve, 0.104, Math.PI / 2);
       fresh.rotation.order = "ZXY";
       fresh.rotation.z = -Math.PI / 2;
     }
@@ -299,9 +370,7 @@ function mountedParts(root: T.Group) {
       fresh.rotation.y = (-lay * Math.PI) / 2;
       fresh.position.x -= 0.075 * lay;
     }
-    drop.visible = b.stage === "oil" && b.progress > 0;
-    drop.position.set(spare.x + 0.086, spare.y, 0.119);
-    drop.scale.set(b.progress * 3, 0.69, 1);
+    finish(b);
     if (!reduced && b.stage === "lap" && b.grabbed >= 0)
       fresh.position.z += 0.002 * Math.sin(b.elapsed * 28);
     const dt = b.elapsed - previous;
@@ -315,6 +384,7 @@ function mountedParts(root: T.Group) {
       const rest = rests[i];
       if (
         !reduced &&
+        piece !== engaged &&
         rest.initialized &&
         last === b &&
         dt >= 0 &&
@@ -331,6 +401,7 @@ function mountedParts(root: T.Group) {
     }
     previous = b.elapsed;
     last = b;
+    return engaged;
   };
 }
 
@@ -391,8 +462,8 @@ function station(parent: T.Group) {
     surface.visible =
       (jobs.repair.elapsed > 0 || jobs.atBench) && jobs.repair.onBench;
     if (!surface.visible) return;
-    parts(jobs.repair, reduced || !jobs.atBench);
-    tools(jobs.repair, jobs.atBench, reduced);
+    const bolt = parts(jobs.repair, reduced || !jobs.atBench);
+    tools(jobs.repair, jobs.atBench, reduced, bolt);
   };
 }
 export function repairView(parent: T.Group) {

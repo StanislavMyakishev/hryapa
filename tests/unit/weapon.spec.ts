@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import * as T from "three";
 import { readFile } from "node:fs/promises";
+import { loadFarmHands } from "../../src/player/farm-hands";
 import { loadClassicHands } from "../../src/player/classic-hands";
 import type { Edition } from "../../src/farm/edition";
 import { Game } from "../../src/farm/sim";
@@ -17,10 +18,15 @@ const frame = 1 / 60;
 const insertTicks = 29;
 
 test.beforeAll(async () => {
-  const bytes = await readFile("src/assets/models/classic-hands.glb");
-  await loadClassicHands(
-    bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-  );
+  async function asset(name: string) {
+    const bytes = await readFile("src/assets/models/" + name + ".glb");
+    return bytes.buffer.slice(
+      bytes.byteOffset,
+      bytes.byteOffset + bytes.byteLength,
+    );
+  }
+  await loadClassicHands(await asset("classic-hands"));
+  await loadFarmHands(await asset("farm-hands"));
 });
 
 test("Classic keeps a small wrist turn until the torso reaches its stops", () => {

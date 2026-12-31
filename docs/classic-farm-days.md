@@ -37,7 +37,8 @@ Keep combat, the revolver, HOG SPIN and the score clock off throughout Day 1.
 
 The [first playable pass](editions.md) uses one 5.4 m trough with room for
 three faces. The right hand steadies the basket while the left places one
-apple at a time. The third apple wakes the nearest pig. The next two wake
+apple at a time. The left hand stays open until it reaches the selected
+apple. The third apple wakes the nearest pig. The next two wake
 0.21 seconds apart and crowd in from the sides.
 
 Use the same barn entrance, pickup and approach to a pig on both days. On Day 1
@@ -73,6 +74,10 @@ and tool motions are tuned for this fictional V-twin. Animation references
 include [valve service](https://www.briggsandstratton.com/en-us/support/faqs/valve-repair-maintenance)
 and [a compression tester](https://www.motionpro.com/download/instructions-08-0651-compression-tester-with-10-mm-12-mm-and-14-mm-adapters#page=1).
 
+The open hand points with its index finger. White outlines mark available
+parts. An outline turns orange when the part is within reach. Drag to the
+destination and release when it turns orange.
+
 1. Hold to crank. The gauge builds pressure with each stroke and stops at
    52 PSI. Releasing early keeps the current reading.
 2. Drag up on a cover bolt. Move back down to reset the ratchet and pull
@@ -84,12 +89,17 @@ and [a compression tester](https://www.motionpro.com/download/instructions-08-06
 4. Drag the bottom edge up to turn the head over. Find the valve with a
    burnt edge and move it to the scrap tray. Brush the carbon off the seat.
 5. Fit the new valve, roll the lapping stick left and right, then lift the
-   valve out to check the contact ring. Wipe the compound off the seat, oil
-   the stem and refit the valve.
+   valve out to check the contact ring. Wipe the compound off the seat.
+   Hold and move the oiler along the exposed stem. Look for silver patches
+   in the amber film. Refit the coated valve.
 6. Flip the head back and reinstall the spring and keepers under compression.
    Release the compressor, secure the rockers and fit the fresh cover gasket.
-   Tighten the cover in a cross pattern, first lightly and then to final torque.
-7. Hold to crank again. The same gauge now reaches 148 PSI. The engine
+   Trace the rim with a fingertip. Raised sections darken as they seat.
+7. Replace the cover and snug the bolts in a cross pattern. On the final
+   pass, pull down on the dial wrench and release in the orange band.
+   Ease back up if the needle goes too far. A missed release costs only
+   the current pull.
+8. Hold to crank again. The same gauge now reaches 148 PSI. The engine
    catches and the headlight lights the barn floor. The job is complete.
 
 Both jobs can be interrupted with **E** or **Leave** and resumed on the same

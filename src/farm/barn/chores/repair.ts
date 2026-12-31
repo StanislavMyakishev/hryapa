@@ -7,12 +7,15 @@ import {
   coverBolts,
   handle,
   lockWell,
+  oilPath,
   port,
   retainer,
   returnGrip,
   rockerBolts,
   scrap,
   seal,
+  sealPath,
+  torqueBand,
   spare,
   springWell,
   tray,
@@ -33,7 +36,7 @@ function transfer(
   title: string,
   from: Point,
   to: Point,
-  reach = 0.101,
+  reach = 0.17,
 ) {
   return { kind: "carry" as const, part, title, from, to, reach };
 }
@@ -58,9 +61,9 @@ function compressor(title: string, direction: number) {
 const operations = {
   diagnose: { kind: "test", title: "Front cylinder", psi: 52 },
   uncover: wrench("Valve cover", coverBolts, 1, 0.34),
-  coverOff: transfer("lid", "Lift the cover", cap, tray, 0.18),
+  coverOff: transfer("lid", "Lift the cover", cap, tray, 0.265),
   unbolt: wrench("Rocker shaft", rockerBolts, 1, 0.39),
-  shaftOff: transfer("rockers", "Lift the rockers", bridge, tray, 0.15),
+  shaftOff: transfer("rockers", "Lift the rockers", bridge, tray, 0.215),
   compress: compressor("Exhaust spring", -1),
   unlock: transfer("keepers", "Extract the keepers", retainer, lockWell),
   ease: compressor("Release the spring", 1),
@@ -71,13 +74,13 @@ const operations = {
     direction: 1,
     from: turnGrip,
   },
-  inspect: transfer("burnt", "Find the burnt valve", port, scrap, 0.09),
+  inspect: transfer("burnt", "Find the burnt valve", port, scrap, 0.15),
   brush: { kind: "brush", title: "Brush off carbon", from: port },
   insert: transfer("valve", "Fit the new valve", spare, port),
   lap: { kind: "lap", title: "Lap the seat", from: port },
   lift: transfer("valve", "Check the contact ring", port, spare),
   wipe: { kind: "wipe", title: "Wipe off the paste", from: port },
-  oil: { kind: "oil", title: "Oil the valve stem", from: spare },
+  oil: { kind: "oil", title: "Oil the valve stem", from: oilPath[0] },
   fit: transfer("valve", "Seat the clean valve", spare, port),
   upright: {
     kind: "flip",
@@ -89,12 +92,13 @@ const operations = {
   squeeze: compressor("Seat the retainer", -1),
   lock: transfer("keepers", "Refit the keepers", lockWell, retainer),
   relax: compressor("Release the compressor", 1),
-  shaftOn: transfer("rockers", "Install the rockers", tray, bridge, 0.15),
+  shaftOn: transfer("rockers", "Install the rockers", tray, bridge, 0.215),
   secure: wrench("Secure the shaft", rockerBolts, -1, 0.36),
-  gasket: transfer("seal", "Fit a fresh gasket", seal, cap, 0.154),
-  close: transfer("lid", "Replace the cover", tray, cap, 0.18),
+  gasket: transfer("seal", "Fit a fresh gasket", seal, cap, 0.23),
+  seatSeal: { kind: "seat", title: "Seat the gasket", from: sealPath[0] },
+  close: transfer("lid", "Replace the cover", tray, cap, 0.265),
   snug: wrench("Snug in a cross", coverBolts, -1, 0.24, true),
-  torque: wrench("Final torque", coverBolts, -1, 0.19, true),
+  torque: wrench("Final torque", coverBolts, -1, torqueBand.max, true),
   retest: { kind: "test", title: "Compression check", psi: 148 },
   ready: { kind: "ready", title: "Bike repaired" },
 } as const;
@@ -102,6 +106,53 @@ type Stage = keyof typeof operations;
 const order = Object.keys(operations) as Stage[];
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const fullTurn = 0.39;
+
+// A tool can land a little off the part. Follow the closest point of the
+// actual work surface, keeping partial coverage when the player lets go.
+class Surface {
+  readonly coverage: number[];
+  private point = { x: 0, y: 0 };
+  constructor(
+    readonly path: Point[],
+    readonly closed: boolean,
+  ) {
+    this.coverage = path.map(() => 0);
+  }
+  contact(p: Point) {
+    let best = 0.13 ** 2;
+    let found = false;
+    for (let i = this.closed ? 0 : 1; i < this.path.length; i++) {
+      const a = this.path[i ? i - 1 : this.path.length - 1],
+        b = this.path[i];
+      const dx = b.x - a.x,
+        dy = b.y - a.y;
+      const t = clamp(
+        ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy),
+      );
+      const x = a.x + t * dx,
+        y = a.y + t * dy;
+      const d = (p.x - x) ** 2 + (p.y - y) ** 2;
+      if (d >= best) continue;
+      this.point.x = x;
+      this.point.y = y;
+      best = d;
+      found = true;
+    }
+    return found ? this.point : undefined;
+  }
+  work(p: Point, dt: number, radius: number, duration: number) {
+    let total = 0;
+    for (let i = 0; i < this.path.length; i++) {
+      if (distance(p, this.path[i]) <= radius)
+        this.coverage[i] = clamp(this.coverage[i] + dt / duration);
+      total += this.coverage[i];
+    }
+    return total / this.path.length;
+  }
+  get next() {
+    return this.path[this.coverage.findIndex((n) => n < 1)] ?? this.path[0];
+  }
+}
 
 export class Repair {
   private index = 0;
@@ -149,6 +200,21 @@ export class Repair {
   grabbed = -1;
   readonly turns = [0, 0, 0, 0];
   readonly dirt = workSeat.map(() => 1);
+  readonly oil = new Surface(oilPath, false);
+  readonly gasket = new Surface(sealPath, true);
+  get surface() {
+    return this.stage === "oil"
+      ? this.oil
+      : this.stage === "seatSeal"
+        ? this.gasket
+        : undefined;
+  }
+  get contact() {
+    return this.surface?.contact(this.cursor);
+  }
+  get inBand() {
+    return this.stroke >= torqueBand.low && this.stroke <= torqueBand.high;
+  }
   stroke = 0;
   progress = 0;
   private warning = 0;
@@ -172,30 +238,47 @@ export class Repair {
       const i = this.dirt.findIndex((n) => n > 0);
       if (i >= 0) return workSeat[i];
     }
-    return op.from;
+    return this.surface?.next ?? op.from;
+  }
+  canTurn(i: number) {
+    const op = this.op;
+    return (
+      op.kind === "wrench" &&
+      i < op.bolts.length &&
+      this.turns[i] < 1 &&
+      (!op.diagonal || i === this.count)
+    );
   }
   get target() {
     const op = this.op;
     if (this.done || this.switching || this.readTime) return -1;
     if (op.kind === "test") return 0;
-    if (op.kind === "wrench")
-      return op.bolts.findIndex(
-        (p, i) =>
-          this.turns[i] < 1 &&
-          (!op.diagonal || i === this.count) &&
-          distance(this.cursor, p) < 0.087,
-      );
-    if (op.kind === "brush" || op.kind === "wipe") return 0;
+    if (op.kind === "wrench") {
+      // The generous hit areas overlap on the rocker shaft.
+      let radius = 0.15;
+      let closest = -1;
+      for (let i = 0; i < op.bolts.length; i++) {
+        if (!this.canTurn(i)) continue;
+        const d = distance(this.cursor, op.bolts[i]);
+        if (d >= radius) continue;
+        radius = d;
+        closest = i;
+      }
+      return closest;
+    }
+    if (op.kind === "brush" || op.kind === "wipe")
+      return distance(this.cursor, port) < 0.25 ? 0 : -1;
     if (op.kind === "ready") return -1;
+    if (this.surface) return this.contact ? 0 : -1;
     const r =
-      op.kind === "carry" ? op.reach : op.kind === "flip" ? 0.18 : 0.119;
+      op.kind === "carry" ? op.reach : op.kind === "flip" ? 0.25 : 0.175;
     return distance(this.cursor, op.from) < r ? 0 : -1;
   }
   get aligned() {
     return (
       this.op.kind === "carry" &&
       this.grabbed >= 0 &&
-      distance(this.cursor, this.op.to) < 0.119
+      distance(this.cursor, this.op.to) < 0.185
     );
   }
   get travel() {
@@ -246,12 +329,17 @@ export class Repair {
     if (op.kind === "wrench" || op.kind === "compressor") {
       const dy = op.direction * (p.y - oldY);
       const old = this.stroke;
-      this.stroke = clamp(old + dy, 0, 0.21);
+      this.stroke = clamp(old + dy, 0, torqueBand.max);
+      // A dial wrench measures the current load, including the return motion.
+      if (this.stage === "torque") return;
       const gain = Math.max(0, this.stroke - old) / op.travel;
       if (op.kind === "wrench")
         this.turns[this.grabbed] = clamp(this.turns[this.grabbed] + gain);
       else this.progress = clamp(this.progress + gain);
-      if (Math.floor(old * 38) !== Math.floor(this.stroke * 38))
+      if (
+        (op.kind === "compressor" || dy < 0) &&
+        Math.floor(old * 38) !== Math.floor(this.stroke * 38)
+      )
         this.pendingSound = true;
     } else if (op.kind === "flip") {
       this.progress = clamp((op.direction * (p.y - this.gripY)) / fullTurn);
@@ -303,7 +391,12 @@ export class Repair {
     if (this.op.kind === "carry") {
       if (this.aligned) this.advance(g, "part");
       else this.warning = 1;
-    } else this.check(g);
+    } else if (this.stage === "torque" && !this.inBand) {
+      this.warning = 1;
+    } else {
+      if (this.stage === "torque") this.turns[this.grabbed] = 1;
+      this.check(g);
+    }
     this.cancel();
   }
   cancel() {
@@ -387,14 +480,26 @@ export class Repair {
       }
       return;
     }
-    if (this.op.kind === "oil")
-      this.progress = clamp(this.progress + dt / 1.26);
+    const contact = this.contact;
+    if (contact) {
+      const last = this.progress;
+      this.progress =
+        this.stage === "oil"
+          ? this.oil.work(contact, dt, 0.043, 0.62)
+          : this.gasket.work(contact, dt, 0.068, 0.18);
+      if (
+        this.stage === "seatSeal" &&
+        Math.floor(last * sealPath.length) !==
+          Math.floor(this.progress * sealPath.length)
+      )
+        this.pendingSound = true;
+    }
     if (this.pendingSound && this.elapsed - this.lastTick > 0.083) {
       const kind = this.op.kind;
       g.event(
         kind === "wrench" || kind === "compressor"
           ? "ratchet"
-          : kind === "wipe"
+          : kind === "wipe" || kind === "seat"
             ? "cloth"
             : "brush",
       );
@@ -421,6 +526,19 @@ export class Repair {
           " PSI"
         );
       case "wrench":
+        if (this.stage === "torque") {
+          if (this.grabbed < 0)
+            return this.rejected
+              ? "Release when the needle is in orange"
+              : "Pull down on the lit bolt · " +
+                  this.count +
+                  "/" +
+                  op.bolts.length;
+          if (this.inBand) return "Release in the orange band";
+          return this.stroke > torqueBand.high
+            ? "Ease back up to orange"
+            : "Pull down to orange";
+        }
         if (this.rejected && op.diagonal)
           return "Follow the diagonal · Lit bolt first";
         if (this.grabbed >= 0 && this.stroke > 0.15)
@@ -443,12 +561,12 @@ export class Repair {
         if (this.rejected)
           return this.stage === "inspect"
             ? "Look for the missing edge"
-            : "Drag to the gold outline";
+            : "Drag until the outline turns orange";
         if (this.stage === "inspect")
           return "Move the chipped valve to the tray";
         if (this.stage === "unlock" && this.grabbed < 0)
           return "Lift both halves into the tray";
-        if (this.grabbed >= 0) return "Move to the gold outline";
+        if (this.grabbed >= 0) return "Move to the white outline";
         if (this.stage === "coverOff") return "Drag onto the red cloth";
         if (this.stage === "shaftOff") return "Drag onto the cover";
         if (this.stage === "springOff") return "Drag to the left compartment";
@@ -468,7 +586,9 @@ export class Repair {
           "Roll left and right · " + Math.round(this.progress * 12) + "/12"
         );
       case "oil":
-        return "Hold on the clean valve" + percent;
+        return "Hold and sweep along the stem" + percent;
+      case "seat":
+        return "Hold and press around the rim" + percent;
       case "ready":
         return "Engine test";
     }

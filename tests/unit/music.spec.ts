@@ -69,6 +69,10 @@ function setup(channels = 2) {
       numberOfChannels: channels,
       name: new TextDecoder().decode(data),
     }),
+    createStereoPanner: () => {
+      const node = new Node();
+      return Object.assign(node, { pan: node.gain });
+    },
     createGain: () => new Node(),
     createBufferSource: () => {
       const node = new Source();
@@ -234,10 +238,11 @@ test("A snore follows its sleeping pig and fades into the barn without ducking t
   const near = listen(outside(5));
   const [music] = live("feeding.mp3");
   const mix = target(music);
-  expect(near).toBeGreaterThan(0.7);
+  expect(near).toBeGreaterThan(1.8);
   expect(listen(outside(12))).toBeLessThan(near / 2);
-  const gate = listen(world(0, barn.h));
-  expect(listen(world(0, barn.h - 0.01))).toBeCloseTo(gate, 3);
+  const threshold = world(0, barn.h - 0.01);
+  const openAir = listen(outside(distance(threshold, pig)));
+  expect(listen(threshold)).toBeCloseTo(openAir, 3);
   const yard = listen(outside(distance(appleSpot, pig)));
   expect(listen(appleSpot)).toBeLessThan(yard / 3);
   expect(listen(world(2.4, 1))).toBeLessThan(near / 10);
@@ -247,6 +252,39 @@ test("A snore follows its sleeping pig and fades into the barn without ducking t
   expect(live("snore.mp3")).toHaveLength(1);
   expect(target(music)).toBe(mix);
   audio.stop();
+});
+
+test("All three sleeping pigs can overlap and change sides as the player turns", async () => {
+  const { ctx, live } = setup();
+  const game = new Game("classic");
+  game.beginFeeding();
+  Object.assign(game.p, { x: game.bs[1].x, z: 5, yaw: 0 });
+  const audio = feedingAudio(
+    ctx as unknown as AudioContext,
+    new Node() as unknown as AudioNode,
+    game,
+  );
+  await settle();
+  for (let i = 0; i < 144; i++) {
+    ctx.currentTime = game.feeding!.time = i / 60;
+    audio.update(game);
+  }
+  const clips = live("snore.mp3");
+  expect(clips.map((s) => s.playbackRate.value)).toEqual([0.8, 1, 0.9]);
+  const [left, right, middle] = clips;
+  const pan = (s: Source) =>
+    s.outputs[0].outputs[0].automation.at(-1)?.value ?? 0;
+  expect(pan(left)).toBeLessThan(-0.5);
+  expect(pan(right)).toBeGreaterThan(0.5);
+  expect(pan(middle)).toBe(0);
+  expect(target(middle)).toBeGreaterThan(target(left));
+  expect(target(right)).toBeGreaterThan(1);
+  game.p.yaw = Math.PI;
+  audio.update(game);
+  expect(pan(left)).toBeGreaterThan(0.5);
+  expect(pan(right)).toBeLessThan(-0.5);
+  audio.stop();
+  expect(live("snore.mp3")).toHaveLength(0);
 });
 
 test("stereo mixes stay aligned across rapid kills and the next song", async () => {

@@ -120,11 +120,17 @@ export async function checkChores(page, mobile, drag, capture) {
       await wait(0.17);
     }
   };
+  const outline = (name) =>
+    page.evaluate((name) => {
+      const mark = workshop.getObjectByName(name);
+      return mark.visible && mark.children[0].material.color.getHex();
+    }, name);
   const dragPart = async (name, [x, y], [u, v]) => {
     await stage(name);
     await tool(x, y, true);
     await tool(u, v);
     await wait(0.12);
+    assert.equal(await outline("Placement outline"), 0xff720a, name);
     assert.match(
       await page.locator("#objective-step").textContent(),
       /Release/,
@@ -184,6 +190,42 @@ export async function checkChores(page, mobile, drag, capture) {
     assert.deepEqual(visible, [attached, !attached, true]);
   };
   await checkLocation(false);
+  if (!mobile) {
+    await tool(0.17, 0);
+    await wait(0.13);
+    assert.equal(await outline("Part outline"), 0xffffff);
+    await tool(...bolts[0]);
+    await wait(0.13);
+    assert.equal(await outline("Part outline"), 0xff720a);
+    const [x, y] = await page.evaluate(() => benchTip());
+    assert(Math.hypot(x - bolts[0][0], y - bolts[0][1]) < 0.01);
+    await capture("bike-hover");
+  }
+  const ratchet = () =>
+    page.evaluate(() => {
+      const handle = workshop.getObjectByName("Ratchet handle");
+      const socket = workshop.getObjectByName("Ratchet socket");
+      if (
+        !socket.visible ||
+        !handle.visible ||
+        !workshop.getObjectByName("BenchDrive").visible
+      )
+        throw new Error("Missing ratchet grip");
+      return [handle.rotation.z, socket.rotation.z];
+    });
+  await tool(...bolts[0], true);
+  await wait(0.16);
+  const start = await ratchet();
+  await tool(bolts[0][0], bolts[0][1] + 0.11);
+  await wait(0.16);
+  const driven = await ratchet();
+  await capture("bike-ratchet");
+  await tool(...bolts[0]);
+  await wait(0.16);
+  const reset = await ratchet();
+  assert(driven[0] > start[0] && driven[1] > start[1]);
+  assert(reset[0] < driven[0] && reset[1] === driven[1]);
+  await lift();
   await pump(bolts, 1);
   await dragPart("coverOff", cover, tray);
   await pump(shaft, 1);
@@ -217,8 +259,14 @@ export async function checkChores(page, mobile, drag, capture) {
   await dragPart("lift", valve, spare);
   await scrub("wipe");
   await stage("oil");
-  await tool(...spare, true);
-  await wait(1.34);
+  await tool(-0.31, -0.36, true);
+  await wait(1.4);
+  await stage("oil");
+  for (const x of [-0.27, -0.23, -0.19, -0.14]) {
+    await tool(x, -0.35);
+    await wait(0.65);
+    if (x === -0.23) await capture("bike-oil");
+  }
   await lift();
   await dragPart("fit", spare, valve);
   await turn(-1);
@@ -230,11 +278,55 @@ export async function checkChores(page, mobile, drag, capture) {
   await pump(shaft, -1);
   await capture("bike-seal");
   await dragPart("gasket", spare, cover);
+  await stage("seatSeal");
+  const rim = [
+    [-0.42, 0.2],
+    [-0.33, 0.2],
+    [-0.24, 0.2],
+    [-0.15, 0.2],
+    [-0.06, 0.2],
+    [-0.01, 0.14],
+    [-0.01, 0.05],
+    [-0.01, -0.04],
+    [-0.01, -0.13],
+    [-0.06, -0.19],
+    [-0.15, -0.19],
+    [-0.24, -0.19],
+    [-0.33, -0.19],
+    [-0.42, -0.19],
+    [-0.49, -0.13],
+    [-0.49, -0.04],
+    [-0.49, 0.05],
+    [-0.49, 0.14],
+  ];
+  for (const [i, [x, y]] of rim.entries()) {
+    await tool(x, y, i === 0);
+    await wait(0.22);
+    if (i === 7) await capture("bike-pressed");
+  }
+  await lift();
   await dragPart("close", tray, cover);
   await stage("snug");
   await pump(bolts, -1);
   await stage("torque");
-  await pump(bolts, -1);
+  for (const [i, [x, y]] of bolts.entries()) {
+    await tool(x, y, true);
+    await tool(x, y - 0.2);
+    await wait(0.1);
+    assert.match(
+      await page.locator("#objective-step").textContent(),
+      /Ease back/,
+    );
+    await tool(x, y - 0.14);
+    await wait(0.1);
+    assert.match(
+      await page.locator("#objective-step").textContent(),
+      /Release/,
+    );
+    if (i === 0) await capture("bike-torque");
+    await lift();
+    await wait(0.13);
+  }
   await wait(1);
   await crank("retest", 148);
   await checkLocation(true);

@@ -1,6 +1,6 @@
 import * as T from "three";
-import { appleHand } from "../../../player/classic-hands";
-import { bake, box, cyl, group, ring } from "../../../render/shapes";
+import { bake, box, cyl, group } from "../../../render/shapes";
+import { benchHand, partHand } from "./bench-hands";
 import { type Repair } from "./repair";
 import {
   type Point,
@@ -54,31 +54,6 @@ function compressor(root: T.Group) {
   };
 }
 
-function socket(root: T.Group) {
-  const g = group(root);
-  disc(g, iron, 0, 0, 0.028, 0.032, 0.059);
-  disc(g, steel, 0, 0, 0.031, 0.033, 0.041);
-  disc(g, bright, 0, 0, 0.071, 0.046, 0.024);
-  disc(g, iron, 0, 0, 0.085, 0.034, 0.007);
-  disc(g, steel, 0, 0, 0.092, 0.017, 0.01, true);
-  box(g, brass, 0.015, 0, 0.095, 0.021, 0.012, 0.007);
-  box(g, steel, 0.137, 0, 0.072, 0.218, 0.039, 0.016);
-  box(g, bright, 0.124, 0.012, 0.082, 0.18, 0.006, 0.004);
-  cyl(g, ink, 0.264, 0, 0.072, 0.027, 0.159).rotation.z = Math.PI / 2;
-  for (let i = 0; i < 8; i++)
-    cyl(
-      g,
-      i === 0 || i === 7 ? brass : red,
-      0.199 + i * 0.019,
-      0,
-      0.072,
-      0.028,
-      0.014,
-    ).rotation.z = Math.PI / 2;
-  bake(g);
-  return g;
-}
-
 function lapTool(root: T.Group) {
   const stick = group(root);
   disc(stick, ink, 0, 0, 0.009, 0.052, 0.013);
@@ -114,23 +89,45 @@ function brush(root: T.Group) {
 }
 function oilCan(root: T.Group) {
   const g = group(root);
-  cyl(g, brass, 0.075, 0, 0.014, 0.007, 0.147).rotation.z = Math.PI / 2;
-  disc(g, red, 0.188, 0, 0.023, 0.069, 0.062);
-  disc(g, 0xe24b2c, 0.188, 0, 0.055, 0.057, 0.011);
-  disc(g, brass, 0.188, 0, 0.062, 0.024, 0.01, true);
+  g.name = "Pump oiler";
+  // A bent brass spout, a rolled steel reservoir and a sprung thumb lever.
+  cyl(g, brass, 0.023, 0, 0.013, 0.005, 0.053).rotation.set(
+    0.5,
+    0,
+    -Math.PI / 2,
+    "ZXY",
+  );
+  cyl(g, brass, 0.092, 0, 0.026, 0.007, 0.095).rotation.z = Math.PI / 2;
+  for (const x of [0.048, 0.126, 0.135])
+    cyl(g, iron, x, 0, 0.026, 0.01, 0.005).rotation.z = Math.PI / 2;
+  disc(g, red, 0.188, 0, 0.023, 0.062, 0.069);
+  disc(g, 0xe24b2c, 0.188, 0, 0.056, 0.057, 0.011);
+  disc(g, brass, 0.188, 0, 0.062, 0.023, 0.012, true);
+  disc(g, iron, 0.188, 0, 0.071, 0.015, 0.008);
+  box(g, steel, 0.147, 0, 0.065, 0.016, 0.02, 0.043);
   bake(g);
-  return g;
+  const lever = group(g, 0.147, 0, 0.086);
+  box(lever, bright, 0.051, 0, 0, 0.11, 0.019, 0.009);
+  box(lever, ink, 0.096, 0, 0, 0.039, 0.033, 0.014);
+  bake(lever);
+  return { can: g, lever };
 }
 
-function guide(parent: T.Group) {
+function guide(parent: T.Group, name: string) {
   const g = group(parent);
-  const material = new T.MeshBasicMaterial();
-  const quarter = new T.TorusGeometry(1, 0.045, 6, 12, 1.19);
+  g.name = name;
+  const material = new T.MeshBasicMaterial({
+    depthTest: false,
+    depthWrite: false,
+  });
+  const quarter = new T.TorusGeometry(1, 0.057, 6, 12, 1.26);
   for (const i of [0, 1, 2, 3]) {
     const arc = new T.Mesh(quarter, material);
-    arc.rotation.z = (i * Math.PI) / 2 + 0.19;
+    arc.userData.c = 0xffffff;
+    arc.rotation.z = (i * Math.PI) / 2 + 0.155;
     g.add(arc);
   }
+  bake(g, material).renderOrder = 8;
   return (p: Point, r: number, c: number, show: boolean) => {
     g.visible = show;
     if (!show) return;
@@ -142,11 +139,11 @@ function guide(parent: T.Group) {
 }
 
 export function benchTools(root: T.Group) {
-  const wrench = socket(root),
+  const reach = benchHand(root),
     press = compressor(root),
     stick = lapTool(root),
     bristles = brush(root),
-    can = oilCan(root);
+    { can, lever } = oilCan(root);
   const rag = group(root);
   for (let j = 0; j < 4; j++)
     box(
@@ -165,15 +162,18 @@ export function benchTools(root: T.Group) {
   disc(magnet, ink, 0, 0, 0.106, 0.014, 0.159);
   disc(magnet, red, 0, 0, 0.182, 0.021, 0.118);
   bake(magnet);
-  const focus = guide(root),
-    drop = guide(root);
+  const focus = guide(root, "Part outline");
+  const remaining = Array.from({ length: 3 }, () =>
+    guide(root, "Available bolt"),
+  );
+  const drop = guide(root, "Placement outline");
   const arrow = group(root);
   for (const sign of sides) {
     box(arrow, ink, sign * 0.012, -0.005, 0, 0.042, 0.019, 0.001).rotation.z =
       -sign * 0.74;
     box(
       arrow,
-      0xffcf61,
+      0xffffff,
       sign * 0.012,
       0,
       0.002,
@@ -182,26 +182,22 @@ export function benchTools(root: T.Group) {
       0.002,
     ).rotation.z = -sign * 0.74;
   }
-  bake(arrow, new T.MeshBasicMaterial({ vertexColors: true }));
-  const hand = group(root),
-    wrist = appleHand(hand);
-  const support = group(root),
-    palm = appleHand(support);
-  support.scale.setScalar(1.04);
+  const arrowMaterial = new T.MeshBasicMaterial({ vertexColors: true });
+  bake(arrow, arrowMaterial);
+  const hand = partHand(root);
+  const support = partHand(root);
+  support.scale.x = -1;
   const roll = new T.Vector3(0, 0, 1),
     rollQ = new T.Quaternion();
-  hand.scale.set(-1.04, 1.04, 1.04);
-  const dot = group(root);
-  ring(dot, ink, 0, 0, 0, 0.007, 0.003);
-  disc(dot, 0xffdc9b, 0, 0, 0.002, 0.006, 0.002);
-  bake(dot, new T.MeshBasicMaterial({ vertexColors: true }));
-  return (b: Repair, active: boolean, reduced: boolean) => {
+
+  return (b: Repair, active: boolean, reduced: boolean, bolt?: T.Group) => {
     press(b);
     const op = b.op,
       tool = op.kind,
       held = b.grabbed >= 0;
     const i = held ? b.grabbed : b.target;
-    const near = i >= 0;
+    const contact = b.contact;
+    const near = i >= 0 && (!b.surface || !!contact);
     const source = op.kind === "wrench" && near ? op.bolts[i] : b.next;
     const pulse = reduced ? 0 : Math.sin(b.elapsed * 5);
     const radius =
@@ -211,22 +207,41 @@ export function benchTools(root: T.Group) {
           ? Math.min(op.reach, 0.114)
           : 0.066;
     const clean = tool === "brush" || tool === "wipe";
+    const idle = 0xffffff,
+      ready = 0xff720a;
+    const accent = near ? ready : idle;
     focus(
-      source,
-      (clean ? 0.035 : radius) + 0.003 * pulse,
-      near && !clean ? 0xfff1c2 : 0xffc653,
-      active &&
-        !b.done &&
-        (!held || clean) &&
-        (b.stage !== "inspect" || near || b.rejected),
+      clean && !held ? port : contact && !held ? contact : source,
+      (b.surface ? 0.04 : clean ? (held ? 0.035 : 0.113) : radius) +
+        0.002 * pulse,
+      held &&
+        contact &&
+        Math.hypot(contact.x - source.x, contact.y - source.y) > 0.044
+        ? idle
+        : accent,
+      active && !b.done && (!held || clean || !!b.surface),
     );
+    let marked = 0;
+    if (active && !held && op.kind === "wrench") {
+      for (let j = 0; j < op.bolts.length; j++) {
+        const bolt = op.bolts[j];
+        if (bolt !== source && b.canTurn(j))
+          remaining[marked++](bolt, radius, idle, true);
+      }
+    }
+    for (; marked < remaining.length; marked++)
+      remaining[marked](source, 0, idle, false);
     drop(
       op.kind === "carry" ? op.to : port,
-      (b.aligned ? 0.084 : 0.092) + 0.003 * pulse,
-      b.aligned ? 0xb7e575 : 0xffdc70,
+      0.092 + 0.002 * pulse,
+      b.aligned ? ready : idle,
       active && op.kind === "carry" && (held || b.rejected),
     );
-    arrow.visible = active && (tool === "wrench" || tool === "compressor");
+    arrowMaterial.color.setHex(accent);
+    arrow.visible =
+      active &&
+      (tool === "wrench" || tool === "compressor") &&
+      !(held && b.stage === "torque");
     if (arrow.visible && "direction" in op) {
       const reset = b.stroke > 0.15;
       const direction = op.direction * (reset ? -1 : 1);
@@ -238,33 +253,30 @@ export function benchTools(root: T.Group) {
         0.516,
       );
     }
-    dot.visible = active && !held && !b.done && !near;
-    dot.position.set(
-      b.cursor.x * depthScale(0.44),
-      b.cursor.y * depthScale(0.44),
-      0.44,
-    );
-    hand.visible = active && !b.done;
-    wrench.visible = hand.visible && tool === "wrench" && near;
+    const visible = active && !b.done;
+    reach(b, visible && (!held || !!bolt || tool === "seat"), bolt);
+    hand.visible = visible && held && !bolt && tool !== "seat";
     bristles.visible = hand.visible && tool === "brush";
     rag.visible = hand.visible && tool === "wipe";
-    can.visible = hand.visible && tool === "oil" && near;
-    stick.visible = hand.visible && tool === "lap";
+    can.visible = hand.visible && tool === "oil";
+    stick.visible = visible && tool === "lap";
     magnet.visible =
-      hand.visible && op.kind === "carry" && op.part === "keepers" && near;
+      hand.visible && op.kind === "carry" && op.part === "keepers";
     support.visible =
       hand.visible &&
-      held &&
       (tool === "flip" || (op.kind === "carry" && op.part === "lid"));
+    if (stick.visible) {
+      stick.position.set(center.x + armX, center.y, 0.319);
+      const twist = held
+        ? T.MathUtils.clamp((b.cursor.x - port.x) * 11, -1.7, 1.7)
+        : 0;
+      stick.rotation.set(0.54, 0.32, twist, "YXZ");
+    }
     if (!hand.visible) return;
     let angle = 0.24;
-    const p = (held && tool !== "oil") || !near || clean ? b.cursor : source;
+    const p = contact ?? b.cursor;
     const hover = depthScale(0.38);
-    hand.position.set(
-      p.x * hover + 0.052,
-      p.y * hover - (held ? 0.077 : 0.113),
-      0.411,
-    );
+    hand.position.set(p.x * hover + 0.041, p.y * hover - 0.037, 0.411);
     if (support.visible) {
       // Guide the weight by the two edges. Keep the centre clear during a flip.
       const mid = tool === "flip" ? center.x : p.x * hover;
@@ -275,55 +287,35 @@ export function benchTools(root: T.Group) {
       support.position.set(mid - opening, vertical, height);
       hand.position.set(mid + opening, vertical, height);
       support.rotation.set(0.39, -0.91, -0.18, "YXZ");
-      palm.pose(100, 0.18);
-    } else if (wrench.visible && op.kind === "wrench") {
-      const z = op.bolts.length === 2 ? 0.272 : 0.299;
-      const lift = op.direction > 0 ? b.turns[i] : 1 - b.turns[i];
-      wrench.position.set(
-        source.x * depthScale(z),
-        source.y * depthScale(z),
-        z + 0.003 + 0.036 * lift,
-      );
-      angle = op.direction * (b.stroke * 4.8 - 0.47);
-      wrench.rotation.z = angle;
-      hand.position
-        .set(0.259, -0.019, 0.073)
-        .applyQuaternion(wrench.quaternion)
-        .add(wrench.position);
     } else if (clean || can.visible) {
       const prop = can.visible ? can : tool === "brush" ? bristles : rag;
-      const z = can.visible ? 0.113 : 0.332 + (held ? 0 : 0.06);
+      const z = can.visible ? (contact ? 0.121 : 0.338) : 0.332;
       prop.position.set(p.x * depthScale(z), p.y * depthScale(z), z);
-      if (can.visible) prop.position.x += 0.041;
-      prop.rotation.set(0, -0.25, -0.64);
+      if (can.visible)
+        lever.rotation.y =
+          !contact || reduced ? -0.12 : -0.18 + 0.18 * Math.sin(b.elapsed * 13);
+      prop.rotation.set(0, -0.25, can.visible ? 0.41 : -0.64);
       hand.position
         .set(can.visible || bristles.visible ? 0.188 : 0.073, -0.043, 0.072)
         .applyQuaternion(prop.quaternion)
         .add(prop.position);
     } else if (stick.visible) {
-      const roll = held
-        ? T.MathUtils.clamp((b.cursor.x - port.x) * 11, -1.7, 1.7)
-        : 0;
-      stick.position.set(center.x + armX, center.y, 0.319);
-      stick.rotation.set(0.54, 0.32, roll, "YXZ");
-      if (near) {
-        hand.position
-          .set(0, 0, 0.182)
-          .applyQuaternion(stick.quaternion)
-          .add(stick.position);
-        angle += 0.31 * roll;
-      }
+      hand.position
+        .set(0, 0, 0.182)
+        .applyQuaternion(stick.quaternion)
+        .add(stick.position);
+      angle += 0.31 * stick.rotation.z;
     } else if (magnet.visible) {
-      magnet.position.set(p.x * hover, p.y * hover, held ? 0.39 : 0.275);
+      magnet.position.set(p.x * hover, p.y * hover, 0.39);
       magnet.rotation.set(0.6, 0.54, 0);
       hand.position
         .set(0, 0, 0.179)
         .applyQuaternion(magnet.quaternion)
         .add(magnet.position);
-    } else if (op.kind === "carry" && held && op.part === "valve") {
+    } else if (op.kind === "carry" && op.part === "valve") {
       hand.position.z = 0.477;
       hand.position.y += 0.039;
-    } else if (tool === "compressor" && near) {
+    } else if (tool === "compressor") {
       hand.position.set(
         handle.x * hover + 0.034 + b.stroke * 0.31,
         -0.129 - 0.026 * b.compression,
@@ -337,6 +329,5 @@ export function benchTools(root: T.Group) {
         -T.MathUtils.smoothstep(hand.position.y, -0.23, 0.18) * 0.63,
       ),
     );
-    wrist.pose(100, held ? 0.083 : wrench.visible || clean ? 0.18 : 0.91);
   };
 }

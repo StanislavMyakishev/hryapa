@@ -99,6 +99,15 @@ try {
           .find((e) => new URL(e.name).pathname === path).name;
       const { Game } = await import(loaded("/src/farm/sim.ts"));
       const { scene, cam, render } = await import(loaded("/src/farm/view.ts"));
+      window.benchTip = () => {
+        const index = workshop.getObjectByName("BenchOpen");
+        const p = index
+          .localToWorld(cam.position.clone().set(-0.071, 0.252, -0.01))
+          .project(cam);
+        return [(p.x * cam.aspect) / 2, p.y / 2];
+      };
+      window.appleCurl = () =>
+        cam.getObjectByName("HandAppleReach").morphTargetInfluences[0];
       window.basketCenters = () =>
         [0, 1, 2].map((i) => {
           const piece = cam.getObjectByName("Basket apple " + i);
@@ -451,7 +460,14 @@ try {
     assert(await page.evaluate(() => pigsty()));
     await page.evaluate(() => advance(44));
     assert.equal(await page.evaluate(() => mornings.length), 1);
-    assert(await page.evaluate(() => snores.length > 0));
+    assert.deepEqual(
+      await page.evaluate(() =>
+        Array.from(
+          new Set(snores.map((s) => Number(s.playbackRate.value.toFixed(1)))),
+        ).sort(),
+      ),
+      [0.8, 0.9, 1],
+    );
     assert.notDeepEqual(await page.evaluate(() => sleepFrames()), sleeping);
     const objective = page.locator("#objective");
     const list = page.locator("#day-list");
@@ -567,14 +583,16 @@ try {
     };
     assert.deepEqual(await page.evaluate(() => highlighted()), []);
     assert.deepEqual(await page.evaluate(() => visibleHands()), [
+      "HandAppleReach",
       "HandBasket",
-      "HandBottle",
     ]);
+    assert.equal(await page.evaluate(() => appleCurl()), 0);
     await capture("open-hand");
     await reach(0);
+    assert.equal(await page.evaluate(() => appleCurl()), 1);
     assert.deepEqual(await page.evaluate(() => visibleHands()), [
+      "HandAppleReach",
       "HandBasket",
-      "HandBottle",
     ]);
     await page.keyboard.press("p");
     await release();
@@ -604,8 +622,8 @@ try {
         await page.mouse.move(1040, 105, { steps: 3 });
         await page.evaluate(() => advance());
         assert.deepEqual(await page.evaluate(() => visibleHands()), [
+          "HandAppleReach",
           "HandBasket",
-          "HandBottle",
         ]);
         assert.deepEqual(await page.evaluate(() => highlighted()), []);
         assert.deepEqual(await page.evaluate(() => basketPose()), pose);

@@ -59,7 +59,7 @@ function pauseHelp(g: Game, touch: boolean) {
         "<p>" +
         (day.chores.active === "sweep"
           ? "Sweep in short rows toward the striped pan. It switches sides as you advance. Lift the broom to reposition it."
-          : "Hold to test compression before and after the repair. Drag up on a bolt to loosen it, down to tighten it. Move back and forth for more turns. Drag parts to the outlined spot. Scrub the valve seat in circles and roll the lapping stick from side to side.") +
+          : "Hold to test compression before and after the repair. Drag up on a bolt to loosen it, down to tighten it. Move back and forth for more turns. Drag parts to the outlined spot. Scrub the valve seat in circles and roll the lapping stick side to side. Oil the stem end to end. Press around the gasket. Release the dial wrench in the orange band.") +
         "</p><p>" +
         leave +
         " to put the tools down. Your work stays here.</p>"

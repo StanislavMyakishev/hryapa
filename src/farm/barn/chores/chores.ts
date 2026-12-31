@@ -89,9 +89,7 @@ export class Chores {
     if (this.ready) this.task?.press();
   }
   release(g: Game) {
-    const stage = this.repair.stage;
     this.task?.release(g);
-    if (stage !== this.repair.stage) this.point(0, 0.76);
   }
   cancel() {
     this.task?.cancel();
@@ -115,9 +113,7 @@ export class Chores {
       return;
     }
     if (this.blend < 1) return;
-    const stage = this.repair.stage;
     task.step(g, dt);
-    if (stage !== this.repair.stage) this.point(0, 0.76);
     if (task.done) {
       this.finish += dt;
       if (this.finish > (this.active === "repair" ? 2.9 : 1.04))

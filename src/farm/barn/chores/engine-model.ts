@@ -48,7 +48,7 @@ function hole(s: T.Shape, x: number, y: number, r: number) {
   cut.absarc(x, y, r, 0, tau, true);
   s.holes.push(cut);
 }
-function extrusion(
+export function extrusion(
   g: T.Group,
   s: T.Shape,
   color: number,
@@ -177,10 +177,10 @@ export function rockerShaft(parent: T.Group) {
       g,
       0x8c9498,
       x - s * 0.016,
-      -0.017,
+      -0.032,
       0.006,
       0.035,
-      0.19,
+      0.154,
       0.034,
     ).rotation.z = -s * 0.22;
     disc(g, bright, x, 0, 0.023, 0.026, 0.009);

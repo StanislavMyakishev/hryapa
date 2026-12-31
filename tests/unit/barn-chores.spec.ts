@@ -6,6 +6,9 @@ import { farmExit } from "../../src/farm/barn/departure";
 import {
   type Point,
   coverBolts,
+  rockerBolts,
+  oilPath,
+  sealPath,
   port,
   tray,
   workSeat,
@@ -121,7 +124,7 @@ function workshop(start = true) {
       }
       jobs.release(g);
     }
-    if (stage === "torque") wait(1);
+
     expect(b.stage).not.toBe(stage);
   }
   function flip(sign: number) {
@@ -212,6 +215,26 @@ test("Overhaul · only the detached head can be worked on at the back bench", ()
   expect(b.stage).toBe("uncover");
 });
 
+test("Overhaul · the edge of a grab zone works and the nearer rocker bolt wins", () => {
+  const { b, aim, grip, jobs, pump, g } = workshop();
+  aim(coverBolts[0], 0.136);
+  expect(b.target).toBe(0);
+  pump("uncover");
+  aim(b.next, 0.22);
+  jobs.press();
+  expect(b.grabbed).toBe(0);
+  aim(tray, -0.16);
+  expect(b.aligned).toBe(true);
+  jobs.release(g);
+  expect(b.stage).toBe("unbolt");
+  const middle = (rockerBolts[0].x + rockerBolts[1].x) / 2;
+  for (const i of [1, 0]) {
+    grip({ x: middle + (i ? 0.01 : -0.01), y: rockerBolts[i].y });
+    expect(b.grabbed).toBe(i);
+    jobs.cancel();
+  }
+});
+
 test("Overhaul · ratchet return, release, interruption and missed tray", () => {
   const { b, grip, aim, wait, interact, jobs, pump, carry, g } = workshop();
   const bolt = coverBolts[2];
@@ -242,6 +265,11 @@ test("Overhaul · ratchet return, release, interruption and missed tray", () => 
   expect(b.stage).toBe("coverOff");
   carry("coverOff");
   expect(b.stage).toBe("unbolt");
+  expect(b.cursor.x).toBeCloseTo(tray.x);
+  expect(b.cursor.y).toBeCloseTo(tray.y);
+  jobs.point(0.015, 0.01, true);
+  expect(b.cursor.x).toBeCloseTo(tray.x + 0.015);
+  expect(b.cursor.y).toBeCloseTo(tray.y - 0.01);
 });
 
 test("Overhaul · turning the head, diagnosing damage and cleaning require directed input", () => {
@@ -304,8 +332,24 @@ test("Overhaul · replace and lap the valve, restore spring tension and torque i
   expect(b.dirt.every((n) => n === 1)).toBe(true);
   clean("wipe");
   grip();
-  wait(1.37);
+  wait(2);
+  expect(b.stage).toBe("oil");
+  const wet = b.progress;
+  expect(wet).toBeGreaterThan(0);
+  aim(tray);
+  wait(1);
   jobs.release(g);
+  expect(b.progress).toBe(wet);
+  interact();
+  interact();
+  expect(b.progress).toBe(wet);
+  grip(oilPath[8]);
+  for (const p of [...oilPath].reverse()) {
+    aim(p, 0, 0.07);
+    wait(0.65);
+  }
+  jobs.release(g);
+  expect(b.oil.coverage.every((n) => n === 1)).toBe(true);
   carry("fit");
   flip(-1);
   carry("springOn");
@@ -320,13 +364,40 @@ test("Overhaul · replace and lap the valve, restore spring tension and torque i
   carry("shaftOn");
   pump("secure");
   carry("gasket");
-  carry("close");
-  for (const name of ["snug", "torque"]) {
-    grip(coverBolts[1]);
-    expect(b.grabbed).toBe(-1);
-    expect(b.done).toBe(false);
-    pump(name);
+  grip();
+  wait(2);
+  expect(b.stage).toBe("seatSeal");
+  expect(b.progress).toBeLessThan(0.25);
+  for (const p of sealPath) {
+    aim(p);
+    wait(0.21);
   }
+  jobs.release(g);
+  carry("close");
+  grip(coverBolts[1]);
+  expect(b.grabbed).toBe(-1);
+  pump("snug");
+  expect(b.stage).toBe("torque");
+  grip(coverBolts[1]);
+  expect(b.grabbed).toBe(-1);
+  for (const [i, p] of coverBolts.entries()) {
+    grip(p);
+    aim(p, 0, -0.05);
+    jobs.release(g);
+    expect(b.count).toBe(i);
+    grip(p);
+    aim(p, 0, -0.2);
+    wait(0.5);
+    expect(b.inBand).toBe(false);
+    expect(b.count).toBe(i);
+    aim(p, 0, -0.14);
+    expect(b.inBand).toBe(true);
+    wait(0.3);
+    expect(b.count).toBe(i);
+    jobs.release(g);
+    expect(b.count).toBe(i + 1);
+  }
+  wait(1);
   expect(b.stage).toBe("retest");
   expect(b.done).toBe(false);
   grip();

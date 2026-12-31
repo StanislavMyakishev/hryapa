@@ -74,6 +74,8 @@ The [photograph](textures/piglets.png) on the green cabinet, the pickup and the 
 
 Classic and Winter share [vertex-painted hands](models/classic-hands.glb) with plaid sleeves. Both hands use Dan Ulrich’s “Hand - Realistic” from Blender Studio’s [Human Base Meshes 1.4.1](https://download.blender.org/demo/asset-bundles/human-base-meshes/) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). The mesh was mirrored for the left hand, posed separately for each prop and painted in Blender. The plaid sleeves and matching shirt with its open breast pocket were modeled for Classic. The shirt is stored as a separate `ClassicShirt` mesh in the same file.
 
+The [farm hands](models/farm-hands.glb) were exported separately in Blender from the same CC0 base mesh for Day 1. `BenchOpen` is the neutral right hand with the palm facing the table. `BenchDrive` fits the transverse ratchet handle and `BenchHold` supports loose parts. Each is a static mesh with its own nail surfaces. `BenchFlannel` is a separate plaid sleeve. The left hand, `AppleReach`, reaches straight toward the basket. The `Cup` shape key closes the fingers and nails around the fruit. Keep the index fingertips and tool pivots fixed when replacing these meshes.
+
 The [loader](../player/classic-hands.ts) uses the Meshopt decoder bundled with Three.js. The GLB shares sleeve geometry and stores matching shape keys on the skin, nail beds and internal meshes of each pose. Preserve these names, vertex colors, damage UVs and prop pivots when exporting.
 
 | Root | Shape key | Motion |

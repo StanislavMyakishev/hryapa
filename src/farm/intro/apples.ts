@@ -2,7 +2,8 @@ import * as T from "three";
 import { feedingTiming } from "./feeding";
 import { pickup } from "./apple-placement";
 import { meal, places, type DayOne } from "./day-one";
-import { classicHand, appleHand } from "../../player/classic-hands";
+import { classicHand } from "../../player/classic-hands";
+import { farmHandPart } from "../../player/farm-hands";
 import {
   bake,
   baseMaterial,
@@ -140,7 +141,26 @@ function feedingHand(cam: T.PerspectiveCamera, load: T.Group) {
   const grip = group(cam);
   grip.name = "Apple grip";
   grip.visible = false;
-  const hand = appleHand(grip);
+  const hand = farmHandPart("AppleReach");
+  const sleeve = farmHandPart("BenchFlannel");
+  sleeve.position.set(0, 0.012, 0);
+  hand.add(sleeve);
+  grip.add(hand);
+  const skin = hand.getObjectByName("HandAppleReach") as T.Mesh;
+  const nails = hand.getObjectByName("NailsAppleReach") as T.Mesh;
+  const tip = new T.Vector3(-0.071, -0.252, 0.01);
+  const palm = new T.Vector3(0, -0.134, 0.077);
+  function pose(close: number, reach: number, roll: number) {
+    hand.position.lerpVectors(tip, palm, reach);
+    hand.rotation.set(
+      -0.18 - reach * 0.05,
+      -0.24 - reach * 1.14,
+      -0.95 + roll,
+      "ZYX",
+    );
+    hand.position.applyQuaternion(hand.quaternion);
+    skin.morphTargetInfluences![0] = nails.morphTargetInfluences![0] = close;
+  }
   // Keep the apples separate so grabbing the middle one leaves a gap.
   const glow = baseMaterial.clone();
   glow.emissive.setHex(0x932700);
@@ -159,7 +179,6 @@ function feedingHand(cam: T.PerspectiveCamera, load: T.Group) {
     return { piece, mesh, held, rim };
   });
   const idle = new T.Vector3();
-  const rollAxis = new T.Vector3(0, 0, 1);
   const target = new T.Vector3(),
     start = new T.Vector3();
   const inverse = new T.Quaternion();
@@ -191,15 +210,12 @@ function feedingHand(cam: T.PerspectiveCamera, load: T.Group) {
       2 * depthAtRest * Math.tan(T.MathUtils.degToRad(cam.fov / 2));
     const x = drag && !drag.withdraw ? drag.startX : placement.handX;
     const y = drag && !drag.withdraw ? drag.startY : placement.handY;
-    idle.set((x - 0.065) * height, (0.5 - y + 0.025) * height, -depthAtRest);
-    // Drop the elbow as the wrist rises, keeping the open sleeve below frame.
-    const roll = 0.3 * (1 - smoothstep(y, 0.38, 0.68));
+    idle.set(x * height, (0.5 - y) * height, -depthAtRest);
+    const roll = 0.59 * (1 - smoothstep(y, 0.38, 0.75));
     if (!drag) {
       grip.position.copy(idle);
-      grip.rotation.set(0.35, -0.89, -0.19, "YXZ");
-      grip.rotateOnWorldAxis(rollAxis, roll);
       grip.scale.setScalar(0.68);
-      hand.pose(100, 1);
+      pose(0, 0, roll);
       return;
     }
     const lift = smoothstep(drag.age, pickup.reach, pickup.reach + pickup.lift);
@@ -229,21 +245,18 @@ function feedingHand(cam: T.PerspectiveCamera, load: T.Group) {
     if (drag.placed && placement.apples.length === contents.length)
       idle.set(-0.15, -0.62, -0.45);
     grip.position.lerp(idle, free);
-    grip.rotation.set(
-      lerp(0.46 - 0.28 * stretch, 0.35, free),
-      lerp(-0.91 + 0.35 * stretch, -0.89, free),
-      lerp(-0.18 + 0.24 * forward, -0.19, free),
-      "YXZ",
-    );
-    grip.rotateOnWorldAxis(rollAxis, roll * free);
     grip.scale.setScalar(
       lerp(lerp(0.8, (0.15 / piece.scale.x) * scale, forward), 0.68, free),
     );
-    const open = Math.max(
-      1 - smoothstep(reach, 0.56, 1),
-      drag.placed ? 1 : leave,
+    const close = smoothstep(
+      drag.age,
+      pickup.reach - 0.035,
+      pickup.reach + 0.07,
     );
-    hand.pose(100, open);
+    const release = drag.placed
+      ? smoothstep(retract, 0, 0.38)
+      : smoothstep(leave, 0, 0.55);
+    pose(close * (1 - release), 1 - free, roll * free);
   };
 }
 

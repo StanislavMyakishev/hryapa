@@ -230,9 +230,11 @@ export function setupFarmInput(
     const day = host.game.feeding?.day;
     if (!day) return;
     const task = day.chores.active ? day.chores : day.placement;
+    const box = el.getBoundingClientRect();
+    if (!box.height) return;
     task.point(
-      (e.clientX - innerWidth / 2) / innerHeight,
-      e.clientY / innerHeight,
+      (e.clientX - box.left - box.width / 2) / box.height,
+      (e.clientY - box.top) / box.height,
     );
   }
   document.onmousedown = (e) => {
@@ -291,13 +293,11 @@ export function setupFarmInput(
     ) {
       const day = host.game.feeding?.day;
       if (day?.chores.active) {
-        if (lock.locked)
-          day.chores.point(
-            e.movementX / innerHeight,
-            e.movementY / innerHeight,
-            true,
-          );
-        else pointAtTask(e);
+        if (lock.locked) {
+          const height = el.getBoundingClientRect().height;
+          if (height)
+            day.chores.point(e.movementX / height, e.movementY / height, true);
+        } else pointAtTask(e);
         return;
       }
       const placement = day?.placement;
