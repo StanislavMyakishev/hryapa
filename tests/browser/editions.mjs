@@ -1,6 +1,6 @@
 import { stepFrames } from "../support/frames.mjs";
 import { launchChromium } from "../support/chromium.mjs";
-import { checkChores } from "./barn-chores.mjs";
+import { checkChores } from "../support/barn-chores.mjs";
 import assert from "node:assert/strict";
 
 // Exercise the real render loop and controls. Only placement and payout are
