@@ -326,6 +326,47 @@ test("the mounted grip aligns the sights and reattaches the running hand before 
   pose();
 });
 
+test("the open revolver follows a smaller wrist arc without separating the round from the cylinder", () => {
+  for (const [edition, mounted] of [
+    ["classic", true],
+    ["winter", true],
+    ["classic", false],
+  ] as const) {
+    const { g, camera, weapon, draw, mesh } = rig(edition);
+    g.hand.mount.enabled = mounted;
+    g.p.ammo = 2;
+    g.input.reload = true;
+    for (let i = 0; i < 56; i++) g.step(frame);
+    const pose = () => {
+      camera.position.set(0, 0, 0);
+      camera.rotation.set(g.p.pitch, -g.p.yaw, 0, "YXZ");
+      camera.fov = 72;
+      draw(g.weaponTime);
+      handheldPose(g, camera, weapon.arm, 0, false);
+      camera.updateMatrixWorld(true);
+      const round = mesh("Fresh round");
+      expect(round.parent!.visible && round.visible).toBe(true);
+      return {
+        grip: weapon.arm.position.clone(),
+        angle: weapon.arm.quaternion.clone(),
+        round: mesh("Cylinder").worldToLocal(
+          round.getWorldPosition(new T.Vector3()),
+        ),
+      };
+    };
+    const start = pose();
+    g.hand.turn(g, 0.12, 0.07);
+    g.p.yaw += 0.12;
+    g.p.pitch += 0.07;
+    const moved = pose();
+    expect(moved.grip.x - start.grip.x).toBeGreaterThan(0.009);
+    expect(moved.grip.y - start.grip.y).toBeGreaterThan(0.004);
+    expect(moved.angle.angleTo(start.angle)).toBeLessThan(0.09);
+    expect(moved.angle.angleTo(start.angle)).toBeGreaterThan(0.02);
+    expect(moved.round.distanceTo(start.round)).toBeLessThan(1e-6);
+  }
+});
+
 test("the trigger and index finger pull and release together on successive shots", () => {
   for (const edition of ["classic", "winter"] as const) {
     const { g, draw, mesh } = rig(edition);

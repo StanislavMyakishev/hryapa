@@ -5,6 +5,7 @@ import { firstPersonBody } from "../first-person-body";
 import { copyTriggerHand } from "../classic-hands";
 import { feedingTiming } from "../../farm/intro/feeding";
 import { nutcrackerReload } from "../weapon/reload";
+import { followReloadAim } from "../weapon/reload-view";
 import type { Game } from "../../farm/sim";
 const aim = new T.Quaternion(),
   pose = new T.Quaternion(),
@@ -214,6 +215,7 @@ export function mountedPose(
   wrist.z += (0.39 + 0.1 * u) * tuck;
   wrist.applyQuaternion(local);
   pose.premultiply(local);
+  if (g.loading) followReloadAim(arm, local);
   arm.position.lerp(wrist, brace);
   arm.quaternion.slerp(pose, brace);
   if (tuck > 0.0001) {

@@ -58,7 +58,7 @@ export class Handheld {
     if (!this.active(g) || (!dx && !dy)) return;
     if (this.mount.enabled) {
       this.shoulder.move(this, dx, dy);
-    } else if (!this.reduced && !g.loading) {
+    } else if (!this.reduced) {
       const free = 1 - this.focus * 0.94;
       this.lead = cap(this.lead + 0.68 * dx, 0.108 * free);
       this.lift = cap(this.lift + 0.65 * dy, 0.065 * free);
